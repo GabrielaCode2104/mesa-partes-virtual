@@ -15,6 +15,19 @@ updates:
     groups:
       nuget-menores-y-parches:
         update-types: [minor, patch]
+    # Las reglas ignore solo afectan a las actualizaciones de versión: las actualizaciones de
+    # seguridad de Dependabot las gestiona aparte y no se bloquean.
+    ignore:
+      # Seguimos en Aspire 13: no se propone la siguiente versión mayor.
+      - dependency-name: "Aspire.*"
+        update-types: ["version-update:semver-major"]
+      # Se queda la línea 10 de .NET: no se pasa a la línea 11 de .NET 11 al salir.
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.EntityFrameworkCore.*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /web
@@ -25,6 +38,10 @@ updates:
     groups:
       web-menores-y-parches:
         update-types: [minor, patch]
+    ignore:
+      # openapi-typescript solo admite typescript ^5.x: no se propone TypeScript 6 ni superior.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /tools/openapi-lint
