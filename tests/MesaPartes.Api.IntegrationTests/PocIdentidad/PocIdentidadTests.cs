@@ -1,6 +1,8 @@
+using System.Buffers.Text;
 using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
+using System.Text;
 using MesaPartes.Api.IntegrationTests.Soporte;
 using MesaPartes.Application.Puertos;
 using MesaPartes.Infrastructure.Identidad;
@@ -12,15 +14,17 @@ using Npgsql;
 namespace MesaPartes.Api.IntegrationTests.PocIdentidad;
 
 /// <summary>
-/// Prueba de concepto de R-04 (T026) con PostgreSQL real: Identity con campos personales cifrados (AES-256-GCM),
-/// índices ciegos HMAC-SHA256 por institución, DNI como nombre de usuario, índices únicos compuestos y parciales,
-/// contraseña, bloqueo, TOTP y códigos de recuperación. La clave maestra se genera al azar en cada ejecución y
-/// vive solo en memoria (<see cref="ProveedorDeClavesEnMemoria"/>).
+/// Prueba de concepto de R-04 (T026), segunda versión, con PostgreSQL real. Identity se usa solo para contraseña,
+/// bloqueo, TOTP y códigos de recuperación (sin ProtectPersonalData ni ILookupProtector). El nombre de usuario es el
+/// índice ciego HMAC del DNI (clave por institución). Los datos personales viven en columnas propias cifradas con
+/// AES-256-GCM y datos asociados <c>institucion|tabla|columna|fila</c>. La clave maestra se genera al azar en cada
+/// ejecución y vive solo en memoria (<see cref="ProveedorDeClavesEnMemoria"/>).
 /// </summary>
 [Collection(ColeccionPostgres.Nombre)]
 public sealed class PocIdentidadTests(AccesorioPostgres postgres) : IAsyncLifetime
 {
     private const string ContrasenaDePrueba = "frase-larga-de-prueba-2026";
+    private const string ErrorSinContexto = "institución fijada";
 
     private readonly string _nombreBase = "poc_" + Guid.NewGuid().ToString("N");
     private ServiceProvider _servicios = null!;
@@ -41,11 +45,18 @@ public sealed class PocIdentidadTests(AccesorioPostgres postgres) : IAsyncLifeti
         coleccion.AddLogging();
         coleccion.AddDataProtection();
         coleccion.AddSingleton<IProveedorDeClaves, ProveedorDeClavesEnMemoria>();
-        coleccion.AddDbContext<IdentidadDbContext>(o => o.UseNpgsql(_cadenaDeConexion));
+        coleccion.AddScoped<ContextoDeCifrado>();
+        coleccion.AddScoped<ProtectorDeCampos>();
+        coleccion.AddScoped<CalculadorDeIndiceCiego>();
+        coleccion.AddScoped<FabricaDeUsuarios>();
+        coleccion.AddSingleton<InterceptorDeCifradoDeUsuarios>();
+        coleccion.AddDbContext<IdentidadDbContext>((proveedor, opciones) => opciones
+            .UseNpgsql(_cadenaDeConexion)
+            .AddInterceptors(proveedor.GetRequiredService<InterceptorDeCifradoDeUsuarios>()));
         coleccion.AddIdentityCore<Usuario>(o =>
             {
-                o.Stores.ProtectPersonalData = true;
-                o.User.RequireUniqueEmail = true;
+                o.User.RequireUniqueEmail = false;
+                o.User.AllowedUserNameCharacters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
                 o.Password.RequiredLength = 12;
                 o.Password.RequireDigit = false;
                 o.Password.RequireLowercase = false;
@@ -56,153 +67,222 @@ public sealed class PocIdentidadTests(AccesorioPostgres postgres) : IAsyncLifeti
                 o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
             })
             .AddEntityFrameworkStores<IdentidadDbContext>()
-            .AddDefaultTokenProviders()
-            .AddPersonalDataProtection<ProtectorDeCampos, LlaveroDeClaves>();
-        coleccion.AddSingleton<ILookupNormalizer, NormalizadorCiego>();
+            .AddUserStore<AlmacenDeUsuarios>()
+            .AddDefaultTokenProviders();
+        coleccion.AddScoped<ILookupNormalizer, NormalizadorSinCambios>();
         _servicios = coleccion.BuildServiceProvider();
 
-        InstitucionAmbiental.Establecer(Guid.NewGuid());
         using var ambito = _servicios.CreateScope();
         var contexto = ambito.ServiceProvider.GetRequiredService<IdentidadDbContext>();
         await contexto.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
     }
 
-    public async ValueTask DisposeAsync()
-    {
-        await _servicios.DisposeAsync();
-        InstitucionAmbiental.Establecer(null);
-    }
+    public async ValueTask DisposeAsync() => await _servicios.DisposeAsync();
+
+    // ---------- Alta, lectura y búsqueda ----------
 
     [Fact]
-    public async Task El_alta_cifra_los_campos_personales_y_guarda_solo_indices_ciegos()
+    public async Task El_alta_guarda_datos_cifrados_sin_columnas_de_identity_y_la_lectura_los_descifra()
     {
         var institucion = Guid.NewGuid();
-        InstitucionAmbiental.Establecer(institucion);
-        using var ambito = _servicios.CreateScope();
-        var usuarios = ambito.ServiceProvider.GetRequiredService<UserManager<Usuario>>();
+        Guid id;
+        string indiceEsperado;
+        using (var ambito = Abrir(institucion))
+        {
+            var cronometro = Stopwatch.StartNew();
+            var usuario = await CrearAsync(ambito, "45678901", "ana.quispe@ejemplo.pe");
+            cronometro.Stop();
+            Informar($"Alta de usuario (hash de contraseña + cifrado + inserción): {cronometro.ElapsedMilliseconds} ms");
+            id = usuario.Id;
+            indiceEsperado = ambito.ServiceProvider.GetRequiredService<FabricaDeUsuarios>().IndiceDeDni("45678901");
+            Assert.NotEqual(Guid.Empty, usuario.Id);
+            Assert.Equal(7, ((byte)usuario.Id.ToByteArray(bigEndian: true)[6] >> 4)); // UUID v7 generado por la aplicación
+        }
 
-        var cronometro = Stopwatch.StartNew();
-        var resultado = await CrearAsync(usuarios, institucion, "45678901", "ana.quispe@ejemplo.pe");
-        cronometro.Stop();
-        Assert.True(resultado.Succeeded, Describir(resultado));
-        Informar($"Alta de usuario (hash de contraseña + cifrado + inserción): {cronometro.ElapsedMilliseconds} ms");
+        var fila = await LeerFilaCrudaAsync(id);
+        Assert.Equal(indiceEsperado, fila.DniIdx);
+        Assert.DoesNotContain("45678901", fila.DniIdx, StringComparison.Ordinal);
+        foreach (var (columna, valor) in new List<(string, string)>
+                 {
+                     ("dni", "45678901"), ("correo", "ana.quispe@ejemplo.pe"), ("celular", "999888777"), ("nombres", "Ana Quispe"),
+                 })
+        {
+            Assert.False(Contiene(fila.Cifrados[columna], valor), $"La columna {columna} contiene el valor en claro.");
+        }
 
-        var fila = await LeerFilaCrudaAsync(institucion);
-        Assert.DoesNotContain("45678901", fila.NombreDeUsuario, StringComparison.Ordinal);
-        Assert.DoesNotContain("ana.quispe", fila.Correo, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("999888777", fila.Celular, StringComparison.Ordinal);
-        Assert.DoesNotContain("Ana", fila.Nombres, StringComparison.Ordinal);
-        Assert.DoesNotContain("45678901", fila.NombreNormalizado, StringComparison.Ordinal);
-        Assert.DoesNotContain("ana.quispe", fila.CorreoNormalizado, StringComparison.OrdinalIgnoreCase);
-        Assert.NotEqual(ContrasenaDePrueba, fila.HashDeContrasena);
         Assert.DoesNotContain(ContrasenaDePrueba, fila.HashDeContrasena, StringComparison.Ordinal);
+        Assert.Equal(0, await ContarAsync(
+            "SELECT count(*) FROM information_schema.columns WHERE table_name = 'AspNetUsers' " +
+            "AND column_name IN ('UserName', 'Email', 'NormalizedEmail', 'PhoneNumber')"));
 
-        var normalizador = ambito.ServiceProvider.GetRequiredService<ILookupNormalizer>();
-        Assert.Equal(fila.NombreNormalizado, normalizador.NormalizeName("45678901"));
-        var leido = await usuarios.FindByNameAsync("45678901");
+        using var lectura = Abrir(institucion);
+        var leido = await BuscarPorDniAsync(lectura, "45678901");
         Assert.NotNull(leido);
-        Assert.Equal("45678901", leido.UserName);
-        Assert.Equal("ana.quispe@ejemplo.pe", leido.Email);
-        Assert.Equal("999888777", leido.PhoneNumber);
+        Assert.Equal(id, leido.Id);
+        Assert.Equal("45678901", leido.Dni);
+        Assert.Equal("ana.quispe@ejemplo.pe", leido.Correo);
+        Assert.Equal("999888777", leido.Celular);
         Assert.Equal("Ana Quispe", leido.Nombres);
+        Assert.Null(leido.Email);
+        Assert.Null(leido.PhoneNumber);
     }
 
     [Fact]
-    public async Task La_busqueda_por_dni_y_por_correo_funciona_dentro_de_la_institucion_y_no_cruza_a_otra()
+    public async Task La_busqueda_por_dni_y_por_correo_usa_la_clave_de_cada_institucion_y_no_cruza_a_otra()
     {
         var institucionA = Guid.NewGuid();
         var institucionB = Guid.NewGuid();
-        using var ambito = _servicios.CreateScope();
-        var usuarios = ambito.ServiceProvider.GetRequiredService<UserManager<Usuario>>();
+        string indiceA;
+        string indiceB;
 
-        // El mismo DNI y el mismo correo existen en dos instituciones, con cuentas independientes (FR-011).
-        InstitucionAmbiental.Establecer(institucionA);
-        Assert.True((await CrearAsync(usuarios, institucionA, "11112222", "comun@ejemplo.pe")).Succeeded);
-        InstitucionAmbiental.Establecer(institucionB);
-        Assert.True((await CrearAsync(usuarios, institucionB, "11112222", "comun@ejemplo.pe")).Succeeded);
-
-        InstitucionAmbiental.Establecer(institucionA);
-        var cronometro = Stopwatch.StartNew();
-        const int Repeticiones = 25;
-        Usuario? deA = null;
-        for (var i = 0; i < Repeticiones; i++)
+        using (var ambito = Abrir(institucionA))
         {
-            deA = await usuarios.FindByNameAsync("11112222");
+            await CrearAsync(ambito, "11112222", "comun@ejemplo.pe");
+            await CrearAsync(ambito, "33334444", "solo.a@ejemplo.pe");
+            indiceA = ambito.ServiceProvider.GetRequiredService<FabricaDeUsuarios>().IndiceDeDni("11112222");
         }
 
-        cronometro.Stop();
-        Informar($"Búsqueda por DNI con descifrado: {cronometro.Elapsed.TotalMilliseconds / Repeticiones:F1} ms promedio ({Repeticiones} búsquedas)");
+        using (var ambito = Abrir(institucionB))
+        {
+            await CrearAsync(ambito, "11112222", "comun@ejemplo.pe");
+            indiceB = ambito.ServiceProvider.GetRequiredService<FabricaDeUsuarios>().IndiceDeDni("11112222");
+        }
 
-        Assert.NotNull(deA);
-        Assert.Equal(institucionA, deA.InstitucionId);
-        Assert.NotNull(await usuarios.FindByEmailAsync("COMUN@ejemplo.pe"));
+        // Clave de índice por institución: el mismo DNI produce índices distintos.
+        Assert.NotEqual(indiceA, indiceB);
 
-        InstitucionAmbiental.Establecer(institucionB);
-        var deB = await usuarios.FindByNameAsync("11112222");
-        Assert.NotNull(deB);
-        Assert.Equal(institucionB, deB.InstitucionId);
-        Assert.NotEqual(deA.Id, deB.Id);
+        using (var ambito = Abrir(institucionA))
+        {
+            var cronometro = Stopwatch.StartNew();
+            const int Repeticiones = 25;
+            Usuario? deA = null;
+            for (var i = 0; i < Repeticiones; i++)
+            {
+                deA = await BuscarPorDniAsync(ambito, "11112222");
+            }
 
-        // Un DNI que solo existe en A no se encuentra desde B.
-        InstitucionAmbiental.Establecer(institucionA);
-        Assert.True((await CrearAsync(usuarios, institucionA, "33334444", "solo.a@ejemplo.pe")).Succeeded);
-        InstitucionAmbiental.Establecer(institucionB);
-        Assert.Null(await usuarios.FindByNameAsync("33334444"));
+            cronometro.Stop();
+            Informar($"Búsqueda por DNI con descifrado: {cronometro.Elapsed.TotalMilliseconds / Repeticiones:F1} ms promedio ({Repeticiones} búsquedas)");
+            Assert.NotNull(deA);
+            Assert.Equal(institucionA, deA.InstitucionId);
+
+            var indiceCorreo = ambito.ServiceProvider.GetRequiredService<CalculadorDeIndiceCiego>().DeCorreo(" COMUN@ejemplo.pe ");
+            var contexto = ambito.ServiceProvider.GetRequiredService<IdentidadDbContext>();
+            var porCorreo = await contexto.Users.SingleOrDefaultAsync(
+                u => u.InstitucionId == institucionA && u.CorreoIdx == indiceCorreo, TestContext.Current.CancellationToken);
+            Assert.NotNull(porCorreo);
+            Assert.Equal(deA.Id, porCorreo.Id);
+        }
+
+        using (var ambito = Abrir(institucionB))
+        {
+            var deB = await BuscarPorDniAsync(ambito, "11112222");
+            Assert.NotNull(deB);
+            Assert.Equal(institucionB, deB.InstitucionId);
+
+            // Un DNI que solo existe en A no se encuentra desde B.
+            Assert.Null(await BuscarPorDniAsync(ambito, "33334444"));
+        }
+    }
+
+    // ---------- Unicidad ----------
+
+    [Fact]
+    public async Task El_mismo_dni_se_registra_en_dos_instituciones_pero_no_dos_veces_en_la_misma()
+    {
+        var institucionA = Guid.NewGuid();
+        var institucionB = Guid.NewGuid();
+
+        using (var ambito = Abrir(institucionA))
+        {
+            await CrearAsync(ambito, "55556666", "uno@ejemplo.pe");
+
+            // Identity lo rechaza por nombre de usuario duplicado.
+            var (_, repetido) = await IntentarCrearAsync(ambito, "55556666", "otro@ejemplo.pe");
+            Assert.False(repetido.Succeeded);
+            Assert.Contains(repetido.Errors, e => e.Code == nameof(IdentityErrorDescriber.DuplicateUserName));
+
+            // Sin pasar por el validador, el índice único compuesto lo impide igualmente.
+            var fabrica = ambito.ServiceProvider.GetRequiredService<FabricaDeUsuarios>();
+            var contexto = ambito.ServiceProvider.GetRequiredService<IdentidadDbContext>();
+            contexto.Users.Add(fabrica.Crear("55556666", "tercero@ejemplo.pe", "999888777", "Tercero"));
+            var excepcion = await Assert.ThrowsAsync<DbUpdateException>(
+                () => contexto.SaveChangesAsync(TestContext.Current.CancellationToken));
+            Assert.Contains("ux_usuarios_institucion_dni", excepcion.InnerException?.Message ?? string.Empty, StringComparison.Ordinal);
+        }
+
+        // El mismo DNI en otra institución es una cuenta independiente (FR-011).
+        using (var ambito = Abrir(institucionB))
+        {
+            await CrearAsync(ambito, "55556666", "uno@ejemplo.pe");
+        }
+
+        // El índice único global de Identity ya no existe; solo hay índices compuestos y parciales.
+        Assert.Equal(0, await ContarAsync(
+            "SELECT count(*) FROM pg_indexes WHERE tablename = 'AspNetUsers' AND indexname = 'UserNameIndex'"));
+        Assert.Equal(0, await ContarAsync(
+            "SELECT count(*) FROM pg_indexes WHERE tablename = 'AspNetUsers' AND indexdef LIKE '%UNIQUE%' " +
+            "AND indexdef LIKE '%(dni_idx)%' AND indexdef NOT LIKE '%WHERE%'"));
+        Assert.Equal(1, await ContarAsync(
+            "SELECT count(*) FROM pg_indexes WHERE indexname = 'ux_usuarios_institucion_dni' " +
+            "AND indexdef LIKE '%(institucion_id, dni_idx)%'"));
     }
 
     [Fact]
-    public async Task Un_dni_o_correo_repetido_en_la_misma_institucion_se_rechaza_en_identity_y_en_la_base()
+    public async Task Un_correo_repetido_en_la_misma_institucion_se_rechaza_por_el_indice_unico()
     {
         var institucion = Guid.NewGuid();
-        InstitucionAmbiental.Establecer(institucion);
-        using var ambito = _servicios.CreateScope();
-        var usuarios = ambito.ServiceProvider.GetRequiredService<UserManager<Usuario>>();
-        Assert.True((await CrearAsync(usuarios, institucion, "55556666", "uno@ejemplo.pe")).Succeeded);
+        using var ambito = Abrir(institucion);
+        await CrearAsync(ambito, "77778888", "repetido@ejemplo.pe");
 
-        var repetido = await CrearAsync(usuarios, institucion, "55556666", "otro@ejemplo.pe");
-        Assert.False(repetido.Succeeded);
-        Assert.Contains(repetido.Errors, e => e.Code == nameof(IdentityErrorDescriber.DuplicateUserName));
-
-        var correoRepetido = await CrearAsync(usuarios, institucion, "77778888", "uno@ejemplo.pe");
-        Assert.False(correoRepetido.Succeeded);
-        Assert.Contains(correoRepetido.Errors, e => e.Code == nameof(IdentityErrorDescriber.DuplicateEmail));
-
-        // Sin pasar por el validador de Identity, el índice único compuesto lo impide igualmente.
-        var contexto = ambito.ServiceProvider.GetRequiredService<IdentidadDbContext>();
-        var normalizador = ambito.ServiceProvider.GetRequiredService<ILookupNormalizer>();
-        contexto.Users.Add(UsuarioCrudo(institucion, "55556666", "tercero@ejemplo.pe", normalizador));
         var excepcion = await Assert.ThrowsAsync<DbUpdateException>(
-            () => contexto.SaveChangesAsync(TestContext.Current.CancellationToken));
-        Assert.Contains("ux_usuarios_institucion_dni", excepcion.InnerException?.Message ?? string.Empty, StringComparison.Ordinal);
+            () => IntentarCrearAsync(ambito, "88889999", "Repetido@Ejemplo.pe"));
+        Assert.Contains("ux_usuarios_institucion_correo", excepcion.InnerException?.Message ?? string.Empty, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task Las_cuentas_sin_institucion_usan_indices_parciales_propios()
+    public async Task Las_cuentas_de_plataforma_requieren_el_ambito_explicito_y_usan_indices_parciales_propios()
     {
-        InstitucionAmbiental.Establecer(null);
-        using var ambito = _servicios.CreateScope();
-        var contexto = ambito.ServiceProvider.GetRequiredService<IdentidadDbContext>();
-        var normalizador = ambito.ServiceProvider.GetRequiredService<ILookupNormalizer>();
+        string indicePlataforma;
+        using (var ambito = AbrirPlataforma())
+        {
+            var superadministrador = await CrearAsync(ambito, "90000001", "super1@ejemplo.pe");
+            Assert.Null(superadministrador.InstitucionId);
+            indicePlataforma = ambito.ServiceProvider.GetRequiredService<FabricaDeUsuarios>().IndiceDeDni("90000001");
 
-        contexto.Users.Add(UsuarioCrudo(null, "90000001", "super1@ejemplo.pe", normalizador));
-        await contexto.SaveChangesAsync(TestContext.Current.CancellationToken);
+            var (_, repetido) = await IntentarCrearAsync(ambito, "90000001", "super2@ejemplo.pe");
+            Assert.False(repetido.Succeeded);
 
-        // PostgreSQL trata los nulos como distintos: sin el índice parcial este duplicado entraría.
-        contexto.Users.Add(UsuarioCrudo(null, "90000001", "super2@ejemplo.pe", normalizador));
-        var excepcion = await Assert.ThrowsAsync<DbUpdateException>(
-            () => contexto.SaveChangesAsync(TestContext.Current.CancellationToken));
-        Assert.Contains("ux_usuarios_plataforma_dni", excepcion.InnerException?.Message ?? string.Empty, StringComparison.Ordinal);
+            // PostgreSQL trata los nulos como distintos: sin el índice parcial este duplicado entraría.
+            var fabrica = ambito.ServiceProvider.GetRequiredService<FabricaDeUsuarios>();
+            var contexto = ambito.ServiceProvider.GetRequiredService<IdentidadDbContext>();
+            contexto.Users.Add(fabrica.Crear("90000001", "super3@ejemplo.pe", "999888777", "Super Tres"));
+            var excepcion = await Assert.ThrowsAsync<DbUpdateException>(
+                () => contexto.SaveChangesAsync(TestContext.Current.CancellationToken));
+            Assert.Contains("ux_usuarios_plataforma_dni", excepcion.InnerException?.Message ?? string.Empty, StringComparison.Ordinal);
+        }
+
+        using (var ambito = AbrirPlataforma())
+        {
+            var leido = await BuscarPorDniAsync(ambito, "90000001");
+            Assert.NotNull(leido);
+            Assert.Equal("super1@ejemplo.pe", leido.Correo);
+        }
+
+        // La plataforma tiene su propia clave de índice: el mismo DNI no coincide con el de una institución.
+        using var deInstitucion = Abrir(Guid.NewGuid());
+        Assert.NotEqual(indicePlataforma, deInstitucion.ServiceProvider.GetRequiredService<FabricaDeUsuarios>().IndiceDeDni("90000001"));
     }
+
+    // ---------- Contraseña, bloqueo, TOTP y códigos de recuperación ----------
 
     [Fact]
     public async Task La_contrasena_se_verifica_con_el_hasher_de_identity()
     {
-        var institucion = Guid.NewGuid();
-        InstitucionAmbiental.Establecer(institucion);
-        using var ambito = _servicios.CreateScope();
+        using var ambito = Abrir(Guid.NewGuid());
+        await CrearAsync(ambito, "12121212", "clave@ejemplo.pe");
         var usuarios = ambito.ServiceProvider.GetRequiredService<UserManager<Usuario>>();
-        Assert.True((await CrearAsync(usuarios, institucion, "12121212", "clave@ejemplo.pe")).Succeeded);
-        var usuario = await usuarios.FindByNameAsync("12121212");
+        var usuario = await BuscarPorDniAsync(ambito, "12121212");
         Assert.NotNull(usuario);
 
         var cronometro = Stopwatch.StartNew();
@@ -211,20 +291,18 @@ public sealed class PocIdentidadTests(AccesorioPostgres postgres) : IAsyncLifeti
         Informar($"Verificación de contraseña (PBKDF2 de Identity): {cronometro.ElapsedMilliseconds} ms");
         Assert.False(await usuarios.CheckPasswordAsync(usuario, "otra-frase-incorrecta"));
 
-        var corta = await usuarios.CreateAsync(
-            new Usuario { UserName = "13131313", Email = "corta@ejemplo.pe", InstitucionId = institucion }, "corta");
+        var fabrica = ambito.ServiceProvider.GetRequiredService<FabricaDeUsuarios>();
+        var corta = await usuarios.CreateAsync(fabrica.Crear("13131313", "corta@ejemplo.pe", "999888777", "Corta"), "corta");
         Assert.False(corta.Succeeded);
     }
 
     [Fact]
     public async Task Cinco_intentos_fallidos_bloquean_la_cuenta_por_quince_minutos()
     {
-        var institucion = Guid.NewGuid();
-        InstitucionAmbiental.Establecer(institucion);
-        using var ambito = _servicios.CreateScope();
+        using var ambito = Abrir(Guid.NewGuid());
+        await CrearAsync(ambito, "14141414", "bloqueo@ejemplo.pe");
         var usuarios = ambito.ServiceProvider.GetRequiredService<UserManager<Usuario>>();
-        Assert.True((await CrearAsync(usuarios, institucion, "14141414", "bloqueo@ejemplo.pe")).Succeeded);
-        var usuario = await usuarios.FindByNameAsync("14141414");
+        var usuario = await BuscarPorDniAsync(ambito, "14141414");
         Assert.NotNull(usuario);
 
         for (var i = 0; i < 4; i++)
@@ -238,19 +316,17 @@ public sealed class PocIdentidadTests(AccesorioPostgres postgres) : IAsyncLifeti
 
         var hasta = await usuarios.GetLockoutEndDateAsync(usuario);
         Assert.NotNull(hasta);
-        var restante = hasta.Value - DateTimeOffset.UtcNow;
-        Assert.InRange(restante, TimeSpan.FromMinutes(14), TimeSpan.FromMinutes(15));
+        Assert.InRange(hasta.Value - DateTimeOffset.UtcNow, TimeSpan.FromMinutes(14), TimeSpan.FromMinutes(15));
     }
 
     [Fact]
-    public async Task El_totp_y_los_codigos_de_recuperacion_funcionan_y_se_guardan_cifrados()
+    public async Task El_totp_usa_una_clave_cifrada_con_datos_asociados_completos()
     {
         var institucion = Guid.NewGuid();
-        InstitucionAmbiental.Establecer(institucion);
-        using var ambito = _servicios.CreateScope();
+        using var ambito = Abrir(institucion);
+        await CrearAsync(ambito, "15151515", "totp@ejemplo.pe");
         var usuarios = ambito.ServiceProvider.GetRequiredService<UserManager<Usuario>>();
-        Assert.True((await CrearAsync(usuarios, institucion, "15151515", "totp@ejemplo.pe")).Succeeded);
-        var usuario = await usuarios.FindByNameAsync("15151515");
+        var usuario = await BuscarPorDniAsync(ambito, "15151515");
         Assert.NotNull(usuario);
 
         Assert.True((await usuarios.ResetAuthenticatorKeyAsync(usuario)).Succeeded);
@@ -261,69 +337,221 @@ public sealed class PocIdentidadTests(AccesorioPostgres postgres) : IAsyncLifeti
         Assert.True(await usuarios.VerifyTwoFactorTokenAsync(usuario, TokenOptions.DefaultAuthenticatorProvider, codigo));
         Assert.False(await usuarios.VerifyTwoFactorTokenAsync(usuario, TokenOptions.DefaultAuthenticatorProvider, "000000"));
 
+        // En la base: la clave está en clave_autenticador, cifrada, y no se guarda en la tabla de tokens de Identity.
+        var fila = await LeerFilaCrudaAsync(usuario.Id);
+        Assert.NotNull(fila.ClaveAutenticador);
+        Assert.False(Contiene(fila.ClaveAutenticador, clave));
+        Assert.Equal(0, await ContarAsync($"SELECT count(*) FROM \"AspNetUserTokens\" WHERE \"UserId\" = '{usuario.Id}' AND \"Name\" = 'AuthenticatorKey'"));
+
+        // Solo descifra con los datos asociados exactos: institución, tabla, columna y fila.
+        var protector = ambito.ServiceProvider.GetRequiredService<ProtectorDeCampos>();
+        Assert.Equal(clave, protector.Descifrar(fila.ClaveAutenticador, "usuarios", "clave_autenticador", usuario.Id));
+        Assert.ThrowsAny<CryptographicException>(() => protector.Descifrar(fila.ClaveAutenticador, "usuarios", "clave_autenticador", Guid.NewGuid()));
+        Assert.ThrowsAny<CryptographicException>(() => protector.Descifrar(fila.ClaveAutenticador, "usuarios", "dni", usuario.Id));
+        Assert.ThrowsAny<CryptographicException>(() => protector.Descifrar(fila.ClaveAutenticador, "otra_tabla", "clave_autenticador", usuario.Id));
+    }
+
+    [Fact]
+    public async Task Los_codigos_de_recuperacion_son_de_un_solo_uso_y_en_la_base_no_hay_codigos_legibles_ni_descifrables()
+    {
+        using var ambito = Abrir(Guid.NewGuid());
+        await CrearAsync(ambito, "17171717", "codigos@ejemplo.pe");
+        var usuarios = ambito.ServiceProvider.GetRequiredService<UserManager<Usuario>>();
+        var usuario = await BuscarPorDniAsync(ambito, "17171717");
+        Assert.NotNull(usuario);
+
         var codigos = (await usuarios.GenerateNewTwoFactorRecoveryCodesAsync(usuario, 10))?.ToList();
         Assert.NotNull(codigos);
         Assert.Equal(10, codigos.Count);
 
-        var primero = codigos[0];
-        Assert.True((await usuarios.RedeemTwoFactorRecoveryCodeAsync(usuario, primero)).Succeeded);
-        Assert.False((await usuarios.RedeemTwoFactorRecoveryCodeAsync(usuario, primero)).Succeeded);
+        Assert.True((await usuarios.RedeemTwoFactorRecoveryCodeAsync(usuario, codigos[0])).Succeeded);
+        Assert.False((await usuarios.RedeemTwoFactorRecoveryCodeAsync(usuario, codigos[0])).Succeeded);
         Assert.True((await usuarios.RedeemTwoFactorRecoveryCodeAsync(usuario, codigos[1])).Succeeded);
+        Assert.False((await usuarios.RedeemTwoFactorRecoveryCodeAsync(usuario, "codigo-inventado")).Succeeded);
 
-        var valores = await LeerValoresDeTokensCrudosAsync(usuario.Id);
-        Assert.NotEmpty(valores);
-        foreach (var valor in valores)
+        var almacenados = await LeerValoresDeTokensCrudosAsync(usuario.Id);
+        Assert.NotEmpty(almacenados);
+        var protector = ambito.ServiceProvider.GetRequiredService<ProtectorDeCampos>();
+        var entradas = 0;
+        foreach (var valor in almacenados)
         {
-            Assert.DoesNotContain(clave, valor, StringComparison.Ordinal);
-            Assert.DoesNotContain(codigos[2], valor, StringComparison.Ordinal);
+            foreach (var codigo in codigos)
+            {
+                Assert.DoesNotContain(codigo, valor, StringComparison.OrdinalIgnoreCase);
+            }
+
+            foreach (var entrada in valor.Split(';', StringSplitOptions.RemoveEmptyEntries))
+            {
+                entradas++;
+                // Cada entrada es un índice HMAC de 32 bytes: no es un sobre cifrado y no se puede descifrar.
+                Assert.Equal(32, Base64Url.DecodeFromChars(entrada).Length);
+                Assert.ThrowsAny<CryptographicException>(
+                    () => protector.Descifrar(Base64Url.DecodeFromChars(entrada), "AspNetUserTokens", "Value", usuario.Id));
+            }
         }
+
+        Assert.Equal(8, entradas); // 10 códigos menos los 2 canjeados
     }
+
+    // ---------- Aislamiento criptográfico ----------
 
     [Fact]
     public async Task Un_valor_cifrado_de_una_institucion_no_se_descifra_con_la_clave_de_otra()
     {
         var institucionA = Guid.NewGuid();
-        var institucionB = Guid.NewGuid();
-        InstitucionAmbiental.Establecer(institucionA);
-        using var ambito = _servicios.CreateScope();
-        var usuarios = ambito.ServiceProvider.GetRequiredService<UserManager<Usuario>>();
-        Assert.True((await CrearAsync(usuarios, institucionA, "16161616", "aislada@ejemplo.pe")).Succeeded);
-        var usuario = await usuarios.FindByNameAsync("16161616");
-        Assert.NotNull(usuario);
+        Guid id;
+        using (var ambito = Abrir(institucionA))
+        {
+            id = (await CrearAsync(ambito, "16161616", "aislada@ejemplo.pe")).Id;
+        }
 
-        InstitucionAmbiental.Establecer(institucionB);
-        using var otroAmbito = _servicios.CreateScope();
-        var contexto = otroAmbito.ServiceProvider.GetRequiredService<IdentidadDbContext>();
+        using var otro = Abrir(Guid.NewGuid());
+        var contexto = otro.ServiceProvider.GetRequiredService<IdentidadDbContext>();
         var excepcion = await Record.ExceptionAsync(
-            () => contexto.Users.AsNoTracking().FirstAsync(u => u.Id == usuario.Id, TestContext.Current.CancellationToken));
+            () => contexto.Users.AsNoTracking().FirstAsync(u => u.Id == id, TestContext.Current.CancellationToken));
 
         Assert.NotNull(excepcion);
         Assert.True(TieneCausa<CryptographicException>(excepcion), excepcion.ToString());
     }
 
-    private static Task<IdentityResult> CrearAsync(UserManager<Usuario> usuarios, Guid institucion, string dni, string correo)
-        => usuarios.CreateAsync(
-            new Usuario
-            {
-                UserName = dni,
-                Email = correo,
-                PhoneNumber = "999888777",
-                Nombres = "Ana Quispe",
-                InstitucionId = institucion,
-            },
-            ContrasenaDePrueba);
-
-    private static Usuario UsuarioCrudo(Guid? institucion, string dni, string correo, ILookupNormalizer normalizador)
-        => new()
+    [Fact]
+    public async Task Un_valor_cifrado_copiado_a_otra_fila_de_la_misma_institucion_no_descifra()
+    {
+        var institucion = Guid.NewGuid();
+        Guid primero;
+        Guid segundo;
+        Guid tercero;
+        using (var ambito = Abrir(institucion))
         {
-            Id = Guid.NewGuid(),
-            UserName = dni,
-            NormalizedUserName = normalizador.NormalizeName(dni),
-            Email = correo,
-            NormalizedEmail = normalizador.NormalizeEmail(correo),
-            InstitucionId = institucion,
-            SecurityStamp = Guid.NewGuid().ToString("N"),
-        };
+            primero = (await CrearAsync(ambito, "21212121", "p1@ejemplo.pe")).Id;
+            segundo = (await CrearAsync(ambito, "22222222", "p2@ejemplo.pe")).Id;
+            tercero = (await CrearAsync(ambito, "23232323", "p3@ejemplo.pe")).Id;
+        }
+
+        // Otra fila, misma columna.
+        await EjecutarAsync(
+            "UPDATE \"AspNetUsers\" SET dni = (SELECT dni FROM \"AspNetUsers\" WHERE \"Id\" = @origen) WHERE \"Id\" = @destino",
+            ("origen", primero), ("destino", segundo));
+        // Misma fila, otra columna.
+        await EjecutarAsync(
+            "UPDATE \"AspNetUsers\" SET celular = dni WHERE \"Id\" = @destino", ("destino", tercero));
+
+        foreach (var id in new List<Guid> { segundo, tercero })
+        {
+            using var ambito = Abrir(institucion);
+            var contexto = ambito.ServiceProvider.GetRequiredService<IdentidadDbContext>();
+            var excepcion = await Record.ExceptionAsync(
+                () => contexto.Users.AsNoTracking().FirstAsync(u => u.Id == id, TestContext.Current.CancellationToken));
+            Assert.NotNull(excepcion);
+            Assert.True(TieneCausa<CryptographicException>(excepcion), excepcion.ToString());
+        }
+
+        // La fila original, sin tocar, sigue descifrando.
+        using var intacta = Abrir(institucion);
+        var original = await intacta.ServiceProvider.GetRequiredService<IdentidadDbContext>().Users
+            .AsNoTracking().FirstAsync(u => u.Id == primero, TestContext.Current.CancellationToken);
+        Assert.Equal("21212121", original.Dni);
+    }
+
+    [Fact]
+    public async Task Un_valor_cifrado_copiado_a_otra_institucion_no_descifra()
+    {
+        var institucionA = Guid.NewGuid();
+        var institucionB = Guid.NewGuid();
+        Guid deA;
+        Guid deB;
+        using (var ambito = Abrir(institucionA))
+        {
+            deA = (await CrearAsync(ambito, "24242424", "a@ejemplo.pe")).Id;
+        }
+
+        using (var ambito = Abrir(institucionB))
+        {
+            deB = (await CrearAsync(ambito, "25252525", "b@ejemplo.pe")).Id;
+        }
+
+        await EjecutarAsync(
+            "UPDATE \"AspNetUsers\" SET dni = (SELECT dni FROM \"AspNetUsers\" WHERE \"Id\" = @origen) WHERE \"Id\" = @destino",
+            ("origen", deA), ("destino", deB));
+
+        using var lectura = Abrir(institucionB);
+        var contexto = lectura.ServiceProvider.GetRequiredService<IdentidadDbContext>();
+        var excepcion = await Record.ExceptionAsync(
+            () => contexto.Users.AsNoTracking().FirstAsync(u => u.Id == deB, TestContext.Current.CancellationToken));
+        Assert.NotNull(excepcion);
+        Assert.True(TieneCausa<CryptographicException>(excepcion), excepcion.ToString());
+    }
+
+    [Fact]
+    public async Task Sin_institucion_fijada_ni_ambito_de_plataforma_todo_falla_cerrado()
+    {
+        Guid id;
+        using (var ambito = Abrir(Guid.NewGuid()))
+        {
+            id = (await CrearAsync(ambito, "26262626", "cerrado@ejemplo.pe")).Id;
+        }
+
+        using var sinContexto = _servicios.CreateScope();
+        var proveedor = sinContexto.ServiceProvider;
+
+        var indice = Assert.Throws<InvalidOperationException>(() => proveedor.GetRequiredService<FabricaDeUsuarios>().IndiceDeDni("26262626"));
+        Assert.Contains(ErrorSinContexto, indice.Message, StringComparison.Ordinal);
+        Assert.Throws<InvalidOperationException>(() => proveedor.GetRequiredService<CalculadorDeIndiceCiego>().DeCorreo("a@b.pe"));
+        Assert.Throws<InvalidOperationException>(() => proveedor.GetRequiredService<ProtectorDeCampos>().Cifrar("x", "usuarios", "dni", id));
+
+        // Leer filas existentes tampoco usa ninguna clave por defecto.
+        var contexto = proveedor.GetRequiredService<IdentidadDbContext>();
+        var lectura = await Record.ExceptionAsync(
+            () => contexto.Users.AsNoTracking().FirstAsync(u => u.Id == id, TestContext.Current.CancellationToken));
+        Assert.NotNull(lectura);
+        Assert.True(TieneCausa<InvalidOperationException>(lectura), lectura.ToString());
+        Assert.Contains(ErrorSinContexto, lectura.ToString(), StringComparison.Ordinal);
+
+        // Guardar un usuario sin contexto lanza excepción y no escribe nada.
+        var usuarios = proveedor.GetRequiredService<UserManager<Usuario>>();
+        var intruso = new Usuario { Id = Guid.CreateVersion7(), UserName = "indice-inventado", Dni = "27272727" };
+        var escritura = await Record.ExceptionAsync(() => usuarios.CreateAsync(intruso, ContrasenaDePrueba));
+        Assert.NotNull(escritura);
+        Assert.Contains(ErrorSinContexto, escritura.ToString(), StringComparison.Ordinal);
+        Assert.Equal(0, await ContarAsync($"SELECT count(*) FROM \"AspNetUsers\" WHERE \"Id\" = '{intruso.Id}'"));
+    }
+
+    // ---------- Apoyo ----------
+
+    private IServiceScope Abrir(Guid institucion)
+    {
+        var ambito = _servicios.CreateScope();
+        ambito.ServiceProvider.GetRequiredService<ContextoDeCifrado>().FijarInstitucion(institucion);
+        return ambito;
+    }
+
+    private IServiceScope AbrirPlataforma()
+    {
+        var ambito = _servicios.CreateScope();
+        ambito.ServiceProvider.GetRequiredService<ContextoDeCifrado>().FijarPlataforma();
+        return ambito;
+    }
+
+    private static async Task<(Usuario Usuario, IdentityResult Resultado)> IntentarCrearAsync(IServiceScope ambito, string dni, string correo)
+    {
+        var fabrica = ambito.ServiceProvider.GetRequiredService<FabricaDeUsuarios>();
+        var usuarios = ambito.ServiceProvider.GetRequiredService<UserManager<Usuario>>();
+        var usuario = fabrica.Crear(dni, correo, "999888777", "Ana Quispe");
+        return (usuario, await usuarios.CreateAsync(usuario, ContrasenaDePrueba));
+    }
+
+    private static async Task<Usuario> CrearAsync(IServiceScope ambito, string dni, string correo)
+    {
+        var (usuario, resultado) = await IntentarCrearAsync(ambito, dni, correo);
+        Assert.True(resultado.Succeeded, Describir(resultado));
+        return usuario;
+    }
+
+    private static Task<Usuario?> BuscarPorDniAsync(IServiceScope ambito, string dni)
+    {
+        var indice = ambito.ServiceProvider.GetRequiredService<FabricaDeUsuarios>().IndiceDeDni(dni);
+        return ambito.ServiceProvider.GetRequiredService<UserManager<Usuario>>().FindByNameAsync(indice);
+    }
 
     private static bool TieneCausa<T>(Exception excepcion) where T : Exception
     {
@@ -344,25 +572,33 @@ public sealed class PocIdentidadTests(AccesorioPostgres postgres) : IAsyncLifeti
     private static void Informar(string mensaje)
         => TestContext.Current.TestOutputHelper?.WriteLine("[T026] " + mensaje);
 
-    private sealed record FilaCruda(
-        string NombreDeUsuario, string NombreNormalizado, string Correo, string CorreoNormalizado,
-        string Celular, string Nombres, string HashDeContrasena);
+    private static bool Contiene(byte[] datos, string texto)
+        => datos.AsSpan().IndexOf(Encoding.UTF8.GetBytes(texto)) >= 0;
 
-    private async Task<FilaCruda> LeerFilaCrudaAsync(Guid institucion)
+    private sealed record FilaCruda(
+        string DniIdx, string HashDeContrasena, byte[]? ClaveAutenticador, Dictionary<string, byte[]> Cifrados);
+
+    private async Task<FilaCruda> LeerFilaCrudaAsync(Guid id)
     {
         await using var conexion = new NpgsqlConnection(_cadenaDeConexion);
         await conexion.OpenAsync(TestContext.Current.CancellationToken);
         await using var comando = new NpgsqlCommand(
-            """
-            SELECT "UserName", "NormalizedUserName", "Email", "NormalizedEmail", "PhoneNumber", "Nombres", "PasswordHash"
-            FROM "AspNetUsers" WHERE "InstitucionId" = @id
-            """, conexion);
-        comando.Parameters.AddWithValue("id", institucion);
+            "SELECT dni_idx, \"PasswordHash\", clave_autenticador, dni, correo, celular, nombres FROM \"AspNetUsers\" WHERE \"Id\" = @id",
+            conexion);
+        comando.Parameters.AddWithValue("id", id);
         await using var lector = await comando.ExecuteReaderAsync(TestContext.Current.CancellationToken);
         Assert.True(await lector.ReadAsync(TestContext.Current.CancellationToken));
         return new FilaCruda(
-            lector.GetString(0), lector.GetString(1), lector.GetString(2), lector.GetString(3),
-            lector.GetString(4), lector.GetString(5), lector.GetString(6));
+            lector.GetString(0),
+            lector.GetString(1),
+            lector.IsDBNull(2) ? null : lector.GetFieldValue<byte[]>(2),
+            new Dictionary<string, byte[]>
+            {
+                ["dni"] = lector.GetFieldValue<byte[]>(3),
+                ["correo"] = lector.GetFieldValue<byte[]>(4),
+                ["celular"] = lector.GetFieldValue<byte[]>(5),
+                ["nombres"] = lector.GetFieldValue<byte[]>(6),
+            });
     }
 
     private async Task<List<string>> LeerValoresDeTokensCrudosAsync(Guid usuarioId)
@@ -380,6 +616,27 @@ public sealed class PocIdentidadTests(AccesorioPostgres postgres) : IAsyncLifeti
         }
 
         return valores;
+    }
+
+    private async Task<long> ContarAsync(string sql)
+    {
+        await using var conexion = new NpgsqlConnection(_cadenaDeConexion);
+        await conexion.OpenAsync(TestContext.Current.CancellationToken);
+        await using var comando = new NpgsqlCommand(sql, conexion);
+        return (long)(await comando.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
+    }
+
+    private async Task EjecutarAsync(string sql, params (string Nombre, object Valor)[] parametros)
+    {
+        await using var conexion = new NpgsqlConnection(_cadenaDeConexion);
+        await conexion.OpenAsync(TestContext.Current.CancellationToken);
+        await using var comando = new NpgsqlCommand(sql, conexion);
+        foreach (var (nombre, valor) in parametros)
+        {
+            comando.Parameters.AddWithValue(nombre, valor);
+        }
+
+        Assert.Equal(1, await comando.ExecuteNonQueryAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>TOTP de RFC 6238 (HMAC-SHA1, 30 segundos, 6 dígitos) para validar el proveedor de Identity.</summary>

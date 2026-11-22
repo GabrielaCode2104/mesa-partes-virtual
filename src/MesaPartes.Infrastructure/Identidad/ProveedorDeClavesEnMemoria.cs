@@ -36,7 +36,7 @@ public sealed class ProveedorDeClavesEnMemoria : IProveedorDeClaves
     {
         var aad = DatosAsociados(institucionId, proposito);
         var envuelta = almacen.GetOrAdd(institucionId,
-            _ => SobreAesGcm.Cifrar(_claveMaestra, RandomNumberGenerator.GetBytes(32), aad));
+            _ => SobreAesGcm.Cifrar(_claveMaestra, 0, RandomNumberGenerator.GetBytes(32), aad));
         return SobreAesGcm.Descifrar(_claveMaestra, envuelta, aad);
     }
 
