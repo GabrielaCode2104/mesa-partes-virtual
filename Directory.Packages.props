@@ -1,0 +1,12 @@
+<Project>
+
+  <!-- Versiones centralizadas de paquetes NuGet (T008). Cada paquete se agrega aquí solo tras su tarea [APROBACIÓN]. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+
+  <ItemGroup>
+  </ItemGroup>
+
+</Project>

@@ -490,3 +490,23 @@ appsettings.Development.json
 # Frontend
 node_modules/
 dist/
+
+# Compilación y .NET
+bin/
+obj/
+*.nupkg
+.vs/
+TestResults/
+
+# Cobertura
+coverage/
+coverage-report/
+*.coverage
+*.cobertura.xml
+coverage.*.json
+
+# Playwright
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
