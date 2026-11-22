@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Valida que los mensajes de commit cumplan la convención del proyecto (principio VIII).
 

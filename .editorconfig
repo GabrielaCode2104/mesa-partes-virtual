@@ -14,6 +14,10 @@ indent_size = 2
 [*.md]
 trim_trailing_whitespace = false
 
+# Windows PowerShell 5.1 lee como ANSI los .ps1 sin BOM y deforma las tildes.
+[*.ps1]
+charset = utf-8-bom
+
 [*.cs]
 # Organización de using
 dotnet_sort_system_directives_first = true
