@@ -1,0 +1,179 @@
+# Integración continua (T021): commits, contrato OpenAPI, frontend y backend con cobertura.
+# Las acciones están fijadas por hash de commit completo; la versión va en el comentario y
+# Dependabot (T023) mantiene ambos al actualizar.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: ['**']
+
+# Permisos mínimos: ningún job escribe en el repositorio.
+permissions:
+  contents: read
+
+# Una ejecución nueva cancela la anterior de la misma rama o Pull Request.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  commits:
+    name: Validar commits
+    # En main no hay rango que validar: los commits ya se validaron en su Pull Request o rama.
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el repositorio con todo el historial
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Traer main para calcular el rango
+        run: git fetch --no-tags origin main:refs/remotes/origin/main
+
+      - name: Validar identificador y español de los commits (origin/main..HEAD)
+        shell: pwsh
+        run: ./.github/scripts/validar-commits.ps1 -Base origin/main -Head HEAD
+
+  openapi:
+    name: Linter de OpenAPI
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools/openapi-lint
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: tools/openapi-lint/package-lock.json
+
+      # .npmrc fija ignore-scripts=true: no se ejecutan scripts de instalación (ni telemetría).
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Auditar dependencias (alta o crítica)
+        run: npm audit --audit-level=high
+
+      - name: Linter del contrato (reglas de RNF-12)
+        run: npm run lint
+
+      - name: Pruebas de las reglas
+        run: npm test
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Auditar dependencias (alta o crítica)
+        run: npm audit --audit-level=high
+
+      - name: Verificar tipos
+        run: npm run typecheck
+
+      - name: Pruebas del frontend
+        run: npm test
+
+  backend:
+    name: Backend y cobertura
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Instalar el SDK de .NET de global.json
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Compilar
+        run: dotnet build MesaPartes.slnx --configuration Release
+
+      # `dotnet test` usa Microsoft.Testing.Platform (global.json), que no admite el recolector
+      # de Coverlet. Se ejecutan los proyectos de pruebas (unitarias, de integración con
+      # Testcontainers y de arquitectura) con VSTest y coverlet.collector, que ya está en
+      # Directory.Packages.props. Docker viene instalado en ubuntu-latest.
+      - name: Pruebas con cobertura
+        shell: pwsh
+        run: |
+          $version = [regex]::Match((Get-Content Directory.Packages.props -Raw), 'coverlet\.collector" Version="([^"]+)"').Groups[1].Value
+          if (-not $version) { throw 'No se encontró la versión de coverlet.collector en Directory.Packages.props' }
+          $adaptador = Join-Path $HOME ".nuget/packages/coverlet.collector/$version/build/netstandard2.0"
+          if (-not (Test-Path $adaptador)) { throw "No se encontró el recolector de cobertura en $adaptador" }
+
+          foreach ($proyecto in Get-ChildItem tests -Directory) {
+            $ensamblado = Join-Path $proyecto.FullName "bin/Release/net10.0/$($proyecto.Name).dll"
+            Write-Host "== $($proyecto.Name)"
+            dotnet vstest $ensamblado --collect:"XPlat Code Coverage" --TestAdapterPath:$adaptador `
+              --ResultsDirectory:"$PWD/TestResults" --logger:"trx"
+            if ($LASTEXITCODE -ne 0) { throw "Fallaron las pruebas de $($proyecto.Name)" }
+          }
+
+      # Cobertura medida solo sobre MesaPartes.Domain y MesaPartes.Application. Se excluyen el
+      # código generado ([GeneratedCode], *.g.cs, Designer), las migraciones, Program.cs, AppHost
+      # y ServiceDefaults (este último y AppHost quedan fuera por el filtro de ensamblados).
+      - name: Informe de cobertura (ReportGenerator)
+        shell: pwsh
+        run: |
+          dotnet tool restore
+          dotnet tool run reportgenerator `
+            "-reports:TestResults/**/coverage.cobertura.xml" `
+            "-targetdir:coverage-report" `
+            "-reporttypes:HtmlInline_AzurePipelines;Cobertura;TextSummary" `
+            "-assemblyfilters:+MesaPartes.Domain;+MesaPartes.Application" `
+            "-filefilters:-*.g.cs;-*.Designer.cs;-*/obj/*;-*/Migrations/*;-*/Program.cs"
+          Get-Content coverage-report/Summary.txt
+
+      - name: Umbral de cobertura del 70 % (bloqueante)
+        shell: pwsh
+        run: |
+          $xml = [xml](Get-Content coverage-report/Cobertura.xml -Raw)
+          $validas = [int]$xml.coverage.'lines-valid'
+          $cubiertas = [int]$xml.coverage.'lines-covered'
+          if ($validas -eq 0) {
+            Write-Host '::notice::Domain y Application aún no tienen líneas medibles; el umbral se evalúa en cuanto haya código.'
+            exit 0
+          }
+          $porcentaje = [math]::Round(100 * $cubiertas / $validas, 2)
+          Write-Host "Cobertura de líneas de Domain y Application: $porcentaje % ($cubiertas de $validas)"
+          if ($porcentaje -lt 70) {
+            Write-Host "::error::La cobertura de líneas ($porcentaje %) es menor que el umbral de 70 %."
+            exit 1
+          }
+
+      - name: Subir el informe HTML de cobertura
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: informe-de-cobertura
+          path: coverage-report
+          retention-days: 14
+          if-no-files-found: ignore
