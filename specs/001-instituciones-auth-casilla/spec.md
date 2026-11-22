@@ -24,6 +24,12 @@
 - Decisión: la plataforma debe tener al menos dos superadministradores activos, para que uno pueda restablecer el segundo factor del otro; el sistema no permite desactivar al último superadministrador activo (FR-044).
 - Decisión: una persona con perfil de personal y de administrado no debe atender, derivar ni resolver expedientes en los que ella misma es la solicitante; como los expedientes pertenecen a módulos posteriores, se registra como suposición que esos módulos heredan.
 
+### Sesión 2026-11-22 (enmienda)
+
+- Decisión: cualquier usuario puede cambiar su contraseña desde su cuenta indicando la contraseña actual y, si tiene activa la verificación en dos pasos, un código de su aplicación autenticadora; al cambiarla se cierran todas sus demás sesiones abiertas y se envía un aviso a su correo (FR-045).
+- Decisión: el usuario no puede editar por sí mismo su DNI ni sus nombres; ante un error lo solicita a la institución y el administrador de la institución lo corrige, con registro en la auditoría que protege el dato anterior e incluye el motivo (FR-046).
+- Decisión: el administrador de la institución puede actualizar el logotipo y el color institucional de su propia institución con la misma validación de formato, tamaño y contraste WCAG AA de FR-006; el nombre, el tipo y el subdominio siguen siendo exclusivos del superadministrador; el cambio queda en la auditoría (FR-047).
+
 ## Escenarios de usuario y pruebas *(obligatorio)*
 
 ### Historia de usuario 1 - El superadministrador registra una institución y esta se identifica por su subdominio (Prioridad: P1)
@@ -112,6 +118,8 @@ Los usuarios inician sesión con su cuenta de la institución; pueden recuperar 
 14. **Dado** un superadministrador, **cuando** intenta iniciar sesión desde el subdominio de una institución, **entonces** el sistema lo rechaza; **y cuando** inicia sesión desde el acceso de administración de la plataforma, **entonces** debe superar el segundo factor antes de acceder a cualquier función.
 15. **Dado** un superadministrador que perdió su segundo factor y sus códigos de recuperación, **cuando** otro superadministrador activo le restablece el segundo factor, **entonces** debe volver a configurarlo en su siguiente inicio de sesión y la acción queda en la auditoría.
 16. **Dado** que la plataforma tiene un único superadministrador activo, **cuando** se intenta desactivarlo, **entonces** el sistema lo rechaza e indica que debe existir al menos otro superadministrador activo.
+17. **Dado** un usuario con sesión iniciada que tiene la verificación en dos pasos activa y otras sesiones abiertas, **cuando** cambia su contraseña indicando su contraseña actual correcta y un código válido de su aplicación autenticadora, **entonces** la contraseña se actualiza, todas sus demás sesiones abiertas se cierran, recibe un aviso del cambio en su correo y el cambio queda en la auditoría.
+18. **Dado** un usuario con sesión iniciada, **cuando** intenta cambiar su contraseña indicando una contraseña actual incorrecta (o un código de la aplicación autenticadora incorrecto, si tiene el segundo factor activo), **entonces** el sistema rechaza el cambio, conserva la contraseña vigente, no cierra ninguna sesión y no envía el aviso de cambio.
 
 ---
 
@@ -132,6 +140,8 @@ El administrador de la institución define las áreas de la institución, da de 
 5. **Dado** un miembro del personal dado de baja, **cuando** intenta iniciar sesión, **entonces** el sistema lo rechaza; su historial se conserva.
 6. **Dado** un usuario con rol de administrado, mesa de partes, responsable de área o director, **cuando** intenta acceder a la configuración de la institución, **entonces** el sistema lo rechaza por falta de permisos.
 7. **Dado** un administrador de institución, **cuando** intenta crear, editar o eliminar un día inhábil con fecha pasada, **entonces** el sistema lo rechaza e indica que solo se gestionan días inhábiles de hoy en adelante.
+8. **Dado** un usuario que detecta un error en su DNI o en sus nombres, **cuando** lo solicita a su institución y el administrador de la institución lo corrige indicando el motivo, **entonces** el dato queda corregido, el usuario no pudo editarlo por sí mismo, y la auditoría registra la corrección con el dato anterior protegido y el motivo.
+9. **Dado** un administrador de institución autenticado, **cuando** actualiza el logotipo y el color institucional de su propia institución con un formato, un tamaño y un contraste válidos, **entonces** la identidad visual se actualiza solo en esa institución y el cambio queda en la auditoría; **y cuando** intenta cambiar el nombre, el tipo o el subdominio, **entonces** el sistema lo rechaza por falta de permisos.
 
 ---
 
@@ -162,11 +172,12 @@ El administrador de la institución define las áreas de la institución, da de 
 
 - **FR-001**: El sistema DEBE permitir al superadministrador registrar una institución con nombre, tipo (pública o privada), subdominio, logotipo y colores institucionales, y designar a su primer administrador de institución con solo sus nombres y su correo. El sistema DEBE enviar a ese correo una invitación de activación; la persona DEBE completar su DNI y su celular al activar su cuenta, verificando correo y celular (FR-009, FR-013), configurar su segundo factor (FR-022) y aplicar FR-010. El superadministrador NO DEBE conocer ni almacenar el DNI ni el celular del administrador.
 - **FR-002**: El sistema DEBE garantizar que cada subdominio sea único, tenga un formato válido y no sea uno de los nombres reservados: `www`, `api`, `admin`, `app`, `mail`, `static` y `status`.
-- **FR-003**: El sistema DEBE permitir al superadministrador editar (nombre, tipo, logotipo y colores; el subdominio solo según FR-042), desactivar y reactivar una institución sin perder sus datos.
+- **FR-003**: El sistema DEBE permitir al superadministrador editar (nombre, tipo, logotipo y colores; el subdominio solo según FR-042), desactivar y reactivar una institución sin perder sus datos. El logotipo y el color institucional también los puede actualizar el administrador de la institución según FR-047; el nombre, el tipo y el subdominio son exclusivos del superadministrador.
 - **FR-042**: El subdominio de una institución NO DEBE ser editable de forma normal. Solo el superadministrador PUEDE corregirlo ante una solicitud formal de la institución; el subdominio anterior DEBE quedar reservado, NO DEBE reasignarse a otra institución y DEBE redirigir automáticamente al subdominio nuevo de la misma institución. La redirección DEBE ser permanente mientras el subdominio anterior siga reservado (sin vencimiento). Las sesiones abiertas en el subdominio anterior NO DEBEN trasladarse al nuevo: tras la corrección, el usuario DEBE iniciar sesión otra vez en el subdominio nuevo. La corrección DEBE quedar registrada en la auditoría.
+- **FR-047**: El administrador de la institución PUEDE actualizar el logotipo y el color institucional de su propia institución, con la misma validación de formato, tamaño y contraste WCAG 2.1 AA de FR-006, y el sistema NO DEBE permitirle modificar el logotipo ni el color de otra institución. El nombre, el tipo y el subdominio son exclusivos del superadministrador. Todo cambio de identidad visual DEBE quedar registrado en la auditoría.
 - **FR-004**: El sistema DEBE identificar la institución a partir del subdominio de acceso y mostrar únicamente su información e identidad visual.
 - **FR-005**: El sistema DEBE responder con un mensaje de "institución no encontrada" ante un subdominio inexistente y con un aviso de "institución no disponible" ante una institución desactivada, sin permitir iniciar sesión, registrarse ni consultar datos en ninguno de los dos casos.
-- **FR-006**: El sistema DEBE validar que los colores institucionales cumplan un contraste mínimo legible según WCAG 2.1 AA.
+- **FR-006**: El sistema DEBE validar que los colores institucionales cumplan un contraste mínimo legible según WCAG 2.1 AA, y que el logotipo tenga un formato y un tamaño permitidos.
 
 **Registro de administrados y verificación (RF-01)**
 
@@ -202,6 +213,7 @@ El administrador de la institución define las áreas de la institución, da de 
 - **FR-026**: El sistema DEBE limitar el superadministrador a la gestión de instituciones, sin acceso a datos personales de administrados ni al contenido de sus casillas.
 - **FR-043**: La verificación en dos pasos DEBE ser obligatoria para el superadministrador, con aplicación autenticadora y códigos de recuperación (FR-023). El superadministrador SOLO DEBE poder iniciar sesión desde un acceso de administración propio de la plataforma y NO DEBE poder iniciar sesión desde los subdominios de las instituciones.
 - **FR-044**: La plataforma DEBE tener al menos dos superadministradores activos, para que uno pueda restablecer el segundo factor del otro (con los códigos de recuperación como primera vía, FR-023). El sistema NO DEBE permitir desactivar al último superadministrador activo, y todo alta, baja o restablecimiento de segundo factor de un superadministrador DEBE quedar registrado en la auditoría.
+- **FR-045**: El sistema DEBE permitir a cualquier usuario cambiar su contraseña desde su cuenta indicando su contraseña actual y, si tiene activa la verificación en dos pasos, un código de su aplicación autenticadora. Al cambiarla, el sistema DEBE cerrar todas sus demás sesiones abiertas y enviar un aviso a su correo. Si la contraseña actual o el código son incorrectos, el sistema NO DEBE cambiarla, cerrar sesiones ni enviar el aviso de cambio. El cambio DEBE quedar registrado en la auditoría.
 
 **Configuración institucional (RF-29, RF-35 parcial)**
 
@@ -217,7 +229,7 @@ El administrador de la institución define las áreas de la institución, da de 
 - **FR-033**: El sistema DEBE impedir que los datos de una institución sean visibles o modificables desde otra, en toda consulta, listado, búsqueda y operación, incluso si se manipulan identificadores o solicitudes.
 - **FR-034**: El sistema DEBE almacenar los datos personales (DNI, nombres, correo, celular) cifrados.
 - **FR-035**: El sistema NO DEBE incluir datos personales (DNI, nombres, correo, celular, contraseñas, códigos) en registros, trazas ni mensajes de error.
-- **FR-036**: El sistema DEBE registrar un historial de auditoría de eventos de seguridad y de configuración (inicios de sesión, bloqueos, cambios de rol, alta y baja de personal, aceptaciones de términos, cambios de institución), sin datos personales innecesarios.
+- **FR-036**: El sistema DEBE registrar un historial de auditoría de eventos de seguridad y de configuración (inicios de sesión, bloqueos, cambios de rol, alta y baja de personal, aceptaciones de términos, cambios de institución, cambios de contraseña, correcciones de DNI y nombres, cambios de identidad visual), sin datos personales innecesarios.
 - **FR-037**: El sistema DEBE presentar una interfaz accesible (WCAG 2.1 AA) que permita completar el registro de un administrado en no más de cinco pasos.
 
 **Reglas adicionales de cuentas**
@@ -225,7 +237,8 @@ El administrador de la institución define las áreas de la institución, da de 
 - **FR-038**: El sistema NO DEBE permitir que un mismo correo electrónico esté asociado a más de una cuenta dentro de la misma institución.
 - **FR-039**: El administrado DEBE ser mayor de edad, y el sistema DEBE exigir esta condición mediante la declaración jurada del registro (FR-015). Los trámites sobre estudiantes menores de edad los realiza su padre, madre o apoderado desde su propia casilla (la vinculación con el estudiante se especifica en módulos posteriores).
 
-- **FR-041**: El sistema DEBE permitir al administrado cambiar su correo o su celular con la sesión iniciada, exigiendo su contraseña actual y un código de un solo uso enviado al dato nuevo; el dato anterior DEBE recibir un aviso del cambio, el cambio DEBE quedar en la auditoría y el correo nuevo DEBE cumplir FR-038. El DNI y los nombres no son modificables por el administrado.
+- **FR-041**: El sistema DEBE permitir al administrado cambiar su correo o su celular con la sesión iniciada, exigiendo su contraseña actual y un código de un solo uso enviado al dato nuevo; el dato anterior DEBE recibir un aviso del cambio, el cambio DEBE quedar en la auditoría y el correo nuevo DEBE cumplir FR-038. El DNI y los nombres no son modificables por el administrado (FR-046).
+- **FR-046**: El usuario NO DEBE poder editar su DNI ni sus nombres por sí mismo. Ante un error, DEBE solicitarlo a su institución y el administrador de la institución DEBE poder corregirlo; la corrección NO DEBE crear un DNI duplicado dentro de la institución (FR-010) y DEBE quedar registrada en la auditoría con el dato anterior protegido y el motivo.
 
 ### Requerimientos no funcionales
 
