@@ -1,0 +1,64 @@
+namespace MesaPartes.Domain.Compartido;
+
+/// <summary>Clase de un error de dominio; la capa Api la traduce a un código HTTP (errores RFC 9457).</summary>
+public enum TipoDeError
+{
+    /// <summary>Los datos no cumplen una regla (400 o 422).</summary>
+    Validacion,
+
+    /// <summary>La persona no está autenticada (401).</summary>
+    NoAutenticado,
+
+    /// <summary>La persona no tiene permiso para la acción (403).</summary>
+    Prohibido,
+
+    /// <summary>El recurso no existe o no es visible para la persona (404).</summary>
+    NoEncontrado,
+
+    /// <summary>La operación choca con el estado actual, por ejemplo un valor repetido (409).</summary>
+    Conflicto,
+}
+
+/// <summary>
+/// Error de dominio con un código estable en minúsculas y guiones bajos (por ejemplo <c>subdominio_reservado</c>),
+/// que la API devuelve en el campo <c>codigo</c>, y un mensaje en español para la persona.
+/// </summary>
+public sealed record ErrorDeDominio
+{
+    private ErrorDeDominio(string codigo, string mensaje, TipoDeError tipo)
+    {
+        Codigo = codigo;
+        Mensaje = mensaje;
+        Tipo = tipo;
+    }
+
+    public string Codigo { get; }
+
+    public string Mensaje { get; }
+
+    public TipoDeError Tipo { get; }
+
+    public static ErrorDeDominio Validacion(string codigo, string mensaje) => Crear(codigo, mensaje, TipoDeError.Validacion);
+
+    public static ErrorDeDominio NoAutenticado(string codigo, string mensaje) => Crear(codigo, mensaje, TipoDeError.NoAutenticado);
+
+    public static ErrorDeDominio Prohibido(string codigo, string mensaje) => Crear(codigo, mensaje, TipoDeError.Prohibido);
+
+    public static ErrorDeDominio NoEncontrado(string codigo, string mensaje) => Crear(codigo, mensaje, TipoDeError.NoEncontrado);
+
+    public static ErrorDeDominio Conflicto(string codigo, string mensaje) => Crear(codigo, mensaje, TipoDeError.Conflicto);
+
+    private static ErrorDeDominio Crear(string codigo, string mensaje, TipoDeError tipo)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(codigo);
+        ArgumentException.ThrowIfNullOrWhiteSpace(mensaje);
+
+        if (!codigo.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '_'))
+        {
+            throw new ArgumentException(
+                "El código de error debe estar en minúsculas, dígitos y guiones bajos.", nameof(codigo));
+        }
+
+        return new ErrorDeDominio(codigo, mensaje, tipo);
+    }
+}
