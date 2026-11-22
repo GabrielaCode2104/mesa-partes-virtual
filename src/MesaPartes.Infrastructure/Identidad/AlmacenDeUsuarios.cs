@@ -1,6 +1,7 @@
 using MesaPartes.Infrastructure.Cifrado;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 
 namespace MesaPartes.Infrastructure.Identidad;
 
@@ -9,12 +10,17 @@ namespace MesaPartes.Infrastructure.Identidad;
 /// la clave del autenticador TOTP se guarda cifrada en <c>clave_autenticador</c> con datos asociados completos, y
 /// los códigos de recuperación se guardan como índice HMAC (nunca cifrados ni legibles), porque solo se comparan.
 /// </summary>
-public sealed class AlmacenDeUsuarios(
-    IdentidadDbContext contexto,
+/// <remarks>
+/// Es genérico en el contexto: <c>MesaPartesDbContext</c> en la aplicación (T035) y el contexto provisional de la
+/// prueba de concepto hasta que T043 la migre. El contexto debe mapear <see cref="Usuario"/> y la tabla de tokens.
+/// </remarks>
+public sealed class AlmacenDeUsuarios<TContexto>(
+    TContexto contexto,
     ProtectorDeDatos protector,
     CalculadorDeIndiceCiego indices,
     IdentityErrorDescriber? describer = null)
-    : UserStore<Usuario, IdentityRole<Guid>, IdentidadDbContext, Guid>(contexto, describer)
+    : UserStore<Usuario, IdentityRole<Guid>, TContexto, Guid>(contexto, describer)
+    where TContexto : DbContext
 {
     private const string Tabla = "usuarios";
     private const string ColumnaClave = "clave_autenticador";

@@ -70,7 +70,7 @@ public sealed class PocIdentidadTests(AccesorioPostgres postgres) : IAsyncLifeti
                 o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
             })
             .AddEntityFrameworkStores<IdentidadDbContext>()
-            .AddUserStore<AlmacenDeUsuarios>()
+            .AddUserStore<AlmacenDeUsuarios<IdentidadDbContext>>()
             .AddDefaultTokenProviders();
         coleccion.AddScoped<ILookupNormalizer, NormalizadorSinCambios>();
         _servicios = coleccion.BuildServiceProvider();

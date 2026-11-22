@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using MesaPartes.Application.Puertos;
 using MesaPartes.Domain.Compartido;
+using MesaPartes.Infrastructure.Identidad;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 
@@ -44,6 +45,13 @@ public class MesaPartesDbContext : DbContext
     /// </summary>
     public Guid InstitucionActual => Contexto.InstitucionId;
 
+    /// <summary>
+    /// Institución con la que se filtran los usuarios: la del contexto, o <c>null</c> en el ámbito de plataforma
+    /// (los superadministradores tienen <c>institucion_id</c> nulo). Falla cerrado como <see cref="InstitucionActual"/>:
+    /// sin institución fijada ni ámbito de plataforma lanza excepción. No usar desde el código de negocio.
+    /// </summary>
+    public Guid? InstitucionDeUsuarios => Contexto.EsPlataforma ? null : Contexto.InstitucionId;
+
     /// <summary>Agrega las entidades y sus configuraciones; se llama antes de aplicar las reglas comunes.</summary>
     protected virtual void ConfigurarEntidades(ModelBuilder modelBuilder)
     {
@@ -56,6 +64,7 @@ public class MesaPartesDbContext : DbContext
         base.OnModelCreating(modelBuilder);
         ConfigurarEntidades(modelBuilder);
         AplicarFiltroPorInstitucion(modelBuilder);
+        AplicarFiltroDeUsuarios(modelBuilder);
         AplicarUuidV7(modelBuilder);
         AplicarSnakeCase(modelBuilder);
     }
@@ -74,6 +83,16 @@ public class MesaPartesDbContext : DbContext
             var filtro = Expression.Lambda(Expression.Equal(deLaEntidad, delContexto), entidad);
             modelBuilder.Entity(tipo).HasQueryFilter(filtro);
         }
+    }
+
+    /// <summary>
+    /// Filtro global de <see cref="Usuario"/>: su institución es opcional, así que no usa el filtro de
+    /// <see cref="IPerteneceAInstitucion"/>. En una institución solo ve sus cuentas; en el ámbito de plataforma solo ve
+    /// las cuentas sin institución (<c>institucion_id IS NULL</c>).
+    /// </summary>
+    private void AplicarFiltroDeUsuarios(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Usuario>().HasQueryFilter(u => u.InstitucionId == InstitucionDeUsuarios);
     }
 
     private static void AplicarUuidV7(ModelBuilder modelBuilder)
