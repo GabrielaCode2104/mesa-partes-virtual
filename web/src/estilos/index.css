@@ -1,2 +1,4 @@
-/* Punto de entrada de los estilos. Los tokens de diseño de RNF-14 se agregan en T016. */
+/* Punto de entrada de los estilos: Tailwind, tokens de diseño de RNF-14 y clases de sello y filete. */
 @import "tailwindcss";
+@import "./tokens.css";
+@import "./componentes.css";
