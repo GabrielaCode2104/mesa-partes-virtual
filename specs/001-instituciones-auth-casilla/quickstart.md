@@ -29,7 +29,7 @@ El procedimiento exacto para generarlos se documenta en la tarea de configuraci�
 ## 2. Levantar el entorno
 
 1. Abrir `MesaPartes.slnx` en Visual Studio 2026 y establecer `MesaPartes.AppHost` como proyecto de inicio, o ejecutar `dotnet run --project src/MesaPartes.AppHost`.
-2. El panel de Aspire muestra PostgreSQL, Redis, la API y el frontend. Esperar a que la API aplique las migraciones y cree los dos superadministradores de desarrollo.
+2. El panel de Aspire muestra PostgreSQL, Redis, la API y el frontend. Esperar a que la API aplique las migraciones. Los dos superadministradores no se crean con un endpoint: se crean una sola vez con el comando de configuración inicial de la API (tarea T065), que lee sus correos de `Plataforma:SuperadministradoresIniciales`, genera una invitación de activación para cada uno (visible en `GET /dev/mensajes`) y falla si ya existen. Cada superadministrador activa su cuenta y configura su segundo factor.
 3. Los subdominios locales usan `*.mpv.localhost`: `admin.mpv.localhost` para la plataforma y, por ejemplo, `losandes.mpv.localhost` y `wari.mpv.localhost` para instituciones.
 4. Los mensajes de correo y SMS falsos se leen en `GET /dev/mensajes` (solo en `Development`) o en el panel de desarrollo del frontend.
 
@@ -83,7 +83,7 @@ Diferido por la enmienda 3. En esta entrega el subdominio queda fijo tras el reg
 1. Iniciar sesión con credenciales incorrectas hasta superar el límite. **Esperado**: bloqueo temporal con mensaje genérico.
 2. Como administrado, activar el segundo factor con una aplicación autenticadora y guardar los códigos de recuperación. Cerrar sesión e ingresar con el código; repetir con un código de recuperación (queda invalidado).
 3. Como personal invitado, activar la cuenta. **Esperado**: no se accede a ninguna función hasta configurar el segundo factor.
-4. Como personal que perdió su aplicación y sus códigos, pedir al administrador de la institución que le restablezca el segundo factor. **Esperado**: debe configurarlo de nuevo en su siguiente inicio de sesión y la acción queda en la auditoría. (La recuperación por autoservicio del administrado con espera de 24 horas está diferida.)
+4. Como personal, o como administrado con segundo factor, que perdió su aplicación y sus códigos, pedir al administrador de la institución que le restablezca el segundo factor (el del administrado, ante su solicitud y con su referencia). **Esperado**: la persona configura el segundo factor de nuevo (el personal, en su siguiente inicio de sesión) y la acción queda en la auditoría. (La recuperación por autoservicio del administrado con espera de 24 horas está diferida.)
 
 ### E8. Recuperar y cambiar la contraseña (FR-019, FR-045)
 

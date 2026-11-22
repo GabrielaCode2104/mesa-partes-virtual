@@ -184,7 +184,7 @@ Los valores viven en configuración (`SeguridadOptions`) y se cubren con pruebas
   4. Al cumplirse el plazo, el trabajo revisa que la solicitud siga pendiente, desactiva el segundo factor, revoca las sesiones y avisa por correo y SMS. La persona inicia sesión con su contraseña y se le invita a configurar el factor de nuevo.
   5. Una nueva solicitud mientras hay una pendiente no se acepta; se informa el estado.
 - **Recuperación del personal** (en esta entrega): la hace el administrador de la institución. **Recuperación del administrador de la institución** (en esta entrega): la hace el superadministrador mediante la función `SECURITY DEFINER` de R-02. **Recuperación de un administrado** y **recuperación del superadministrador por otro superadministrador**: diferidas; los dos superadministradores iniciales se crean en la configuración inicial y el sistema impide, con una restricción de datos, dejar menos de dos superadministradores activos (FR-044 parcial).
-- **Limitación conocida**: un administrado que pierde la aplicación autenticadora y los códigos de recuperación no tiene procedimiento de recuperación del segundo factor en esta entrega.
+- **Administrado sin aplicación ni códigos de recuperación**: el administrador de la institución puede restablecerle el segundo factor, ante solicitud de la persona y con registro en la auditoría, con el mismo endpoint y la misma tarea del personal.
 
 ---
 

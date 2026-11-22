@@ -847,11 +847,26 @@ paths:
   /admin/personal/{usuarioId}/restablecer-segundo-factor:
     post:
       tags: [Administración de la institución]
-      summary: Restablecer el segundo factor del personal
-      description: FR-023. No aplica al administrador de la institución (lo restablece la plataforma, FR-040).
+      summary: Restablecer el segundo factor del personal o de un administrado
+      description: |
+        FR-023. Aplica al personal y también a un administrado que lo solicita personalmente (en ese caso
+        la referencia de la solicitud es obligatoria). No aplica al administrador de la institución (lo
+        restablece la plataforma, FR-040). La persona debe configurar el segundo factor de nuevo
+        (obligatoriamente en el siguiente inicio de sesión si es personal). Queda en la auditoría.
       operationId: restablecerSegundoFactorPersonal
       parameters:
         - $ref: '#/components/parameters/UsuarioId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                referenciaSolicitud:
+                  type: string
+                  maxLength: 200
+                  description: Referencia de la solicitud de la persona (obligatoria para un administrado)
       responses:
         '204':
           description: Segundo factor restablecido

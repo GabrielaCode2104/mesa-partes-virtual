@@ -22,10 +22,10 @@ Las pantallas 1 a 6 y 9 a 12 están pensadas para el celular (390 × 844) y son 
 | 8 | Superadministrador: registrar institución | Superadministrador | Escritorio | FR-001, FR-002, FR-006 |
 | 9 | Portada de la institución | Administrado | Celular | FR-004 |
 | 10 | Olvidé mi contraseña | Administrado y personal | Celular | FR-019 |
-| 11 | Mi cuenta | Administrado | Celular | FR-041, FR-045, FR-046, FR-021 |
+| 11 | Mi cuenta | Administrado | Celular | FR-045, FR-021 (acciones DIFERIDAS: cambio de correo o celular, FR-041, y solicitud de corrección de DNI y nombres, FR-046) |
 | 12 | Institución no encontrada | Cualquiera | Celular | FR-005 |
-| 13 | Identidad visual de la institución | Administrador de la institución | Escritorio | FR-047, FR-006 |
-| 14 | Superadministrador: lista de instituciones | Superadministrador | Escritorio | FR-003, FR-042, FR-040, FR-044 |
+| 13 | Identidad visual de la institución | Administrador de la institución | Escritorio | **DIFERIDO** (FR-047, enmienda 3) |
+| 14 | Superadministrador: lista de instituciones | Superadministrador | Escritorio | FR-003, FR-040 (acción DIFERIDA: corrección de subdominio con redirección, FR-042) |
 
 ## Elementos de los prototipos que no pertenecen al módulo 1
 
@@ -34,6 +34,15 @@ Los prototipos muestran algunos elementos de módulos posteriores. En el módulo
 - En la pantalla 9: los accesos "Ver trámites" y "Consultar expediente" y el botón del asistente virtual.
 - En la pantalla 4: la pestaña "Trámites" de la navegación inferior y el enlace "Cómo funciona la casilla" (su contenido se decide en las tareas).
 - En la pantalla 4: los contadores de notificaciones, solicitudes y documentos aparecen en cero, porque su contenido llega en módulos posteriores.
+
+## Diferido por la enmienda 3 (alcance de la entrega)
+
+Por el plazo de entrega, no se implementan en esta entrega las siguientes partes de los prototipos; deben quedar ocultas y no se diseñan pantallas nuevas para ellas:
+
+- **Pantalla 13 completa** (identidad visual editable por el administrador de la institución, FR-047). El superadministrador edita el logotipo y el color desde la pantalla 14.
+- **Pantalla 11**: los botones "Cambiar" del correo y del celular (FR-041) y el enlace "Solicitar corrección a la institución" (FR-046). Los datos de identidad y de contacto se muestran solo de lectura.
+- **Pantalla 14**: la acción de corregir el subdominio con redirección (FR-042) y la gestión de superadministradores desde la interfaz (FR-044 parcial). Se mantiene el conteo de superadministradores activos.
+- **Pantalla 6**: el texto y el enlace "Perdí mi aplicación y mis códigos" apuntan, en esta entrega, a solicitar a la institución que restablezca el segundo factor (FR-023); la recuperación por autoservicio con espera de 24 horas está diferida.
 
 ## Identidad visual de los prototipos
 

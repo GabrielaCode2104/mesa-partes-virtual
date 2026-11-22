@@ -35,7 +35,7 @@ El proyecto completo debe estar listo alrededor del 6 de diciembre de 2026 (unas
 
 **Se mantienen**: aplicación autenticadora y códigos de recuperación; restablecimiento del segundo factor del personal por el administrador de la institución (FR-023) y del administrador de la institución por el superadministrador (FR-040); subdominio único, válido y no reservado (FR-002); FR-048 (activación con cuenta existente); aislamiento, cifrado y auditoría.
 
-**Limitación conocida**: un administrado que pierde la aplicación autenticadora y los códigos de recuperación no tiene un procedimiento de recuperación del segundo factor en esta entrega.
+**Administrado sin aplicación ni códigos de recuperación**: no queda sin salida. El administrador de la institución puede restablecerle el segundo factor, ante solicitud de la persona y con registro en la auditoría; se reutilizan el endpoint `POST /admin/personal/{usuarioId}/restablecer-segundo-factor` y la tarea T114. Los dos superadministradores iniciales se crean con un comando de configuración inicial de un solo uso, no con un endpoint.
 
 ## Convención de identificadores de commit
 
@@ -326,7 +326,7 @@ Cada tarea de `tasks.md` citará su requerimiento y cada commit llevará el iden
 | Plazos de conservación provisionales (R-21) | Medio: cumplimiento | Validar con asesoría legal antes de producción |
 | Herramientas nuevas: k6 | Bajo | Aprobación explícita en su tarea; opcional en esta entrega |
 | Plazo de entrega (alrededor del 6 de diciembre) frente al alcance del módulo | Alto | Alcance recortado por la enmienda 3; tareas opcionales y orden de recorte al final de `tasks.md`; las acciones [MANUAL] se hacen en paralelo al código |
-| Un administrado sin recuperación del segundo factor (limitación de FR-023 diferido) | Medio | El segundo factor es opcional para el administrado; se documenta como limitación conocida |
+| Un administrado sin aplicación ni códigos de recuperación (FR-023 diferido) | Medio | Restablecimiento por el administrador de la institución ante solicitud de la persona, con auditoría; el segundo factor es opcional para el administrado |
 
 ## Seguimiento de complejidad
 
