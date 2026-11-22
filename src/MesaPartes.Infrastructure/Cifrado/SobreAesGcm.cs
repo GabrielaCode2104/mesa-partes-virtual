@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 
-namespace MesaPartes.Infrastructure.Identidad;
+namespace MesaPartes.Infrastructure.Cifrado;
 
 /// <summary>
 /// Cifrado autenticado AES-256-GCM (R-05). Formato: formato (1 byte) | versión de la clave (4 bytes) | nonce (12)

@@ -1,3 +1,4 @@
+using MesaPartes.Infrastructure.Cifrado;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 
@@ -10,7 +11,7 @@ namespace MesaPartes.Infrastructure.Identidad;
 /// </summary>
 public sealed class AlmacenDeUsuarios(
     IdentidadDbContext contexto,
-    ProtectorDeCampos protector,
+    ProtectorDeDatos protector,
     CalculadorDeIndiceCiego indices,
     IdentityErrorDescriber? describer = null)
     : UserStore<Usuario, IdentityRole<Guid>, IdentidadDbContext, Guid>(contexto, describer)

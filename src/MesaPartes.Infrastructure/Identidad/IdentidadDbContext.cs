@@ -1,3 +1,4 @@
+using MesaPartes.Infrastructure.Cifrado;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -10,11 +11,11 @@ namespace MesaPartes.Infrastructure.Identidad;
 /// reemplazan por índices únicos compuestos por institución, más índices parciales para las cuentas sin institución
 /// (PostgreSQL trata los nulos como distintos y no se usa <c>NULLS NOT DISTINCT</c>; R-04).
 /// </summary>
-public class IdentidadDbContext(DbContextOptions<IdentidadDbContext> opciones, ProtectorDeCampos protector)
+public class IdentidadDbContext(DbContextOptions<IdentidadDbContext> opciones, ProtectorDeDatos protector)
     : IdentityDbContext<Usuario, IdentityRole<Guid>, Guid>(opciones)
 {
     /// <summary>Protector de la solicitud actual: los interceptores (singleton) lo toman del contexto en uso.</summary>
-    public ProtectorDeCampos Protector { get; } = protector;
+    public ProtectorDeDatos Protector { get; } = protector;
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using MesaPartes.Application.Puertos;
 
-namespace MesaPartes.Infrastructure.Identidad;
+namespace MesaPartes.Infrastructure.Cifrado;
 
 /// <summary>
 /// Índice ciego HMAC-SHA256 con la <b>clave de índice de la institución</b> del contexto (no hay clave global:

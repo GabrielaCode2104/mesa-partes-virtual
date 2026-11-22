@@ -1,3 +1,4 @@
+using MesaPartes.Infrastructure.Cifrado;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
@@ -66,9 +67,9 @@ public sealed class InterceptorDeCifradoDeUsuarios : SaveChangesInterceptor, IMa
 
     // En una fila ya guardada solo se vuelve a cifrar si todavía no tiene valor cifrado (limitación de la prueba
     // de concepto: T043 detectará los cambios con el seguimiento de EF Core).
-    private static byte[]? Cifrar(ProtectorDeCampos protector, string? texto, byte[]? actual, bool esNuevo, string columna, Guid fila)
+    private static byte[]? Cifrar(ProtectorDeDatos protector, string? texto, byte[]? actual, bool esNuevo, string columna, Guid fila)
         => texto is not null && (esNuevo || actual is null) ? protector.Cifrar(texto, Tabla, columna, fila) : actual;
 
-    private static string? Descifrar(ProtectorDeCampos protector, byte[]? sobre, string columna, Guid fila)
+    private static string? Descifrar(ProtectorDeDatos protector, byte[]? sobre, string columna, Guid fila)
         => sobre is null ? null : protector.Descifrar(sobre, Tabla, columna, fila);
 }

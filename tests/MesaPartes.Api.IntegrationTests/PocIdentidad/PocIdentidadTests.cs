@@ -6,6 +6,7 @@ using System.Text;
 using MesaPartes.Api.IntegrationTests.Soporte;
 using MesaPartes.Api.Middleware;
 using MesaPartes.Application.Puertos;
+using MesaPartes.Infrastructure.Cifrado;
 using MesaPartes.Infrastructure.Identidad;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -48,7 +49,7 @@ public sealed class PocIdentidadTests(AccesorioPostgres postgres) : IAsyncLifeti
         coleccion.AddSingleton<IProveedorDeClaves, ProveedorDeClavesEnMemoria>();
         coleccion.AddScoped<ContextoDeInstitucion>();
         coleccion.AddScoped<IContextoDeInstitucion>(p => p.GetRequiredService<ContextoDeInstitucion>());
-        coleccion.AddScoped<ProtectorDeCampos>();
+        coleccion.AddScoped<ProtectorDeDatos>();
         coleccion.AddScoped<CalculadorDeIndiceCiego>();
         coleccion.AddScoped<FabricaDeUsuarios>();
         coleccion.AddSingleton<InterceptorDeCifradoDeUsuarios>();
@@ -346,7 +347,7 @@ public sealed class PocIdentidadTests(AccesorioPostgres postgres) : IAsyncLifeti
         Assert.Equal(0, await ContarAsync($"SELECT count(*) FROM \"AspNetUserTokens\" WHERE \"UserId\" = '{usuario.Id}' AND \"Name\" = 'AuthenticatorKey'"));
 
         // Solo descifra con los datos asociados exactos: institución, tabla, columna y fila.
-        var protector = ambito.ServiceProvider.GetRequiredService<ProtectorDeCampos>();
+        var protector = ambito.ServiceProvider.GetRequiredService<ProtectorDeDatos>();
         Assert.Equal(clave, protector.Descifrar(fila.ClaveAutenticador, "usuarios", "clave_autenticador", usuario.Id));
         Assert.ThrowsAny<CryptographicException>(() => protector.Descifrar(fila.ClaveAutenticador, "usuarios", "clave_autenticador", Guid.NewGuid()));
         Assert.ThrowsAny<CryptographicException>(() => protector.Descifrar(fila.ClaveAutenticador, "usuarios", "dni", usuario.Id));
@@ -373,7 +374,7 @@ public sealed class PocIdentidadTests(AccesorioPostgres postgres) : IAsyncLifeti
 
         var almacenados = await LeerValoresDeTokensCrudosAsync(usuario.Id);
         Assert.NotEmpty(almacenados);
-        var protector = ambito.ServiceProvider.GetRequiredService<ProtectorDeCampos>();
+        var protector = ambito.ServiceProvider.GetRequiredService<ProtectorDeDatos>();
         var entradas = 0;
         foreach (var valor in almacenados)
         {
@@ -499,7 +500,7 @@ public sealed class PocIdentidadTests(AccesorioPostgres postgres) : IAsyncLifeti
         var indice = Assert.Throws<InvalidOperationException>(() => proveedor.GetRequiredService<FabricaDeUsuarios>().IndiceDeDni("26262626"));
         Assert.Contains(ErrorSinContexto, indice.Message, StringComparison.Ordinal);
         Assert.Throws<InvalidOperationException>(() => proveedor.GetRequiredService<CalculadorDeIndiceCiego>().DeCorreo("a@b.pe"));
-        Assert.Throws<InvalidOperationException>(() => proveedor.GetRequiredService<ProtectorDeCampos>().Cifrar("x", "usuarios", "dni", id));
+        Assert.Throws<InvalidOperationException>(() => proveedor.GetRequiredService<ProtectorDeDatos>().Cifrar("x", "usuarios", "dni", id));
 
         // Leer filas existentes tampoco usa ninguna clave por defecto.
         var contexto = proveedor.GetRequiredService<IdentidadDbContext>();

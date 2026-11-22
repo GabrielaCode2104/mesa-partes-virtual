@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using MesaPartes.Application.Puertos;
+using MesaPartes.Infrastructure.Cifrado;
 
 namespace MesaPartes.Infrastructure.Identidad;
 

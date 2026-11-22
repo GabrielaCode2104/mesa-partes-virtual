@@ -2,8 +2,9 @@ namespace MesaPartes.Application.Puertos;
 
 /// <summary>
 /// Entrega las claves de cifrado por institución (R-05). La clave maestra nunca sale de la implementación:
-/// en producción vive en Key Vault y en desarrollo y pruebas se genera o se lee de User Secrets.
-/// Código provisional de T026; se confirma o se ajusta en T027.
+/// en producción vive en Key Vault y en desarrollo y pruebas sale de User Secrets. El identificador
+/// <see cref="Guid.Empty"/> designa las claves de plataforma, solo cuando el ámbito de plataforma se declaró de forma
+/// explícita.
 /// </summary>
 public interface IProveedorDeClaves
 {

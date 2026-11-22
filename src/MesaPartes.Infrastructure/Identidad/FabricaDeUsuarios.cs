@@ -1,4 +1,5 @@
 using MesaPartes.Application.Puertos;
+using MesaPartes.Infrastructure.Cifrado;
 
 namespace MesaPartes.Infrastructure.Identidad;
 

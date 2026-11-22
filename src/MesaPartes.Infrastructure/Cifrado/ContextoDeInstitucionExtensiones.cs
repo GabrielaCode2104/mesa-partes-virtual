@@ -1,6 +1,6 @@
 using MesaPartes.Application.Puertos;
 
-namespace MesaPartes.Infrastructure.Identidad;
+namespace MesaPartes.Infrastructure.Cifrado;
 
 /// <summary>Valores derivados del contexto de institución para el cifrado y los índices ciegos.</summary>
 public static class ContextoDeInstitucionExtensiones

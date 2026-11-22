@@ -16,7 +16,13 @@ public class ProtectorDeDatosTests
 
     private readonly ProveedorDeClavesDePrueba _claves = new();
 
-    private IProtectorDeDatos Crear(IContextoDeInstitucion contexto) => new ProtectorDeDatos(_claves, contexto);
+    private ProtectorDeDatos Crear(IContextoDeInstitucion contexto) => new(_claves, contexto);
+
+    [Fact]
+    public void El_protector_implementa_el_puerto_de_Application()
+    {
+        Assert.IsAssignableFrom<IProtectorDeDatos>(Crear(ContextoDePrueba.DeInstitucion(InstitucionA)));
+    }
 
     [Fact]
     public void Cifrar_y_descifrar_devuelve_el_texto_original()
