@@ -33,6 +33,9 @@ public sealed class AccesorioPostgres : IAsyncLifetime
 
     private readonly PostgreSqlContainer _contenedor = new PostgreSqlBuilder("postgres:18")
         .WithDatabase(BaseInicial)
+        // Cada clase de prueba usa su propia base y roles, y Npgsql deja un grupo de conexiones por cadena: el límite
+        // por defecto (100) se agota con decenas de clases.
+        .WithCommand("-c", "max_connections=1000")
         .Build();
 
     private readonly Dictionary<RolDeBaseDeDatos, string> _contrasenas = new()
