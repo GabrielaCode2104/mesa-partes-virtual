@@ -1,0 +1,368 @@
+# Investigación técnica: Módulo 1 — Instituciones, autenticación y casilla electrónica
+
+**Fecha**: 2026-11-22 | **Especificación**: [spec.md](./spec.md) | **Plan**: [plan.md](./plan.md)
+
+Este documento resuelve las incógnitas técnicas del plan. Cada decisión indica qué se eligió, por qué y qué alternativas se descartaron. Las decisiones sobre paquetes y servicios externos son propuestas: por la regla de consultar antes de instalar paquetes (`CLAUDE.md`) y por el principio IX (SDD estricto), su instalación solo ocurre dentro de tareas aprobadas.
+
+## Índice
+
+- R-01 API en el mismo origen o en un subdominio propio
+- R-02 Resolución de la institución, filtros de EF Core y Row-Level Security
+- R-03 Sesiones, cookies y protección contra CSRF
+- R-04 ASP.NET Core Identity con datos personales cifrados
+- R-05 Cifrado de sobre AES-256-GCM e índices ciegos
+- R-06 Contraseñas, bloqueo y códigos de un solo uso (parámetros)
+- R-07 Segundo factor TOTP y recuperación con espera de 24 horas
+- R-08 Mensajería: puertos, bandeja de salida y proveedores de correo y SMS
+- R-09 Logotipos en Cloudflare R2
+- R-10 Caché con HybridCache y Redis
+- R-11 Limitación de solicitudes
+- R-12 Auditoría
+- R-13 Tareas en segundo plano con Hangfire
+- R-14 Orquestación con Aspire 13
+- R-15 Validación, contrato de la API y frontend
+- R-16 Estrategia de pruebas
+- R-17 Despliegue y secretos
+- R-18 Calendario institucional y zona horaria
+- R-19 Superadministradores iniciales
+- R-20 Observabilidad sin datos personales
+- R-21 Conservación de datos
+- R-22 Resumen de parámetros que la especificación dejó para el plan
+
+---
+
+## R-01 API en el mismo origen o en un subdominio propio
+
+**Opciones evaluadas**
+
+- **A**: API en `api.mesadepartesvirtual.win`, consumida con CORS desde cada `institucion.mesadepartesvirtual.win`.
+- **B**: API servida en el mismo origen de cada institución (`institucion.mesadepartesvirtual.win/api`). El Worker de Cloudflare reenvía las rutas `/api/*` al backend en Azure Container Apps.
+
+| Criterio | A: `api.` con CORS | B: mismo origen vía Worker |
+|----------|-------------------|----------------------------|
+| Sesiones que no se trasladan entre subdominios (clarificación 3) | Exige cookie con `Domain=.mesadepartesvirtual.win` (compartida por todos los subdominios, contradice la clarificación) o cookie propia de `api.` más un parámetro de institución en cada llamada | La cookie es `__Host-` (sin atributo `Domain`): queda atada al subdominio exacto. Un subdominio nuevo nunca recibe la sesión del anterior |
+| Aislamiento entre instituciones | La institución llega como encabezado o ruta controlados por el cliente: un error permite pedir datos de otra | La institución sale del `Host` que fija el Worker; el cliente no la elige |
+| CORS y verificaciones previas | Necesarias; más superficie de configuración y errores | Ninguna: no hay llamadas entre orígenes |
+| CSRF | `SameSite=None` si hay orígenes distintos (más débil) | `SameSite=Strict` posible |
+| Latencia y puntos de fallo | Una llamada directa al backend | Un salto extra por el Worker; el Worker pasa a ser dependencia crítica |
+| Complejidad operativa | DNS y certificado de `api.` | Reglas de enrutamiento del Worker y cierre del origen para que solo el Worker llegue al backend |
+
+**Decisión: opción B (mismo origen).**
+
+**Justificación**: es la única opción que cumple por construcción que las sesiones no se trasladan entre subdominios, incluida la corrección del subdominio (FR-042): al cambiar de subdominio el navegador no envía la cookie y la persona inicia sesión otra vez. Además elimina CORS y permite `SameSite=Strict`. El costo (un salto por el Worker) es aceptable para la carga prevista.
+
+**Condiciones de la decisión**
+
+1. El Worker agrega `X-Forwarded-Host` (subdominio original) y un encabezado de autenticación hacia el origen (secreto compartido rotable guardado en Key Vault y en los secretos del Worker). El backend rechaza toda solicitud sin ese secreto, con comparación de tiempo constante, y rechaza `Host` o `X-Forwarded-Host` ajenos al dominio de la plataforma.
+2. El backend no es accesible desde Internet sin pasar por el Worker (restricción de ingreso en Container Apps al rango de Cloudflare más el secreto).
+3. El Worker envía la IP original en `CF-Connecting-IP`; el backend solo la confía si el secreto es válido.
+4. El Worker resuelve las redirecciones permanentes del subdominio anterior (FR-042) con la respuesta del backend (`/api/institucion/actual` devuelve `redirigirA`), usando `308`.
+5. Los logotipos se sirven desde `static.mesadepartesvirtual.win` (subdominio reservado, dominio personalizado del bucket de R2). Las páginas declaran `img-src 'self' https://static.mesadepartesvirtual.win`.
+
+**Alternativa descartada**: A con cookie compartida entre subdominios. Rompe la clarificación 3 y haría que una vulnerabilidad en una institución afecte a todas.
+
+---
+
+## R-02 Resolución de la institución, filtros de EF Core y Row-Level Security
+
+**Decisión**
+
+1. **Middleware de resolución** (primero en la canalización, antes de autenticación): lee `X-Forwarded-Host`, extrae el subdominio y lo resuelve con el servicio `IResolutorDeInstitucion`.
+   - `admin` → contexto **plataforma** (solo superadministradores).
+   - Subdominio vigente de una institución activa → contexto **institución** con su `institucion_id`.
+   - Subdominio anterior (histórico) → respuesta de redirección permanente hacia el vigente (FR-042).
+   - Subdominio desconocido → `404` con código `institucion_no_encontrada`.
+   - Institución desactivada → `403` con código `institucion_no_disponible`, sin permitir iniciar sesión, registrarse ni consultar datos (FR-005).
+   - Los demás nombres reservados (`www`, `api`, `app`, `mail`, `static`, `status`) no resuelven institución.
+2. **Contexto de tenant** (`IContextoDeInstitucion`, con ámbito de solicitud): guarda `institucion_id` o el modo plataforma. Es la única fuente del identificador de institución en todo el backend.
+3. **Filtros globales de EF Core**: todas las entidades con `institucion_id` tienen un filtro `e.InstitucionId == contexto.InstitucionId`. Los modelos las marcan con una interfaz `IPerteneceAInstitucion`; una prueba de arquitectura verifica que ninguna entidad con `institucion_id` quede sin filtro. `IgnoreQueryFilters()` está prohibido fuera de una lista corta y revisada (migraciones, trabajos de limpieza), verificado con NetArchTest y revisión.
+4. **Row-Level Security (RLS)** de PostgreSQL como segunda capa independiente:
+   - La aplicación se conecta con un rol sin atributo `BYPASSRLS` y sin ser dueño de las tablas (`mpv_app`). Las migraciones usan otro rol (`mpv_migrador`).
+   - Todas las tablas con `institucion_id` tienen `ENABLE` y `FORCE ROW LEVEL SECURITY` y una política `USING (institucion_id = current_setting('app.institucion_id', true)::uuid)` con la misma condición en `WITH CHECK`.
+   - Si la variable no está definida o vacía, la política no devuelve filas (falla cerrada).
+5. **Variable de sesión por conexión**: un `DbConnectionInterceptor` de EF Core ejecuta `SELECT set_config('app.institucion_id', @id, false)` y `set_config('app.contexto', 'institucion'|'plataforma', false)` al abrir la conexión, con parámetros (nunca concatenados). Al devolver la conexión al grupo, Npgsql reinicia el estado de sesión (`RESET ALL`/`DISCARD ALL` por defecto); la configuración `No Reset On Close` queda prohibida y se verifica con una prueba de integración que comprueba que la variable no sobrevive entre solicitudes.
+6. **Contexto plataforma** (superadministrador): no puede leer filas de tablas de institución. Solo accede a:
+   - `instituciones` y `subdominios` (políticas específicas que permiten el contexto plataforma).
+   - Filas de `usuarios` con `institucion_id IS NULL` (los propios superadministradores).
+   - `auditoria` (solo columnas sin datos personales, vía vista).
+   - Dos funciones `SECURITY DEFINER` con alcance mínimo: `invitar_primer_administrador(...)` (crea la invitación con nombres y correo ya cifrados, sin leer ninguna otra cosa) y `restablecer_segundo_factor_de_administrador(usuario_id, motivo)` (borra solo la clave del autenticador y los códigos de recuperación de un usuario con rol administrador de la institución y escribe la auditoría). Ninguna devuelve datos personales.
+   - Esto cumple FR-026 y FR-040: el superadministrador actúa sin ver datos de la institución.
+7. **Resolución previa a conocer la institución**: la búsqueda del subdominio ocurre antes de existir contexto. Se hace con la función `SECURITY DEFINER` `resolver_subdominio(texto)` que devuelve solo `institucion_id`, `estado`, `es_vigente` y `subdominio_vigente`.
+8. **Trabajos en segundo plano**: cada trabajo recibe el `institucion_id` y establece el contexto explícitamente antes de abrir la conexión; un trabajo sin contexto falla.
+
+**Justificación**: el principio II exige dos capas verificadas con pruebas. Los filtros evitan olvidos en consultas normales; RLS protege aun si alguien escribe SQL directo o desactiva un filtro.
+
+**Alternativas descartadas**
+
+- Una base de datos o un esquema por institución: aislamiento fuerte pero costo operativo y de migraciones alto para decenas de instituciones; no necesario con RLS.
+- Variable de sesión solo por transacción (`SET LOCAL`): obliga a envolver cada solicitud en una transacción; se evaluará si la prueba de reinicio del grupo de conexiones falla.
+
+---
+
+## R-03 Sesiones, cookies y protección contra CSRF
+
+**Decisión**
+
+- **Sesión de servidor opaca**: cookie `__Host-mpv_sesion` (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`, sin `Domain`) con un identificador aleatorio de 256 bits. La sesión vive en la tabla `sesiones` (PostgreSQL) y se valida con HybridCache (L1 en memoria con TTL de 30 s, L2 Redis). El backend no guarda estado de sesión en memoria propia: cualquier réplica atiende cualquier solicitud (principio VI).
+- **Revocación**: cambiar la contraseña, restablecer el segundo factor, dar de baja a una persona o desactivar la institución marca como revocadas las sesiones correspondientes e invalida su caché por etiqueta (`sesion:usuario:{id}`). Así se cumple FR-045 (cerrar las demás sesiones) y el caso límite de institución desactivada con sesiones activas.
+- **Doble paso de inicio de sesión**: la contraseña correcta crea una sesión en estado `pendiente_segundo_factor` que solo permite completar ese paso; pasa a `activa` al validar el código. El personal y los superadministradores sin segundo factor configurado reciben una sesión `pendiente_configurar_segundo_factor` que solo permite configurarlo (FR-022, FR-043).
+- **Aislamiento entre instituciones**: la sesión guarda el `institucion_id`; el middleware rechaza si no coincide con el contexto resuelto del `Host`. La cookie `__Host-` nunca viaja a otro subdominio (R-01).
+- **Vigencias** (resuelven lo diferido en la especificación): administrado, inactividad 30 minutos y duración máxima 12 horas; personal, inactividad 20 minutos y duración máxima 8 horas; superadministrador, inactividad 15 minutos y duración máxima 8 horas.
+- **Tokens de un solo uso**: nunca en la ruta ni en la consulta; los enlaces de correo y SMS los llevan en el fragmento de la URL y la interfaz los envía en el cuerpo (ver "Enlaces con token" en `plan.md`). Páginas con `Referrer-Policy: no-referrer`.
+- **CSRF**: `SameSite=Strict` más un encabezado obligatorio `X-Requested-With: mpv` en solicitudes que modifican datos y verificación del encabezado `Origin`/`Sec-Fetch-Site` (debe ser `same-origin`). Se descarta el token antifalsificación por formulario porque la interfaz es una aplicación de una sola página.
+
+**Alternativas descartadas**: JWT en cabecera (difícil de revocar y la cookie `HttpOnly` es más segura para el navegador); cookie de autenticación cifrada de ASP.NET sin tabla de sesiones (la revocación masiva exige validar contra un almacén de todos modos).
+
+---
+
+## R-04 ASP.NET Core Identity con datos personales cifrados
+
+**Problema**: Identity guarda `UserName`, `Email` y `PhoneNumber` en claro y busca por `NormalizedUserName` y `NormalizedEmail`. La constitución (principio III) y FR-034 exigen cifrar los datos personales.
+
+**Decisión**
+
+- Activar `Stores.ProtectPersonalData` y registrar un `ILookupProtectorKeyRing` y un `ILookupProtector` propios que cifran con el sobre de R-05 los campos marcados con `[ProtectedPersonalData]` y los valores de `AspNetUserTokens` (incluidos la clave del autenticador y los códigos de recuperación).
+- Reemplazar `ILookupNormalizer` por una implementación que devuelve el **índice ciego HMAC-SHA256** del valor normalizado, calculado con la clave de índice de la institución del contexto. Así `NormalizedUserName` (DNI) y `NormalizedEmail` guardan el índice, no el dato.
+- El nombre de usuario de Identity es el DNI. Se reemplaza el índice único global de `NormalizedUserName` por un índice único compuesto `(institucion_id, normalized_user_name)` y lo mismo para el correo (FR-010, FR-038). Como PostgreSQL trata los nulos como distintos, esos índices llevan la condición `institucion_id IS NOT NULL` y el superadministrador (`institucion_id` nulo) usa índices únicos parciales propios (`WHERE institucion_id IS NULL`); la alternativa `NULLS NOT DISTINCT` exige PostgreSQL 15 o superior y no se usa.
+- Contraseñas con `PasswordHasher<TUsuario>` de Identity (principio III). Política y bloqueo en R-06. Recuperación de contraseña con `GeneratePasswordResetTokenAsync` y `DataProtectorTokenProvider`; las claves de Data Protection se guardan en PostgreSQL protegidas con la clave de Key Vault.
+- Códigos de recuperación del segundo factor con `GenerateNewTwoFactorRecoveryCodesAsync` (10 códigos de un solo uso) y TOTP con el proveedor `Authenticator` de Identity.
+- Los usuarios con `institucion_id` distinto no comparten tablas lógicas de Identity: toda consulta pasa por los filtros y RLS de R-02.
+- Si la integración de `UserManager` con campos cifrados resultara inviable en una tarea, el plan de contingencia es mantener solo `PasswordHasher`, `Rfc6238AuthenticationService` y el generador de códigos de Identity como componentes, con un almacén propio; la decisión se registra en una enmienda del plan.
+
+**Riesgo**: es la parte técnicamente más delicada del módulo. Se mitiga con una tarea inicial de prueba de concepto (alta, inicio de sesión, TOTP, bloqueo y búsqueda por DNI con campos cifrados) antes de construir el resto.
+
+**Alternativas descartadas**: cifrado transparente de disco o de base de datos como única medida (no protege frente a lectura con credenciales de base de datos y no cumple el cifrado por campo de la especificación); no usar Identity y escribir todo (mayor riesgo de errores de seguridad).
+
+---
+
+## R-05 Cifrado de sobre AES-256-GCM e índices ciegos
+
+**Decisión**
+
+- **Jerarquía de claves**: una clave maestra (KEK) en Azure Key Vault (clave RSA o AES gestionada, operaciones `wrapKey`/`unwrapKey`); una clave de datos (DEK) AES-256 **por institución**, generada al registrar la institución, guardada cifrada ("envuelta") en la tabla `claves_institucion` con clave primaria `(institucion_id, version)` y una sola versión activa por institución (las versiones anteriores se conservan para descifrar datos antiguos tras una rotación); una clave de índice HMAC de 256 bits por institución, guardada también envuelta.
+- **Cifrado de campo**: AES-256-GCM con nonce aleatorio de 96 bits por valor, y datos asociados autenticados (AAD) = `institucion_id|tabla|columna|id_fila`, de modo que un valor copiado a otra fila o institución no descifra. Formato del valor almacenado: `versión | id_de_clave | nonce | texto_cifrado | etiqueta` en `bytea`.
+- **Descifrado**: el servicio `IProtectorDeDatos` obtiene la DEK de la institución desde un caché **solo en memoria** con TTL corto (por ejemplo 10 minutos); las DEK nunca se guardan en Redis ni en registros.
+- **Índice ciego**: `HMAC-SHA256(clave_de_índice_de_la_institución, valor_normalizado)` para DNI y correo; permite búsqueda exacta y unicidad por institución sin descifrar. Normalización: DNI solo dígitos, correo en minúsculas sin espacios.
+- **Rotación**: cada valor lleva el identificador de versión de su DEK; rotar la KEK solo vuelve a envolver las DEK; rotar una DEK se hace con un trabajo de recifrado por lotes (fuera del alcance del módulo 1, pero el formato lo permite).
+- **Desarrollo y pruebas**: la KEK sale de User Secrets (clave local de 256 bits) detrás del mismo puerto `IProveedorDeClaves`; producción usa Key Vault con identidad administrada. Nunca hay claves en el código ni en el repositorio.
+- **Campos cifrados**: DNI, nombres, correo, celular, clave del autenticador, códigos de recuperación, destinatario y parámetros de mensajes salientes, y el dato anterior de una corrección de identidad. **No cifrados** (no son datos personales de personas): nombre, tipo, subdominio y color de la institución, nombres de áreas, horarios y días inhábiles.
+
+**Alternativas descartadas**: cifrado determinista (permite búsqueda pero filtra igualdad entre filas); una sola DEK global (una fuga afecta a todas las instituciones); usar Key Vault para cada cifrado de campo (latencia y costo).
+
+---
+
+## R-06 Contraseñas, bloqueo y códigos de un solo uso (parámetros)
+
+La especificación dejó estos valores para el plan. Se proponen los siguientes, apoyados en los prototipos aprobados (contraseña de 12 caracteres como mínimo, códigos de 6 dígitos con vigencia de 10 minutos, enlace de recuperación válido por 30 minutos, reenvío tras 45 segundos):
+
+| Parámetro | Valor propuesto |
+|-----------|-----------------|
+| Contraseña | Mínimo 12 caracteres, máximo 128, sin reglas de composición; rechazar contraseñas de una lista de contraseñas comunes y las que contienen el DNI. Se admiten frases |
+| Bloqueo de cuenta | 5 intentos fallidos consecutivos; bloqueo de 15 minutos; el bloqueo se reinicia al iniciar sesión correctamente. El mensaje de error no revela si el DNI existe |
+| Código de verificación (correo, SMS y cambio de contacto) | 6 dígitos, generado con generador criptográfico, guardado como hash, vigencia 10 minutos, máximo 5 intentos, un solo uso, el nuevo invalida el anterior |
+| Reenvío de códigos | Espera de 45 segundos entre reenvíos; máximo 5 reenvíos por hora por destino |
+| Enlace de recuperación de contraseña | Vigencia 30 minutos, un solo uso, respuesta idéntica exista o no el correo (FR-019) |
+| Invitación de personal | Vigencia 72 horas, un solo uso; se puede reenviar |
+| Registro pendiente | Se elimina a la hora si no se verifica |
+| Códigos de recuperación del segundo factor | 10 códigos de un solo uso |
+
+Los valores viven en configuración (`SeguridadOptions`) y se cubren con pruebas unitarias; cambiarlos no exige cambiar el código.
+
+---
+
+## R-07 Segundo factor TOTP y recuperación con espera de 24 horas
+
+**Decisión**
+
+- **TOTP** (aplicación autenticadora) con el proveedor de Identity; códigos de 6 dígitos de 30 segundos con tolerancia de una ventana; el código ya usado no se acepta de nuevo en la misma ventana. El correo y el SMS no son segundo factor (FR-023).
+- **Configuración**: el servidor genera la clave, devuelve el URI `otpauth://` para el código QR y la clave en texto para ingreso manual; el factor queda activo solo al confirmar un código válido; en ese momento se entregan los 10 códigos de recuperación (se muestran una sola vez).
+- **Obligatoriedad**: personal (FR-022) y superadministrador (FR-043) no pueden usar ninguna función hasta configurarlo. Si una cuenta tiene perfil de personal, el segundo factor es obligatorio también al usar el perfil de administrado.
+- **Recuperación por autoservicio del administrado** (FR-023):
+  1. La persona informa DNI y contraseña actual; el sistema envía un código a su correo verificado y otro a su celular verificado.
+  2. Con ambos códigos válidos, se crea una fila en `recuperaciones_segundo_factor` con `ejecutar_despues_de = ahora + 24 h`, se envían alertas por correo y SMS con un enlace de cancelación de un solo uso, y se programa un trabajo de Hangfire con retraso de 24 horas. Se envían recordatorios por correo y SMS a las 12 horas y a la hora previa al vencimiento.
+  3. Durante la espera, la persona puede cancelar desde el enlace; la cancelación anula el trabajo y queda en la auditoría. El segundo factor sigue activo durante toda la espera.
+  4. Al cumplirse el plazo, el trabajo revisa que la solicitud siga pendiente, desactiva el segundo factor, revoca las sesiones y avisa por correo y SMS. La persona inicia sesión con su contraseña y se le invita a configurar el factor de nuevo.
+  5. Una nueva solicitud mientras hay una pendiente no se acepta; se informa el estado.
+- **Recuperación del personal**: la hace el administrador de la institución. **Recuperación del administrador de la institución**: la hace el superadministrador mediante la función `SECURITY DEFINER` de R-02. **Recuperación del superadministrador**: la hace otro superadministrador activo; el sistema impide desactivar al último superadministrador activo y exige al menos dos (FR-044).
+- La verificación periódica de que ningún trabajo vencido quedó sin ejecutar la hace un trabajo recurrente de Hangfire cada 5 minutos.
+
+---
+
+## R-08 Mensajería: puertos, bandeja de salida y proveedores de correo y SMS
+
+**Decisión de diseño**
+
+- Puertos en Application: `IEnviadorDeCorreo` e `IEnviadorDeSms`. Adaptadores reales en Infrastructure y **adaptadores falsos** para desarrollo y pruebas que guardan el mensaje en memoria o en una tabla de desarrollo y lo exponen en un endpoint solo de `Development` (para que las pruebas lean códigos de verificación sin proveedor).
+- **Patrón de bandeja de salida (outbox)**: el caso de uso escribe el mensaje en `mensajes_salientes` (destinatario y parámetros cifrados) dentro de la misma transacción del cambio de negocio; un trabajo de Hangfire lo envía con reintentos y retroceso exponencial. Los argumentos de Hangfire llevan solo el identificador del mensaje, nunca datos personales (FR-035).
+- `Microsoft.Extensions.Http.Resilience` en los clientes HTTP de los adaptadores: tiempo de espera, reintentos con *jitter* y cortacircuitos.
+- Plantillas de mensajes en español dentro de Application (texto sin datos personales innecesarios; los códigos se envían una vez y se guardan como hash).
+
+**Decisión de proveedores** (propuesta, a confirmar con cotización antes de contratar)
+
+| Canal | Propuesta | Alternativas |
+|-------|-----------|--------------|
+| SMS | **Twilio**. Su guía de Perú documenta cobertura del código +51 y uso de remitente alfanumérico; no hay SMS bidireccional en Perú, lo que no se necesita porque los códigos y alertas son de una sola vía | Plivo (cobertura móvil en Perú), Infobip |
+| Correo transaccional | **Azure Communication Services Email**, por coherencia con el despliegue en Azure (identidad administrada, Key Vault, un solo proveedor de nube para el backend) | Amazon SES, Resend |
+
+**Verificaciones pendientes antes de contratar** (la búsqueda realizada no dio cifras oficiales confiables): tarifas por SMS a Perú y condiciones de remitente alfanumérico en Twilio; precio de Azure Communication Services Email; si Azure Communication Services ofrece SMS directo a Perú. Como el proveedor está detrás de un puerto, cambiarlo solo implica un adaptador nuevo; el riesgo se limita a una tarea.
+
+**Fuentes consultadas**: [guía de SMS para Perú de Twilio](https://www.twilio.com/en-us/guidelines/pe/sms), [cobertura de Plivo en Perú](https://www.plivo.com/sms/coverage/pe/), [Infobip con Azure Communication Services](https://www.infobip.com/news/infobip-microsoft-azure), [comparación de correo transaccional](https://www.courier.com/integrations/compare/amazon-ses-vs-resend).
+
+**Alternativa descartada**: enviar directamente desde el caso de uso sin bandeja de salida (pierde mensajes si el proveedor falla y mezcla fallos externos con la transacción).
+
+---
+
+## R-09 Logotipos en Cloudflare R2
+
+**Decisión**
+
+- Almacén `IAlmacenDeLogotipos` (puerto) con adaptador de R2 por la API compatible con S3 (SDK de AWS S3 para .NET), con credenciales en Key Vault y User Secrets.
+- Clave de objeto: `instituciones/{institucion_id}/logotipo/{sha256}.{ext}`; el nombre contiene el hash del contenido, así que cada logotipo nuevo tiene URL nueva y se evita invalidar cachés.
+- **Validación** (FR-006, FR-047): PNG o SVG, máximo 1 MB (según el prototipo); verificación de firma de archivo (no solo extensión); PNG con dimensión máxima razonable (por ejemplo 1024 × 1024) y proporción cuadrada o casi cuadrada; **SVG saneado** con lista blanca de elementos y atributos, sin scripts, enlaces externos, `foreignObject` ni eventos; el contenido se vuelve a serializar.
+- **Servicio**: el bucket es privado; el dominio personalizado `static.mesadepartesvirtual.win` lo expone en solo lectura con `Cache-Control: public, max-age=31536000, immutable`, `X-Content-Type-Options: nosniff` y, para SVG, `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'`.
+- El color institucional se valida en Domain: razón de contraste frente al pergamino `#F3EBDD` de al menos 4,5:1 (WCAG 2.1 AA para texto), calculada con la fórmula de luminancia relativa de WCAG; el mismo cálculo se usa en el cliente para la vista previa (la regla definitiva es la del servidor).
+- Cuota por institución: un logotipo vigente; los anteriores se eliminan con un trabajo diferido tras 24 horas.
+
+**Alternativas descartadas**: guardar el logotipo en la base de datos (aumenta el tamaño y complica el servido); aceptar JPG o WebP (no pedidos por el prototipo).
+
+---
+
+## R-10 Caché con HybridCache y Redis
+
+**Qué se cachea** (con claves siempre calificadas por institución cuando corresponde):
+
+| Elemento | Clave | TTL | Invalida |
+|----------|-------|-----|----------|
+| Resolución de subdominio | `sub:{subdominio}` | 60 s | Alta, desactivación, reactivación y corrección de subdominio |
+| Identidad visual pública | `ident:{institucion_id}` | 5 min | Cambio de logotipo o color (FR-047) |
+| Validación de sesión | `ses:{sesion_id}` | 30 s | Revocación (etiqueta por usuario) |
+| DEK descifrada | Solo L1 (memoria), nunca Redis | 10 min | Rotación |
+| Horario y días inhábiles | `cal:{institucion_id}` | 10 min | Cambios de configuración |
+
+**Reglas**: nunca se cachean datos personales; toda clave de datos de institución incluye el `institucion_id`; la caída de Redis degrada al caché L1 y a la base de datos, sin interrumpir el servicio; la invalidación usa etiquetas de HybridCache.
+
+---
+
+## R-11 Limitación de solicitudes
+
+- Se usa el limitador nativo de ASP.NET Core (`RateLimiter`), con políticas por ruta y por clave: IP original e institución para inicio de sesión, registro y recuperación; usuario y destino para solicitud de códigos.
+- **Aviso de diseño**: los contadores del limitador nativo viven en la memoria de cada réplica, lo que no es estado de negocio pero sí limita su eficacia con varias réplicas. Por eso los límites críticos para la seguridad (intentos de código, reenvíos por destino, bloqueo de cuenta, recuperación del segundo factor) se aplican con contadores en PostgreSQL, y el limitador nativo queda como defensa en profundidad contra ráfagas.
+- Respuesta `429` con `Retry-After`. Cloudflare aporta además su protección contra abuso delante del Worker.
+
+---
+
+## R-12 Auditoría
+
+- Tabla propia `auditoria`, de solo inserción: el rol `mpv_app` tiene permiso `INSERT` y `SELECT` pero no `UPDATE` ni `DELETE`.
+- Columnas: identificador, `institucion_id` (nulo para eventos de plataforma), fecha y hora, actor (`usuario_id` y rol), acción (catálogo cerrado), entidad afectada (tipo e identificador), resultado, motivo (texto libre acotado), `dato_anterior_protegido` (cifrado, solo para correcciones de DNI y nombres), huella de origen (HMAC-SHA256 truncado de la IP calculado con una clave de plataforma guardada en Key Vault; la IP en claro nunca se guarda porque puede ser dato personal, Ley 29733) e identificador de correlación.
+- **Sin datos personales en claro**: no se escribe DNI, nombres, correo, celular, contraseñas ni códigos. Las entidades se referencian por identificador.
+- RLS: el administrador de la institución lee la auditoría de su institución; la plataforma lee solo eventos de plataforma y, mediante vista, los eventos de institución sin el campo protegido.
+- La lista de eventos cubre FR-036, FR-040, FR-041, FR-042, FR-044, FR-045, FR-046 y FR-047 (catálogo en `data-model.md`).
+
+---
+
+## R-13 Tareas en segundo plano con Hangfire
+
+- Almacenamiento en PostgreSQL con el paquete `Hangfire.PostgreSql` en un esquema separado `hangfire`, con rol propio.
+- Trabajos: envío de mensajes, ejecución a las 24 horas de la recuperación del segundo factor, recordatorios, limpieza de registros pendientes y códigos vencidos, revisión de recuperaciones vencidas y eliminación diferida de logotipos.
+- Los argumentos de los trabajos solo contienen identificadores; el trabajo establece el contexto de institución antes de abrir la conexión (R-02).
+- El panel de Hangfire no se expone públicamente: solo disponible en desarrollo y, en producción, detrás de la identidad de plataforma con segundo factor, o desactivado.
+- Los trabajos son idempotentes (se reintentan sin repetir efectos).
+
+---
+
+## R-14 Orquestación con Aspire 13
+
+- `AppHost` declara PostgreSQL (con volumen de desarrollo), Redis, la API, el frontend de Vite y los parámetros de configuración; `ServiceDefaults` aporta OpenTelemetry (trazas, métricas y logs), comprobaciones de salud y resiliencia por defecto.
+- En desarrollo, los adaptadores falsos de correo y SMS están activos y la KEK sale de User Secrets; los subdominios locales usan `*.mpv.localhost` (los navegadores resuelven `*.localhost` a la máquina local) con un proxy de desarrollo que reproduce la inyección de `X-Forwarded-Host` del Worker.
+- Para pruebas de integración se usa Testcontainers con PostgreSQL real (no se mockea la base de datos, porque RLS solo se verifica con PostgreSQL real).
+- La solución usa el formato `.slnx` y debe abrir y compilar en Visual Studio 2026.
+
+---
+
+## R-15 Validación, contrato de la API y frontend
+
+- **Validación en el servidor**: FluentValidation en la capa Application para cada comando (formato del DNI de 8 dígitos, correo, celular peruano, reglas de contraseña, fechas pasadas en días inhábiles, solapamiento de horarios). Las reglas de dominio (mayoría de edad declarada, contraste, unicidad) viven en Domain.
+- **Validación en el cliente**: Zod con React Hook Form, con las mismas reglas de formato, solo como ayuda de usabilidad; el servidor es la autoridad.
+- **Contrato**: OpenAPI 3.1 en `contracts/openapi.yaml` (ver `plan.md`). Los errores usan RFC 9457 (`application/problem+json`) con un campo `codigo` estable que la interfaz traduce a mensajes en español. Los mensajes nunca incluyen datos personales (FR-035).
+- **Tipos del cliente**: se generan desde OpenAPI para que el frontend y el backend no se desvíen.
+- **Frontend**: React Router define tres áreas (administrado, personal de la institución y plataforma) según el contexto que devuelve `/api/institucion/actual` y la sesión; TanStack Query para datos del servidor; shadcn/ui sobre Tailwind CSS con los tokens de RNF-14 (definidos en `plan.md`); formularios accesibles (etiquetas reales, errores asociados, foco administrado); diseño primero para celular; sin datos personales en el almacenamiento del navegador.
+- **Tailwind**: se propone la versión 4 con configuración en CSS (`@theme`), compatible con shadcn/ui.
+
+---
+
+## R-16 Estrategia de pruebas
+
+| Nivel | Herramienta | Qué cubre |
+|-------|-------------|-----------|
+| Unitarias | xUnit | Reglas de Domain y Application: contraste, subdominio, mayoría de edad declarada, unicidad, horarios, días inhábiles pasados, parámetros de bloqueo y códigos, regla del último superadministrador, regla de espera de 24 horas |
+| Integración | `WebApplicationFactory` + Testcontainers (PostgreSQL real) | Cada endpoint del contrato; aislamiento entre instituciones (filtros y RLS por separado); cifrado de campos y unicidad con índice ciego; sesiones y revocación; datos personales ausentes de registros |
+| Arquitectura | NetArchTest | Domain sin dependencias; Application solo depende de Domain; Infrastructure implementa interfaces de Application; Api solo expone endpoints; ningún uso de MediatR ni AutoMapper; toda entidad con `institucion_id` filtrada; `IgnoreQueryFilters` solo en la lista autorizada |
+| Extremo a extremo | Playwright (carpeta `e2e/`) | Flujos críticos: registro completo, inicio de sesión con segundo factor, recuperación de contraseña, recuperación del segundo factor con espera, registro de institución por el superadministrador, cambio de logotipo, aislamiento visible entre dos subdominios |
+| Accesibilidad | axe con Playwright | Pantallas del prototipo contra WCAG 2.1 AA |
+| Cobertura | Coverlet | Mínimo 70 % (principio V); cambio que la reduzca por debajo se bloquea |
+| Carga | k6 (carpeta `load/`, herramienta nueva a aprobar) | Prueba de humo del inicio de sesión y del registro para validar objetivos de rendimiento |
+
+**Pruebas de aislamiento específicas** (principio II): con dos instituciones y datos de prueba, (1) lectura y escritura cruzada por la API; (2) la misma consulta con `IgnoreQueryFilters` debe seguir devolviendo cero filas gracias a RLS; (3) SQL directo con el rol de aplicación y variable de sesión de otra institución; (4) variable de sesión ausente devuelve cero filas; (5) el contexto plataforma no puede leer tablas de institución.
+
+---
+
+## R-17 Despliegue y secretos
+
+- **Backend**: Azure Container Apps (imagen de contenedor); ingreso restringido al Worker; identidad administrada para Key Vault. Réplicas sin estado.
+- **Frontend**: Cloudflare Workers con activos estáticos, con ruta comodín `*.mesadepartesvirtual.win`; el Worker enruta `/api/*` al backend (R-01) y sirve la aplicación para el resto de rutas. El certificado comodín lo gestiona Cloudflare.
+- **Secretos**: Azure Key Vault en producción (claves de cifrado, secreto del Worker, credenciales de R2, de correo y de SMS, cadena de conexión); User Secrets y variables de entorno en desarrollo; ningún secreto en el código ni en el repositorio (principio III). Los secretos del Worker se definen en Cloudflare, no en el repositorio.
+- **Base de datos**: PostgreSQL gestionado con roles separados (`mpv_migrador`, `mpv_app`, `mpv_hangfire`), copias de seguridad y cifrado en reposo del proveedor.
+
+---
+
+## R-18 Calendario institucional y zona horaria
+
+- Todas las fechas y horas se guardan en UTC; el horario de atención y los días inhábiles se interpretan en `America/Lima` (UTC−5 sin horario de verano).
+- El módulo expone el puerto `ICalendarioInstitucional` (¿es hábil esta fecha?, próxima hora hábil, ¿está dentro del horario?) para que los módulos de notificaciones y plazos lo usen sin conocer las tablas (FR-032, Ley 31736).
+- "Fecha pasada" (FR-031) se compara con la fecha actual en `America/Lima`; un reloj abstraído (`IReloj`) permite probarlo.
+
+---
+
+## R-19 Superadministradores iniciales
+
+- FR-044 exige al menos dos superadministradores activos. Los dos primeros se crean con un procedimiento de arranque (comando de línea de la API, ejecutado una vez con las credenciales de migración) que genera una invitación de activación para cada uno; ambos deben configurar el segundo factor al activar.
+- Altas posteriores de superadministradores las hace otro superadministrador desde el acceso de administración (`admin.mesadepartesvirtual.win`); toda alta, baja o restablecimiento queda en la auditoría.
+- La regla del último superadministrador activo se aplica en Domain y se refuerza con una restricción en la base de datos (disparador que impide dejar menos de dos activos) para que ni un error de aplicación la rompa.
+
+---
+
+## R-20 Observabilidad sin datos personales
+
+- OpenTelemetry (trazas, métricas, logs) con Aspire; atributos de institución por identificador, nunca por nombre de persona.
+- Un procesador de redacción elimina de los registros y trazas cuerpos de solicitud, parámetros de consulta, encabezados `Cookie`/`Authorization` y cualquier campo con nombre de dato personal; el registro HTTP no incluye cuerpos (FR-035).
+- Los mensajes de excepción se normalizan; una prueba de integración revisa los registros producidos por todos los escenarios en busca de DNI, correos y celulares de prueba (SC-007).
+
+---
+
+## R-21 Conservación de datos
+
+La especificación dejó los plazos de conservación y los derechos de la Ley 29733 para el plan. Se proponen valores **provisionales**, a validar con asesoría legal antes de producción:
+
+| Dato | Conservación propuesta |
+|------|------------------------|
+| Registros pendientes de verificación | 1 hora |
+| Códigos y tokens vencidos | 24 horas después del vencimiento |
+| Sesiones revocadas o vencidas | 30 días |
+| Mensajes salientes entregados | 90 días (destinatario y parámetros se eliminan a los 30 días) |
+| Auditoría | 5 años |
+| Aceptaciones de términos y declaraciones | Mientras exista la casilla y 5 años después |
+
+Los derechos de acceso, rectificación, cancelación y oposición no se implementan como flujo propio en el módulo 1 (la corrección de DNI y nombres sí, FR-046, y el cambio de contacto, FR-041); se registran como trabajo de un módulo posterior.
+
+---
+
+## R-22 Resumen de parámetros que la especificación dejó para el plan
+
+| Asunto diferido en la clarificación | Dónde se resuelve |
+|-------------------------------------|-------------------|
+| Duración de sesión y política de contraseñas | R-03 y R-06 |
+| Vigencia de códigos y número de intentos antes del bloqueo | R-06 |
+| Plazos de conservación y derechos de la Ley 29733 | R-21 |
+| Acceso de administración propio de la plataforma | R-02 y R-01: contexto plataforma en el subdominio reservado `admin`, con sesión y segundo factor propios |
+| Duración de la redirección y sesiones del subdominio anterior | Resueltas en la especificación (permanente; las sesiones no se trasladan), implementadas por R-01 y R-03 |

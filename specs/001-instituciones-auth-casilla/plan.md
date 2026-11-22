@@ -1,0 +1,313 @@
+# Plan de implementación: Módulo 1 — Instituciones, autenticación y casilla electrónica
+
+**Rama**: `001-instituciones-auth-casilla` | **Fecha**: 2026-11-22 | **Especificación**: [spec.md](./spec.md)
+
+**Entrada**: especificación aprobada del módulo 1 (FR-001 a FR-047, RNF-14) y constitución v1.0.0.
+
+**Estado**: borrador para revisión. Este plan no implementa código; la implementación se hace solo con tareas aprobadas de `tasks.md` (principio IX).
+
+## Resumen
+
+El módulo 1 entrega la base de la plataforma multiinstitucional: el registro de instituciones con su identidad visual y su subdominio, el registro y la autenticación de los usuarios con segundo factor, la casilla electrónica (solo estructura y bandeja vacía), los roles y la configuración institucional (áreas, personal, horario y días inhábiles), todo con aislamiento total entre instituciones y datos personales cifrados.
+
+**Enfoque técnico** (detalle en [research.md](./research.md)):
+
+- Monolito modular en capas (Domain, Application, Infrastructure, Api) con puertos y adaptadores, orquestado con Aspire 13.
+- La institución se resuelve por el subdominio en un middleware. El aislamiento tiene dos capas independientes: filtros globales de EF Core y Row-Level Security de PostgreSQL con una variable de sesión por conexión.
+- **API en el mismo origen de cada institución** (opción B de R-01), servida por el Worker de Cloudflare, con cookie `__Host-` de sesión de servidor atada al subdominio; así las sesiones no se trasladan entre subdominios.
+- ASP.NET Core Identity con datos personales cifrados (AES-256-GCM, cifrado de sobre con claves en Azure Key Vault) e índices ciegos HMAC-SHA256 para DNI y correo.
+- Segundo factor TOTP con códigos de recuperación y recuperación del administrado con espera de 24 horas (Hangfire).
+- Correo y SMS detrás de puertos, con adaptadores reales y falsos y bandeja de salida; auditoría en tabla propia sin datos personales.
+- Frontend React + TypeScript + Vite con los tokens de diseño de RNF-14 y los 14 prototipos aprobados como referencia ([docs/prototipos/README.md](../../docs/prototipos/README.md)).
+
+## Contexto técnico
+
+**Lenguaje y versión**: C# sobre .NET 10 (backend); TypeScript con React y Vite (frontend).
+
+**Dependencias principales** (propuestas; su instalación requiere tareas aprobadas y consulta previa según `CLAUDE.md`):
+
+| Área | Paquetes y herramientas |
+|------|-------------------------|
+| Web y datos | ASP.NET Core Web API con controladores, EF Core 10 con Npgsql, ASP.NET Core Identity |
+| Validación y resiliencia | FluentValidation, limitador de solicitudes nativo, `Microsoft.Extensions.Http.Resilience` |
+| Caché | HybridCache con Redis |
+| Segundo plano | Hangfire con almacenamiento PostgreSQL |
+| Cifrado y secretos | `System.Security.Cryptography` (AES-GCM, HMAC), Azure Key Vault (SDK de claves) con identidad administrada |
+| Archivos | SDK de AWS S3 para .NET contra la API compatible de Cloudflare R2 |
+| Orquestación y telemetría | Aspire 13 (AppHost y ServiceDefaults), OpenTelemetry |
+| Frontend | React, React Router, TanStack Query, Tailwind CSS 4, shadcn/ui, React Hook Form, Zod |
+| Pruebas | xUnit, `WebApplicationFactory`, Testcontainers (PostgreSQL), NetArchTest, Coverlet, Playwright con axe |
+| Rendimiento | k6 (herramienta nueva, a aprobar) |
+
+Sin MediatR ni AutoMapper (principio VI). La lista de paquetes concretos y sus versiones se fija en la primera tarea de cada proyecto.
+
+**Almacenamiento**: PostgreSQL (datos, Identity, Hangfire en esquema propio), Redis (caché L2 de HybridCache), Cloudflare R2 (logotipos), Azure Key Vault (claves).
+
+**Pruebas**: ver R-16 en [research.md](./research.md): xUnit, integración con Testcontainers, NetArchTest, Playwright, cobertura mínima de 70 % con Coverlet.
+
+**Validación del contrato OpenAPI**: la validación de `contracts/openapi.yaml` (sintaxis y reglas de estilo) se hará en el flujo de integración continua (CI) con un linter de OpenAPI, como parte de las tareas. La herramienta concreta se propone y se aprueba en esa tarea; no se instala nada antes. Además de la sintaxis, la tarea incluye una regla del linter o una prueba que impide datos personales (DNI, correo, celular, nombres) **y tokens** de un solo uso en rutas y parámetros de consulta (RNF-12, FR-035).
+
+**Plataforma de destino**: backend en Azure Container Apps (contenedor Linux); frontend en Cloudflare Workers con activos estáticos y ruta comodín `*.mesadepartesvirtual.win`; navegadores modernos en celular y escritorio.
+
+**Tipo de proyecto**: aplicación web (API más aplicación de una sola página) con orquestación.
+
+**Objetivos de rendimiento** (propuestos, a validar con la prueba de humo de `load/`):
+
+- Lecturas simples (identidad de la institución, sesión, casilla): p95 menor de 300 ms.
+- Inicio de sesión y registro: p95 menor de 1,5 s (incluye el costo deliberado del hash de contraseña).
+- Alta de una institución nueva operativa en menos de 10 minutos de trabajo humano (SC-006).
+- Registro del administrado en 3 pasos y menos de 5 minutos (SC-001).
+
+**Restricciones**:
+
+- Aislamiento total entre instituciones verificado con pruebas (SC-003).
+- Ningún dato personal en registros ni trazas (SC-007).
+- Backend sin estado: cualquier réplica atiende cualquier solicitud.
+- WCAG 2.1 AA verificado; diseño primero para celular.
+- La solución abre y compila en Visual Studio 2026.
+
+**Escala y alcance**: de 3 a 50 instituciones, hasta unos 10 000 usuarios por institución, 14 pantallas de interfaz, 48 requerimientos funcionales (FR-001 a FR-048) y el requerimiento no funcional RNF-14. Los valores de escala son supuestos de dimensionamiento, no compromisos contractuales.
+
+## Verificación contra la constitución
+
+*Puerta: debe aprobarse antes de la fase 0 y re-evaluarse tras el diseño de la fase 1.*
+
+Resultado de la evaluación inicial y de la posterior al diseño: **sin violaciones**. Las tensiones identificadas se resolvieron en el diseño y se registran en la columna "Evidencia y mitigación".
+
+| Principio | Cumple | Evidencia y mitigación |
+|-----------|--------|------------------------|
+| **I. Cumplimiento normativo** (Leyes 27444, 31736 y 29733) | Sí | La especificación vincula cada requerimiento con la norma. Ley 31736: aceptación expresa de los términos de notificación (FR-015) con constancia versionada en `aceptaciones`; el módulo expone `ICalendarioInstitucional` con horario y días inhábiles para que el módulo de notificaciones cumpla "solo días hábiles y horario de atención" (R-18). El envío de alertas de notificaciones (correo y SMS como requisito de validez) queda fuera del módulo 1 y sus adaptadores se construyen aquí. Ley 29733: cifrado por campo, minimización (clarificación 5), conservación (R-21). Plazos y flujos de derechos ARCO quedan diferidos a un módulo posterior y están registrados |
+| **II. Aislamiento multiinstitucional** | Sí | Dos capas: filtros globales de EF Core por `institucion_id` y RLS de PostgreSQL con rol sin `BYPASSRLS`, `FORCE ROW LEVEL SECURITY` y variable de sesión por conexión (R-02). Contexto de plataforma sin acceso a tablas de institución (R-02 punto 6). Pruebas obligatorias: lectura y escritura cruzada por API; `IgnoreQueryFilters` sigue devolviendo cero filas por RLS; SQL directo con otra institución; variable ausente (R-16). Toda consulta filtra por institución activa |
+| **III. Seguridad primero** | Sí | AES-256-GCM con claves en Azure Key Vault en producción y User Secrets en desarrollo (R-05); hash de Identity para contraseñas (R-04); secretos solo en User Secrets, variables de entorno o Key Vault (R-17); auditoría sin datos personales (R-12); redacción de registros (R-20). *Tensión resuelta*: Identity guarda datos en claro por defecto; se resuelve con `ProtectPersonalData`, un `ILookupProtector` y un normalizador de índice ciego (R-04), con una prueba de concepto como primera tarea |
+| **IV. Pagos seguros** | No aplica | El módulo 1 no incluye pagos. Se deja el puerto de idempotencia y la regla de monto en servidor para el módulo de pagos |
+| **V. Pruebas obligatorias** | Sí | xUnit por regla de negocio, integración por endpoint con Testcontainers (PostgreSQL real, necesario para RLS), Playwright en flujos críticos, NetArchTest para capas, cobertura ≥ 70 % con Coverlet (R-16). El plan define las pruebas por requerimiento en la sección de trazabilidad |
+| **VI. Arquitectura** | Sí | Capas con dependencias de la regla (Domain sin dependencias; Application solo Domain; Infrastructure implementa interfaces de Application; Api solo expone endpoints). ASP.NET Core 10 con controladores, EF Core 10, PostgreSQL, Aspire 13, OpenTelemetry, React + TypeScript + Vite; sin MediatR ni AutoMapper. *Tensión resuelta*: los contadores del limitador nativo viven en memoria de cada réplica; los límites críticos para la seguridad se aplican con contadores en PostgreSQL y las sesiones viven en tabla más caché distribuido, de modo que el backend sigue sin estado (R-03, R-11). Solución `.slnx` para Visual Studio 2026 |
+| **VII. Accesibilidad y simplicidad** | Sí | Registro en 3 pasos (máximo 5), formularios con etiquetas reales y errores asociados, WCAG 2.1 AA verificado con axe y regla de contraste en el servidor (FR-006); sin elementos de módulos posteriores en pantalla (ver [docs/prototipos](../../docs/prototipos/README.md)) |
+| **VIII. Trazabilidad** | Sí | Matriz de la sección "Trazabilidad" enlaza RF/RNF → FR → componentes → pruebas; las tareas y los commits llevarán su identificador (T0nn) y el requerimiento |
+| **IX. SDD estricto** | Sí | Este plan no implementa código; la implementación espera `tasks.md` aprobado. Las herramientas y paquetes nuevos (incluido k6) se instalan solo en tareas aprobadas. El agente actúa solo como implementador de tareas aprobadas |
+| **Restricciones técnicas y de seguridad** | Sí | Consulta previa antes de instalar paquetes, borrar archivos o cambiar la arquitectura; respuestas y comentarios en español; sin datos personales en registros (R-20); tratamiento conforme a la Ley 29733 (R-21) |
+| **Flujo y puertas de calidad** | Sí | Compilación, pruebas unitarias, de integración y de arquitectura en verde, cobertura ≥ 70 %, revisión de secretos y Playwright en flujos críticos antes de cada entrega (ver [quickstart.md](./quickstart.md)) |
+
+### Re-evaluación tras el diseño de la fase 1
+
+El modelo de datos ([data-model.md](./data-model.md)) y el contrato ([contracts/openapi.yaml](./contracts/openapi.yaml)) mantienen todas las conclusiones anteriores:
+
+- Ninguna tabla de institución queda sin `institucion_id`, filtro y política RLS; las excepciones (`instituciones`, `subdominios`, `claves_institucion`, `textos_legales`, usuarios de plataforma) tienen política propia documentada.
+- Ningún endpoint recibe el identificador de institución del cliente; las rutas `/api/plataforma/*` solo existen en el contexto de plataforma.
+- Ningún campo de respuesta devuelve datos personales completos de otras personas: el DNI y el correo se enmascaran salvo en la búsqueda exacta del administrador de la institución para corregir identidad (FR-046).
+
+## Estructura del proyecto
+
+### Documentación de esta funcionalidad
+
+```text
+specs/001-instituciones-auth-casilla/
+├── spec.md              # Especificación aprobada
+├── plan.md              # Este documento
+├── research.md          # Decisiones técnicas (R-01 a R-22)
+├── data-model.md        # Modelo de datos con diagrama entidad-relación
+├── quickstart.md        # Guía de validación de punta a punta
+├── contracts/
+│   └── openapi.yaml     # Contrato de la API (OpenAPI 3.1)
+├── checklists/
+│   └── requirements.md  # Lista de calidad de la especificación
+└── tasks.md             # Lo genera /speckit-tasks (no existe todavía)
+
+docs/prototipos/
+└── README.md            # Enlace y lista de las 14 pantallas aprobadas
+```
+
+### Código fuente (raíz del repositorio)
+
+La estructura es la propuesta (src/, web/, tests/, e2e/ y load/). Por módulo, el código se agrupa por funcionalidad dentro de cada capa, de modo que los módulos posteriores (trámites, pagos, expedientes) se agreguen como carpetas hermanas sin cambiar la arquitectura.
+
+```text
+MesaPartes.slnx
+
+src/
+├── MesaPartes.Domain/
+│   ├── Instituciones/        # Institución, Subdominio (reglas y nombres reservados), IdentidadVisual, contraste
+│   ├── Identidad/            # Usuario, PerfilPersonal, Casilla, Rol, reglas de segundo factor
+│   ├── Configuracion/        # Área, HorarioDeAtencion, DiaInhabil
+│   ├── Auditoria/            # EventoDeAuditoria y catálogo de acciones
+│   └── Compartido/           # Resultado, errores de dominio, IReloj
+├── MesaPartes.Application/
+│   ├── Instituciones/        # Casos de uso de plataforma y de identidad visual, validadores
+│   ├── Registro/             # Registro del administrado y verificación
+│   ├── Autenticacion/        # Sesión, segundo factor, recuperación de contraseña y del segundo factor
+│   ├── Cuenta/               # Cambio de contraseña, de contacto y del segundo factor propios
+│   ├── Casilla/
+│   ├── Administracion/       # Áreas, personal, invitaciones, horario, días inhábiles, corrección de identidad
+│   ├── Auditoria/
+│   ├── Puertos/              # IEnviadorDeCorreo, IEnviadorDeSms, IAlmacenDeLogotipos, IProtectorDeDatos, ICalendarioInstitucional, IReloj, IContextoDeInstitucion
+│   └── Compartido/
+├── MesaPartes.Infrastructure/
+│   ├── Persistencia/         # DbContext, configuraciones, migraciones, interceptor de conexión, políticas RLS
+│   ├── Identidad/            # Almacenes de Identity, normalizador de índice ciego, protector de datos
+│   ├── Cifrado/              # Cifrado de sobre, proveedor de claves (Key Vault y local)
+│   ├── Mensajeria/           # Adaptadores reales y falsos de correo y SMS, bandeja de salida
+│   ├── Almacenamiento/       # Adaptador de R2 y saneado de logotipos
+│   ├── Cache/                # HybridCache y Redis
+│   └── TareasEnSegundoPlano/ # Trabajos de Hangfire
+├── MesaPartes.Api/
+│   ├── Controladores/        # Un controlador por área funcional (solo exponen endpoints)
+│   ├── Middleware/           # Resolución de institución, contexto, manejo de errores (RFC 9457)
+│   └── Configuracion/        # Cookies, limitación de solicitudes, autorización por rol
+├── MesaPartes.AppHost/       # Orquestación con Aspire 13
+└── MesaPartes.ServiceDefaults/
+
+web/                          # React + TypeScript + Vite
+├── src/
+│   ├── areas/                # administrado/, institucion/, plataforma/
+│   ├── componentes/          # shadcn/ui y componentes propios (sello, filete, bandeja)
+│   ├── api/                  # Cliente generado desde openapi.yaml y TanStack Query
+│   ├── estilos/              # Tokens de Tailwind (RNF-14)
+│   └── rutas/
+└── worker/                   # Worker de Cloudflare: enrutamiento de /api y redirecciones
+
+tests/
+├── MesaPartes.Domain.Tests/          # Unitarias de reglas de dominio
+├── MesaPartes.Application.Tests/     # Unitarias de casos de uso
+├── MesaPartes.Api.IntegrationTests/  # Endpoints, aislamiento y RLS con Testcontainers
+└── MesaPartes.Architecture.Tests/    # NetArchTest
+
+e2e/                          # Playwright
+load/                         # Pruebas de humo de rendimiento (k6)
+```
+
+**Decisión de estructura**: se agrupa por funcionalidad dentro de cada capa para que cada requerimiento sea fácil de ubicar y para que las reglas de NetArchTest apliquen por capa. Los trabajos de segundo plano viven en Infrastructure y solo llaman a casos de uso de Application. El Worker de Cloudflare vive junto al frontend porque se despliega con él.
+
+### Reglas de capas que se verifican con NetArchTest
+
+1. `Domain` no depende de ningún proyecto ni de EF Core, Identity, ASP.NET ni paquetes de infraestructura.
+2. `Application` depende solo de `Domain`.
+3. `Infrastructure` implementa las interfaces de `Application`; nadie referencia tipos de `Infrastructure` salvo la composición en `Api` y `AppHost`.
+4. `Api` solo contiene controladores, middleware y configuración; no contiene reglas de negocio ni acceso a datos.
+5. Ninguna referencia a MediatR ni a AutoMapper.
+6. Toda entidad con `institucion_id` implementa `IPerteneceAInstitucion` y tiene filtro global; `IgnoreQueryFilters` solo aparece en la lista autorizada.
+
+## Tokens de diseño (RNF-14) como configuración de Tailwind
+
+Se define la identidad visual como configuración de Tailwind CSS 4 (configuración en CSS con `@theme`), compartida por todo el frontend y pensada para que shadcn/ui la herede. Es configuración, no implementación de pantallas.
+
+```css
+@theme {
+  /* Paleta base (RNF-14) */
+  --color-pergamino: #F3EBDD;      /* fondo */
+  --color-papel-viejo: #E6D7B8;    /* tarjetas */
+  --color-tinta-sepia: #3B2A1A;    /* texto */
+  --color-lacre: #7A2E22;          /* acciones principales */
+  --color-cuero-verde: #2F4A3A;    /* estados positivos */
+  --color-dorado: #A8823F;         /* solo decorativo: filetes, ornamentos */
+
+  /* Apoyos derivados de los prototipos */
+  --color-papel-claro: #FBF6EC;    /* campos de formulario y texto sobre lacre */
+  --color-tinta-suave: #5C4630;    /* texto secundario */
+  --color-tinta-tenue: #6E5232;    /* etiquetas y ayudas */
+  --color-filete: #C9B793;         /* bordes y separadores */
+  --color-borde-campo: #B9A57F;    /* borde de campos */
+  --color-lacre-oscuro: #5A1F16;   /* hover de acciones principales */
+
+  /* Acento institucional: lo reemplaza la institución en tiempo de ejecución */
+  --color-institucion: #1F4E79;
+
+  /* Tipografías */
+  --font-titulo: "Libre Baskerville", Georgia, serif;
+  --font-texto: "Source Serif 4", Georgia, serif;
+
+  /* Tamaños mínimos para uso por padres sin experiencia técnica */
+  --text-base: 1rem;               /* 16 px: cuerpo */
+  --text-campo: 1.0625rem;         /* 17 px: campos y botones */
+  --radius-control: 6px;
+  --radius-tarjeta: 8px;
+}
+```
+
+**Reglas de uso**
+
+- **Dorado**: solo decorativo (filetes, rombos separadores, ornamentos). No se usa para texto ni para información esencial; sobre el pergamino su contraste es de aproximadamente 3:1, por debajo del 4,5:1 exigido al texto (decisión aprobada).
+- **Contrastes verificados de la paleta** (calculados con la fórmula de WCAG; se confirman con una prueba automatizada y con axe): sepia sobre pergamino ≈ 11,6:1; lacre sobre pergamino ≈ 7,9:1; papel claro sobre lacre ≈ 8,7:1; cuero verde sobre pergamino ≈ 8,2:1; tinta suave sobre pergamino ≈ 7,5:1; tinta tenue sobre pergamino ≈ 6,1:1 y sobre papel viejo ≈ 5,1:1. El texto y los elementos esenciales usan solo estas combinaciones.
+- **Color institucional**: acento que acompaña la identidad (anillo del logotipo, insignias, vista previa). No reemplaza la paleta base ni se usa como fondo de texto; la institución solo puede elegir colores con contraste ≥ 4,5:1 sobre el pergamino (FR-006). Se aplica como variable CSS por institución al cargar `/api/institucion/actual`.
+- **Sellos y filetes**: dos componentes reutilizables. *Sello*: insignia circular con borde de 2 px, texto en mayúsculas con espaciado de letras y rotación leve; el color comunica el estado (cuero verde para positivo, lacre para rechazo o aviso) y siempre lleva texto, no solo color. *Filete*: línea de 1 px en dorado con un rombo central, de uso solo decorativo. Sin texturas de imagen pesadas.
+- **Tipografías**: Libre Baskerville para títulos y Source Serif 4 para textos y formularios, cargadas desde Google Fonts con `display=swap` y con alternativa del sistema; se evaluará alojarlas en el propio dominio para no depender de un servicio externo en la política de seguridad de contenido.
+- **Celular primero**: objetivos táctiles de al menos 44 px de alto, columna única, `min-height` de 48 px en botones principales (como en los prototipos).
+
+## Referencias de interfaz
+
+Los 14 prototipos aprobados se listan en [docs/prototipos/README.md](../../docs/prototipos/README.md). Correspondencia con el diseño:
+
+| Prototipo | Áreas del frontend | Endpoints principales |
+|-----------|--------------------|-----------------------|
+| 1 a 3 Registro | `areas/administrado/registro` | `POST /registro`, `POST /registro/{id}/verificar`, `POST /registro/{id}/reenviar`, `GET /textos-legales` |
+| 4 Casilla | `areas/administrado/casilla` | `GET /casilla` |
+| 5 y 6 Inicio de sesión y segundo factor | `areas/comun/acceso` | `POST /auth/iniciar-sesion`, `POST /auth/segundo-factor`, `POST /auth/segundo-factor/recuperacion` y recuperación de autoservicio |
+| 7 Panel de administración | `areas/institucion/*` | `/admin/areas`, `/admin/personal`, `/admin/usuarios/buscar` (DNI en el cuerpo), `/admin/horario`, `/admin/dias-inhabiles`, `/admin/auditoria`; activación de invitaciones con `/invitaciones/consultar`, `/invitaciones/codigos` y `/invitaciones/activar` (token en el cuerpo) |
+| 8 y 14 Superadministrador | `areas/plataforma/*` | `/plataforma/instituciones`, `/plataforma/subdominios/disponibilidad`, `/plataforma/superadministradores` |
+| 9 Portada | `areas/comun/portada` | `GET /institucion/actual` |
+| 10 Olvidé mi contraseña | `areas/comun/acceso` | `POST /auth/contrasena/olvide`, `POST /auth/contrasena/restablecer` |
+| 11 Mi cuenta | `areas/administrado/cuenta` | `GET /cuenta`, `PUT /cuenta/contrasena`, `/cuenta/contacto/{canal}/*`, `/cuenta/segundo-factor` |
+| 12 Institución no encontrada | `areas/comun/error` | respuestas `404` y `403` de `GET /institucion/actual` |
+| 13 Identidad visual | `areas/institucion/identidad` | `GET/PUT /admin/identidad`, `PUT /admin/identidad/logotipo` |
+
+Elementos de los prototipos fuera del módulo 1 (accesos a trámites y expedientes, asistente virtual, pestaña "Trámites"): no se implementan y se dejan ocultos o deshabilitados.
+
+**Diferencias detectadas entre los prototipos y la especificación** (a resolver en las tareas, sin cambiar el alcance):
+
+- La pantalla de inicio de sesión usa DNI y contraseña; la especificación solo dice "credenciales". El plan adopta DNI y contraseña (el DNI es el nombre de usuario de Identity).
+- El prototipo 11 ofrece "Solicitar corrección a la institución". La especificación no define un flujo dentro de la plataforma, solo que la institución corrige (FR-046); el plan lo resuelve mostrando los datos de contacto de la institución y no agrega una entidad de solicitudes. Si se desea un flujo propio, requiere una enmienda de la especificación.
+- La pantalla 8 muestra la subida del logotipo durante el alta. El contrato lo resuelve en dos pasos del mismo flujo de la interfaz: `POST /plataforma/instituciones` crea la institución y `PUT /plataforma/instituciones/{id}/logotipo` sube el logotipo (FR-001, FR-003) con la misma validación de FR-006. El superadministrador gestiona el logotipo desde el contexto de plataforma; el endpoint `/admin/identidad/logotipo` queda para el administrador de la institución (FR-047).
+
+## Enlaces con token (correo y SMS)
+
+Ningún token ni dato personal viaja en la ruta ni en la consulta de la API; así no quedan en los registros del servidor ni de Cloudflare (RNF-12, FR-035). Todos los enlaces con token de un solo uso siguen esta regla:
+
+| Enlace | Ruta de la interfaz | Endpoint que recibe el token en el cuerpo |
+|--------|---------------------|-------------------------------------------|
+| Activar invitación | `/invitacion#token=...` | `POST /invitaciones/consultar`, `POST /invitaciones/codigos`, `POST /invitaciones/activar` |
+| Restablecer contraseña | `/restablecer-contrasena#token=...` | `POST /auth/contrasena/restablecer` |
+| Cancelar la recuperación del segundo factor | `/cancelar-recuperacion#token=...` | `POST /auth/segundo-factor/recuperacion-autoservicio/cancelar` |
+
+- El token va en el fragmento de la URL (`#`), que el navegador no envía al servidor ni a Cloudflare. La interfaz lo lee, lo envía en el cuerpo, lo borra de la barra de direcciones (`history.replaceState`) y no lo guarda en el almacenamiento del navegador.
+- Las páginas se sirven con `Referrer-Policy: no-referrer` para que el fragmento no se filtre a otros sitios.
+- Los mensajes de correo y SMS construyen el enlace con el token en el fragmento; los adaptadores falsos de desarrollo y pruebas lo hacen igual, de modo que las pruebas de extremo a extremo ejercitan el mismo camino.
+- Una prueba de integración comprueba que los registros del servidor no contienen tokens.
+
+**Activación de una invitación para una persona que ya tiene cuenta**: el token por sí solo no basta. La persona debe estar autenticada con esa misma cuenta (contraseña y, si lo tiene activo, segundo factor) y el correo de la invitación debe coincidir con el correo verificado de la cuenta; si no, la activación se rechaza y queda en la auditoría. La consulta de la invitación indica si hace falta iniciar sesión (`requiereSesion`) o crear la cuenta (`requiereDatosPersonales`).
+
+## Trazabilidad (principio VIII)
+
+| Requerimientos de la propuesta | Requerimientos funcionales de la especificación | Componentes principales | Pruebas obligatorias |
+|--------------------------------|-------------------------------------------------|-------------------------|----------------------|
+| RF-34, RF-37 | FR-001 a FR-006, FR-042, FR-047 | `Instituciones` (Domain, Application), middleware de resolución, R2 | Unitarias de subdominio, contraste y reservados; integración de alta, desactivación, corrección y redirección; Playwright del alta |
+| RF-01 | FR-007 a FR-013, FR-038, FR-039 | `Registro`, `Cifrado`, `Mensajeria` | Unitarias de validación; integración de unicidad, verificación y envío doble simultáneo; Playwright del registro completo |
+| RF-02, RF-38, RF-03 | FR-014 a FR-017 | `Casilla`, `aceptaciones` | Unitarias de aceptaciones; integración de casilla única y acceso solo del titular |
+| RF-06 | FR-018 a FR-023, FR-040, FR-041, FR-043 a FR-045 | `Autenticacion`, `Cuenta`, Hangfire, `sesiones` | Unitarias de bloqueo, códigos y espera de 24 horas; integración de sesiones, revocación y recuperaciones; Playwright de segundo factor y recuperación |
+| RF-28 | FR-024 a FR-026, FR-044 | Autorización por rol, perfiles | Integración de permisos por rol; unitaria de la regla del último superadministrador |
+| RF-29, RF-35 (parcial) | FR-027 a FR-032, FR-046, FR-048 | `Administracion`, `ICalendarioInstitucional` | Unitarias de horarios y días inhábiles; integración de áreas, personal e invitaciones |
+| RNF-04, RNF-12, RNF-13 | FR-033 a FR-037 | Filtros de EF Core, RLS, cifrado, auditoría, redacción de registros | Pruebas de aislamiento (aplicación y base de datos), de columnas cifradas, de registros sin datos personales; NetArchTest |
+| RNF-14 | FR-037 y sección de tokens | `web/src/estilos`, componentes de sello y filete | Pruebas de contraste automatizadas; axe con Playwright |
+
+Cada tarea de `tasks.md` citará su requerimiento y cada commit llevará el identificador de su tarea.
+
+## Riesgos y decisiones abiertas
+
+| Riesgo o decisión | Impacto | Tratamiento |
+|-------------------|---------|-------------|
+| Identity con campos cifrados y búsqueda por índice ciego (R-04) | Alto: bloquea registro e inicio de sesión | Primera tarea: prueba de concepto; contingencia documentada |
+| Proveedores de correo y SMS sin tarifas verificadas (R-08) | Medio: costo y cobertura en Perú | Puertos permiten cambiar de proveedor; verificar tarifas antes de contratar |
+| Worker como dependencia crítica y candado del origen (R-01) | Alto: seguridad y disponibilidad | Secreto de origen rotable, restricción de ingreso, comprobaciones de salud y alerta |
+| Reinicio de variables de sesión en el grupo de conexiones (R-02) | Alto: fuga entre instituciones | Prueba de integración específica; alternativa de `SET LOCAL` por transacción |
+| Plazos de conservación provisionales (R-21) | Medio: cumplimiento | Validar con asesoría legal antes de producción |
+| Herramientas nuevas: k6 | Bajo | Aprobación explícita en su tarea |
+
+## Seguimiento de complejidad
+
+La verificación de la constitución no tiene violaciones. Se registra la complejidad añadida que el módulo asume y por qué se acepta:
+
+| Complejidad | Por qué es necesaria | Alternativa más simple descartada porque |
+|-------------|----------------------|------------------------------------------|
+| Doble aislamiento (filtros de EF Core y RLS) | Lo exige el principio II y su verificación con pruebas | Solo filtros: un olvido o un SQL directo expondría datos de otra institución |
+| Worker como proxy de la API en el mismo origen | Cumple la clarificación de sesiones no compartidas entre subdominios sin CORS | API en `api.` con cookie compartida: rompe la clarificación y amplía el impacto de un fallo |
+| Cifrado de sobre con claves por institución | Principio III y FR-034; limita el alcance de una fuga | Una clave global o solo cifrado de disco: no cumple el cifrado por campo |
+| Personalización de Identity (protector y normalizador) | Mantener los componentes probados de Identity y cifrar datos personales | Escribir autenticación propia: más riesgo de errores de seguridad |
+| Bandeja de salida con Hangfire | Entrega confiable de códigos y alertas, y espera de 24 horas | Envío directo desde la solicitud: pierde mensajes ante fallos y no soporta la espera |

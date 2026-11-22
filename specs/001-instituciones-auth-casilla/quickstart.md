@@ -1,0 +1,125 @@
+# Guía de validación rápida: Módulo 1 — Instituciones, autenticación y casilla electrónica
+
+**Fecha**: 2026-11-22 | **Plan**: [plan.md](./plan.md) | **Contrato**: [contracts/openapi.yaml](./contracts/openapi.yaml) | **Modelo**: [data-model.md](./data-model.md)
+
+Esta guía describe cómo levantar el módulo 1 y comprobar de punta a punta que funciona. **Los comandos describen el estado final esperado**: los proyectos que mencionan aún no existen y se crean en las tareas de implementación (`tasks.md`). Cuando una tarea cambie un comando, se actualiza este documento.
+
+## Requisitos previos
+
+- Windows con Visual Studio 2026 (carga de trabajo de ASP.NET y desarrollo web) o el SDK de .NET 10 por línea de comandos.
+- Aspire 13 (plantillas y herramientas de línea de comandos).
+- Node.js (versión LTS vigente) y npm.
+- Docker Desktop (para PostgreSQL, Redis y las pruebas con Testcontainers).
+- Navegadores de Playwright instalados (`npx playwright install`).
+
+No se necesitan cuentas de Azure, Cloudflare, correo ni SMS para desarrollo: los adaptadores falsos y los secretos locales las reemplazan.
+
+## 1. Configurar secretos de desarrollo
+
+Los secretos se guardan con User Secrets (nunca en el repositorio):
+
+| Secreto | Uso |
+|---------|-----|
+| `Cifrado:ClaveMaestraLocal` | Clave de 256 bits (Base64) que reemplaza a Key Vault en desarrollo |
+| `Worker:SecretoOrigen` | Secreto compartido que simula el del Worker de Cloudflare |
+| `Plataforma:SuperadministradoresIniciales` | Correos de los dos primeros superadministradores de desarrollo |
+
+El procedimiento exacto para generarlos se documenta en la tarea de configuración del proyecto.
+
+## 2. Levantar el entorno
+
+1. Abrir `MesaPartes.slnx` en Visual Studio 2026 y establecer `MesaPartes.AppHost` como proyecto de inicio, o ejecutar `dotnet run --project src/MesaPartes.AppHost`.
+2. El panel de Aspire muestra PostgreSQL, Redis, la API y el frontend. Esperar a que la API aplique las migraciones y cree los dos superadministradores de desarrollo.
+3. Los subdominios locales usan `*.mpv.localhost`: `admin.mpv.localhost` para la plataforma y, por ejemplo, `losandes.mpv.localhost` y `wari.mpv.localhost` para instituciones.
+4. Los mensajes de correo y SMS falsos se leen en `GET /dev/mensajes` (solo en `Development`) o en el panel de desarrollo del frontend.
+
+## 3. Escenarios de validación
+
+Cada escenario enlaza el requerimiento que prueba. Los resultados esperados son los de `spec.md`.
+
+### E1. Registrar una institución (FR-001, FR-002, FR-006, FR-042, FR-047)
+
+1. En `admin.mpv.localhost`, iniciar sesión como superadministrador y configurar su segundo factor (FR-043).
+2. Registrar "I.E. Demo Los Andes", tipo pública, subdominio `losandes`, un color con contraste suficiente y como primer administrador solo nombres y correo.
+3. **Esperado**: la institución queda activa; `losandes.mpv.localhost` muestra su nombre y su identidad visual; el primer administrador recibe una invitación en los mensajes falsos; el superadministrador no ve DNI ni celular de nadie.
+4. Intentar registrar otra institución con `losandes`, o con `admin`, `www`, `api`, `app`, `mail`, `static` o `status`. **Esperado**: rechazo por subdominio en uso o reservado.
+5. Intentar un color con contraste insuficiente. **Esperado**: rechazo con `contraste_insuficiente`.
+
+### E2. Registro del administrado hasta ver su casilla (FR-007 a FR-017, FR-039)
+
+1. En `losandes.mpv.localhost`, completar los tres pasos del registro: datos, aceptaciones y contraseña, y verificación.
+2. Dejar sin marcar una de las tres aceptaciones. **Esperado**: no se crea la cuenta e indica cuál falta.
+3. Aceptar las tres, tomar los códigos del correo y del SMS falsos e ingresarlos en la misma pantalla.
+4. **Esperado**: cuenta activa, casilla única creada y bandeja vacía con contadores en cero; el registro tomó 3 pasos (máximo permitido: 5).
+5. Repetir con un código vencido o incorrecto. **Esperado**: rechazo, posibilidad de pedir un código nuevo del mismo canal sin repetir los datos.
+
+### E3. DNI repetido y mismo DNI en dos instituciones (FR-010, FR-011, FR-038)
+
+1. Intentar registrarse otra vez con el mismo DNI en `losandes`. **Esperado**: rechazo sin crear una segunda cuenta ni casilla ni exponer datos del titular.
+2. Intentar registrar el mismo correo con otro DNI en `losandes`. **Esperado**: rechazo (`correo_no_disponible`).
+3. Registrar el mismo DNI en `wari.mpv.localhost`. **Esperado**: cuenta y casilla independientes en `wari`, sin datos compartidos con `losandes`.
+
+### E4. Aislamiento entre instituciones (FR-033, principio II)
+
+1. Con una sesión de `losandes`, pedir recursos de `wari` por la API y por la interfaz (identificadores ajenos, listados, búsquedas).
+2. **Esperado**: todo intento es rechazado o no devuelve datos, sin revelar si el dato existe.
+3. Abrir `wari.mpv.localhost` con la sesión de `losandes`. **Esperado**: no hay sesión en `wari`.
+4. Ejecutar las pruebas de aislamiento de la base de datos (sección 4). **Esperado**: con la variable de institución ausente o de otra institución, las consultas devuelven cero filas, aun sin filtros de EF Core.
+
+### E5. Subdominio inexistente y institución desactivada (FR-005)
+
+1. Abrir `noexiste.mpv.localhost`. **Esperado**: mensaje de institución no encontrada, sin datos.
+2. Desactivar `wari` desde la plataforma. **Esperado**: `wari.mpv.localhost` muestra aviso de institución no disponible; no permite iniciar sesión ni registrarse; las sesiones abiertas dejan de ser válidas.
+3. Reactivar `wari`. **Esperado**: vuelve a estar accesible con sus datos intactos.
+
+### E6. Corrección de subdominio (FR-042)
+
+1. Con una sesión abierta en `losandes`, corregir su subdominio a `andes` desde la plataforma, indicando la referencia de la solicitud.
+2. **Esperado**: `losandes.mpv.localhost` redirige de forma permanente a `andes.mpv.localhost`; `losandes` queda reservado y no se puede registrar para otra institución; la sesión anterior no sirve en `andes` y hay que iniciar sesión otra vez; el cambio queda en la auditoría.
+
+### E7. Inicio de sesión, bloqueo y segundo factor (FR-018 a FR-023)
+
+1. Iniciar sesión con credenciales incorrectas hasta superar el límite. **Esperado**: bloqueo temporal con mensaje genérico.
+2. Como administrado, activar el segundo factor con una aplicación autenticadora y guardar los códigos de recuperación. Cerrar sesión e ingresar con el código; repetir con un código de recuperación (queda invalidado).
+3. Como personal invitado, activar la cuenta. **Esperado**: no se accede a ninguna función hasta configurar el segundo factor.
+4. Como administrado que perdió su aplicación y sus códigos, iniciar la recuperación con contraseña, código de correo y código de celular. **Esperado**: alertas por correo y SMS, espera de 24 horas (en pruebas se acorta con un reloj simulado), segundo factor desactivado solo al cumplirse el plazo; con la cancelación desde el enlace, todo sigue como estaba.
+
+### E8. Recuperar y cambiar la contraseña (FR-019, FR-045)
+
+1. Solicitar el enlace con un correo registrado y con uno inexistente. **Esperado**: la misma respuesta en ambos casos.
+2. Crear una contraseña nueva con el enlace. **Esperado**: la anterior deja de funcionar y se cierran las sesiones abiertas.
+3. Desde Mi cuenta, cambiar la contraseña con la actual correcta (y el código si el segundo factor está activo). **Esperado**: se cierran las demás sesiones y llega un aviso por correo; con una contraseña actual incorrecta no cambia nada.
+
+### E9. Configuración de la institución y datos de la cuenta (FR-027 a FR-031, FR-041, FR-046, FR-047)
+
+1. Como administrador de la institución, crear un área, invitar a un responsable de área, definir el horario y registrar un día inhábil. **Esperado**: todo se guarda y es consultable; un horario con tramos superpuestos o un día inhábil con fecha pasada se rechaza.
+2. Cambiar el logotipo y el color de la propia institución; intentar cambiar nombre, tipo o subdominio. **Esperado**: logotipo y color cambian y quedan en la auditoría; lo demás se rechaza.
+3. Corregir el nombre de un usuario indicando el motivo. **Esperado**: el dato cambia y la auditoría guarda el dato anterior protegido y el motivo.
+4. Como administrado, cambiar el celular con contraseña actual y código al número nuevo. **Esperado**: se actualiza, el número anterior recibe un aviso y queda en la auditoría.
+5. Una persona que ya es personal activa su casilla desde su cuenta. **Esperado**: se agrega el perfil de administrado a la misma cuenta, sin duplicarla.
+
+### E10. Superadministradores (FR-040, FR-043, FR-044)
+
+1. Intentar iniciar sesión como superadministrador desde `losandes.mpv.localhost`. **Esperado**: rechazo.
+2. Con dos superadministradores activos, desactivar a uno y luego intentar desactivar al otro. **Esperado**: el segundo intento se rechaza (`ultimo_superadministrador`).
+3. Restablecer el segundo factor del administrador de una institución con la referencia de solicitud. **Esperado**: solo se restablece el factor, el superadministrador no accede a datos de la institución y queda en la auditoría.
+
+## 4. Pruebas automatizadas
+
+| Comando previsto | Qué verifica |
+|------------------|--------------|
+| `dotnet test --filter Category=Unit` | Reglas de Domain y Application |
+| `dotnet test --filter Category=Integration` | Cada endpoint con PostgreSQL real (Testcontainers), cifrado, aislamiento con y sin filtros de EF Core, RLS |
+| `dotnet test --filter Category=Architecture` | Reglas de capas con NetArchTest |
+| `dotnet test --collect:"XPlat Code Coverage"` | Cobertura mínima de 70 % |
+| `npx playwright test` (carpeta `e2e/`) | Flujos críticos de extremo a extremo y accesibilidad con axe |
+| `k6 run load/humo.js` | Prueba de humo de rendimiento (inicio de sesión y registro) |
+
+Antes de entregar el módulo: compilación sin errores, todas las pruebas en verde, cobertura ≥ 70 %, y los flujos críticos de Playwright en verde (flujo de calidad de la constitución).
+
+## 5. Comprobaciones transversales
+
+- **Sin datos personales en registros** (SC-007): revisar los registros y las trazas generados durante los escenarios; no debe aparecer ningún DNI, nombre, correo ni celular de prueba.
+- **Cifrado** (FR-034): comprobar en la base de datos que las columnas de datos personales no contienen valores legibles.
+- **Accesibilidad** (RNF-14): ejecutar axe sobre las 14 pantallas de [docs/prototipos/README.md](../../docs/prototipos/README.md) y verificar contraste WCAG 2.1 AA.
+- **Cookies**: la cookie `__Host-mpv_sesion` es `HttpOnly`, `Secure`, `SameSite=Strict` y no tiene atributo `Domain`.
