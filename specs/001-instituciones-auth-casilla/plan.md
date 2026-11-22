@@ -320,7 +320,7 @@ Cada tarea de `tasks.md` citará su requerimiento y cada commit llevará el iden
 
 | Riesgo o decisión | Impacto | Tratamiento |
 |-------------------|---------|-------------|
-| Identity con campos cifrados y búsqueda por índice ciego (R-04) | Alto: bloquea registro e inicio de sesión | Prueba de concepto (T026) hecha: la variante con `ProtectPersonalData` se descartó y se adoptó el almacén propio sobre los componentes de Identity (R-04, P016); pendiente la aprobación de T027 |
+| Identity con campos cifrados y búsqueda por índice ciego (R-04) | Alto: bloquea registro e inicio de sesión | Prueba de concepto (T026) hecha: la variante con `ProtectPersonalData` se descartó y se adoptó el almacén propio sobre los componentes de Identity (R-04, P016); T027 aprobada con condiciones (P018) |
 | Proveedores de correo y SMS sin tarifas verificadas (R-08) | Medio: costo y cobertura en Perú | Puertos permiten cambiar de proveedor; verificar tarifas antes de contratar |
 | Worker como dependencia crítica y candado del origen (R-01) | Alto: seguridad y disponibilidad | Secreto de origen rotable, restricción de ingreso, comprobaciones de salud y alerta |
 | Reinicio de variables de sesión en el grupo de conexiones (R-02) | Alto: fuga entre instituciones | Prueba de integración específica; alternativa de `SET LOCAL` por transacción |

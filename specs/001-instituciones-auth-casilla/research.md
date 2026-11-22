@@ -172,7 +172,7 @@ Este documento resuelve las incógnitas técnicas del plan. Cada decisión indic
 
 **Decisión**: continuar con Identity en el alcance indicado arriba, sin `Stores.ProtectPersonalData`. R-05 no cambia.
 
-**Estado de T027**: pendiente de aprobación explícita de la persona responsable; hasta entonces T035 en adelante no comienzan.
+**Estado de T027**: aprobada por la persona responsable con las condiciones de P018: el criterio 9 se verifica en T068 y T133; el criterio 10, en la prueba de rendimiento con k6 (T132, con 10 000 usuarios); el rechazo del reuso de TOTP y los códigos de recuperación propios son requisitos de T063 (con `ultimo_paso_totp` en T035). T035 en adelante pueden comenzar.
 
 ---
 
