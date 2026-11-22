@@ -1,0 +1,108 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using OpenTelemetry;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Trace;
+
+namespace Microsoft.Extensions.Hosting;
+
+/// <summary>
+/// Configuración compartida de todos los servicios de la solución (T010):
+/// OpenTelemetry básico, comprobaciones de salud, descubrimiento de servicios
+/// y resiliencia por defecto en los clientes HTTP (R-14).
+/// La redacción de datos personales y los atributos de institución se agregan en T068.
+/// </summary>
+public static class Extensions
+{
+    private const string RutaDeSalud = "/health";
+    private const string RutaDeVida = "/alive";
+
+    public static TBuilder AddServiceDefaults<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
+    {
+        builder.ConfigureOpenTelemetry();
+        builder.AddDefaultHealthChecks();
+
+        builder.Services.AddServiceDiscovery();
+
+        builder.Services.ConfigureHttpClientDefaults(http =>
+        {
+            // Resiliencia por defecto: reintentos, cortacircuitos y tiempos de espera.
+            http.AddStandardResilienceHandler();
+            http.AddServiceDiscovery();
+        });
+
+        return builder;
+    }
+
+    public static TBuilder ConfigureOpenTelemetry<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
+    {
+        builder.Logging.AddOpenTelemetry(logging =>
+        {
+            logging.IncludeFormattedMessage = true;
+            logging.IncludeScopes = true;
+        });
+
+        builder.Services.AddOpenTelemetry()
+            .WithMetrics(metrics =>
+            {
+                metrics.AddAspNetCoreInstrumentation()
+                    .AddHttpClientInstrumentation()
+                    .AddRuntimeInstrumentation();
+            })
+            .WithTracing(tracing =>
+            {
+                tracing.AddSource(builder.Environment.ApplicationName)
+                    .AddAspNetCoreInstrumentation(opciones =>
+                        // Las rutas de salud no generan trazas.
+                        opciones.Filter = contexto =>
+                            !contexto.Request.Path.StartsWithSegments(RutaDeSalud)
+                            && !contexto.Request.Path.StartsWithSegments(RutaDeVida))
+                    .AddHttpClientInstrumentation();
+            });
+
+        builder.AddOpenTelemetryExporters();
+
+        return builder;
+    }
+
+    private static TBuilder AddOpenTelemetryExporters<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
+    {
+        // Aspire inyecta OTEL_EXPORTER_OTLP_ENDPOINT; sin él no se exporta nada.
+        var usarExportador = !string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]);
+        if (usarExportador)
+        {
+            builder.Services.AddOpenTelemetry().UseOtlpExporter();
+        }
+
+        return builder;
+    }
+
+    public static TBuilder AddDefaultHealthChecks<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
+    {
+        builder.Services.AddHealthChecks()
+            // Comprobación de que la aplicación responde.
+            .AddCheck("self", () => HealthCheckResult.Healthy(), ["live"]);
+
+        return builder;
+    }
+
+    public static WebApplication MapDefaultEndpoints(this WebApplication app)
+    {
+        // Solo en desarrollo: exponer las rutas de salud sin autenticación en producción
+        // requiere una decisión de despliegue (T138).
+        if (app.Environment.IsDevelopment())
+        {
+            app.MapHealthChecks(RutaDeSalud);
+            app.MapHealthChecks(RutaDeVida, new HealthCheckOptions
+            {
+                Predicate = registro => registro.Tags.Contains("live")
+            });
+        }
+
+        return app;
+    }
+}

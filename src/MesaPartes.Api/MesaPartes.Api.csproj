@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <ItemGroup>
+    <ProjectReference Include="..\MesaPartes.ServiceDefaults\MesaPartes.ServiceDefaults.csproj" />
     <ProjectReference Include="..\MesaPartes.Application\MesaPartes.Application.csproj" />
     <!-- Infrastructure solo para la composición (registro de servicios). -->
     <ProjectReference Include="..\MesaPartes.Infrastructure\MesaPartes.Infrastructure.csproj" />
