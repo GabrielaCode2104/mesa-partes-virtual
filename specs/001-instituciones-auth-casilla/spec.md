@@ -30,6 +30,10 @@
 - Decisión: el usuario no puede editar por sí mismo su DNI ni sus nombres; ante un error lo solicita a la institución y el administrador de la institución lo corrige, con registro en la auditoría que protege el dato anterior e incluye el motivo (FR-046).
 - Decisión: el administrador de la institución puede actualizar el logotipo y el color institucional de su propia institución con la misma validación de formato, tamaño y contraste WCAG AA de FR-006; el nombre, el tipo y el subdominio siguen siendo exclusivos del superadministrador; el cambio queda en la auditoría (FR-047).
 
+### Sesión 2026-11-22 (enmienda 2)
+
+- Decisión: cuando la persona invitada como personal ya tiene cuenta en la institución, el token de la invitación por sí solo no basta: debe estar autenticada con esa misma cuenta (contraseña y, si lo tiene activo, segundo factor) y el correo de la invitación debe coincidir con el correo verificado de la cuenta; si no, la activación se rechaza y queda en la auditoría (FR-048).
+
 ## Escenarios de usuario y pruebas *(obligatorio)*
 
 ### Historia de usuario 1 - El superadministrador registra una institución y esta se identifica por su subdominio (Prioridad: P1)
@@ -142,6 +146,8 @@ El administrador de la institución define las áreas de la institución, da de 
 7. **Dado** un administrador de institución, **cuando** intenta crear, editar o eliminar un día inhábil con fecha pasada, **entonces** el sistema lo rechaza e indica que solo se gestionan días inhábiles de hoy en adelante.
 8. **Dado** un usuario que detecta un error en su DNI o en sus nombres, **cuando** lo solicita a su institución y el administrador de la institución lo corrige indicando el motivo, **entonces** el dato queda corregido, el usuario no pudo editarlo por sí mismo, y la auditoría registra la corrección con el dato anterior protegido y el motivo.
 9. **Dado** un administrador de institución autenticado, **cuando** actualiza el logotipo y el color institucional de su propia institución con un formato, un tamaño y un contraste válidos, **entonces** la identidad visual se actualiza solo en esa institución y el cambio queda en la auditoría; **y cuando** intenta cambiar el nombre, el tipo o el subdominio, **entonces** el sistema lo rechaza por falta de permisos.
+10. **Dado** una persona que ya tiene cuenta como administrado en la institución y que recibe una invitación de personal enviada al mismo correo verificado de su cuenta, **cuando** inicia sesión con esa cuenta (contraseña y, si lo tiene activo, segundo factor) y activa la invitación, **entonces** se agrega el perfil de personal a su cuenta sin duplicarla ni afectar su casilla, debe configurar el segundo factor si aún no lo tiene (FR-022), y la activación queda en la auditoría.
+11. **Dado** una invitación de personal dirigida a una persona que ya tiene cuenta en la institución, **cuando** alguien intenta activarla sin haber iniciado sesión, con una sesión de otra cuenta, o con un correo de invitación que no coincide con el correo verificado de la cuenta, **entonces** el sistema rechaza la activación, no agrega ningún perfil y el intento queda en la auditoría; el token de la invitación por sí solo no basta.
 
 ---
 
@@ -218,7 +224,7 @@ El administrador de la institución define las áreas de la institución, da de 
 **Configuración institucional (RF-29, RF-35 parcial)**
 
 - **FR-027**: El sistema DEBE permitir al administrador de la institución crear, editar y desactivar áreas, con nombre único dentro de la institución.
-- **FR-028**: El sistema DEBE permitir al administrador de la institución dar de alta, modificar y dar de baja al personal, asignándole rol y área, y enviarle una invitación de activación. Si la persona ya tiene cuenta en la institución como administrado, el alta DEBE agregar el perfil de personal a esa cuenta, sin duplicarla ni afectar su casilla; la baja como personal DEBE conservar su perfil de administrado y su casilla.
+- **FR-028**: El sistema DEBE permitir al administrador de la institución dar de alta, modificar y dar de baja al personal, asignándole rol y área, y enviarle una invitación de activación. Si la persona ya tiene cuenta en la institución como administrado, el alta DEBE agregar el perfil de personal a esa cuenta, sin duplicarla ni afectar su casilla; la baja como personal DEBE conservar su perfil de administrado y su casilla. La activación de la invitación para una cuenta existente se rige por FR-048.
 - **FR-029**: El sistema DEBE conservar el historial de un miembro del personal dado de baja y no permitirle iniciar sesión.
 - **FR-030**: El sistema DEBE permitir al administrador de la institución configurar el horario de atención por día de la semana, validando que no haya tramos superpuestos ni cierres anteriores a la apertura.
 - **FR-031**: El sistema DEBE permitir al administrador de la institución registrar, editar y eliminar días inhábiles (fecha y motivo), propios de su institución. El sistema NO DEBE permitir crear, editar ni eliminar días inhábiles con fecha pasada.
@@ -239,6 +245,7 @@ El administrador de la institución define las áreas de la institución, da de 
 
 - **FR-041**: El sistema DEBE permitir al administrado cambiar su correo o su celular con la sesión iniciada, exigiendo su contraseña actual y un código de un solo uso enviado al dato nuevo; el dato anterior DEBE recibir un aviso del cambio, el cambio DEBE quedar en la auditoría y el correo nuevo DEBE cumplir FR-038. El DNI y los nombres no son modificables por el administrado (FR-046).
 - **FR-046**: El usuario NO DEBE poder editar su DNI ni sus nombres por sí mismo. Ante un error, DEBE solicitarlo a su institución y el administrador de la institución DEBE poder corregirlo; la corrección NO DEBE crear un DNI duplicado dentro de la institución (FR-010) y DEBE quedar registrada en la auditoría con el dato anterior protegido y el motivo.
+- **FR-048**: Cuando la persona invitada como personal ya tiene una cuenta en la institución, el sistema NO DEBE agregar el perfil de personal solo con el token de la invitación. La persona DEBE estar autenticada con esa misma cuenta (contraseña y, si lo tiene activo, segundo factor) y el correo de la invitación DEBE coincidir con el correo verificado de la cuenta. Si no hay sesión, la sesión es de otra cuenta o el correo no coincide, el sistema DEBE rechazar la activación sin agregar ningún perfil, y tanto la activación como el rechazo DEBEN quedar registrados en la auditoría.
 
 ### Requerimientos no funcionales
 
