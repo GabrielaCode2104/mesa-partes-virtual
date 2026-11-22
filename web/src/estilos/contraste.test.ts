@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 // Prueba de contraste de la paleta de RNF-14 (FR-006). Lee los colores de tokens.css para
@@ -80,4 +80,29 @@ describe('contraste de la paleta de RNF-14', () => {
     const dorado = /(?:^|[\s;{])color\s*:[^;}]*(?:--color-dorado|#a8823f)/im
     expect(dorado.test(componentes)).toBe(false)
   })
+
+  it('ningún .ts ni .tsx de web/src usa el dorado como color de texto', () => {
+    // Clase de Tailwind `text-dorado` (con variantes y opacidad), `text-[#a8823f]`,
+    // `text-[var(--color-dorado)]` o `color: ...dorado` en estilos en línea.
+    const textoDorado =
+      /(?:^|[^\w-])text-(?:dorado\b|\[(?:#a8823f|var\(--color-dorado\))[^\]]*\])|(?<![\w-])color\s*:\s*['"`]?[^;,}\n]*(?:--color-dorado|#a8823f)/i
+
+    const infractores = archivosFuente(resolve(process.cwd(), 'src')).filter((ruta) =>
+      textoDorado.test(readFileSync(ruta, 'utf8')),
+    )
+    // Pasa vacía mientras no haya componentes: la lista de infractores debe estar vacía.
+    expect(infractores).toEqual([])
+  })
 })
+
+/** Recorre un directorio y devuelve los .ts y .tsx, excepto las pruebas *.test.ts. */
+function archivosFuente(directorio: string): string[] {
+  return readdirSync(directorio, { withFileTypes: true }).flatMap((entrada) => {
+    const ruta = join(directorio, entrada.name)
+    if (entrada.isDirectory()) {
+      return archivosFuente(ruta)
+    }
+    const esFuente = /\.tsx?$/.test(entrada.name) && !/\.test\.ts$/.test(entrada.name)
+    return esFuente ? [ruta] : []
+  })
+}
