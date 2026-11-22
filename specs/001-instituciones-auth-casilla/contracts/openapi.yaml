@@ -27,10 +27,16 @@ info:
     |--------|---------------------|-------------------------------------------|
     | Activar invitación | `/invitacion#token=...` | `POST /invitaciones/consultar`, `/invitaciones/codigos`, `/invitaciones/activar` |
     | Restablecer contraseña | `/restablecer-contrasena#token=...` | `POST /auth/contrasena/restablecer` |
-    | Cancelar la recuperación del segundo factor | `/cancelar-recuperacion#token=...` | `POST /auth/segundo-factor/recuperacion-autoservicio/cancelar` |
 
     La interfaz lee el fragmento, lo borra de la barra de direcciones (`history.replaceState`) y no lo
     guarda; las páginas se sirven con `Referrer-Policy: no-referrer`.
+
+    **Alcance de la entrega (enmienda 3)**: este contrato no incluye los requerimientos diferidos:
+    recuperación del segundo factor por autoservicio con espera de 24 horas (FR-023 parcial), cambio de
+    correo o celular (FR-041), corrección de subdominio con redirección (FR-042), gestión de
+    superadministradores y restablecimiento entre ellos (FR-044 parcial), corrección de DNI y nombres
+    (FR-046) e identidad visual editable por el administrador de la institución (FR-047). Sus endpoints
+    se agregarán en la fase posterior que los implemente.
 servers:
   - url: https://{institucion}.mesadepartesvirtual.win/api
     description: Institución (el subdominio identifica la institución)
@@ -53,9 +59,9 @@ tags:
   - name: Invitaciones
     description: Activación de cuentas de personal y administradores
   - name: Administración de la institución
-    description: Áreas, personal, horario, días inhábiles, identidad visual y auditoría
+    description: Áreas, personal, horario, días inhábiles y auditoría
   - name: Plataforma
-    description: Gestión de instituciones y superadministradores
+    description: Gestión de instituciones y restablecimiento del segundo factor de su administrador
 security:
   - sesion: []
 paths:
@@ -73,13 +79,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/InstitucionPublica'
-        '308':
-          description: El subdominio es un subdominio anterior; redirigir al vigente (FR-042)
-          headers:
-            Location:
-              schema:
-                type: string
-                format: uri
         '403':
           description: Institución desactivada (`institucion_no_disponible`)
           content:
@@ -299,105 +298,6 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problema'
-  /auth/segundo-factor/recuperacion-autoservicio:
-    post:
-      tags: [Autenticación]
-      summary: Solicitar los códigos de la recuperación del segundo factor (administrado)
-      description: |
-        FR-023. Valida DNI y contraseña actual y envía un código al correo verificado y otro al celular
-        verificado. Solo para administrados sin perfil de personal.
-      operationId: solicitarRecuperacionSegundoFactor
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/IniciarSesion'
-      responses:
-        '202':
-          description: Códigos enviados (respuesta idéntica exista o no la cuenta)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/EsperaReenvio'
-        '429':
-          $ref: '#/components/responses/DemasiadasSolicitudes'
-  /auth/segundo-factor/recuperacion-autoservicio/confirmar:
-    post:
-      tags: [Autenticación]
-      summary: Confirmar la recuperación y comenzar la espera de 24 horas
-      operationId: confirmarRecuperacionSegundoFactor
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [dni, contrasena, codigoCorreo, codigoCelular]
-              properties:
-                dni:
-                  $ref: '#/components/schemas/Dni'
-                contrasena:
-                  type: string
-                  format: password
-                codigoCorreo:
-                  $ref: '#/components/schemas/CodigoVerificacion'
-                codigoCelular:
-                  $ref: '#/components/schemas/CodigoVerificacion'
-      responses:
-        '202':
-          description: Recuperación pendiente; se enviaron alertas por correo y SMS con el enlace de cancelación
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [ejecutarDespuesDe]
-                properties:
-                  ejecutarDespuesDe:
-                    type: string
-                    format: date-time
-        '409':
-          description: Ya existe una recuperación pendiente (`recuperacion_pendiente`)
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problema'
-        '422':
-          description: Códigos o credenciales inválidos (`codigo_invalido`, `credenciales_invalidas`)
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problema'
-  /auth/segundo-factor/recuperacion-autoservicio/cancelar:
-    post:
-      tags: [Autenticación]
-      summary: Cancelar la recuperación durante la espera
-      description: |
-        Se usa desde el enlace de las alertas por correo y SMS (`/cancelar-recuperacion#token=...`): el
-        token va en el fragmento de la URL y la interfaz lo envía en el cuerpo. Es de un solo uso.
-      operationId: cancelarRecuperacionSegundoFactor
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [token]
-              properties:
-                token:
-                  type: string
-      responses:
-        '204':
-          description: Recuperación cancelada; el segundo factor sigue activo
-        '404':
-          description: Token inválido o ya usado (`token_invalido`)
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problema'
   /auth/cerrar-sesion:
     post:
       tags: [Autenticación]
@@ -526,74 +426,6 @@ paths:
                 $ref: '#/components/schemas/Problema'
         '429':
           $ref: '#/components/responses/DemasiadasSolicitudes'
-  /cuenta/contacto/{canal}/solicitar-cambio:
-    post:
-      tags: [Cuenta]
-      summary: Solicitar el cambio de correo o de celular
-      description: FR-041. Exige la contraseña actual y envía un código de un solo uso al dato nuevo.
-      operationId: solicitarCambioContacto
-      parameters:
-        - $ref: '#/components/parameters/CanalRuta'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [contrasenaActual, valorNuevo]
-              properties:
-                contrasenaActual:
-                  type: string
-                  format: password
-                valorNuevo:
-                  type: string
-                  description: Correo o celular nuevo, según el canal
-      responses:
-        '202':
-          description: Código enviado al dato nuevo
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/EsperaReenvio'
-        '409':
-          description: Correo no disponible en la institución (`correo_no_disponible`)
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problema'
-        '422':
-          description: Datos inválidos (`validacion`, `credenciales_invalidas`)
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problema'
-  /cuenta/contacto/{canal}/confirmar-cambio:
-    post:
-      tags: [Cuenta]
-      summary: Confirmar el cambio de correo o de celular
-      description: El dato anterior recibe un aviso del cambio y el cambio queda en la auditoría.
-      operationId: confirmarCambioContacto
-      parameters:
-        - $ref: '#/components/parameters/CanalRuta'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [codigo]
-              properties:
-                codigo:
-                  $ref: '#/components/schemas/CodigoVerificacion'
-      responses:
-        '204':
-          description: Dato actualizado
-        '422':
-          description: Código inválido o vencido (`codigo_invalido`, `codigo_vencido`)
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problema'
   /cuenta/segundo-factor:
     post:
       tags: [Cuenta]
@@ -1029,67 +861,6 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problema'
-  /admin/usuarios/buscar:
-    post:
-      tags: [Administración de la institución]
-      summary: Buscar un usuario por DNI exacto
-      description: |
-        Búsqueda por índice ciego dentro de la institución; necesaria para la corrección de FR-046.
-        El DNI viaja en el cuerpo y no en la ruta ni en la consulta, para que no quede en los registros del
-        servidor ni de Cloudflare (RNF-12, FR-035). La búsqueda no modifica datos.
-      operationId: buscarUsuarioPorDni
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/BuscarUsuario'
-      responses:
-        '200':
-          description: Usuario encontrado (nombres y DNI descifrados)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UsuarioDetalle'
-        '404':
-          $ref: '#/components/responses/NoEncontrado'
-        '429':
-          $ref: '#/components/responses/DemasiadasSolicitudes'
-  /admin/usuarios/{usuarioId}/identidad:
-    put:
-      tags: [Administración de la institución]
-      summary: Corregir el DNI o los nombres de un usuario
-      description: |
-        FR-046. El motivo es obligatorio; el dato anterior se guarda protegido en la auditoría. La corrección
-        no puede duplicar un DNI de la institución.
-      operationId: corregirIdentidadUsuario
-      parameters:
-        - $ref: '#/components/parameters/UsuarioId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CorregirIdentidad'
-      responses:
-        '200':
-          description: Dato corregido
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UsuarioDetalle'
-        '409':
-          description: DNI duplicado (`dni_ya_registrado`)
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problema'
-        '422':
-          description: Motivo ausente o datos inválidos (`validacion`)
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problema'
   /admin/horario:
     get:
       tags: [Administración de la institución]
@@ -1213,84 +984,6 @@ paths:
           description: Día eliminado
         '422':
           description: Fecha pasada (`fecha_pasada`)
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problema'
-  /admin/identidad:
-    get:
-      tags: [Administración de la institución]
-      summary: Identidad visual de la institución
-      operationId: obtenerIdentidadVisual
-      responses:
-        '200':
-          description: Identidad visual
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/InstitucionPublica'
-    put:
-      tags: [Administración de la institución]
-      summary: Actualizar el color institucional
-      description: FR-047. El nombre, el tipo y el subdominio no se pueden cambiar con este endpoint.
-      operationId: actualizarColorInstitucional
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [colorInstitucional]
-              properties:
-                colorInstitucional:
-                  $ref: '#/components/schemas/ColorHex'
-      responses:
-        '200':
-          description: Identidad actualizada
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/InstitucionPublica'
-        '422':
-          description: Contraste insuficiente (`contraste_insuficiente`)
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problema'
-  /admin/identidad/logotipo:
-    put:
-      tags: [Administración de la institución]
-      summary: Reemplazar el logotipo
-      description: |
-        FR-047. PNG o SVG, máximo 1 MB; el SVG se sanea en el servidor (FR-006). Mismas reglas que
-        `PUT /plataforma/instituciones/{institucionId}/logotipo`.
-      operationId: reemplazarLogotipo
-      requestBody:
-        required: true
-        content:
-          multipart/form-data:
-            schema:
-              type: object
-              required: [archivo]
-              properties:
-                archivo:
-                  type: string
-                  format: binary
-      responses:
-        '200':
-          description: Identidad actualizada
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/InstitucionPublica'
-        '413':
-          description: Archivo demasiado grande (`logotipo_demasiado_grande`)
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problema'
-        '422':
-          description: Formato no permitido (`logotipo_invalido`)
           content:
             application/problem+json:
               schema:
@@ -1445,7 +1138,7 @@ paths:
       summary: Subir o reemplazar el logotipo de una institución
       description: |
         FR-001 y FR-003. Se usa después de registrar la institución (pantalla 8 del prototipo) y para
-        reemplazarlo luego. Mismas reglas que `PUT /admin/identidad/logotipo`: PNG o SVG, máximo 1 MB; el
+        reemplazarlo luego (en esta entrega solo lo hace el superadministrador; FR-047 diferido). PNG o SVG, máximo 1 MB; el
         SVG se sanea en el servidor (FR-006).
       operationId: reemplazarLogotipoInstitucion
       parameters:
@@ -1476,43 +1169,6 @@ paths:
                 $ref: '#/components/schemas/Problema'
         '422':
           description: Formato no permitido (`logotipo_invalido`)
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problema'
-  /plataforma/instituciones/{institucionId}/subdominio:
-    put:
-      tags: [Plataforma]
-      summary: Corregir el subdominio ante una solicitud formal
-      description: |
-        FR-042. El subdominio anterior queda reservado, no se reasigna y redirige de forma permanente al
-        nuevo. Las sesiones abiertas en el subdominio anterior no se trasladan.
-      operationId: corregirSubdominio
-      parameters:
-        - $ref: '#/components/parameters/InstitucionId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [subdominioNuevo, referenciaSolicitud]
-              properties:
-                subdominioNuevo:
-                  $ref: '#/components/schemas/Subdominio'
-                referenciaSolicitud:
-                  type: string
-                  maxLength: 200
-                  description: Referencia de la solicitud formal de la institución
-      responses:
-        '200':
-          description: Subdominio corregido
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/InstitucionPlataforma'
-        '409':
-          description: Subdominio en uso o reservado por otra institución (`subdominio_en_uso`)
           content:
             application/problem+json:
               schema:
@@ -1562,78 +1218,6 @@ paths:
       responses:
         '204':
           description: Segundo factor restablecido
-  /plataforma/superadministradores:
-    get:
-      tags: [Plataforma]
-      summary: Listar superadministradores
-      operationId: listarSuperadministradores
-      responses:
-        '200':
-          description: Superadministradores
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/SuperadministradorResumen'
-    post:
-      tags: [Plataforma]
-      summary: Invitar a un superadministrador
-      operationId: invitarSuperadministrador
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [nombres, correo]
-              properties:
-                nombres:
-                  type: string
-                correo:
-                  type: string
-                  format: email
-      responses:
-        '201':
-          description: Invitación enviada
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SuperadministradorResumen'
-  /plataforma/superadministradores/{usuarioId}/desactivar:
-    post:
-      tags: [Plataforma]
-      summary: Desactivar a un superadministrador
-      description: FR-044. Se rechaza si dejaría menos de dos superadministradores activos.
-      operationId: desactivarSuperadministrador
-      parameters:
-        - $ref: '#/components/parameters/UsuarioId'
-      responses:
-        '204':
-          description: Superadministrador desactivado
-        '409':
-          description: Debe existir al menos otro superadministrador activo (`ultimo_superadministrador`)
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problema'
-  /plataforma/superadministradores/{usuarioId}/restablecer-segundo-factor:
-    post:
-      tags: [Plataforma]
-      summary: Restablecer el segundo factor de otro superadministrador
-      description: FR-044. Lo hace otro superadministrador activo; queda en la auditoría.
-      operationId: restablecerSegundoFactorSuperadministrador
-      parameters:
-        - $ref: '#/components/parameters/UsuarioId'
-      responses:
-        '204':
-          description: Segundo factor restablecido
-        '403':
-          description: Un superadministrador no puede restablecer el suyo (`accion_no_permitida`)
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problema'
 components:
   securitySchemes:
     sesion:
@@ -1677,12 +1261,6 @@ components:
       schema:
         type: string
         format: uuid
-    CanalRuta:
-      name: canal
-      in: path
-      required: true
-      schema:
-        $ref: '#/components/schemas/CanalContacto'
   responses:
     DemasiadasSolicitudes:
       description: Límite de solicitudes superado (`demasiadas_solicitudes`)
@@ -1749,9 +1327,6 @@ components:
     Canal:
       type: string
       enum: [correo, sms]
-    CanalContacto:
-      type: string
-      enum: [correo, celular]
     TipoInstitucion:
       type: string
       enum: [publica, privada]
@@ -1806,9 +1381,6 @@ components:
           format: uri
         colorInstitucional:
           $ref: '#/components/schemas/ColorHex'
-        redirigirA:
-          type: string
-          format: uri
     IniciarRegistro:
       type: object
       required: [dni, nombres, correo, celular, contrasena, aceptaciones]
@@ -2060,41 +1632,6 @@ components:
         estado:
           type: string
           enum: [invitado, activo, de_baja]
-    UsuarioDetalle:
-      type: object
-      required: [usuarioId, dni, nombres, roles]
-      properties:
-        usuarioId:
-          type: string
-          format: uuid
-        dni:
-          $ref: '#/components/schemas/Dni'
-        nombres:
-          type: string
-        roles:
-          type: array
-          items:
-            $ref: '#/components/schemas/Rol'
-    BuscarUsuario:
-      type: object
-      required: [dni]
-      properties:
-        dni:
-          $ref: '#/components/schemas/Dni'
-    CorregirIdentidad:
-      type: object
-      required: [motivo]
-      properties:
-        dni:
-          $ref: '#/components/schemas/Dni'
-        nombres:
-          type: string
-          minLength: 3
-          maxLength: 150
-        motivo:
-          type: string
-          minLength: 5
-          maxLength: 300
     Horario:
       type: object
       required: [tramos]
@@ -2218,10 +1755,6 @@ components:
           $ref: '#/components/schemas/TipoInstitucion'
         subdominio:
           type: string
-        subdominiosAnteriores:
-          type: array
-          items:
-            type: string
         estado:
           type: string
           enum: [activa, desactivada]
@@ -2240,17 +1773,3 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/InstitucionPlataforma'
-    SuperadministradorResumen:
-      type: object
-      required: [usuarioId, nombres, estado, segundoFactorActivo]
-      properties:
-        usuarioId:
-          type: string
-          format: uuid
-        nombres:
-          type: string
-        estado:
-          type: string
-          enum: [invitado, activo, de_baja]
-        segundoFactorActivo:
-          type: boolean

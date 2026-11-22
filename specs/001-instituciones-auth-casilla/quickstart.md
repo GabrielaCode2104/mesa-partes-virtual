@@ -37,7 +37,9 @@ El procedimiento exacto para generarlos se documenta en la tarea de configuraci�
 
 Cada escenario enlaza el requerimiento que prueba. Los resultados esperados son los de `spec.md`.
 
-### E1. Registrar una institución (FR-001, FR-002, FR-006, FR-042, FR-047)
+> **Alcance de la entrega (enmienda 3)**: estos escenarios no incluyen lo diferido (autoservicio de recuperación del segundo factor, cambio de correo o celular, corrección de subdominio, corrección de DNI y nombres, identidad visual editable por el administrador de la institución y gestión de superadministradores). El escenario E6 completo queda diferido.
+
+### E1. Registrar una institución (FR-001, FR-002, FR-006)
 
 1. En `admin.mpv.localhost`, iniciar sesión como superadministrador y configurar su segundo factor (FR-043).
 2. Registrar "I.E. Demo Los Andes", tipo pública, subdominio `losandes`, un color con contraste suficiente y como primer administrador solo nombres y correo.
@@ -72,17 +74,16 @@ Cada escenario enlaza el requerimiento que prueba. Los resultados esperados son 
 2. Desactivar `wari` desde la plataforma. **Esperado**: `wari.mpv.localhost` muestra aviso de institución no disponible; no permite iniciar sesión ni registrarse; las sesiones abiertas dejan de ser válidas.
 3. Reactivar `wari`. **Esperado**: vuelve a estar accesible con sus datos intactos.
 
-### E6. Corrección de subdominio (FR-042)
+### E6. Corrección de subdominio (FR-042) — DIFERIDO
 
-1. Con una sesión abierta en `losandes`, corregir su subdominio a `andes` desde la plataforma, indicando la referencia de la solicitud.
-2. **Esperado**: `losandes.mpv.localhost` redirige de forma permanente a `andes.mpv.localhost`; `losandes` queda reservado y no se puede registrar para otra institución; la sesión anterior no sirve en `andes` y hay que iniciar sesión otra vez; el cambio queda en la auditoría.
+Diferido por la enmienda 3. En esta entrega el subdominio queda fijo tras el registro; se comprueba solo que no se puede registrar otro igual ni uno reservado (E1).
 
 ### E7. Inicio de sesión, bloqueo y segundo factor (FR-018 a FR-023)
 
 1. Iniciar sesión con credenciales incorrectas hasta superar el límite. **Esperado**: bloqueo temporal con mensaje genérico.
 2. Como administrado, activar el segundo factor con una aplicación autenticadora y guardar los códigos de recuperación. Cerrar sesión e ingresar con el código; repetir con un código de recuperación (queda invalidado).
 3. Como personal invitado, activar la cuenta. **Esperado**: no se accede a ninguna función hasta configurar el segundo factor.
-4. Como administrado que perdió su aplicación y sus códigos, iniciar la recuperación con contraseña, código de correo y código de celular. **Esperado**: alertas por correo y SMS, espera de 24 horas (en pruebas se acorta con un reloj simulado), segundo factor desactivado solo al cumplirse el plazo; con la cancelación desde el enlace, todo sigue como estaba.
+4. Como personal que perdió su aplicación y sus códigos, pedir al administrador de la institución que le restablezca el segundo factor. **Esperado**: debe configurarlo de nuevo en su siguiente inicio de sesión y la acción queda en la auditoría. (La recuperación por autoservicio del administrado con espera de 24 horas está diferida.)
 
 ### E8. Recuperar y cambiar la contraseña (FR-019, FR-045)
 
@@ -90,18 +91,17 @@ Cada escenario enlaza el requerimiento que prueba. Los resultados esperados son 
 2. Crear una contraseña nueva con el enlace. **Esperado**: la anterior deja de funcionar y se cierran las sesiones abiertas.
 3. Desde Mi cuenta, cambiar la contraseña con la actual correcta (y el código si el segundo factor está activo). **Esperado**: se cierran las demás sesiones y llega un aviso por correo; con una contraseña actual incorrecta no cambia nada.
 
-### E9. Configuración de la institución y datos de la cuenta (FR-027 a FR-031, FR-041, FR-046, FR-047)
+### E9. Configuración de la institución (FR-027 a FR-031, FR-048)
 
 1. Como administrador de la institución, crear un área, invitar a un responsable de área, definir el horario y registrar un día inhábil. **Esperado**: todo se guarda y es consultable; un horario con tramos superpuestos o un día inhábil con fecha pasada se rechaza.
-2. Cambiar el logotipo y el color de la propia institución; intentar cambiar nombre, tipo o subdominio. **Esperado**: logotipo y color cambian y quedan en la auditoría; lo demás se rechaza.
-3. Corregir el nombre de un usuario indicando el motivo. **Esperado**: el dato cambia y la auditoría guarda el dato anterior protegido y el motivo.
-4. Como administrado, cambiar el celular con contraseña actual y código al número nuevo. **Esperado**: se actualiza, el número anterior recibe un aviso y queda en la auditoría.
-5. Una persona que ya es personal activa su casilla desde su cuenta. **Esperado**: se agrega el perfil de administrado a la misma cuenta, sin duplicarla.
+2. Invitar como personal a una persona que ya tiene cuenta de administrado (mismo correo verificado). **Esperado**: solo puede activar la invitación autenticándose con esa cuenta (y su segundo factor si lo tiene); sin sesión, con la sesión de otra cuenta o con un correo distinto, la activación se rechaza (FR-048).
+3. Una persona que ya es personal activa su casilla desde su cuenta. **Esperado**: se agrega el perfil de administrado a la misma cuenta, sin duplicarla.
+4. (Diferido: identidad visual editable por el administrador, corrección de DNI y nombres y cambio de correo o celular. El superadministrador registra y edita el logotipo y el color desde la plataforma.)
 
 ### E10. Superadministradores (FR-040, FR-043, FR-044)
 
 1. Intentar iniciar sesión como superadministrador desde `losandes.mpv.localhost`. **Esperado**: rechazo.
-2. Con dos superadministradores activos, desactivar a uno y luego intentar desactivar al otro. **Esperado**: el segundo intento se rechaza (`ultimo_superadministrador`).
+2. Con los dos superadministradores iniciales activos, intentar dejar la plataforma con menos de dos activos (por la configuración de datos). **Esperado**: la restricción lo rechaza. (La gestión de superadministradores por la interfaz y el restablecimiento entre ellos están diferidos.)
 3. Restablecer el segundo factor del administrador de una institución con la referencia de solicitud. **Esperado**: solo se restablece el factor, el superadministrador no accede a datos de la institución y queda en la auditoría.
 
 ## 4. Pruebas automatizadas
@@ -113,7 +113,7 @@ Cada escenario enlaza el requerimiento que prueba. Los resultados esperados son 
 | `dotnet test --filter Category=Architecture` | Reglas de capas con NetArchTest |
 | `dotnet test --collect:"XPlat Code Coverage"` | Cobertura mínima de 70 % |
 | `npx playwright test` (carpeta `e2e/`) | Flujos críticos de extremo a extremo y accesibilidad con axe |
-| `k6 run load/humo.js` | Prueba de humo de rendimiento (inicio de sesión y registro) |
+| `k6 run load/humo.js` | Prueba de humo de rendimiento (inicio de sesión y registro); opcional en esta entrega |
 
 Antes de entregar el módulo: compilación sin errores, todas las pruebas en verde, cobertura ≥ 70 %, y los flujos críticos de Playwright en verde (flujo de calidad de la constitución).
 

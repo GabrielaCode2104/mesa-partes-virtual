@@ -15,7 +15,6 @@ Este documento describe el modelo lógico. No incluye migraciones ni código. Lo
 
 ```mermaid
 erDiagram
-    INSTITUCIONES ||--o{ SUBDOMINIOS : "tiene"
     INSTITUCIONES ||--o{ CLAVES_INSTITUCION : "protege con (una fila por version)"
     INSTITUCIONES ||--o{ AREAS : "organiza"
     INSTITUCIONES ||--o{ USUARIOS : "agrupa"
@@ -30,7 +29,6 @@ erDiagram
     TEXTOS_LEGALES ||--o{ ACEPTACIONES : "versiona"
     USUARIOS ||--o{ SESIONES : "inicia"
     USUARIOS ||--o{ CODIGOS_VERIFICACION : "recibe"
-    USUARIOS ||--o{ RECUPERACIONES_SEGUNDO_FACTOR : "solicita"
     USUARIOS ||--o{ MENSAJES_SALIENTES : "destina"
     USUARIOS ||--o{ AUDITORIA : "actua en"
     INSTITUCIONES ||--o{ AUDITORIA : "contiene"
@@ -45,18 +43,12 @@ erDiagram
         uuid id PK
         text nombre
         text tipo "publica|privada"
+        text subdominio "unico, fijo tras el registro"
         text estado "activa|desactivada"
         text logotipo_clave
         text color_institucional "hex #RRGGBB"
         timestamptz creada_en
         timestamptz actualizada_en
-    }
-    SUBDOMINIOS {
-        text subdominio PK
-        uuid institucion_id FK
-        bool es_vigente
-        timestamptz desde
-        timestamptz hasta
     }
     CLAVES_INSTITUCION {
         uuid institucion_id PK, FK
@@ -175,7 +167,7 @@ erDiagram
         uuid registro_pendiente_id FK "opcional"
         uuid invitacion_id FK "opcional"
         text canal "correo|sms"
-        text proposito "registro|activacion_invitacion|cambio_correo|cambio_celular|recuperacion_segundo_factor"
+        text proposito "registro|activacion_invitacion"
         text codigo_hash
         int intentos
         timestamptz expira_en
@@ -192,16 +184,6 @@ erDiagram
         timestamptz expira_absoluta
         timestamptz revocada_en
         text motivo_revocacion
-    }
-    RECUPERACIONES_SEGUNDO_FACTOR {
-        uuid id PK
-        uuid institucion_id FK
-        uuid usuario_id FK
-        text estado "pendiente|cancelada|completada"
-        timestamptz iniciada_en
-        timestamptz ejecutar_despues_de
-        text token_cancelacion_hash
-        text trabajo_id
     }
     MENSAJES_SALIENTES {
         uuid id PK
@@ -226,7 +208,6 @@ erDiagram
         uuid entidad_id
         text resultado
         text motivo
-        bytea dato_anterior_protegido "C"
         text huella_origen "HMAC con clave de plataforma; nunca la IP en claro"
         text correlacion_id
     }
@@ -242,20 +223,16 @@ Representa a una institución educativa (FR-001, FR-003).
 |-------|-------|
 | `nombre` | Obligatorio, 3 a 150 caracteres. Solo lo cambia el superadministrador |
 | `tipo` | `publica` (usa TUPA) o `privada` (usa tarifario). Solo lo cambia el superadministrador |
+| `subdominio` | Único globalmente; formato `[a-z0-9]([a-z0-9-]{1,28}[a-z0-9])`, de 3 a 30 caracteres, sin guiones al inicio ni al final; no puede ser `www`, `api`, `admin`, `app`, `mail`, `static` ni `status` (regla de Domain más una restricción `CHECK`) (FR-002). Queda fijo tras el registro: la corrección con redirección (FR-042) está diferida |
 | `estado` | `activa` o `desactivada`. Desactivar bloquea el acceso, el registro y las sesiones; los datos se conservan; reactivar los restaura (FR-003, FR-005) |
 | `logotipo_clave` | Clave del objeto en R2; PNG o SVG de hasta 1 MB (R-09) |
 | `color_institucional` | Hexadecimal `#RRGGBB`. Debe tener razón de contraste ≥ 4,5:1 frente a `#F3EBDD` (FR-006) |
 
 **Transiciones**: `activa → desactivada → activa`. No se elimina una institución en este módulo.
 
-### subdominios *(Plataforma)*
+### subdominios *(DIFERIDO, FR-042)*
 
-Historial de subdominios de una institución (FR-002, FR-042).
-
-- `subdominio` es único globalmente; formato `[a-z0-9]([a-z0-9-]{1,28}[a-z0-9])`, de 3 a 30 caracteres, sin guiones al inicio ni al final.
-- Exactamente un registro `es_vigente = true` por institución (índice único parcial).
-- Los reservados `www`, `api`, `admin`, `app`, `mail`, `static` y `status` no se pueden registrar (regla de Domain, más una restricción `CHECK`).
-- Al corregir el subdominio, el vigente pasa a `es_vigente = false` con `hasta` = ahora; sigue reservado, no se reasigna y redirige al nuevo de forma permanente y sin vencimiento. Las sesiones no se trasladan (R-01, R-03).
+El historial de subdominios (tabla `subdominios` con `es_vigente` y `hasta`, subdominio anterior reservado con redirección permanente y sin traslado de sesiones) queda diferido por la enmienda 3. En esta entrega el subdominio es la columna única `instituciones.subdominio` y no se modifica tras el registro. La tabla se creará en la fase posterior que implemente FR-042, migrando el valor actual como subdominio vigente.
 
 ### claves_institucion *(Plataforma)*
 
@@ -283,7 +260,7 @@ Cuenta de acceso de Identity (FR-007 a FR-011, FR-018 a FR-023, FR-038, FR-044).
 - `clave_autenticador` **[C]** y `segundo_factor_activo`: TOTP (FR-023). Los códigos de recuperación se guardan en la tabla de tokens de Identity, cifrados.
 - `es_superadministrador` solo con `institucion_id` nulo; el DNI y el celular de un superadministrador se registran al activar su invitación; en esa fila los índices usan la clave de plataforma.
 - **Perfiles**: una cuenta puede tener perfil de administrado (existe una `casillas`), de personal (existe un `perfiles_personal`) o ambos (clarificación 1).
-- Nombres y DNI no son editables por el usuario; solo el administrador de la institución los corrige (FR-046).
+- Nombres y DNI no son editables por el usuario. La corrección por el administrador de la institución (FR-046) está diferida.
 
 **Estados**: `activo`, `de_baja`. La baja impide iniciar sesión y conserva el historial (FR-029). El bloqueo temporal por intentos fallidos usa `bloqueado_hasta`, no el estado.
 
@@ -317,15 +294,15 @@ Datos de un registro de administrado que aún no verificó correo y celular (FR-
 
 ### codigos_verificacion *(Institución)*
 
-Códigos de un solo uso por canal y propósito (FR-001, FR-009, FR-013, FR-023, FR-041). Los códigos de la activación de una invitación se asocian a `invitacion_id` y se envían (`POST /invitaciones/codigos`) antes de la activación (`POST /invitaciones/activar`); solo aplican a personas que aún no tienen cuenta. Se guarda el hash, nunca el código. Parámetros: 6 dígitos, vigencia 10 minutos, máximo 5 intentos (R-06). Un código nuevo para el mismo propósito y canal invalida el anterior.
+Códigos de un solo uso por canal y propósito (FR-001, FR-009, FR-013). Los propósitos de cambio de correo o celular (FR-041) y de recuperación del segundo factor (FR-023 parcial) están diferidos. Los códigos de la activación de una invitación se asocian a `invitacion_id` y se envían (`POST /invitaciones/codigos`) antes de la activación (`POST /invitaciones/activar`); solo aplican a personas que aún no tienen cuenta. Se guarda el hash, nunca el código. Parámetros: 6 dígitos, vigencia 10 minutos, máximo 5 intentos (R-06). Un código nuevo para el mismo propósito y canal invalida el anterior.
 
 ### sesiones *(Institución o plataforma)*
 
 Sesión de servidor (R-03). `institucion_id` nulo solo para el superadministrador. **Estados**: `pendiente_segundo_factor`, `pendiente_configurar`, `activa`, `revocada`. Se revocan en bloque al cambiar la contraseña, restablecer el segundo factor, dar de baja o desactivar la institución.
 
-### recuperaciones_segundo_factor *(Institución)*
+### recuperaciones_segundo_factor *(DIFERIDO, FR-023 parcial)*
 
-Proceso de recuperación del segundo factor del administrado con espera de 24 horas (FR-023). **Estados**: `pendiente → cancelada` o `pendiente → completada`. Solo puede haber una `pendiente` por usuario (índice único parcial). `ejecutar_despues_de = iniciada_en + 24 h`.
+La tabla del proceso de recuperación del segundo factor del administrado con espera de 24 horas (estados `pendiente`, `cancelada` y `completada`; una sola pendiente por usuario; `ejecutar_despues_de = iniciada_en + 24 h`) queda diferida por la enmienda 3 y no se crea en esta entrega.
 
 ### mensajes_salientes *(Institución)*
 
@@ -336,28 +313,24 @@ Bandeja de salida de correo y SMS (R-08). Destinatario y parámetros cifrados; s
 Historial de solo inserción (FR-036, R-12). Sin datos personales en claro.
 
 - `huella_origen` **no guarda la dirección IP en claro**, porque la IP puede ser dato personal (Ley 29733). Guarda un HMAC-SHA256 de la IP (truncado) calculado con una **clave de plataforma** (secreto en Key Vault, distinto de las claves de cada institución). Sirve para correlacionar intentos desde un mismo origen sin poder recuperar la IP. La rotación de esa clave rompe la correlación entre períodos distintos, lo que se acepta.
-- `dato_anterior_protegido` va cifrado con el sobre de la institución y solo existe en las correcciones de DNI y nombres.
+- `dato_anterior_protegido` (cifrado con el sobre de la institución, solo para correcciones de DNI y nombres) está diferido con FR-046 y no se incluye en esta entrega.
 
 ## Catálogo de acciones de auditoría
 
 | Acción | Requerimiento |
 |--------|---------------|
 | `institucion.registrada`, `institucion.editada`, `institucion.desactivada`, `institucion.reactivada` | FR-001, FR-003 |
-| `institucion.subdominio_corregido` | FR-042 |
-| `institucion.identidad_visual_cambiada` | FR-047 |
 | `usuario.registrado`, `usuario.casilla_activada`, `usuario.aceptaciones_registradas` | FR-007, FR-014, FR-015 |
 | `sesion.iniciada`, `sesion.fallida`, `sesion.bloqueo`, `sesion.cerrada`, `sesion.revocada` | FR-018, FR-020 |
 | `contrasena.cambiada`, `contrasena.restablecida` | FR-019, FR-045 |
-| `contacto.correo_cambiado`, `contacto.celular_cambiado` | FR-041 |
 | `segundo_factor.activado`, `segundo_factor.desactivado`, `segundo_factor.codigo_recuperacion_usado` | FR-021 a FR-023 |
-| `segundo_factor.recuperacion_iniciada`, `.recuperacion_cancelada`, `.recuperacion_completada` | FR-023 |
 | `personal.invitacion_activada`, `personal.invitacion_rechazada` (sesión o correo que no corresponden) | FR-028 |
-| `segundo_factor.restablecido_por_administrador`, `.restablecido_por_superadministrador`, `.restablecido_por_par` | FR-023, FR-040, FR-044 |
+| `segundo_factor.restablecido_por_administrador`, `.restablecido_por_superadministrador` | FR-023, FR-040 |
 | `personal.alta`, `personal.modificado`, `personal.baja`, `personal.rol_cambiado` | FR-028, FR-029 |
-| `usuario.identidad_corregida` (con dato anterior protegido y motivo) | FR-046 |
 | `area.creada`, `area.editada`, `area.desactivada` | FR-027 |
 | `horario.actualizado`, `dia_inhabil.creado`, `.editado`, `.eliminado` | FR-030, FR-031 |
-| `superadministrador.alta`, `superadministrador.baja` | FR-044 |
+
+Eventos diferidos por la enmienda 3 (no se implementan en esta entrega): `institucion.subdominio_corregido` (FR-042), `institucion.identidad_visual_cambiada` por el administrador de la institución (FR-047), `contacto.correo_cambiado` y `contacto.celular_cambiado` (FR-041), `segundo_factor.recuperacion_*` (FR-023 parcial), `.restablecido_por_par` y `superadministrador.alta` y `.baja` por la interfaz (FR-044 parcial) y `usuario.identidad_corregida` (FR-046).
 
 ## Reglas de validación (resumen)
 
@@ -368,13 +341,12 @@ Historial de solo inserción (FR-036, R-12). Sin datos personales en claro.
 | Celular peruano: 9 dígitos que empiezan con 9 | FR-008 |
 | Contraseña: 12 a 128 caracteres, fuera de la lista de comunes, sin contener el DNI | R-06 |
 | Subdominio: formato válido, único, no reservado | FR-002 |
-| Color: contraste ≥ 4,5:1 frente a `#F3EBDD` | FR-006, FR-047 |
-| Logotipo: PNG o SVG saneado, ≤ 1 MB | FR-006, FR-047 |
+| Color: contraste ≥ 4,5:1 frente a `#F3EBDD` | FR-006 |
+| Logotipo: PNG o SVG saneado, ≤ 1 MB | FR-006 |
 | Tramos de horario sin solapamientos y con cierre posterior a la apertura | FR-030 |
 | Día inhábil no puede ser de fecha pasada | FR-031 |
-| Corrección de DNI no puede duplicar un DNI de la institución | FR-046, FR-010 |
 | Activar una invitación para una cuenta existente exige sesión activa de esa cuenta y correo de la invitación igual al correo verificado de la cuenta | FR-048 |
-| Al menos dos superadministradores activos; no se desactiva al último | FR-044 |
+| Al menos dos superadministradores activos; una restricción de datos impide dejar menos de dos | FR-044 (parcial) |
 | Aceptación de las tres declaraciones para crear cuenta y casilla | FR-015, FR-039 |
 
 ## Políticas de seguridad de datos (RLS)
@@ -382,7 +354,7 @@ Historial de solo inserción (FR-036, R-12). Sin datos personales en claro.
 | Tabla | Política |
 |-------|----------|
 | Todas las tablas de institución | `institucion_id = app.institucion_id`; sin variable definida, sin filas (falla cerrada); `FORCE ROW LEVEL SECURITY` |
-| `instituciones`, `subdominios` | Contexto institución: solo la fila propia; contexto plataforma: todas |
+| `instituciones` | Contexto institución: solo la fila propia; contexto plataforma: todas |
 | `claves_institucion` | Solo lectura desde el servicio de cifrado con rol propio; ni la plataforma ni los usuarios la consultan por la API |
 | `usuarios` con `institucion_id` nulo | Solo contexto plataforma |
 | `textos_legales` | Lectura para todos; escritura solo por migraciones |

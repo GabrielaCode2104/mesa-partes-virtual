@@ -12,7 +12,7 @@ Este documento resuelve las incógnitas técnicas del plan. Cada decisión indic
 - R-04 ASP.NET Core Identity con datos personales cifrados
 - R-05 Cifrado de sobre AES-256-GCM e índices ciegos
 - R-06 Contraseñas, bloqueo y códigos de un solo uso (parámetros)
-- R-07 Segundo factor TOTP y recuperación con espera de 24 horas
+- R-07 Segundo factor TOTP y restablecimientos (la recuperación con espera de 24 horas está diferida)
 - R-08 Mensajería: puertos, bandeja de salida y proveedores de correo y SMS
 - R-09 Logotipos en Cloudflare R2
 - R-10 Caché con HybridCache y Redis
@@ -49,14 +49,14 @@ Este documento resuelve las incógnitas técnicas del plan. Cada decisión indic
 
 **Decisión: opción B (mismo origen).**
 
-**Justificación**: es la única opción que cumple por construcción que las sesiones no se trasladan entre subdominios, incluida la corrección del subdominio (FR-042): al cambiar de subdominio el navegador no envía la cookie y la persona inicia sesión otra vez. Además elimina CORS y permite `SameSite=Strict`. El costo (un salto por el Worker) es aceptable para la carga prevista.
+**Justificación**: es la única opción que cumple por construcción que las sesiones no se trasladan entre subdominios, incluida la futura corrección del subdominio (FR-042, diferida): al cambiar de subdominio el navegador no envía la cookie y la persona inicia sesión otra vez. Además elimina CORS y permite `SameSite=Strict`. El costo (un salto por el Worker) es aceptable para la carga prevista.
 
 **Condiciones de la decisión**
 
 1. El Worker agrega `X-Forwarded-Host` (subdominio original) y un encabezado de autenticación hacia el origen (secreto compartido rotable guardado en Key Vault y en los secretos del Worker). El backend rechaza toda solicitud sin ese secreto, con comparación de tiempo constante, y rechaza `Host` o `X-Forwarded-Host` ajenos al dominio de la plataforma.
 2. El backend no es accesible desde Internet sin pasar por el Worker (restricción de ingreso en Container Apps al rango de Cloudflare más el secreto).
 3. El Worker envía la IP original en `CF-Connecting-IP`; el backend solo la confía si el secreto es válido.
-4. El Worker resuelve las redirecciones permanentes del subdominio anterior (FR-042) con la respuesta del backend (`/api/institucion/actual` devuelve `redirigirA`), usando `308`.
+4. *(Diferido, FR-042)* El Worker resolverá las redirecciones permanentes del subdominio anterior con la respuesta del backend (`/api/institucion/actual` devolvería `redirigirA`) usando `308`. En esta entrega el Worker no redirige.
 5. Los logotipos se sirven desde `static.mesadepartesvirtual.win` (subdominio reservado, dominio personalizado del bucket de R2). Las páginas declaran `img-src 'self' https://static.mesadepartesvirtual.win`.
 
 **Alternativa descartada**: A con cookie compartida entre subdominios. Rompe la clarificación 3 y haría que una vulnerabilidad en una institución afecte a todas.
@@ -70,7 +70,7 @@ Este documento resuelve las incógnitas técnicas del plan. Cada decisión indic
 1. **Middleware de resolución** (primero en la canalización, antes de autenticación): lee `X-Forwarded-Host`, extrae el subdominio y lo resuelve con el servicio `IResolutorDeInstitucion`.
    - `admin` → contexto **plataforma** (solo superadministradores).
    - Subdominio vigente de una institución activa → contexto **institución** con su `institucion_id`.
-   - Subdominio anterior (histórico) → respuesta de redirección permanente hacia el vigente (FR-042).
+   - *(Diferido, FR-042)* Subdominio anterior (histórico) → respuesta de redirección permanente hacia el vigente. En esta entrega no hay historial de subdominios.
    - Subdominio desconocido → `404` con código `institucion_no_encontrada`.
    - Institución desactivada → `403` con código `institucion_no_disponible`, sin permitir iniciar sesión, registrarse ni consultar datos (FR-005).
    - Los demás nombres reservados (`www`, `api`, `app`, `mail`, `static`, `status`) no resuelven institución.
@@ -82,7 +82,7 @@ Este documento resuelve las incógnitas técnicas del plan. Cada decisión indic
    - Si la variable no está definida o vacía, la política no devuelve filas (falla cerrada).
 5. **Variable de sesión por conexión**: un `DbConnectionInterceptor` de EF Core ejecuta `SELECT set_config('app.institucion_id', @id, false)` y `set_config('app.contexto', 'institucion'|'plataforma', false)` al abrir la conexión, con parámetros (nunca concatenados). Al devolver la conexión al grupo, Npgsql reinicia el estado de sesión (`RESET ALL`/`DISCARD ALL` por defecto); la configuración `No Reset On Close` queda prohibida y se verifica con una prueba de integración que comprueba que la variable no sobrevive entre solicitudes.
 6. **Contexto plataforma** (superadministrador): no puede leer filas de tablas de institución. Solo accede a:
-   - `instituciones` y `subdominios` (políticas específicas que permiten el contexto plataforma).
+   - `instituciones` (políticas específicas que permiten el contexto plataforma; en esta entrega el subdominio es una columna única de `instituciones`).
    - Filas de `usuarios` con `institucion_id IS NULL` (los propios superadministradores).
    - `auditoria` (solo columnas sin datos personales, vía vista).
    - Dos funciones `SECURITY DEFINER` con alcance mínimo: `invitar_primer_administrador(...)` (crea la invitación con nombres y correo ya cifrados, sin leer ninguna otra cosa) y `restablecer_segundo_factor_de_administrador(usuario_id, motivo)` (borra solo la clave del autenticador y los códigos de recuperación de un usuario con rol administrador de la institución y escribe la auditoría). Ninguna devuelve datos personales.
@@ -170,21 +170,21 @@ Los valores viven en configuración (`SeguridadOptions`) y se cubren con pruebas
 
 ---
 
-## R-07 Segundo factor TOTP y recuperación con espera de 24 horas
+## R-07 Segundo factor TOTP y restablecimientos (la recuperación con espera de 24 horas está diferida)
 
 **Decisión**
 
 - **TOTP** (aplicación autenticadora) con el proveedor de Identity; códigos de 6 dígitos de 30 segundos con tolerancia de una ventana; el código ya usado no se acepta de nuevo en la misma ventana. El correo y el SMS no son segundo factor (FR-023).
 - **Configuración**: el servidor genera la clave, devuelve el URI `otpauth://` para el código QR y la clave en texto para ingreso manual; el factor queda activo solo al confirmar un código válido; en ese momento se entregan los 10 códigos de recuperación (se muestran una sola vez).
 - **Obligatoriedad**: personal (FR-022) y superadministrador (FR-043) no pueden usar ninguna función hasta configurarlo. Si una cuenta tiene perfil de personal, el segundo factor es obligatorio también al usar el perfil de administrado.
-- **Recuperación por autoservicio del administrado** (FR-023):
+- **DIFERIDO (enmienda 3) — recuperación por autoservicio del administrado** (parte de FR-023). El diseño queda documentado para una fase posterior; no se implementa en esta entrega:
   1. La persona informa DNI y contraseña actual; el sistema envía un código a su correo verificado y otro a su celular verificado.
   2. Con ambos códigos válidos, se crea una fila en `recuperaciones_segundo_factor` con `ejecutar_despues_de = ahora + 24 h`, se envían alertas por correo y SMS con un enlace de cancelación de un solo uso, y se programa un trabajo de Hangfire con retraso de 24 horas. Se envían recordatorios por correo y SMS a las 12 horas y a la hora previa al vencimiento.
   3. Durante la espera, la persona puede cancelar desde el enlace; la cancelación anula el trabajo y queda en la auditoría. El segundo factor sigue activo durante toda la espera.
   4. Al cumplirse el plazo, el trabajo revisa que la solicitud siga pendiente, desactiva el segundo factor, revoca las sesiones y avisa por correo y SMS. La persona inicia sesión con su contraseña y se le invita a configurar el factor de nuevo.
   5. Una nueva solicitud mientras hay una pendiente no se acepta; se informa el estado.
-- **Recuperación del personal**: la hace el administrador de la institución. **Recuperación del administrador de la institución**: la hace el superadministrador mediante la función `SECURITY DEFINER` de R-02. **Recuperación del superadministrador**: la hace otro superadministrador activo; el sistema impide desactivar al último superadministrador activo y exige al menos dos (FR-044).
-- La verificación periódica de que ningún trabajo vencido quedó sin ejecutar la hace un trabajo recurrente de Hangfire cada 5 minutos.
+- **Recuperación del personal** (en esta entrega): la hace el administrador de la institución. **Recuperación del administrador de la institución** (en esta entrega): la hace el superadministrador mediante la función `SECURITY DEFINER` de R-02. **Recuperación de un administrado** y **recuperación del superadministrador por otro superadministrador**: diferidas; los dos superadministradores iniciales se crean en la configuración inicial y el sistema impide, con una restricción de datos, dejar menos de dos superadministradores activos (FR-044 parcial).
+- **Limitación conocida**: un administrado que pierde la aplicación autenticadora y los códigos de recuperación no tiene procedimiento de recuperación del segundo factor en esta entrega.
 
 ---
 
@@ -254,17 +254,17 @@ Los valores viven en configuración (`SeguridadOptions`) y se cubren con pruebas
 ## R-12 Auditoría
 
 - Tabla propia `auditoria`, de solo inserción: el rol `mpv_app` tiene permiso `INSERT` y `SELECT` pero no `UPDATE` ni `DELETE`.
-- Columnas: identificador, `institucion_id` (nulo para eventos de plataforma), fecha y hora, actor (`usuario_id` y rol), acción (catálogo cerrado), entidad afectada (tipo e identificador), resultado, motivo (texto libre acotado), `dato_anterior_protegido` (cifrado, solo para correcciones de DNI y nombres), huella de origen (HMAC-SHA256 truncado de la IP calculado con una clave de plataforma guardada en Key Vault; la IP en claro nunca se guarda porque puede ser dato personal, Ley 29733) e identificador de correlación.
+- Columnas: identificador, `institucion_id` (nulo para eventos de plataforma), fecha y hora, actor (`usuario_id` y rol), acción (catálogo cerrado), entidad afectada (tipo e identificador), resultado, motivo (texto libre acotado), `dato_anterior_protegido` (cifrado, solo para correcciones de DNI y nombres; diferido con FR-046), huella de origen (HMAC-SHA256 truncado de la IP calculado con una clave de plataforma guardada en Key Vault; la IP en claro nunca se guarda porque puede ser dato personal, Ley 29733) e identificador de correlación.
 - **Sin datos personales en claro**: no se escribe DNI, nombres, correo, celular, contraseñas ni códigos. Las entidades se referencian por identificador.
 - RLS: el administrador de la institución lee la auditoría de su institución; la plataforma lee solo eventos de plataforma y, mediante vista, los eventos de institución sin el campo protegido.
-- La lista de eventos cubre FR-036, FR-040, FR-041, FR-042, FR-044, FR-045, FR-046 y FR-047 (catálogo en `data-model.md`).
+- La lista de eventos cubre FR-036, FR-040, FR-044 (parcial), FR-045 y FR-048 (catálogo en `data-model.md`); los eventos de FR-041, FR-042, FR-046 y FR-047 quedan diferidos.
 
 ---
 
 ## R-13 Tareas en segundo plano con Hangfire
 
 - Almacenamiento en PostgreSQL con el paquete `Hangfire.PostgreSql` en un esquema separado `hangfire`, con rol propio.
-- Trabajos: envío de mensajes, ejecución a las 24 horas de la recuperación del segundo factor, recordatorios, limpieza de registros pendientes y códigos vencidos, revisión de recuperaciones vencidas y eliminación diferida de logotipos.
+- Trabajos (en esta entrega): envío de mensajes, limpieza de registros pendientes y códigos vencidos y eliminación diferida de logotipos. Los trabajos de la recuperación del segundo factor con espera de 24 horas (ejecución, recordatorios y revisión) están diferidos con FR-023 parcial.
 - Los argumentos de los trabajos solo contienen identificadores; el trabajo establece el contexto de institución antes de abrir la conexión (R-02).
 - El panel de Hangfire no se expone públicamente: solo disponible en desarrollo y, en producción, detrás de la identidad de plataforma con segundo factor, o desactivado.
 - Los trabajos son idempotentes (se reintentan sin repetir efectos).
@@ -295,10 +295,10 @@ Los valores viven en configuración (`SeguridadOptions`) y se cubren con pruebas
 
 | Nivel | Herramienta | Qué cubre |
 |-------|-------------|-----------|
-| Unitarias | xUnit | Reglas de Domain y Application: contraste, subdominio, mayoría de edad declarada, unicidad, horarios, días inhábiles pasados, parámetros de bloqueo y códigos, regla del último superadministrador, regla de espera de 24 horas |
+| Unitarias | xUnit | Reglas de Domain y Application: contraste, subdominio, mayoría de edad declarada, unicidad, horarios, días inhábiles pasados, parámetros de bloqueo y códigos y la restricción de al menos dos superadministradores (la regla de espera de 24 horas está diferida) |
 | Integración | `WebApplicationFactory` + Testcontainers (PostgreSQL real) | Cada endpoint del contrato; aislamiento entre instituciones (filtros y RLS por separado); cifrado de campos y unicidad con índice ciego; sesiones y revocación; datos personales ausentes de registros |
 | Arquitectura | NetArchTest | Domain sin dependencias; Application solo depende de Domain; Infrastructure implementa interfaces de Application; Api solo expone endpoints; ningún uso de MediatR ni AutoMapper; toda entidad con `institucion_id` filtrada; `IgnoreQueryFilters` solo en la lista autorizada |
-| Extremo a extremo | Playwright (carpeta `e2e/`) | Flujos críticos: registro completo, inicio de sesión con segundo factor, recuperación de contraseña, recuperación del segundo factor con espera, registro de institución por el superadministrador, cambio de logotipo, aislamiento visible entre dos subdominios |
+| Extremo a extremo | Playwright (carpeta `e2e/`) | Flujos críticos: registro completo, inicio de sesión con segundo factor, recuperación de contraseña, registro de institución por el superadministrador, aislamiento visible entre dos subdominios (recuperación con espera y cambio de logotipo por el administrador, diferidos) |
 | Accesibilidad | axe con Playwright | Pantallas del prototipo contra WCAG 2.1 AA |
 | Cobertura | Coverlet | Mínimo 70 % (principio V); cambio que la reduzca por debajo se bloquea |
 | Carga | k6 (carpeta `load/`, herramienta nueva a aprobar) | Prueba de humo del inicio de sesión y del registro para validar objetivos de rendimiento |
@@ -326,7 +326,7 @@ Los valores viven en configuración (`SeguridadOptions`) y se cubren con pruebas
 
 ## R-19 Superadministradores iniciales
 
-- FR-044 exige al menos dos superadministradores activos. Los dos primeros se crean con un procedimiento de arranque (comando de línea de la API, ejecutado una vez con las credenciales de migración) que genera una invitación de activación para cada uno; ambos deben configurar el segundo factor al activar.
+- FR-044 (parcial) exige al menos dos superadministradores activos; en esta entrega no hay gestión de superadministradores por la interfaz. Los dos primeros se crean con un procedimiento de arranque (comando de línea de la API, ejecutado una vez con las credenciales de migración) que genera una invitación de activación para cada uno; ambos deben configurar el segundo factor al activar.
 - Altas posteriores de superadministradores las hace otro superadministrador desde el acceso de administración (`admin.mesadepartesvirtual.win`); toda alta, baja o restablecimiento queda en la auditoría.
 - La regla del último superadministrador activo se aplica en Domain y se refuerza con una restricción en la base de datos (disparador que impide dejar menos de dos activos) para que ni un error de aplicación la rompa.
 
@@ -353,7 +353,7 @@ La especificación dejó los plazos de conservación y los derechos de la Ley 29
 | Auditoría | 5 años |
 | Aceptaciones de términos y declaraciones | Mientras exista la casilla y 5 años después |
 
-Los derechos de acceso, rectificación, cancelación y oposición no se implementan como flujo propio en el módulo 1 (la corrección de DNI y nombres sí, FR-046, y el cambio de contacto, FR-041); se registran como trabajo de un módulo posterior.
+Los derechos de acceso, rectificación, cancelación y oposición no se implementan como flujo propio en el módulo 1 (la corrección de DNI y nombres, FR-046, y el cambio de contacto, FR-041, están diferidos por la enmienda 3); se registran como trabajo de una fase posterior.
 
 ---
 
@@ -365,4 +365,4 @@ Los derechos de acceso, rectificación, cancelación y oposición no se implemen
 | Vigencia de códigos y número de intentos antes del bloqueo | R-06 |
 | Plazos de conservación y derechos de la Ley 29733 | R-21 |
 | Acceso de administración propio de la plataforma | R-02 y R-01: contexto plataforma en el subdominio reservado `admin`, con sesión y segundo factor propios |
-| Duración de la redirección y sesiones del subdominio anterior | Resueltas en la especificación (permanente; las sesiones no se trasladan), implementadas por R-01 y R-03 |
+| Duración de la redirección y sesiones del subdominio anterior | Resueltas en la especificación (permanente; las sesiones no se trasladan); la implementación está diferida con FR-042 |
