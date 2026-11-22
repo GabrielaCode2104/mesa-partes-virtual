@@ -1,0 +1,283 @@
+# Especificación de funcionalidad: Módulo 1 — Instituciones, autenticación y casilla electrónica
+
+**Rama de la funcionalidad**: `001-instituciones-auth-casilla`
+
+**Creada**: 2026-11-22
+
+**Estado**: Borrador
+
+**Entrada**: Módulo 1: Instituciones, autenticación y casilla electrónica. Plataforma multiinstitucional donde cada institución educativa opera en su propio subdominio (`institucion.mesadepartesvirtual.win`) con sus propios datos aislados.
+
+**Requerimientos cubiertos**: RF-01, RF-02, RF-03, RF-06, RF-28, RF-29, RF-34, RF-35 (parcial), RF-37, RF-38, RNF-04, RNF-12, RNF-13, RNF-14.
+
+**Fuera de este módulo**: catálogo TUPA o tarifario (módulo 2), expedientes, pagos, envío de notificaciones, derivación, asistente virtual y reportes.
+
+## Clarificaciones
+
+### Sesión 2026-11-22
+
+- Q: ¿Puede una misma persona (mismo DNI) ser personal y administrado con casilla en la misma institución? → A: Sí, con una sola cuenta por DNI e institución que puede tener a la vez el perfil de personal y el perfil de administrado (con casilla).
+- Q: ¿Puede un administrado cambiar su correo o su celular después de registrarse y cómo se comprueba el dato nuevo? → A: Sí, con la sesión iniciada, su contraseña actual y un código de un solo uso enviado al dato nuevo; el dato anterior recibe un aviso del cambio.
+- Q: ¿Se puede cambiar el subdominio de una institución después de registrada? → A: No es editable de forma normal; solo el superadministrador lo corrige ante una solicitud formal, y el subdominio anterior queda reservado, no se reasigna y redirige automáticamente al nuevo; la redirección es permanente mientras el subdominio anterior siga reservado (sin vencimiento), y las sesiones abiertas en el subdominio anterior no se trasladan: el usuario debe iniciar sesión otra vez en el subdominio nuevo.
+- Q: ¿Es obligatoria la verificación en dos pasos para el superadministrador? → A: Sí, obligatoria (aplicación autenticadora y códigos de recuperación), y además solo puede acceder desde un acceso de administración propio de la plataforma, no desde subdominios de instituciones.
+- Q: ¿Qué datos ingresa el superadministrador para el primer administrador de una institución? → A: Solo nombres y correo; la persona completa su DNI y celular al activar su cuenta con la invitación, verificando correo y celular.
+- Decisión: la plataforma debe tener al menos dos superadministradores activos, para que uno pueda restablecer el segundo factor del otro; el sistema no permite desactivar al último superadministrador activo (FR-044).
+- Decisión: una persona con perfil de personal y de administrado no debe atender, derivar ni resolver expedientes en los que ella misma es la solicitante; como los expedientes pertenecen a módulos posteriores, se registra como suposición que esos módulos heredan.
+
+## Escenarios de usuario y pruebas *(obligatorio)*
+
+### Historia de usuario 1 - El superadministrador registra una institución y esta se identifica por su subdominio (Prioridad: P1)
+
+El superadministrador de la plataforma registra una institución educativa con su nombre, tipo (pública o privada), subdominio, logotipo y colores institucionales. Desde ese momento, quien accede al subdominio de la institución ve únicamente su información e identidad visual. El superadministrador puede desactivar una institución.
+
+**Por qué esta prioridad**: sin instituciones no existe ningún otro flujo; es la base sobre la que se apoyan el aislamiento de datos, el registro de administrados y la casilla electrónica.
+
+**Prueba independiente**: se registra una institución, se accede a su subdominio y se verifica que se muestran su nombre, logotipo y colores, y que otro subdominio muestra los suyos.
+
+**Escenarios de aceptación**:
+
+1. **Dado** que el superadministrador está autenticado, **cuando** registra una institución con nombre, tipo, subdominio válido y único, logotipo y colores, **entonces** la institución queda activa y accesible en su subdominio.
+2. **Dado** una institución activa, **cuando** una persona accede a su subdominio, **entonces** ve únicamente el nombre, logotipo y colores de esa institución.
+3. **Dado** que existe una institución con el subdominio `colegio-a`, **cuando** el superadministrador intenta registrar otra institución con el mismo subdominio, **entonces** el sistema lo rechaza e indica que el subdominio ya está en uso.
+4. **Dado** un subdominio que no corresponde a ninguna institución, **cuando** una persona accede a él, **entonces** el sistema muestra un mensaje de institución no encontrada, sin revelar información de ninguna institución ni de la plataforma.
+5. **Dado** una institución desactivada por el superadministrador, **cuando** una persona accede a su subdominio, **entonces** el sistema muestra un aviso de institución no disponible y no permite iniciar sesión, registrarse ni consultar datos.
+6. **Dado** una institución desactivada, **cuando** el superadministrador la reactiva, **entonces** vuelve a estar accesible con sus datos intactos.
+7. **Dado** que el superadministrador registra una institución, **cuando** elige como subdominio uno reservado (`www`, `api`, `admin`, `app`, `mail`, `static` o `status`), **entonces** el sistema lo rechaza e indica que el subdominio está reservado.
+8. **Dado** una institución con subdominio ya registrado, **cuando** el superadministrador corrige su subdominio ante una solicitud formal, **entonces** la institución pasa al subdominio nuevo, el anterior queda reservado, ninguna otra institución puede registrarlo y quien acceda al subdominio anterior es redirigido automáticamente al nuevo (de forma permanente, mientras el anterior siga reservado), las sesiones abiertas en el subdominio anterior no se trasladan y el usuario debe iniciar sesión otra vez en el nuevo, y la corrección queda en la auditoría.
+9. **Dado** que el superadministrador registra una institución designando a su primer administrador con nombres y correo, **cuando** la persona abre la invitación de activación, completa su DNI y su celular, verifica ambos con sus códigos y configura su segundo factor, **entonces** queda como administrador de esa institución, y el superadministrador no tiene su DNI ni su celular.
+
+---
+
+### Historia de usuario 2 - Un administrado se registra, verifica su correo y obtiene su casilla electrónica (Prioridad: P1)
+
+Un padre de familia o ciudadano mayor de edad crea su cuenta en una institución con su DNI, nombres, correo electrónico y celular, y verifica su correo y su celular con códigos de un solo uso que ingresa en la misma pantalla. Al registrarse, acepta de forma expresa los términos de notificación electrónica y el tratamiento de sus datos personales, y declara bajo su responsabilidad (declaración jurada) que sus datos son verídicos y que es mayor de edad. La institución le asigna una única casilla electrónica gratuita. Los trámites sobre estudiantes menores los realiza su padre, madre o apoderado desde su propia casilla.
+
+**Por qué esta prioridad**: es el flujo principal del ciudadano y habilita todos los trámites y notificaciones de los módulos posteriores.
+
+**Prueba independiente**: una persona se registra en una institución, verifica su correo, acepta los términos y comprueba que ingresa a su casilla electrónica (vacía).
+
+**Escenarios de aceptación**:
+
+1. **Dado** una persona sin cuenta en la institución, **cuando** completa sus datos (DNI, nombres, correo y celular válidos) y acepta expresamente los términos de notificación electrónica, el tratamiento de datos personales y la declaración jurada de veracidad y mayoría de edad, **entonces** el sistema envía un código de un solo uso a su correo y otro por SMS a su celular, y los pide en una misma pantalla.
+2. **Dado** un código de correo y un código de celular vigentes, **cuando** la persona ingresa ambos correctamente, **entonces** su cuenta queda activa y se le asigna una única casilla electrónica gratuita en esa institución.
+3. **Dado** una persona que no marca alguna de las tres aceptaciones (términos de notificación electrónica, tratamiento de datos personales o declaración jurada), **cuando** intenta completar el registro, **entonces** el sistema no crea la cuenta ni la casilla e indica qué aceptación falta.
+4. **Dado** un DNI ya registrado en la misma institución, **cuando** una persona intenta registrarse otra vez con ese DNI, **entonces** el sistema lo rechaza, no crea una segunda cuenta ni una segunda casilla, y orienta a iniciar sesión o recuperar la contraseña sin exponer datos personales del titular existente.
+5. **Dado** una persona con DNI registrado en la institución A, **cuando** se registra con el mismo DNI en la institución B, **entonces** se crea una cuenta y una casilla independientes en B, sin compartir datos con A.
+6. **Dado** un código de verificación (de correo o de celular) vencido o incorrecto, **cuando** la persona lo ingresa, **entonces** el sistema lo rechaza, permite solicitar un código nuevo del mismo canal e invalida el anterior, sin obligarla a repetir sus datos.
+7. **Dado** un correo electrónico ya asociado a una cuenta de la misma institución, **cuando** otra persona (con otro DNI) intenta registrarse con ese correo, **entonces** el sistema lo rechaza e indica que el correo no está disponible, sin revelar datos del titular.
+8. **Dado** una cuenta verificada con casilla asignada, **cuando** la persona inicia sesión y abre su casilla, **entonces** ve la estructura de la bandeja (secciones de solicitudes, notificaciones y documentos) vacía, con un mensaje que indica que aún no hay contenido.
+
+---
+
+### Historia de usuario 3 - Aislamiento total entre instituciones (Prioridad: P1)
+
+Ningún usuario de una institución puede ver ni modificar datos de otra, ni por la interfaz, ni manipulando solicitudes, ni consultando directamente los datos.
+
+**Por qué esta prioridad**: es un requisito legal y de confianza (Ley 29733; principio II de la constitución). Una fuga entre instituciones invalida la plataforma.
+
+**Prueba independiente**: con dos instituciones con datos de prueba, se intenta desde cada una acceder a los datos de la otra por todas las vías disponibles y se verifica que todo intento es rechazado o no devuelve datos.
+
+**Escenarios de aceptación**:
+
+1. **Dado** un usuario autenticado en la institución A, **cuando** intenta ver, buscar o modificar datos (cuentas, casillas, áreas, personal, configuración) de la institución B, **entonces** el sistema rechaza la operación y no revela si el dato existe.
+2. **Dado** un usuario autenticado en la institución A, **cuando** accede al subdominio de la institución B con su sesión de A, **entonces** no queda autenticado en B ni ve datos de B.
+3. **Dado** que el mismo DNI existe en A y en B, **cuando** el usuario consulta su información en A, **entonces** ve solo la correspondiente a A.
+4. **Dado** la información de las instituciones A y B, **cuando** se consulta cualquier listado o búsqueda en A, **entonces** el resultado nunca incluye registros de B.
+
+---
+
+### Historia de usuario 4 - Acceso seguro: inicio de sesión, recuperación de contraseña y verificación en dos pasos (Prioridad: P2)
+
+Los usuarios inician sesión con su cuenta de la institución; pueden recuperar su contraseña con un enlace o código enviado a su correo; el administrado puede activar opcionalmente la verificación en dos pasos y el personal interno debe tenerla obligatoriamente.
+
+**Por qué esta prioridad**: protege las cuentas y las casillas, que tienen efectos legales; depende de que existan cuentas (historias 1 y 2).
+
+**Prueba independiente**: se inicia sesión, se recupera una contraseña olvidada y se activa la verificación en dos pasos para un administrado y para un miembro del personal.
+
+**Escenarios de aceptación**:
+
+1. **Dado** una cuenta activa, **cuando** el usuario inicia sesión con credenciales correctas, **entonces** accede a las funciones que le corresponden según su rol.
+2. **Dado** un usuario que olvidó su contraseña, **cuando** solicita recuperarla con su correo registrado, **entonces** recibe un mecanismo de un solo uso con vigencia limitada para establecer una nueva contraseña; la contraseña anterior deja de funcionar.
+3. **Dado** una solicitud de recuperación con un correo no registrado, **cuando** se envía, **entonces** el sistema responde igual que si existiera, sin revelar si la cuenta existe.
+4. **Dado** un administrado con la verificación en dos pasos desactivada, **cuando** decide activarla vinculando una aplicación autenticadora, **entonces** el sistema le entrega códigos de recuperación de un solo uso y, a partir de entonces, cada inicio de sesión exige el código de la aplicación.
+5. **Dado** un miembro del personal interno sin segundo factor configurado, **cuando** inicia sesión por primera vez, **entonces** el sistema le exige vincular una aplicación autenticadora y guardar sus códigos de recuperación antes de acceder a cualquier función.
+6. **Dado** varios intentos fallidos consecutivos de inicio de sesión, **cuando** se supera el límite permitido, **entonces** la cuenta se bloquea temporalmente y el usuario recibe orientación para recuperar el acceso.
+7. **Dado** un usuario con segundo factor activo que perdió su aplicación autenticadora, **cuando** ingresa un código de recuperación válido, **entonces** accede, ese código queda invalidado y el sistema le pide configurar de nuevo su segundo factor.
+8. **Dado** un miembro del personal que perdió su segundo factor y sus códigos de recuperación, **cuando** el administrador de la institución restablece su segundo factor, **entonces** el personal debe volver a configurarlo en su siguiente inicio de sesión.
+9. **Dado** un administrador de institución que perdió su segundo factor y sus códigos de recuperación, **cuando** la institución presenta una solicitud formal y el superadministrador restablece su segundo factor, **entonces** el administrador debe volver a configurarlo en su siguiente inicio de sesión, el superadministrador no accede a ningún dato de la institución y la acción queda en la auditoría.
+10. **Dado** un administrado que perdió su aplicación autenticadora y sus códigos de recuperación, **cuando** inicia la recuperación y demuestra su contraseña actual, un código de un solo uso enviado a su correo verificado y otro enviado a su celular verificado, y no cancela durante las 24 horas de espera, **entonces** su segundo factor se desactiva, puede iniciar sesión con su contraseña y se le invita a configurarlo de nuevo; las alertas por correo y SMS se enviaron durante la espera y todo el procedimiento quedó en la auditoría.
+11. **Dado** un proceso de recuperación del segundo factor en período de espera, **cuando** el titular recibe la alerta por correo o SMS y cancela el proceso, **entonces** el segundo factor sigue activo, el proceso queda anulado, no se desactiva nada y la cancelación queda en la auditoría.
+12. **Dado** un administrado con sesión iniciada, **cuando** cambia su celular (o su correo) ingresando su contraseña actual y el código de un solo uso enviado al número nuevo (o al correo nuevo), **entonces** el dato se actualiza, el dato anterior recibe un aviso del cambio y el cambio queda en la auditoría.
+13. **Dado** un administrado con sesión iniciada, **cuando** intenta cambiar su celular o su correo con una contraseña incorrecta o un código vencido o incorrecto, **entonces** el sistema rechaza el cambio y conserva el dato anterior.
+14. **Dado** un superadministrador, **cuando** intenta iniciar sesión desde el subdominio de una institución, **entonces** el sistema lo rechaza; **y cuando** inicia sesión desde el acceso de administración de la plataforma, **entonces** debe superar el segundo factor antes de acceder a cualquier función.
+15. **Dado** un superadministrador que perdió su segundo factor y sus códigos de recuperación, **cuando** otro superadministrador activo le restablece el segundo factor, **entonces** debe volver a configurarlo en su siguiente inicio de sesión y la acción queda en la auditoría.
+16. **Dado** que la plataforma tiene un único superadministrador activo, **cuando** se intenta desactivarlo, **entonces** el sistema lo rechaza e indica que debe existir al menos otro superadministrador activo.
+
+---
+
+### Historia de usuario 5 - El administrador de la institución configura áreas, personal, horario y días inhábiles (Prioridad: P2)
+
+El administrador de la institución define las áreas de la institución, da de alta al personal (mesa de partes, responsable de área, director y otros administradores de la institución) con su rol, y configura el horario de atención y los días inhábiles.
+
+**Por qué esta prioridad**: es la configuración que los módulos de trámites y notificaciones usarán para derivar y calcular plazos; no bloquea el registro de administrados, por eso va después.
+
+**Prueba independiente**: un administrador de institución crea un área, da de alta a un responsable de área con segundo factor, define un horario y marca un día inhábil, y verifica que cada dato queda registrado y es consultable.
+
+**Escenarios de aceptación**:
+
+1. **Dado** un administrador de institución autenticado, **cuando** crea un área con nombre y descripción, **entonces** el área queda disponible para asignar personal; los nombres de área son únicos dentro de la institución.
+2. **Dado** un administrador de institución, **cuando** da de alta a un miembro del personal con nombre, correo, rol y área, **entonces** la persona recibe una invitación para activar su cuenta y debe configurar su segundo factor.
+3. **Dado** un administrador de institución, **cuando** define el horario de atención por día de la semana, **entonces** queda guardado y es consultable por los demás módulos.
+4. **Dado** un administrador de institución, **cuando** registra un día inhábil con fecha y motivo, **entonces** queda registrado como no hábil para esa institución y no afecta a otras.
+5. **Dado** un miembro del personal dado de baja, **cuando** intenta iniciar sesión, **entonces** el sistema lo rechaza; su historial se conserva.
+6. **Dado** un usuario con rol de administrado, mesa de partes, responsable de área o director, **cuando** intenta acceder a la configuración de la institución, **entonces** el sistema lo rechaza por falta de permisos.
+7. **Dado** un administrador de institución, **cuando** intenta crear, editar o eliminar un día inhábil con fecha pasada, **entonces** el sistema lo rechaza e indica que solo se gestionan días inhábiles de hoy en adelante.
+
+---
+
+### Casos límite
+
+- Registro de institución con subdominio de formato inválido (espacios, mayúsculas, caracteres no permitidos, longitud fuera de rango) o reservado por la plataforma (por ejemplo, de administración).
+- Logotipo en formato no permitido o de tamaño excesivo; colores institucionales con contraste insuficiente para texto legible (WCAG 2.1 AA).
+- DNI con formato inválido (debe tener 8 dígitos), correo o celular con formato inválido.
+- Mismo correo usado por dos DNI distintos dentro de la misma institución: se rechaza (FR-038).
+- Persona que declara ser menor de edad o no acepta la declaración jurada: no puede registrarse (FR-039).
+- Envío doble simultáneo del formulario de registro (no debe generar dos cuentas ni dos casillas).
+- Código de verificación reutilizado, vencido o con demasiados intentos erróneos.
+- Institución desactivada mientras hay sesiones activas: las sesiones dejan de ser válidas y no se muestran datos.
+- Superadministrador intentando acceder a datos personales de administrados: no permitido.
+- Personal con más de un rol o más de un área: [ver suposiciones].
+- Día inhábil con fecha pasada (no se puede crear, editar ni eliminar) o duplicado en la misma institución.
+- Horario de atención con hora de cierre anterior a la de apertura, o con tramos superpuestos.
+- Pérdida del segundo factor: el usuario usa un código de recuperación; si el personal también perdió los códigos, el administrador de la institución restablece su segundo factor; si es un administrador de institución, lo hace el superadministrador (FR-023, FR-040); si es un administrado, se aplica la recuperación por autoservicio con espera de 24 horas (FR-023).
+- Cambio de correo a uno ya asociado a otra cuenta de la misma institución: se rechaza (FR-038).
+- Un tercero inicia la recuperación del segundo factor de un administrado: el titular recibe alertas por correo y SMS durante las 24 horas de espera y puede cancelar el proceso.
+- Código de SMS que no llega o celular sin cobertura: el usuario puede solicitar un código nuevo sin repetir sus datos.
+
+## Requerimientos *(obligatorio)*
+
+### Requerimientos funcionales
+
+**Instituciones y subdominios (RF-34, RF-37)**
+
+- **FR-001**: El sistema DEBE permitir al superadministrador registrar una institución con nombre, tipo (pública o privada), subdominio, logotipo y colores institucionales, y designar a su primer administrador de institución con solo sus nombres y su correo. El sistema DEBE enviar a ese correo una invitación de activación; la persona DEBE completar su DNI y su celular al activar su cuenta, verificando correo y celular (FR-009, FR-013), configurar su segundo factor (FR-022) y aplicar FR-010. El superadministrador NO DEBE conocer ni almacenar el DNI ni el celular del administrador.
+- **FR-002**: El sistema DEBE garantizar que cada subdominio sea único, tenga un formato válido y no sea uno de los nombres reservados: `www`, `api`, `admin`, `app`, `mail`, `static` y `status`.
+- **FR-003**: El sistema DEBE permitir al superadministrador editar (nombre, tipo, logotipo y colores; el subdominio solo según FR-042), desactivar y reactivar una institución sin perder sus datos.
+- **FR-042**: El subdominio de una institución NO DEBE ser editable de forma normal. Solo el superadministrador PUEDE corregirlo ante una solicitud formal de la institución; el subdominio anterior DEBE quedar reservado, NO DEBE reasignarse a otra institución y DEBE redirigir automáticamente al subdominio nuevo de la misma institución. La redirección DEBE ser permanente mientras el subdominio anterior siga reservado (sin vencimiento). Las sesiones abiertas en el subdominio anterior NO DEBEN trasladarse al nuevo: tras la corrección, el usuario DEBE iniciar sesión otra vez en el subdominio nuevo. La corrección DEBE quedar registrada en la auditoría.
+- **FR-004**: El sistema DEBE identificar la institución a partir del subdominio de acceso y mostrar únicamente su información e identidad visual.
+- **FR-005**: El sistema DEBE responder con un mensaje de "institución no encontrada" ante un subdominio inexistente y con un aviso de "institución no disponible" ante una institución desactivada, sin permitir iniciar sesión, registrarse ni consultar datos en ninguno de los dos casos.
+- **FR-006**: El sistema DEBE validar que los colores institucionales cumplan un contraste mínimo legible según WCAG 2.1 AA.
+
+**Registro de administrados y verificación (RF-01)**
+
+- **FR-007**: El sistema DEBE permitir a una persona crear su cuenta en una institución con DNI, nombres, correo electrónico y celular.
+- **FR-008**: El sistema DEBE validar el formato del DNI (8 dígitos), del correo y del celular.
+- **FR-009**: El sistema DEBE verificar el correo electrónico mediante un código de un solo uso con vigencia limitada y número limitado de intentos, y no DEBE activar la cuenta hasta verificar tanto el correo como el celular (FR-013).
+- **FR-010**: El sistema DEBE impedir que un mismo DNI tenga más de una cuenta dentro de una misma institución, sea cual sea su perfil. Una misma cuenta PUEDE tener a la vez el perfil de personal y el perfil de administrado (con su casilla). Si una persona que ya tiene cuenta como personal quiere su casilla, el sistema DEBE permitirle activar el perfil de administrado desde su cuenta ya autenticada (aceptando los términos y la declaración jurada de FR-015), y NO DEBE permitir que alguien se registre de nuevo con el DNI de una cuenta existente; si ya tiene perfil de administrado, el intento se rechaza.
+- **FR-011**: El sistema DEBE permitir que un mismo DNI tenga una cuenta independiente en cada institución, sin compartir datos entre ellas.
+- **FR-012**: El sistema NO DEBE validar el DNI ni los nombres contra el RENIEC ni contra otro servicio oficial (queda para una fase posterior). El sistema DEBE validar solo el formato del DNI y DEBE exigir que el administrado declare bajo su responsabilidad (declaración jurada) que sus datos son verídicos; esta aceptación DEBE registrarse igual que los términos (FR-015).
+- **FR-013**: El sistema DEBE verificar el celular mediante un código de un solo uso enviado por SMS durante el registro, con vigencia y número de intentos limitados, porque la Ley 31736 exige alertas por SMS como requisito de validez de la notificación. Los códigos de correo y de celular DEBEN ingresarse en la misma pantalla para no superar los cinco pasos del registro.
+
+**Casilla electrónica (RF-02, RF-03, RF-38)**
+
+- **FR-014**: El sistema DEBE asignar una única casilla electrónica gratuita por persona y por institución, al completarse la verificación del correo y del celular (FR-009, FR-013).
+- **FR-015**: El sistema DEBE exigir, antes de crear la cuenta y la casilla, la aceptación expresa y por separado de los términos de notificación electrónica, del tratamiento de datos personales y de la declaración jurada de veracidad de los datos y mayoría de edad, y DEBE conservar constancia de cada aceptación (fecha, hora, versión del texto y cuenta).
+- **FR-016**: El sistema DEBE ofrecer en la casilla una bandeja con la estructura para solicitudes, notificaciones y documentos, vacía en este módulo y con un mensaje que lo indique.
+- **FR-017**: El sistema DEBE garantizar que solo el titular de la casilla pueda acceder a ella.
+
+**Acceso seguro (RF-06)**
+
+- **FR-018**: El sistema DEBE permitir iniciar y cerrar sesión con credenciales de la institución a la que se accede, y limitar la sesión a esa institución. La excepción es el superadministrador, que accede según FR-043.
+- **FR-019**: El sistema DEBE permitir recuperar la contraseña mediante un mecanismo de un solo uso con vigencia limitada, invalidando la contraseña anterior y sin revelar si el correo está registrado.
+- **FR-020**: El sistema DEBE bloquear temporalmente la cuenta tras un número configurable de intentos fallidos consecutivos de inicio de sesión.
+- **FR-021**: El sistema DEBE permitir al administrado activar y desactivar la verificación en dos pasos de forma opcional.
+- **FR-022**: El sistema DEBE exigir la verificación en dos pasos a todo el personal interno antes de darle acceso a cualquier función. Si la cuenta tiene perfil de personal, el segundo factor es obligatorio para toda la cuenta, también al usar su perfil de administrado.
+- **FR-023**: El segundo factor DEBE ser una aplicación autenticadora (códigos temporales, TOTP). Al configurarlo, el sistema DEBE entregar códigos de recuperación de un solo uso. El sistema NO DEBE usar el correo ni el SMS como segundo factor. Si el personal pierde su segundo factor y sus códigos de recuperación, el administrador de la institución DEBE poder restablecérselo. El administrado que perdió su aplicación autenticadora y sus códigos de recuperación DEBE poder recuperar el acceso por autoservicio si demuestra su contraseña actual, un código de un solo uso enviado a su correo verificado y otro enviado a su celular verificado. El segundo factor DEBE desactivarse solo después de un período de espera de 24 horas, durante el cual el sistema DEBE enviar alertas por correo y SMS que permitan al titular cancelar el proceso. Todo el procedimiento DEBE quedar registrado en la auditoría.
+- **FR-040**: El superadministrador DEBE poder restablecer el segundo factor de un administrador de institución que lo perdió junto con sus códigos de recuperación, con estas condiciones: (a) solo restablece el segundo factor, sin acceder a datos de la institución; (b) actúa únicamente ante una solicitud formal de la institución; (c) la acción DEBE quedar registrada en la auditoría.
+
+**Roles y permisos (RF-28)**
+
+- **FR-024**: El sistema DEBE soportar los roles administrado, mesa de partes, responsable de área, director, administrador de la institución y superadministrador de la plataforma.
+- **FR-025**: El sistema DEBE restringir cada función al rol autorizado y rechazar cualquier acceso no autorizado.
+- **FR-026**: El sistema DEBE limitar el superadministrador a la gestión de instituciones, sin acceso a datos personales de administrados ni al contenido de sus casillas.
+- **FR-043**: La verificación en dos pasos DEBE ser obligatoria para el superadministrador, con aplicación autenticadora y códigos de recuperación (FR-023). El superadministrador SOLO DEBE poder iniciar sesión desde un acceso de administración propio de la plataforma y NO DEBE poder iniciar sesión desde los subdominios de las instituciones.
+- **FR-044**: La plataforma DEBE tener al menos dos superadministradores activos, para que uno pueda restablecer el segundo factor del otro (con los códigos de recuperación como primera vía, FR-023). El sistema NO DEBE permitir desactivar al último superadministrador activo, y todo alta, baja o restablecimiento de segundo factor de un superadministrador DEBE quedar registrado en la auditoría.
+
+**Configuración institucional (RF-29, RF-35 parcial)**
+
+- **FR-027**: El sistema DEBE permitir al administrador de la institución crear, editar y desactivar áreas, con nombre único dentro de la institución.
+- **FR-028**: El sistema DEBE permitir al administrador de la institución dar de alta, modificar y dar de baja al personal, asignándole rol y área, y enviarle una invitación de activación. Si la persona ya tiene cuenta en la institución como administrado, el alta DEBE agregar el perfil de personal a esa cuenta, sin duplicarla ni afectar su casilla; la baja como personal DEBE conservar su perfil de administrado y su casilla.
+- **FR-029**: El sistema DEBE conservar el historial de un miembro del personal dado de baja y no permitirle iniciar sesión.
+- **FR-030**: El sistema DEBE permitir al administrador de la institución configurar el horario de atención por día de la semana, validando que no haya tramos superpuestos ni cierres anteriores a la apertura.
+- **FR-031**: El sistema DEBE permitir al administrador de la institución registrar, editar y eliminar días inhábiles (fecha y motivo), propios de su institución. El sistema NO DEBE permitir crear, editar ni eliminar días inhábiles con fecha pasada.
+- **FR-032**: El sistema DEBE poner el horario de atención y los días inhábiles a disposición de los demás módulos para el cálculo de plazos y de horarios de notificación.
+
+**Aislamiento y protección de datos (RNF-04, RNF-12, RNF-13)**
+
+- **FR-033**: El sistema DEBE impedir que los datos de una institución sean visibles o modificables desde otra, en toda consulta, listado, búsqueda y operación, incluso si se manipulan identificadores o solicitudes.
+- **FR-034**: El sistema DEBE almacenar los datos personales (DNI, nombres, correo, celular) cifrados.
+- **FR-035**: El sistema NO DEBE incluir datos personales (DNI, nombres, correo, celular, contraseñas, códigos) en registros, trazas ni mensajes de error.
+- **FR-036**: El sistema DEBE registrar un historial de auditoría de eventos de seguridad y de configuración (inicios de sesión, bloqueos, cambios de rol, alta y baja de personal, aceptaciones de términos, cambios de institución), sin datos personales innecesarios.
+- **FR-037**: El sistema DEBE presentar una interfaz accesible (WCAG 2.1 AA) que permita completar el registro de un administrado en no más de cinco pasos.
+
+**Reglas adicionales de cuentas**
+
+- **FR-038**: El sistema NO DEBE permitir que un mismo correo electrónico esté asociado a más de una cuenta dentro de la misma institución.
+- **FR-039**: El administrado DEBE ser mayor de edad, y el sistema DEBE exigir esta condición mediante la declaración jurada del registro (FR-015). Los trámites sobre estudiantes menores de edad los realiza su padre, madre o apoderado desde su propia casilla (la vinculación con el estudiante se especifica en módulos posteriores).
+
+- **FR-041**: El sistema DEBE permitir al administrado cambiar su correo o su celular con la sesión iniciada, exigiendo su contraseña actual y un código de un solo uso enviado al dato nuevo; el dato anterior DEBE recibir un aviso del cambio, el cambio DEBE quedar en la auditoría y el correo nuevo DEBE cumplir FR-038. El DNI y los nombres no son modificables por el administrado.
+
+### Requerimientos no funcionales
+
+- **RNF-14 (Identidad visual)**: toda la interfaz de este módulo DEBE cumplir lo siguiente:
+  - **Estilo**: archivo y libros antiguos (vintage), en tono claro de papel envejecido.
+  - **Paleta base**: pergamino `#F3EBDD` (fondo), papel viejo `#E6D7B8` (tarjetas), tinta sepia `#3B2A1A` (texto), lacre `#7A2E22` (acciones principales), cuero verde `#2F4A3A` (estados positivos) y dorado `#A8823F` (detalles).
+  - **Tipografía**: Libre Baskerville para títulos y Source Serif 4 para textos y formularios.
+  - **Estados y separadores**: los estados se representan como sellos y los separadores como filetes; no se usan texturas de imagen pesadas.
+  - **Diseño y accesibilidad**: diseño pensado primero para celular, con contraste WCAG 2.1 AA verificado para toda combinación de texto y fondo y para los elementos de interfaz esenciales. El dorado es solo decorativo: NO DEBE usarse para texto ni para información esencial, porque sobre el pergamino su contraste (aprox. 3:1) no alcanza el mínimo de 4,5:1 para texto.
+  - **Identidad de cada institución**: el logotipo y el color de cada institución se integran como acentos sin reemplazar la paleta base (relacionado con FR-006).
+
+### Entidades clave
+
+- **Institución**: entidad educativa que opera en su propio subdominio. Atributos: nombre, tipo (pública o privada), subdominio, logotipo, colores institucionales, estado (activa o desactivada).
+- **Área**: unidad organizativa de una institución. Atributos: nombre, descripción, estado. Pertenece a una institución.
+- **Usuario**: cuenta de acceso dentro de una institución. Atributos: DNI, nombres, correo, celular, estado de verificación, configuración de verificación en dos pasos, estado (activo, bloqueado, de baja). Un mismo DNI tiene una única cuenta por institución y una cuenta independiente en cada institución. Una cuenta puede tener el perfil de administrado, el de personal o ambos.
+- **Personal** (perfil): perfil de una cuenta con rol interno (mesa de partes, responsable de área, director o administrador de la institución), asociado a un área cuando corresponde.
+- **Casilla electrónica**: buzón único y gratuito de un administrado en una institución. Contiene la bandeja (solicitudes, notificaciones, documentos), vacía en este módulo.
+- **Aceptación de términos**: constancia de que un usuario aceptó los términos de notificación electrónica, el tratamiento de datos personales y la declaración jurada de veracidad y mayoría de edad (versión del texto, fecha y hora).
+- **Horario de atención**: tramos de atención por día de la semana de una institución.
+- **Día inhábil**: fecha, con su motivo, en que una institución no atiende.
+- **Evento de auditoría**: registro de un hecho de seguridad o de configuración, sin datos personales innecesarios.
+
+## Criterios de éxito *(obligatorio)*
+
+### Resultados medibles
+
+- **SC-001**: Un administrado completa su registro, verifica su correo y llega a su casilla en menos de 5 minutos y en no más de 5 pasos.
+- **SC-002**: El 90 % de los administrados completa el registro y la verificación en el primer intento sin ayuda, medido en una prueba de usabilidad con al menos 5 personas.
+- **SC-003**: En las pruebas de aislamiento con dos o más instituciones, el 100 % de los intentos de acceder a datos de otra institución es rechazado o no devuelve datos.
+- **SC-004**: El 100 % de los intentos de registrar un DNI ya existente en la misma institución es rechazado, y el 100 % de los registros del mismo DNI en instituciones distintas genera una casilla independiente en cada una.
+- **SC-005**: El 100 % de las cuentas de personal interno exige verificación en dos pasos antes de dar acceso a cualquier función.
+- **SC-006**: Una nueva institución queda operativa (registrada, con identidad visual y accesible en su subdominio) en menos de 10 minutos desde que el superadministrador comienza a registrarla.
+- **SC-007**: En una revisión de registros y trazas generados durante todas las pruebas del módulo, no aparece ningún dato personal.
+- **SC-008**: El 100 % de los accesos a un subdominio inexistente o a una institución desactivada muestra el mensaje correspondiente y ningún dato.
+- **SC-009**: Un administrado que olvidó su contraseña la recupera en menos de 3 minutos.
+
+## Suposiciones
+
+- Cada usuario pertenece a una sola institución: una persona con el mismo DNI en varias instituciones tiene cuentas, credenciales y casillas independientes en cada una, sin cuenta única global.
+- El registro de administrados es de autoservicio; el personal interno lo da de alta el administrador de la institución mediante invitación; el primer administrador de cada institución lo designa el superadministrador al registrarla, con solo sus nombres y correo (FR-001).
+- La casilla se crea automáticamente al verificar el correo y aceptar los términos; no existe solicitud posterior.
+- El superadministrador no accede a datos personales de administrados ni al contenido de las casillas.
+- Un miembro del personal tiene un único rol de personal y a lo sumo un área en este módulo; además puede tener el perfil de administrado con su casilla en la misma cuenta.
+- Los días inhábiles los carga cada institución manualmente; no se precargan feriados nacionales.
+- Los términos de notificación electrónica y de tratamiento de datos personales los define la plataforma y están versionados; el contenido legal exacto lo provee el equipo del proyecto.
+- El envío de correos de verificación y recuperación y de SMS de verificación del celular forma parte de este módulo; el envío de notificaciones de trámites (correo y SMS) pertenece a módulos posteriores.
+- Los números de celular son peruanos; la validación de otros formatos queda fuera de alcance.
+- No se valida el DNI contra el RENIEC; esa integración queda para una fase posterior. La veracidad de los datos recae en el administrado mediante declaración jurada.
+- El administrador de una institución que pierda su segundo factor y sus códigos de recuperación lo recupera por medio del superadministrador, bajo las condiciones de FR-040.
+- Un superadministrador que pierda su segundo factor y sus códigos de recuperación lo recupera por medio de otro superadministrador activo, según FR-044.
+- Regla heredada por los módulos posteriores (expedientes): una persona que tiene a la vez perfil de personal y de administrado NO DEBE atender, derivar ni resolver expedientes en los que ella misma es la solicitante. Este módulo solo la registra; su cumplimiento se especifica y prueba en los módulos que gestionan expedientes.
+- Los usuarios cuentan con acceso a internet y a un correo electrónico propio.
+- Los administrados no tienen en este módulo ninguna acción sobre trámites; la casilla se muestra vacía.
+- Los datos personales se tratan conforme a la Ley 29733 y la casilla electrónica conforme a la Ley 31736, tal como establece la constitución del proyecto.
