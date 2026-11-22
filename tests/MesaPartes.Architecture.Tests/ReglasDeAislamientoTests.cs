@@ -1,6 +1,7 @@
 using System.Reflection;
 using MesaPartes.Application.Puertos;
 using MesaPartes.Domain.Compartido;
+using MesaPartes.Domain.Seguridad;
 using MesaPartes.Infrastructure.Persistencia;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,28 +14,86 @@ namespace MesaPartes.Architecture.Tests;
 public class ReglasDeAislamientoTests
 {
     private const string NombreDeLaInterfaz = "IPerteneceAInstitucion";
-    private const string PropiedadDeInstitucion = "InstitucionId";
+    /// <summary>Terminaciones de nombre de propiedad que identifican a la institución dueña de una fila.</summary>
+    private static readonly string[] TerminacionesDePropiedadDeInstitucion = ["InstitucionId", "InstitucionPropietariaId"];
+
+    /// <summary>
+    /// Entidades de plataforma autorizadas a tener una propiedad de institución sin implementar
+    /// <c>IPerteneceAInstitucion</c> (sin filtro global; con política y rol propios, P021). Agregar una entidad
+    /// aquí es una decisión de la persona responsable y debe quedar en la especificación.
+    /// </summary>
+    private static readonly string[] EntidadesDePlataformaAutorizadas = ["ClaveInstitucion"];
 
     /// <summary>Archivos de producción autorizados a usar IgnoreQueryFilters (ruta relativa a src/).</summary>
     private static readonly string[] ArchivosAutorizadosParaIgnorarFiltros = [];
 
     [Fact]
-    public void Toda_entidad_con_InstitucionId_implementa_IPerteneceAInstitucion()
+    public void Toda_entidad_con_propiedad_de_institucion_implementa_IPerteneceAInstitucion_salvo_las_de_plataforma_autorizadas()
     {
         var dominio = CapasDeLaSolucion.Cargar(CapasDeLaSolucion.Domain);
 
-        var entidades = dominio.GetTypes()
-            .Where(t => t.IsClass && !t.IsAbstract)
-            .Where(t => t.GetProperty(PropiedadDeInstitucion, BindingFlags.Public | BindingFlags.Instance) is not null)
-            .ToList();
+        var incumplen = EntidadesQueIncumplen(dominio.GetTypes());
 
-        var incumplen = entidades
+        Assert.True(incumplen.Count == 0,
+            $"Entidades con propiedad terminada en {string.Join(" o ", TerminacionesDePropiedadDeInstitucion)} " +
+            $"sin {NombreDeLaInterfaz} y fuera de la lista de plataforma: {string.Join(", ", incumplen)}");
+    }
+
+    [Fact]
+    public void La_lista_de_plataforma_autorizada_contiene_solo_ClaveInstitucion()
+    {
+        Assert.Equal(["ClaveInstitucion"], EntidadesDePlataformaAutorizadas);
+    }
+
+    [Fact]
+    public void Las_entidades_de_plataforma_autorizadas_existen_en_Domain_y_no_implementan_la_interfaz()
+    {
+        var dominio = CapasDeLaSolucion.Cargar(CapasDeLaSolucion.Domain);
+
+        foreach (var nombre in EntidadesDePlataformaAutorizadas)
+        {
+            var tipo = dominio.GetTypes().SingleOrDefault(t => t.Name == nombre);
+            Assert.NotNull(tipo);
+            Assert.DoesNotContain(tipo.GetInterfaces(), i => i.Name == NombreDeLaInterfaz);
+        }
+    }
+
+    [Fact]
+    public void La_regla_detecta_una_entidad_con_InstitucionPropietariaId_que_no_es_de_plataforma()
+    {
+        var incumplen = EntidadesQueIncumplen([typeof(EntidadAjenaConPropietaria), typeof(ClaveInstitucion)]);
+
+        var unica = Assert.Single(incumplen);
+        Assert.EndsWith(nameof(EntidadAjenaConPropietaria), unica);
+    }
+
+    [Fact]
+    public void La_regla_detecta_una_entidad_con_InstitucionId_sin_la_interfaz()
+    {
+        var incumplen = EntidadesQueIncumplen([typeof(EntidadAjenaConInstitucion)]);
+
+        Assert.Single(incumplen);
+    }
+
+    /// <summary>Entidades (clases concretas) con una propiedad de institución que no cumplen la regla.</summary>
+    private static List<string?> EntidadesQueIncumplen(IEnumerable<Type> tipos) =>
+        tipos
+            .Where(t => t.IsClass && !t.IsAbstract)
+            .Where(t => t.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                .Any(p => TerminacionesDePropiedadDeInstitucion.Any(f => p.Name.EndsWith(f, StringComparison.Ordinal))))
+            .Where(t => !EntidadesDePlataformaAutorizadas.Contains(t.Name))
             .Where(t => t.GetInterfaces().All(i => i.Name != NombreDeLaInterfaz))
             .Select(t => t.FullName)
             .ToList();
 
-        Assert.True(incumplen.Count == 0,
-            $"Entidades con {PropiedadDeInstitucion} sin {NombreDeLaInterfaz}: {string.Join(", ", incumplen)}");
+    private sealed class EntidadAjenaConPropietaria
+    {
+        public Guid InstitucionPropietariaId { get; set; }
+    }
+
+    private sealed class EntidadAjenaConInstitucion
+    {
+        public Guid InstitucionId { get; set; }
     }
 
     [Fact]
