@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="NetArchTest.Rules" />
+  </ItemGroup>
+
+  <!-- Referencia a las cuatro capas para que las reglas de T013 puedan inspeccionar sus ensamblados. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\MesaPartes.Domain\MesaPartes.Domain.csproj" />
+    <ProjectReference Include="..\..\src\MesaPartes.Application\MesaPartes.Application.csproj" />
+    <ProjectReference Include="..\..\src\MesaPartes.Infrastructure\MesaPartes.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\MesaPartes.Api\MesaPartes.Api.csproj" />
+  </ItemGroup>
+
+</Project>

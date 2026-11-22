@@ -7,4 +7,10 @@
     <Project Path="src/MesaPartes.Infrastructure/MesaPartes.Infrastructure.csproj" />
     <Project Path="src/MesaPartes.ServiceDefaults/MesaPartes.ServiceDefaults.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MesaPartes.Api.IntegrationTests/MesaPartes.Api.IntegrationTests.csproj" />
+    <Project Path="tests/MesaPartes.Application.Tests/MesaPartes.Application.Tests.csproj" />
+    <Project Path="tests/MesaPartes.Architecture.Tests/MesaPartes.Architecture.Tests.csproj" />
+    <Project Path="tests/MesaPartes.Domain.Tests/MesaPartes.Domain.Tests.csproj" />
+  </Folder>
 </Solution>
