@@ -101,6 +101,9 @@ jobs:
       - name: Pruebas del frontend
         run: npm test
 
+      - name: Compilar el frontend (tipos y empaquetado de Vite)
+        run: npm run build
+
   backend:
     name: Backend y cobertura
     runs-on: ubuntu-latest
