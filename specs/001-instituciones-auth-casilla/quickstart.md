@@ -83,7 +83,7 @@ Diferido por la enmienda 3. En esta entrega el subdominio queda fijo tras el reg
 1. Iniciar sesión con credenciales incorrectas hasta superar el límite. **Esperado**: bloqueo temporal con mensaje genérico.
 2. Como administrado, activar el segundo factor con una aplicación autenticadora y guardar los códigos de recuperación. Cerrar sesión e ingresar con el código; repetir con un código de recuperación (queda invalidado).
 3. Como personal invitado, activar la cuenta. **Esperado**: no se accede a ninguna función hasta configurar el segundo factor.
-4. Como personal, o como administrado con segundo factor, que perdió su aplicación y sus códigos, pedir al administrador de la institución que le restablezca el segundo factor (el del administrado, ante su solicitud y con su referencia). **Esperado**: la persona configura el segundo factor de nuevo (el personal, en su siguiente inicio de sesión) y la acción queda en la auditoría. (La recuperación por autoservicio del administrado con espera de 24 horas está diferida.)
+4. Como personal, o como administrado con segundo factor, que perdió su aplicación y sus códigos, pedir al administrador de la institución que le restablezca el segundo factor (al administrado lo localiza por su DNI con la búsqueda de administrados, y lo restablece ante su solicitud y con su referencia). **Esperado**: la persona configura el segundo factor de nuevo (el personal, en su siguiente inicio de sesión) y la acción queda en la auditoría. (La recuperación por autoservicio del administrado con espera de 24 horas está diferida.)
 
 ### E8. Recuperar y cambiar la contraseña (FR-019, FR-045)
 

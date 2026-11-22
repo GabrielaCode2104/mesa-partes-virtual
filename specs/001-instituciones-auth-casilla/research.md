@@ -28,6 +28,7 @@ Este documento resuelve las incógnitas técnicas del plan. Cada decisión indic
 - R-20 Observabilidad sin datos personales
 - R-21 Conservación de datos
 - R-22 Resumen de parámetros que la especificación dejó para el plan
+- R-23 Decisiones de infraestructura en la nube (Neon y Upstash); se completa en T040 y T058 de `tasks.md`
 
 ---
 
@@ -184,7 +185,7 @@ Los valores viven en configuración (`SeguridadOptions`) y se cubren con pruebas
   4. Al cumplirse el plazo, el trabajo revisa que la solicitud siga pendiente, desactiva el segundo factor, revoca las sesiones y avisa por correo y SMS. La persona inicia sesión con su contraseña y se le invita a configurar el factor de nuevo.
   5. Una nueva solicitud mientras hay una pendiente no se acepta; se informa el estado.
 - **Recuperación del personal** (en esta entrega): la hace el administrador de la institución. **Recuperación del administrador de la institución** (en esta entrega): la hace el superadministrador mediante la función `SECURITY DEFINER` de R-02. **Recuperación de un administrado** y **recuperación del superadministrador por otro superadministrador**: diferidas; los dos superadministradores iniciales se crean en la configuración inicial y el sistema impide, con una restricción de datos, dejar menos de dos superadministradores activos (FR-044 parcial).
-- **Administrado sin aplicación ni códigos de recuperación**: el administrador de la institución puede restablecerle el segundo factor, ante solicitud de la persona y con registro en la auditoría, con el mismo endpoint y la misma tarea del personal.
+- **Administrado sin aplicación ni códigos de recuperación**: el administrador de la institución puede restablecerle el segundo factor, ante solicitud de la persona y con registro en la auditoría, con el mismo endpoint y la misma tarea del personal. La persona se localiza con una búsqueda por DNI exacto cuyo DNI viaja en el cuerpo de una solicitud POST (nunca en la ruta ni en la consulta), con límite de solicitudes y auditoría, solo para el administrador de la institución y solo con ese fin.
 
 ---
 

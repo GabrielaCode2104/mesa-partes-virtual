@@ -32,5 +32,5 @@
 ## Notas
 
 - Resueltas: validación del DNI (FR-012), verificación del celular (FR-013) y método del segundo factor (FR-023).
-- Resuelta también: recuperación del acceso de un administrado sin segundo factor ni códigos (FR-023) y del administrador de institución (FR-040).
+- Resuelta también: recuperación del acceso de un administrado sin segundo factor ni códigos (FR-023) y del administrador de la institución (FR-040).
 - Los elementos incompletos requieren actualizar la especificación antes de `/speckit-clarify` o `/speckit-plan`.

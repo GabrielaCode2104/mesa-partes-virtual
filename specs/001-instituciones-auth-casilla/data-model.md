@@ -326,6 +326,7 @@ Historial de solo inserción (FR-036, R-12). Sin datos personales en claro.
 | `segundo_factor.activado`, `segundo_factor.desactivado`, `segundo_factor.codigo_recuperacion_usado` | FR-021 a FR-023 |
 | `personal.invitacion_activada`, `personal.invitacion_rechazada` (sesión o correo que no corresponden) | FR-028 |
 | `segundo_factor.restablecido_por_administrador`, `.restablecido_por_superadministrador` | FR-023, FR-040 |
+| `administrado.busqueda_para_restablecimiento` (búsqueda por DNI del administrador de la institución; sin el DNI en la fila) | FR-023 |
 | `personal.alta`, `personal.modificado`, `personal.baja`, `personal.rol_cambiado` | FR-028, FR-029 |
 | `area.creada`, `area.editada`, `area.desactivada` | FR-027 |
 | `horario.actualizado`, `dia_inhabil.creado`, `.editado`, `.eliminado` | FR-030, FR-031 |

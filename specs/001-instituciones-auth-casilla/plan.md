@@ -35,7 +35,7 @@ El proyecto completo debe estar listo alrededor del 6 de diciembre de 2026 (unas
 
 **Se mantienen**: aplicación autenticadora y códigos de recuperación; restablecimiento del segundo factor del personal por el administrador de la institución (FR-023) y del administrador de la institución por el superadministrador (FR-040); subdominio único, válido y no reservado (FR-002); FR-048 (activación con cuenta existente); aislamiento, cifrado y auditoría.
 
-**Administrado sin aplicación ni códigos de recuperación**: no queda sin salida. El administrador de la institución puede restablecerle el segundo factor, ante solicitud de la persona y con registro en la auditoría; se reutilizan el endpoint `POST /admin/personal/{usuarioId}/restablecer-segundo-factor` y la tarea T114. Los dos superadministradores iniciales se crean con un comando de configuración inicial de un solo uso, no con un endpoint.
+**Administrado sin aplicación ni códigos de recuperación**: no queda sin salida. El administrador de la institución puede restablecerle el segundo factor, ante solicitud de la persona y con registro en la auditoría; se reutilizan el endpoint `POST /admin/personal/{usuarioId}/restablecer-segundo-factor` y la tarea T114, y la persona se localiza con `POST /admin/administrados/buscar` (DNI en el cuerpo, con límite de solicitudes y auditoría), implementado en T125. Los dos superadministradores iniciales se crean con un comando de configuración inicial de un solo uso, no con un endpoint.
 
 ## Convención de identificadores de commit
 
@@ -267,7 +267,7 @@ Los 14 prototipos aprobados se listan en [docs/prototipos/README.md](../../docs/
 | 1 a 3 Registro | `areas/administrado/registro` | `POST /registro`, `POST /registro/{id}/verificar`, `POST /registro/{id}/reenviar`, `GET /textos-legales` |
 | 4 Casilla | `areas/administrado/casilla` | `GET /casilla` |
 | 5 y 6 Inicio de sesión y segundo factor | `areas/comun/acceso` | `POST /auth/iniciar-sesion`, `POST /auth/segundo-factor`, `POST /auth/segundo-factor/recuperacion`, `/cuenta/segundo-factor` (la recuperación por autoservicio está diferida) |
-| 7 Panel de administración | `areas/institucion/*` | `/admin/areas`, `/admin/personal`, `/admin/horario`, `/admin/dias-inhabiles`, `/admin/auditoria`; activación de invitaciones con `/invitaciones/consultar`, `/invitaciones/codigos` y `/invitaciones/activar` (token en el cuerpo) |
+| 7 Panel de administración | `areas/institucion/*` | `/admin/areas`, `/admin/personal`, `/admin/administrados/buscar` (DNI en el cuerpo, solo para restablecer el segundo factor), `/admin/horario`, `/admin/dias-inhabiles`, `/admin/auditoria`; activación de invitaciones con `/invitaciones/consultar`, `/invitaciones/codigos` y `/invitaciones/activar` (token en el cuerpo) |
 | 8 y 14 Superadministrador | `areas/plataforma/*` | `/plataforma/instituciones` (registro, edición, logotipo, desactivar y reactivar, restablecer el segundo factor del administrador), `/plataforma/subdominios/disponibilidad` |
 | 9 Portada | `areas/comun/portada` | `GET /institucion/actual` |
 | 10 Olvidé mi contraseña | `areas/comun/acceso` | `POST /auth/contrasena/olvide`, `POST /auth/contrasena/restablecer` |

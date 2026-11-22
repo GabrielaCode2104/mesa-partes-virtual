@@ -876,6 +876,34 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problema'
+  /admin/administrados/buscar:
+    post:
+      tags: [Administración de la institución]
+      summary: Buscar a un administrado por DNI para restablecerle el segundo factor
+      description: |
+        FR-023. Solo para el administrador de la institución y solo con el fin de restablecer el segundo
+        factor de un administrado que lo solicitó. El DNI viaja en el cuerpo y no en la ruta ni en la
+        consulta, para que no quede en los registros del servidor ni de Cloudflare (RNF-12, FR-035). No
+        modifica datos, tiene límite de solicitudes y cada búsqueda queda en la auditoría. Devuelve el
+        identificador, los nombres y el estado del segundo factor; el DNI se devuelve enmascarado.
+      operationId: buscarAdministradoPorDni
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BuscarAdministrado'
+      responses:
+        '200':
+          description: Administrado encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdministradoEncontrado'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '429':
+          $ref: '#/components/responses/DemasiadasSolicitudes'
   /admin/horario:
     get:
       tags: [Administración de la institución]
@@ -1647,6 +1675,25 @@ components:
         estado:
           type: string
           enum: [invitado, activo, de_baja]
+    BuscarAdministrado:
+      type: object
+      required: [dni]
+      properties:
+        dni:
+          $ref: '#/components/schemas/Dni'
+    AdministradoEncontrado:
+      type: object
+      required: [usuarioId, nombres, dniEnmascarado, segundoFactorActivo]
+      properties:
+        usuarioId:
+          type: string
+          format: uuid
+        nombres:
+          type: string
+        dniEnmascarado:
+          type: string
+        segundoFactorActivo:
+          type: boolean
     Horario:
       type: object
       required: [tramos]
