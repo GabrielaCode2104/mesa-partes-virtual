@@ -14,6 +14,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\MesaPartes.Application\MesaPartes.Application.csproj" />
+    <!-- Las pruebas del cifrado (T041) y del adaptador de Key Vault (T047) ejercen las implementaciones de Infrastructure. -->
+    <ProjectReference Include="..\..\src\MesaPartes.Infrastructure\MesaPartes.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>
