@@ -106,7 +106,10 @@ public sealed class AccesorioPostgres : IAsyncLifetime
 
     private static string ContrasenaAleatoria() => Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
 
-    private static string LeerRolesSql()
+    private static string LeerRolesSql() => LeerScript("roles.sql");
+
+    /// <summary>Contenido de un script de <c>Persistencia/Scripts</c> de Infrastructure.</summary>
+    public static string LeerScript(string nombre)
     {
         var carpeta = new DirectoryInfo(AppContext.BaseDirectory);
         while (carpeta is not null && !File.Exists(Path.Combine(carpeta.FullName, "MesaPartes.slnx")))
@@ -116,7 +119,7 @@ public sealed class AccesorioPostgres : IAsyncLifetime
 
         var raiz = carpeta?.FullName
             ?? throw new InvalidOperationException("No se encontró MesaPartes.slnx desde " + AppContext.BaseDirectory);
-        return File.ReadAllText(Path.Combine(raiz, "src", "MesaPartes.Infrastructure", "Persistencia", "Scripts", "roles.sql"));
+        return File.ReadAllText(Path.Combine(raiz, "src", "MesaPartes.Infrastructure", "Persistencia", "Scripts", nombre));
     }
 }
 

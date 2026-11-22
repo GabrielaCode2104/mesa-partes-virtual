@@ -3,12 +3,6 @@
   <!-- Hereda las opciones comunes de la raíz (un Directory.Build.props anidado reemplaza al superior). -->
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
 
-  <!-- Un proyecto de pruebas sin pruebas todavía (código de salida 8) no debe romper la ejecución;
-       se retira cuando T013, T028 y siguientes agreguen sus pruebas. -->
-  <PropertyGroup>
-    <TestingPlatformCommandLineArguments>--ignore-exit-code 8</TestingPlatformCommandLineArguments>
-  </PropertyGroup>
-
   <!-- xunit v3 ya no agrega el using de Xunit de forma implícita. -->
   <ItemGroup>
     <Using Include="Xunit" />
