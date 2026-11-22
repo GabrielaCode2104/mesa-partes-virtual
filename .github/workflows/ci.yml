@@ -21,7 +21,8 @@ jobs:
   commits:
     name: Validar commits
     # En main no hay rango que validar: los commits ya se validaron en su Pull Request o rama.
-    if: github.ref != 'refs/heads/main'
+    # Los commits de Dependabot ("Bump ...") no llevan identificador P/T ni están en español.
+    if: github.ref != 'refs/heads/main' && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - name: Descargar el repositorio con todo el historial

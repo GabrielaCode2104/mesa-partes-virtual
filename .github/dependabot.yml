@@ -1,0 +1,47 @@
+# Dependabot (T023): NuGet, npm (frontend y linter de OpenAPI) y acciones de GitHub.
+# - cooldown: no propone versiones publicadas hace menos de 7 días (las de seguridad no se retrasan).
+# - groups: agrupa las actualizaciones menores y de parche de cada ecosistema en un solo Pull Request;
+#   las mayores llegan por separado para revisarlas una a una.
+# - github-actions también actualiza los hashes de commit fijados en los flujos (con su comentario de versión).
+version: 2
+
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      nuget-menores-y-parches:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      web-menores-y-parches:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /tools/openapi-lint
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      openapi-lint-menores-y-parches:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      acciones-menores-y-parches:
+        update-types: [minor, patch]
