@@ -1,0 +1,13 @@
+# Reglas del proyecto Mesa de Partes Virtual
+- Desarrollo estrictamente basado en especificaciones (SDD) con Spec Kit.
+- No implementar nada que no corresponda a una tarea aprobada de tasks.md; si falta, detenerse y pedir que se actualice la especificación.
+- Seguir siempre las especificaciones de specs/ y la constitución del proyecto.
+- Stack: .NET 10, ASP.NET Core Web API con controladores, EF Core 10, PostgreSQL, Aspire 13, React + TypeScript + Vite. No usar MediatR ni AutoMapper.
+- Arquitectura en capas: Domain no depende de nadie; Application solo de Domain; Infrastructure implementa interfaces de Application; Api solo expone endpoints.
+- La solución debe abrir y compilar en Visual Studio 2026.
+- Consultar antes de instalar paquetes, borrar archivos o cambiar la arquitectura.
+- Nunca escribir claves en el código; usar User Secrets, variables de entorno o Key Vault.
+- Toda consulta a la base de datos debe filtrar por la institución activa.
+- Todo cambio de lógica de negocio viene con su prueba unitaria en xUnit.
+- Cada commit incluye el identificador de su tarea (por ejemplo T012) y un mensaje en español.
+- Responder y comentar el código en español.
