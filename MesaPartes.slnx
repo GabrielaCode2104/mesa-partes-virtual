@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MesaPartes.Api/MesaPartes.Api.csproj" />
+    <Project Path="src/MesaPartes.Application/MesaPartes.Application.csproj" />
+    <Project Path="src/MesaPartes.Domain/MesaPartes.Domain.csproj" />
+    <Project Path="src/MesaPartes.Infrastructure/MesaPartes.Infrastructure.csproj" />
+  </Folder>
+</Solution>

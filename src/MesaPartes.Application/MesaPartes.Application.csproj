@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\MesaPartes.Domain\MesaPartes.Domain.csproj" />
+  </ItemGroup>
+
+</Project>
