@@ -1,0 +1,146 @@
+using System.Linq.Expressions;
+using MesaPartes.Application.Puertos;
+using MesaPartes.Domain.Compartido;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
+
+namespace MesaPartes.Infrastructure.Persistencia;
+
+/// <summary>
+/// <c>DbContext</c> base de la aplicación (T030). Aplica al final del modelo, en este orden: (1) filtro global de
+/// consultas por <c>institucion_id</c> a toda entidad que implementa <see cref="IPerteneceAInstitucion"/>, (2) claves
+/// primarias UUID v7 generadas por la aplicación con la hora del <see cref="IReloj"/>, y (3) nombres en
+/// <c>snake_case</c>. Las entidades se agregan en <see cref="ConfigurarEntidades"/> para que el modelo siempre
+/// termine con estas reglas. El filtro lee la institución del <see cref="IContextoDeInstitucion"/>, que falla
+/// cerrado: sin institución fijada la consulta lanza excepción, nunca devuelve filas de otra institución.
+/// Es la primera capa del aislamiento; la segunda es la política RLS de PostgreSQL (T031).
+/// </summary>
+public class MesaPartesDbContext : DbContext
+{
+    private readonly IContextoDeInstitucion _contexto;
+
+    public MesaPartesDbContext(
+        DbContextOptions<MesaPartesDbContext> opciones, IContextoDeInstitucion contexto, IReloj reloj)
+        : this((DbContextOptions)opciones, contexto, reloj)
+    {
+    }
+
+    protected MesaPartesDbContext(DbContextOptions opciones, IContextoDeInstitucion contexto, IReloj reloj)
+        : base(opciones)
+    {
+        ArgumentNullException.ThrowIfNull(contexto);
+        ArgumentNullException.ThrowIfNull(reloj);
+        _contexto = contexto;
+        Reloj = reloj;
+    }
+
+    /// <summary>Reloj del contexto, usado por el generador de identificadores UUID v7.</summary>
+    public IReloj Reloj { get; }
+
+    /// <summary>
+    /// Institución del filtro global. Lo leen las consultas de EF Core en cada ejecución; lanza excepción si no hay
+    /// institución fijada o si el ámbito es de plataforma (falla cerrado). No usar desde el código de negocio.
+    /// </summary>
+    public Guid InstitucionActual => _contexto.InstitucionId;
+
+    /// <summary>Agrega las entidades y sus configuraciones; se llama antes de aplicar las reglas comunes.</summary>
+    protected virtual void ConfigurarEntidades(ModelBuilder modelBuilder)
+    {
+        ArgumentNullException.ThrowIfNull(modelBuilder);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(MesaPartesDbContext).Assembly);
+    }
+
+    protected sealed override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+        ConfigurarEntidades(modelBuilder);
+        AplicarFiltroPorInstitucion(modelBuilder);
+        AplicarUuidV7(modelBuilder);
+        AplicarSnakeCase(modelBuilder);
+    }
+
+    private void AplicarFiltroPorInstitucion(ModelBuilder modelBuilder)
+    {
+        foreach (var tipo in modelBuilder.Model.GetEntityTypes()
+                     .Where(t => t.BaseType is null && typeof(IPerteneceAInstitucion).IsAssignableFrom(t.ClrType))
+                     .Select(t => t.ClrType)
+                     .ToList())
+        {
+            var entidad = Expression.Parameter(tipo, "e");
+            var deLaEntidad = Expression.Property(
+                Expression.Convert(entidad, typeof(IPerteneceAInstitucion)), nameof(IPerteneceAInstitucion.InstitucionId));
+            var delContexto = Expression.Property(Expression.Constant(this, GetType()), nameof(InstitucionActual));
+            var filtro = Expression.Lambda(Expression.Equal(deLaEntidad, delContexto), entidad);
+            modelBuilder.Entity(tipo).HasQueryFilter(filtro);
+        }
+    }
+
+    private static void AplicarUuidV7(ModelBuilder modelBuilder)
+    {
+        foreach (var entidad in modelBuilder.Model.GetEntityTypes())
+        {
+            var clave = entidad.FindPrimaryKey();
+            if (clave is null || clave.Properties.Count != 1)
+            {
+                continue;
+            }
+
+            var propiedad = clave.Properties[0];
+            if (propiedad.ClrType == typeof(Guid) && !propiedad.IsForeignKey())
+            {
+                propiedad.ValueGenerated = ValueGenerated.OnAdd;
+                propiedad.SetValueGeneratorFactory((_, _) => new GeneradorUuidV7());
+            }
+        }
+    }
+
+    private static void AplicarSnakeCase(ModelBuilder modelBuilder)
+    {
+        foreach (var entidad in modelBuilder.Model.GetEntityTypes())
+        {
+            var tabla = entidad.GetTableName();
+            if (tabla is null)
+            {
+                continue; // entidad sin tabla propia (por ejemplo, mapeada a la tabla de su tipo base)
+            }
+
+            entidad.SetTableName(NombresSnakeCase.Convertir(tabla));
+
+            foreach (var propiedad in entidad.GetProperties())
+            {
+                var columna = propiedad.GetColumnName();
+                if (columna is not null)
+                {
+                    propiedad.SetColumnName(NombresSnakeCase.Convertir(columna));
+                }
+            }
+
+            foreach (var clave in entidad.GetKeys())
+            {
+                var nombreDeClave = clave.GetName();
+                if (nombreDeClave is not null)
+                {
+                    clave.SetName(NombresSnakeCase.Convertir(nombreDeClave));
+                }
+            }
+
+            foreach (var relacion in entidad.GetForeignKeys())
+            {
+                var nombreDeRelacion = relacion.GetConstraintName();
+                if (nombreDeRelacion is not null)
+                {
+                    relacion.SetConstraintName(NombresSnakeCase.Convertir(nombreDeRelacion));
+                }
+            }
+
+            foreach (var indice in entidad.GetIndexes())
+            {
+                var nombre = indice.GetDatabaseName();
+                if (nombre is not null)
+                {
+                    indice.SetDatabaseName(NombresSnakeCase.Convertir(nombre));
+                }
+            }
+        }
+    }
+}

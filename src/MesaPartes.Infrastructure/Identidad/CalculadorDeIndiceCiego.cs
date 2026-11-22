@@ -11,7 +11,7 @@ namespace MesaPartes.Infrastructure.Identidad;
 /// búsqueda exacta y unicidad por institución sin descifrar (R-05). Se codifica en base64url sin relleno para que
 /// sea un nombre de usuario válido de Identity.
 /// </summary>
-public sealed class CalculadorDeIndiceCiego(IProveedorDeClaves claves, ContextoDeCifrado contexto)
+public sealed class CalculadorDeIndiceCiego(IProveedorDeClaves claves, IContextoDeInstitucion contexto)
 {
     /// <summary>DNI: solo dígitos.</summary>
     public string DeDni(string dni)
@@ -24,7 +24,7 @@ public sealed class CalculadorDeIndiceCiego(IProveedorDeClaves claves, ContextoD
     /// <summary>Índice de un valor arbitrario separado por dominio (por ejemplo, un código de recuperación).</summary>
     public string Calcular(string dominio, string valorNormalizado)
     {
-        var clave = claves.ObtenerClaveDeIndice(contexto.IdDeClaves);
+        var clave = claves.ObtenerClaveDeIndice(contexto.IdDeClaves());
         var hash = HMACSHA256.HashData(clave, Encoding.UTF8.GetBytes($"{dominio}|{valorNormalizado}"));
         return Base64Url.EncodeToString(hash);
     }

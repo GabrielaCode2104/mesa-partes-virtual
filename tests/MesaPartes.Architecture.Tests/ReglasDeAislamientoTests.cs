@@ -1,4 +1,8 @@
 using System.Reflection;
+using MesaPartes.Application.Puertos;
+using MesaPartes.Domain.Compartido;
+using MesaPartes.Infrastructure.Persistencia;
+using Microsoft.EntityFrameworkCore;
 
 namespace MesaPartes.Architecture.Tests;
 
@@ -37,24 +41,41 @@ public class ReglasDeAislamientoTests
     public void Toda_entidad_que_implementa_IPerteneceAInstitucion_tiene_filtro_global_en_Infrastructure()
     {
         var dominio = CapasDeLaSolucion.Cargar(CapasDeLaSolucion.Domain);
-        var hayEntidades = dominio.GetTypes()
-            .Any(t => t.IsClass && !t.IsAbstract && t.GetInterfaces().Any(i => i.Name == NombreDeLaInterfaz));
+        var entidades = dominio.GetTypes()
+            .Where(t => t.IsClass && !t.IsAbstract && t.GetInterfaces().Any(i => i.Name == NombreDeLaInterfaz))
+            .ToList();
 
-        if (!hayEntidades)
+        if (entidades.Count == 0)
         {
-            return; // Regla vacía hasta que existan entidades (T028 y siguientes).
+            return; // Regla vacía hasta que existan entidades por institución en el dominio.
         }
 
-        // TODO (T030, que crea el DbContext base con los filtros globales por institucion_id):
-        // reemplazar esta comprobación de texto por una que construya el DbContext y recorra el modelo
-        // de EF Core (Model.GetEntityTypes()), verificando que CADA entidad que implementa
-        // IPerteneceAInstitucion tenga su propio filtro de consulta (GetQueryFilter() distinto de null).
-        // Buscar el texto "HasQueryFilter" solo prueba que aparece en algún archivo, no que cada entidad
-        // quede filtrada. El comportamiento real también lo cubren las pruebas de integración de T029.
-        var hayFiltro = CapasDeLaSolucion.ArchivosDeCodigoFuente(CapasDeLaSolucion.Infrastructure)
-            .Any(a => File.ReadAllText(a).Contains("HasQueryFilter", StringComparison.Ordinal));
+        // T030: se construye el DbContext real (sin abrir ninguna conexión) y se recorre su modelo de EF Core;
+        // CADA entidad por institución debe estar mapeada y tener su propio filtro global de consultas.
+        var opciones = new DbContextOptionsBuilder<MesaPartesDbContext>().UseNpgsql("Host=localhost").Options;
+        using var contexto = new MesaPartesDbContext(opciones, new ContextoFalso(), new RelojFalso());
 
-        Assert.True(hayFiltro, "Existen entidades por institución pero Infrastructure no declara ningún HasQueryFilter.");
+        var sinFiltro = entidades
+            .Where(t => (contexto.Model.FindEntityType(t)?.GetDeclaredQueryFilters().Count ?? 0) == 0)
+            .Select(t => t.FullName)
+            .ToList();
+
+        Assert.True(sinFiltro.Count == 0,
+            $"Entidades por institución sin filtro global en el modelo de EF Core: {string.Join(", ", sinFiltro)}");
+    }
+
+    private sealed class ContextoFalso : IContextoDeInstitucion
+    {
+        public bool EstaFijado => false;
+
+        public bool EsPlataforma => false;
+
+        public Guid InstitucionId => throw new InvalidOperationException("Sin institución.");
+    }
+
+    private sealed class RelojFalso : IReloj
+    {
+        public DateTimeOffset AhoraUtc => DateTimeOffset.UnixEpoch;
     }
 
     [Fact]

@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using MesaPartes.Api.IntegrationTests.Soporte;
+using MesaPartes.Api.Middleware;
 using MesaPartes.Application.Puertos;
 using MesaPartes.Infrastructure.Identidad;
 using Microsoft.AspNetCore.Identity;
@@ -45,7 +46,8 @@ public sealed class PocIdentidadTests(AccesorioPostgres postgres) : IAsyncLifeti
         coleccion.AddLogging();
         coleccion.AddDataProtection();
         coleccion.AddSingleton<IProveedorDeClaves, ProveedorDeClavesEnMemoria>();
-        coleccion.AddScoped<ContextoDeCifrado>();
+        coleccion.AddScoped<ContextoDeInstitucion>();
+        coleccion.AddScoped<IContextoDeInstitucion>(p => p.GetRequiredService<ContextoDeInstitucion>());
         coleccion.AddScoped<ProtectorDeCampos>();
         coleccion.AddScoped<CalculadorDeIndiceCiego>();
         coleccion.AddScoped<FabricaDeUsuarios>();
@@ -521,14 +523,14 @@ public sealed class PocIdentidadTests(AccesorioPostgres postgres) : IAsyncLifeti
     private IServiceScope Abrir(Guid institucion)
     {
         var ambito = _servicios.CreateScope();
-        ambito.ServiceProvider.GetRequiredService<ContextoDeCifrado>().FijarInstitucion(institucion);
+        ambito.ServiceProvider.GetRequiredService<ContextoDeInstitucion>().FijarInstitucion(institucion);
         return ambito;
     }
 
     private IServiceScope AbrirPlataforma()
     {
         var ambito = _servicios.CreateScope();
-        ambito.ServiceProvider.GetRequiredService<ContextoDeCifrado>().FijarPlataforma();
+        ambito.ServiceProvider.GetRequiredService<ContextoDeInstitucion>().FijarPlataforma();
         return ambito;
     }
 
