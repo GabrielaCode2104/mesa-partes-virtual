@@ -1,0 +1,50 @@
+-- Roles de base de datos de Mesa de Partes Virtual (T031, R-02). Idempotente: se puede ejecutar varias veces.
+-- Se ejecuta con el rol propietario de la base de datos, una vez en cada base (Neon, desarrollo, pruebas).
+--
+--   mpv_migrador : ejecuta las migraciones; es el dueño de las tablas y de sus políticas RLS.
+--   mpv_app      : lo usa la API; sin BYPASSRLS y sin ser dueño de ninguna tabla; solo lee y escribe datos.
+--   mpv_hangfire : lo usa Hangfire; solo ve su propio esquema `hangfire`, nunca las tablas de la aplicación.
+--
+-- LAS CONTRASEÑAS NO VAN EN ESTE ARCHIVO. Se asignan aparte, una distinta por rol, con
+--   ALTER ROLE mpv_app PASSWORD '...';
+-- (generadas con un gestor de contraseñas y guardadas en User Secrets o Key Vault; ver T039 y T044).
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'mpv_migrador') THEN
+        CREATE ROLE mpv_migrador LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+    END IF;
+    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'mpv_app') THEN
+        CREATE ROLE mpv_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+    END IF;
+    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'mpv_hangfire') THEN
+        CREATE ROLE mpv_hangfire LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+    END IF;
+
+    EXECUTE format(
+        'GRANT CONNECT ON DATABASE %I TO mpv_migrador, mpv_app, mpv_hangfire', current_database());
+END
+$$;
+
+-- Si los roles ya existían, se reafirman los atributos de seguridad.
+ALTER ROLE mpv_migrador NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+ALTER ROLE mpv_app NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+ALTER ROLE mpv_hangfire NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+
+-- Esquema de la aplicación: el migrador crea objetos; la API solo los usa.
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+GRANT USAGE, CREATE ON SCHEMA public TO mpv_migrador;
+GRANT USAGE ON SCHEMA public TO mpv_app;
+
+-- Las tablas y secuencias que cree el migrador quedan disponibles para la API sin darle propiedad ni DDL.
+ALTER DEFAULT PRIVILEGES FOR ROLE mpv_migrador IN SCHEMA public
+    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO mpv_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE mpv_migrador IN SCHEMA public
+    GRANT USAGE, SELECT ON SEQUENCES TO mpv_app;
+
+-- Objetos que ya existieran en la base.
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO mpv_app;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO mpv_app;
+
+-- Hangfire: su propio esquema, sin acceso a las tablas de la aplicación.
+CREATE SCHEMA IF NOT EXISTS hangfire AUTHORIZATION mpv_hangfire;

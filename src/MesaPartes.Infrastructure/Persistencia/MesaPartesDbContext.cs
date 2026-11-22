@@ -17,8 +17,6 @@ namespace MesaPartes.Infrastructure.Persistencia;
 /// </summary>
 public class MesaPartesDbContext : DbContext
 {
-    private readonly IContextoDeInstitucion _contexto;
-
     public MesaPartesDbContext(
         DbContextOptions<MesaPartesDbContext> opciones, IContextoDeInstitucion contexto, IReloj reloj)
         : this((DbContextOptions)opciones, contexto, reloj)
@@ -30,9 +28,12 @@ public class MesaPartesDbContext : DbContext
     {
         ArgumentNullException.ThrowIfNull(contexto);
         ArgumentNullException.ThrowIfNull(reloj);
-        _contexto = contexto;
+        Contexto = contexto;
         Reloj = reloj;
     }
+
+    /// <summary>Contexto de institución de la solicitud; lo leen el filtro global y el interceptor de conexión.</summary>
+    public IContextoDeInstitucion Contexto { get; }
 
     /// <summary>Reloj del contexto, usado por el generador de identificadores UUID v7.</summary>
     public IReloj Reloj { get; }
@@ -41,7 +42,7 @@ public class MesaPartesDbContext : DbContext
     /// Institución del filtro global. Lo leen las consultas de EF Core en cada ejecución; lanza excepción si no hay
     /// institución fijada o si el ámbito es de plataforma (falla cerrado). No usar desde el código de negocio.
     /// </summary>
-    public Guid InstitucionActual => _contexto.InstitucionId;
+    public Guid InstitucionActual => Contexto.InstitucionId;
 
     /// <summary>Agrega las entidades y sus configuraciones; se llama antes de aplicar las reglas comunes.</summary>
     protected virtual void ConfigurarEntidades(ModelBuilder modelBuilder)
