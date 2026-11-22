@@ -1133,6 +1133,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ListaInstituciones'
+        '400':
+          description: Término ausente, demasiado corto o propiedades no permitidas (`validacion`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '401':
+          description: Sin sesión (`no_autenticado`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '403':
+          description: Solo el superadministrador puede buscar instituciones (`prohibido`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
   /plataforma/subdominios/disponibilidad:
     get:
       tags: [Plataforma]
@@ -1846,11 +1864,12 @@ components:
           $ref: '#/components/schemas/ColorHex'
     BuscarInstituciones:
       type: object
+      additionalProperties: false
       required: [termino]
       properties:
         termino:
           type: string
-          minLength: 1
+          minLength: 2
           maxLength: 100
         pagina:
           type: integer
