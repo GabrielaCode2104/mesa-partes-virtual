@@ -31,8 +31,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Traer main para calcular el rango
-        run: git fetch --no-tags origin main:refs/remotes/origin/main
+      # Con persist-credentials: false git no tiene credenciales (el repositorio es privado), así que
+      # no se hace otro fetch: el checkout con fetch-depth: 0 ya trae todas las ramas como origin/*.
+      - name: Verificar que origin/main existe para calcular el rango
+        run: git rev-parse --verify origin/main
 
       - name: Validar identificador y español de los commits (origin/main..HEAD)
         shell: pwsh
