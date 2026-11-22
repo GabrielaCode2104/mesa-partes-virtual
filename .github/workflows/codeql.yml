@@ -22,6 +22,9 @@ concurrency:
 jobs:
   analizar:
     name: Analizar (${{ matrix.lenguaje }})
+    # GitHub no permite code scanning en repositorios privados de una cuenta personal sin
+    # GitHub Code Security: en ese caso el trabajo se omite en lugar de fallar.
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
