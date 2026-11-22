@@ -268,7 +268,7 @@ Los 14 prototipos aprobados se listan en [docs/prototipos/README.md](../../docs/
 | 4 Casilla | `areas/administrado/casilla` | `GET /casilla` |
 | 5 y 6 Inicio de sesión y segundo factor | `areas/comun/acceso` | `POST /auth/iniciar-sesion`, `POST /auth/segundo-factor`, `POST /auth/segundo-factor/recuperacion`, `/cuenta/segundo-factor` (la recuperación por autoservicio está diferida) |
 | 7 Panel de administración | `areas/institucion/*` | `/admin/areas`, `/admin/personal`, `/admin/administrados/buscar` (DNI en el cuerpo, solo para restablecer el segundo factor), `/admin/horario`, `/admin/dias-inhabiles`, `/admin/auditoria`; activación de invitaciones con `/invitaciones/consultar`, `/invitaciones/codigos` y `/invitaciones/activar` (token en el cuerpo) |
-| 8 y 14 Superadministrador | `areas/plataforma/*` | `/plataforma/instituciones` (registro, edición, logotipo, desactivar y reactivar, restablecer el segundo factor del administrador), `/plataforma/subdominios/disponibilidad` |
+| 8 y 14 Superadministrador | `areas/plataforma/*` | `/plataforma/instituciones` (registro, lista, edición, logotipo, desactivar y reactivar, restablecer el segundo factor del administrador), `POST /plataforma/instituciones/buscar` (término y página en el cuerpo, nunca en la consulta), `/plataforma/subdominios/disponibilidad` |
 | 9 Portada | `areas/comun/portada` | `GET /institucion/actual` |
 | 10 Olvidé mi contraseña | `areas/comun/acceso` | `POST /auth/contrasena/olvide`, `POST /auth/contrasena/restablecer` |
 | 11 Mi cuenta | `areas/administrado/cuenta` | `GET /cuenta`, `PUT /cuenta/contrasena`, `/cuenta/segundo-factor` (el cambio de correo y celular está diferido, FR-041) |

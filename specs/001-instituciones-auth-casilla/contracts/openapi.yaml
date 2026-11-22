@@ -1068,12 +1068,10 @@ paths:
     get:
       tags: [Plataforma]
       summary: Listar instituciones
+      description: |
+        Lista sin parámetros de consulta. La búsqueda por texto es `POST /plataforma/instituciones/buscar`,
+        con el término en el cuerpo (RNF-12, FR-035).
       operationId: listarInstituciones
-      parameters:
-        - name: buscar
-          in: query
-          schema:
-            type: string
       responses:
         '200':
           description: Instituciones y cantidad de superadministradores activos
@@ -1114,6 +1112,27 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problema'
+  /plataforma/instituciones/buscar:
+    post:
+      tags: [Plataforma]
+      summary: Buscar instituciones por texto
+      description: |
+        Búsqueda libre por nombre o subdominio. El término y la página viajan en el cuerpo, nunca en la
+        ruta ni en la consulta (RNF-12, FR-035). Responde con el mismo esquema que el listado.
+      operationId: buscarInstituciones
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BuscarInstituciones'
+      responses:
+        '200':
+          description: Instituciones que coinciden y cantidad de superadministradores activos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListaInstituciones'
   /plataforma/subdominios/disponibilidad:
     get:
       tags: [Plataforma]
@@ -1825,6 +1844,18 @@ components:
           format: uri
         colorInstitucional:
           $ref: '#/components/schemas/ColorHex'
+    BuscarInstituciones:
+      type: object
+      required: [termino]
+      properties:
+        termino:
+          type: string
+          minLength: 1
+          maxLength: 100
+        pagina:
+          type: integer
+          minimum: 1
+          default: 1
     ListaInstituciones:
       type: object
       required: [instituciones, superadministradoresActivos]
