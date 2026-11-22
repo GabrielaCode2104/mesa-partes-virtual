@@ -16,7 +16,8 @@ var api = builder.AddProject<Projects.MesaPartes_Api>("api")
     .WaitFor(redis)
     .WithHttpHealthCheck("/health");
 
-// Frontend de Vite (el proyecto `web/` se crea en T015).
+// Frontend de Vite (proyecto `web/`, T015): Aspire fija el puerto con PORT e inyecta la dirección
+// de la API en `services__api__http__0`, que vite.config.ts usa para reenviar /api.
 builder.AddViteApp("web", "../../web")
     .WithReference(api)
     .WaitFor(api);

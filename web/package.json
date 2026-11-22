@@ -6,6 +6,13 @@
   "engines": {
     "node": ">=26"
   },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
   "dependencies": {
     "@hookform/resolvers": "7.0.8",
     "@radix-ui/react-slot": "1.5.0",
