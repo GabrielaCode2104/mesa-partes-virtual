@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations.Schema;
+using MesaPartes.Infrastructure.Persistencia;
 using Microsoft.AspNetCore.Identity;
 
 namespace MesaPartes.Infrastructure.Identidad;
@@ -12,11 +13,11 @@ namespace MesaPartes.Infrastructure.Identidad;
 /// al superadministrador (ámbito de plataforma).
 /// </summary>
 /// <remarks>
-/// No implementa <c>IPerteneceAInstitucion</c>: su institución es opcional, así que su filtro global es propio
-/// (<c>MesaPartesDbContext</c>) y distingue el ámbito de plataforma. Vive en Infrastructure porque hereda de
+/// No implementa <c>IPerteneceAInstitucion</c>: su institución es opcional (<see cref="IConInstitucionOpcional"/>), así
+/// que su filtro global distingue el ámbito de plataforma. Vive en Infrastructure porque hereda de
 /// <see cref="IdentityUser{TKey}"/>; Domain no depende de Identity.
 /// </remarks>
-public class Usuario : IdentityUser<Guid>
+public class Usuario : IdentityUser<Guid>, IConInstitucionOpcional
 {
     public const string EstadoActivo = "activo";
     public const string EstadoDeBaja = "de_baja";

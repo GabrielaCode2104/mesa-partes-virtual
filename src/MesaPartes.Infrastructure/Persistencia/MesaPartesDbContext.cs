@@ -1,7 +1,6 @@
 using System.Linq.Expressions;
 using MesaPartes.Application.Puertos;
 using MesaPartes.Domain.Compartido;
-using MesaPartes.Infrastructure.Identidad;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 
@@ -46,8 +45,8 @@ public class MesaPartesDbContext : DbContext
     public Guid InstitucionActual => Contexto.InstitucionId;
 
     /// <summary>
-    /// Institución con la que se filtran los usuarios: la del contexto, o <c>null</c> en el ámbito de plataforma
-    /// (los superadministradores tienen <c>institucion_id</c> nulo). Falla cerrado como <see cref="InstitucionActual"/>:
+    /// Institución con la que se filtran las entidades de institución opcional (usuarios, sesiones y mensajes): la del
+    /// contexto, o <c>null</c> en el ámbito de plataforma. Falla cerrado como <see cref="InstitucionActual"/>:
     /// sin institución fijada ni ámbito de plataforma lanza excepción. No usar desde el código de negocio.
     /// </summary>
     public Guid? InstitucionDeUsuarios => Contexto.EsPlataforma ? null : Contexto.InstitucionId;
@@ -64,7 +63,7 @@ public class MesaPartesDbContext : DbContext
         base.OnModelCreating(modelBuilder);
         ConfigurarEntidades(modelBuilder);
         AplicarFiltroPorInstitucion(modelBuilder);
-        AplicarFiltroDeUsuarios(modelBuilder);
+        AplicarFiltroDeInstitucionOpcional(modelBuilder);
         AplicarUuidV7(modelBuilder);
         AplicarSnakeCase(modelBuilder);
     }
@@ -86,13 +85,24 @@ public class MesaPartesDbContext : DbContext
     }
 
     /// <summary>
-    /// Filtro global de <see cref="Usuario"/>: su institución es opcional, así que no usa el filtro de
-    /// <see cref="IPerteneceAInstitucion"/>. En una institución solo ve sus cuentas; en el ámbito de plataforma solo ve
-    /// las cuentas sin institución (<c>institucion_id IS NULL</c>).
+    /// Filtro global de las entidades con institución opcional (<see cref="IConInstitucionOpcional"/>: usuarios,
+    /// sesiones y mensajes salientes): no usan el filtro de <see cref="IPerteneceAInstitucion"/>. En una institución
+    /// solo ven sus filas; en el ámbito de plataforma solo las de institución nula (<c>institucion_id IS NULL</c>).
     /// </summary>
-    private void AplicarFiltroDeUsuarios(ModelBuilder modelBuilder)
+    private void AplicarFiltroDeInstitucionOpcional(ModelBuilder modelBuilder)
     {
-        modelBuilder.Entity<Usuario>().HasQueryFilter(u => u.InstitucionId == InstitucionDeUsuarios);
+        foreach (var tipo in modelBuilder.Model.GetEntityTypes()
+                     .Where(t => t.BaseType is null && typeof(IConInstitucionOpcional).IsAssignableFrom(t.ClrType))
+                     .Select(t => t.ClrType)
+                     .ToList())
+        {
+            var entidad = Expression.Parameter(tipo, "e");
+            var deLaEntidad = Expression.Property(
+                Expression.Convert(entidad, typeof(IConInstitucionOpcional)), nameof(IConInstitucionOpcional.InstitucionId));
+            var delContexto = Expression.Property(Expression.Constant(this, GetType()), nameof(InstitucionDeUsuarios));
+            var filtro = Expression.Lambda(Expression.Equal(deLaEntidad, delContexto), entidad);
+            modelBuilder.Entity(tipo).HasQueryFilter(filtro);
+        }
     }
 
     private static void AplicarUuidV7(ModelBuilder modelBuilder)
