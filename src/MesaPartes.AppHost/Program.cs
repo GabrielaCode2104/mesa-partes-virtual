@@ -2,7 +2,10 @@ var builder = DistributedApplication.CreateBuilder(args);
 
 // PostgreSQL: la contraseña la genera Aspire como parámetro secreto ("postgres-password")
 // y queda en los User Secrets del AppHost; nunca se escribe en el código.
+// Versión mayor 18, la misma de Neon (producción) y de las pruebas (Testcontainers), con la imagen
+// Debian para que la intercalación y el ordenamiento de texto coincidan entre los tres entornos.
 var postgres = builder.AddPostgres("postgres")
+    .WithImageTag("18")
     .WithDataVolume("mesapartes-postgres-datos");
 var baseDeDatos = postgres.AddDatabase("mesapartes");
 
