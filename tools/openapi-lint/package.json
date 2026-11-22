@@ -3,6 +3,10 @@
   "private": true,
   "version": "0.0.0",
   "description": "Linter de OpenAPI (Spectral) con la regla de privacidad de RNF-12",
+  "scripts": {
+    "lint": "spectral lint ../../specs/001-instituciones-auth-casilla/contracts/openapi.yaml --ruleset reglas.yaml --fail-severity=error",
+    "test": "node --test pruebas/"
+  },
   "engines": {
     "node": ">=26"
   },

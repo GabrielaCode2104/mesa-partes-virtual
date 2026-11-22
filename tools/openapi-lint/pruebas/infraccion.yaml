@@ -1,0 +1,89 @@
+openapi: 3.1.0
+info:
+  title: Contrato de ejemplo con infracciones de RNF-12
+  version: 1.0.0
+paths:
+  # Infracción 1: DNI en la ruta.
+  /administrados/{dni}:
+    get:
+      parameters:
+        - name: dni
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Administrado
+  # Infracción 2: correo en la ruta.
+  /casilla/{correoElectronico}:
+    get:
+      parameters:
+        - name: correoElectronico
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Casilla
+  # Infracciones 3, 4 y 5: token, celular y nombres en parámetros de consulta.
+  /invitaciones/consultar:
+    get:
+      parameters:
+        - name: token
+          in: query
+          schema:
+            type: string
+        - name: celular
+          in: query
+          schema:
+            type: string
+        - $ref: "#/components/parameters/nombres"
+      responses:
+        "200":
+          description: Invitación
+  # Infracción 6: búsqueda libre con ?buscar=.
+  /admin/personal:
+    get:
+      parameters:
+        - name: buscar
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Personal
+  # Infracción 7: búsqueda libre con ?q=.
+  /admin/areas:
+    get:
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Áreas
+  # Infracciones 8 y 9: nombres compuestos de búsqueda libre.
+  /admin/horario:
+    get:
+      parameters:
+        - name: terminoBusqueda
+          in: query
+          schema:
+            type: string
+        - name: filtroNombre
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Horario
+components:
+  parameters:
+    nombres:
+      name: nombres
+      in: query
+      schema:
+        type: string
