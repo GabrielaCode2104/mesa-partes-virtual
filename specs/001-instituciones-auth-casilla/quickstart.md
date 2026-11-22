@@ -113,7 +113,7 @@ Diferido por la enmienda 3. En esta entrega el subdominio queda fijo tras el reg
 | `dotnet test --filter Category=Architecture` | Reglas de capas con NetArchTest |
 | `dotnet test --collect:"XPlat Code Coverage"` | Cobertura mínima de 70 % |
 | `npx playwright test` (carpeta `e2e/`) | Flujos críticos de extremo a extremo y accesibilidad con axe |
-| `k6 run load/humo.js` | Prueba de humo de rendimiento (inicio de sesión y registro); opcional en esta entrega |
+| `k6 run load/humo.js` | Prueba de humo de rendimiento (inicio de sesión y registro); obligatoria en esta entrega (P019) |
 
 Antes de entregar el módulo: compilación sin errores, todas las pruebas en verde, cobertura ≥ 70 %, y los flujos críticos de Playwright en verde (flujo de calidad de la constitución).
 

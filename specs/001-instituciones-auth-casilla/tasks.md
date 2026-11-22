@@ -366,8 +366,8 @@ description: "Lista de tareas del módulo 1: instituciones, autenticación y cas
 - [ ] T128 [APROBACIÓN] Instalar Playwright con sus navegadores y la integración de axe para pruebas de accesibilidad. Cubre: principios V y VII. Archivos: `e2e/package.json`, `e2e/playwright.config.ts`. Depende de T015.
 - [ ] T129 [P] Escribir las pruebas de extremo a extremo de los flujos críticos con Playwright: registro completo del administrado, inicio de sesión con segundo factor, recuperación de contraseña, alta de institución por el superadministrador y aislamiento visible entre dos subdominios. Cubre: principio V, SC-001, SC-003. Archivos: `e2e/pruebas/registro.spec.ts`, `e2e/pruebas/acceso.spec.ts`, `e2e/pruebas/recuperacion.spec.ts`, `e2e/pruebas/instituciones.spec.ts`, `e2e/pruebas/aislamiento.spec.ts`. Depende de T103, T107, T117, T127 y T128.
 - [ ] T130 [P] Ejecutar axe sobre las pantallas del prototipo implementadas y las pantallas añadidas, verificar el contraste WCAG 2.1 AA y el diseño de celular, y corregir lo que falle. Cubre: RNF-14, FR-037. Archivos: `e2e/pruebas/accesibilidad.spec.ts`. Depende de T128 y T129.
-- [ ] T131 [APROBACIÓN] [OPCIONAL] Instalar k6 para las pruebas de rendimiento. Cubre: principio V, plan (objetivos de rendimiento). Archivos: `docs/desarrollo.md`.
-- [ ] T132 [P] [OPCIONAL] Escribir la prueba de humo con k6 del inicio de sesión y del registro (p95 de lecturas menor de 300 ms y de inicio de sesión menor de 1,5 s) y anotar los resultados; el inicio de sesión se mide con 10 000 usuarios sembrados en la base de datos (criterio 10 de T026, condición de la aprobación de T027, P018). Cubre: SC-001, SC-006. Archivos: `load/humo.js`, `load/README.md`. Depende de T103 y T131.
+- [ ] T131 [APROBACIÓN] Instalar k6 para las pruebas de rendimiento. Cubre: principio V, plan (objetivos de rendimiento). Archivos: `docs/desarrollo.md`.
+- [ ] T132 [P] Escribir la prueba de humo con k6 del inicio de sesión y del registro (p95 de lecturas menor de 300 ms y de inicio de sesión menor de 1,5 s) y anotar los resultados; el inicio de sesión se mide con 10 000 usuarios sembrados en la base de datos (criterio 10 de T026, condición de la aprobación de T027, P018). Cubre: SC-001, SC-006. Archivos: `load/humo.js`, `load/README.md`. Depende de T103 y T131.
 - [ ] T133 [P] Revisar que no hay datos personales en registros ni trazas: prueba de integración que ejecuta todos los escenarios con DNI, correos y celulares de prueba y busca esos valores y tokens en los registros y trazas capturados, incluidos los de EF Core e Identity (criterio 9 de T026, condición de la aprobación de T027, P018). Cubre: SC-007, FR-035, RNF-12. Archivos: `tests/MesaPartes.Api.IntegrationTests/Api/SinDatosPersonalesEnRegistrosTests.cs`. Depende de T066 y T127.
 - [ ] T134 Verificar la cobertura de pruebas (mínimo 70 %), los resultados de CodeQL y de Dependabot, y corregir los huecos que aparezcan. Cubre: principio V. Archivos: `.github/workflows/ci.yml`, `tests/`. Depende de T129, T130 y T133.
 - [ ] T135 Crear la matriz de trazabilidad: cada RF y RNF con su requerimiento funcional (indicando los diferidos), tareas, pruebas y commits. RNF-04 (datos personales cifrados) se mapea a FR-034 en la matriz. Cubre: principio VIII. Archivos: `docs/trazabilidad.md`. Depende de T134.
@@ -451,16 +451,17 @@ Estimación de referencia para llegar al cierre del módulo en unos 4 a 5 días 
 
 Recortar de arriba hacia abajo. Cada recorte exige confirmar la decisión, porque algunos tocan la constitución o la normativa:
 
-1. **T131 y T132 (k6)**: opcionales; no afectan a ningún requerimiento.
-2. **T130 (axe completo)**: reducir a las pantallas del flujo del administrado (registro, acceso, casilla).
-3. **T040 y T058 (verificaciones contra Neon y Upstash)**: solo si no se despliega en la nube; el riesgo del pooler de Neon queda sin comprobar.
-4. **T137 a T139 (despliegue y verificación en la nube)**: si la entrega se demuestra en el entorno local; conviene confirmarlo con la persona responsable del curso.
+1. **T130 (axe completo)**: reducir a las pantallas del flujo del administrado (registro, acceso, casilla).
+2. **T040 y T058 (verificaciones contra Neon y Upstash)**: solo si no se despliega en la nube; el riesgo del pooler de Neon queda sin comprobar.
+3. **T137 a T139 (despliegue y verificación en la nube)**: si la entrega se demuestra en el entorno local; conviene confirmarlo con la persona responsable del curso.
+
 **NUNCA se recortan** (decisión de la persona responsable):
 
+- **Las pruebas de carga con k6 (T131 y T132)** (P019): la rúbrica del curso evalúa pruebas de carga con k6, y T132 verifica el criterio 10 de T027 (p95 del inicio de sesión menor de 1,5 s con 10 000 usuarios).
 - **Los SMS reales (T099 a T102)**: la Ley 31736 exige las alertas por SMS como requisito de validez de la notificación. Los adaptadores falsos son solo para desarrollo y pruebas.
 - **Key Vault (T045 a T047)**: el principio III de la constitución exige las claves de cifrado en Azure Key Vault en producción. El proveedor local de claves es solo para desarrollo y pruebas.
 
-Si el tiempo no alcanza, se recortan los puntos 1 a 4 de arriba o se difieren más requerimientos mediante una nueva enmienda, pero estas dos tareas se mantienen.
+Si el tiempo no alcanza, se recortan los puntos 1 a 3 de arriba o se difieren más requerimientos mediante una nueva enmienda, pero estas tareas se mantienen.
 
 ## Estrategia de implementación
 

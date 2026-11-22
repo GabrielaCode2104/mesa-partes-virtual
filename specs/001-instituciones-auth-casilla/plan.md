@@ -64,7 +64,7 @@ Desde la enmienda 3, los commits del proceso de especificación (especificación
 | Orquestación y telemetría | Aspire 13 (AppHost y ServiceDefaults), OpenTelemetry |
 | Frontend | React, React Router, TanStack Query, Tailwind CSS 4, shadcn/ui, React Hook Form, Zod |
 | Pruebas | xUnit, `WebApplicationFactory`, Testcontainers (PostgreSQL), NetArchTest, Coverlet, Playwright con axe |
-| Rendimiento | k6 (herramienta nueva, a aprobar; **opcional** en esta entrega) |
+| Rendimiento | k6 (herramienta nueva, a aprobar; **obligatorio** desde P019: la rúbrica del curso lo evalúa y verifica el criterio 10 de T027) |
 
 Sin MediatR ni AutoMapper (principio VI). La lista de paquetes concretos y sus versiones se fija en la primera tarea de cada proyecto.
 
@@ -325,7 +325,7 @@ Cada tarea de `tasks.md` citará su requerimiento y cada commit llevará el iden
 | Worker como dependencia crítica y candado del origen (R-01) | Alto: seguridad y disponibilidad | Secreto de origen rotable, restricción de ingreso, comprobaciones de salud y alerta |
 | Reinicio de variables de sesión en el grupo de conexiones (R-02) | Alto: fuga entre instituciones | Prueba de integración específica; alternativa de `SET LOCAL` por transacción |
 | Plazos de conservación provisionales (R-21) | Medio: cumplimiento | Validar con asesoría legal antes de producción |
-| Herramientas nuevas: k6 | Bajo | Aprobación explícita en su tarea; opcional en esta entrega |
+| Herramientas nuevas: k6 | Bajo | Aprobación explícita en su tarea; obligatorio en esta entrega (P019) |
 | Plazo de entrega (alrededor del 6 de diciembre) frente al alcance del módulo | Alto | Alcance recortado por la enmienda 3; tareas opcionales y orden de recorte al final de `tasks.md`; las acciones [MANUAL] se hacen en paralelo al código |
 | Un administrado sin aplicación ni códigos de recuperación (FR-023 diferido) | Medio | Restablecimiento por el administrador de la institución ante solicitud de la persona, con auditoría; el segundo factor es opcional para el administrado |
 
