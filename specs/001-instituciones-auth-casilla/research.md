@@ -353,7 +353,7 @@ Los valores viven en configuración (`SeguridadOptions`) y se cubren con pruebas
 - **Backend**: Azure Container Apps (imagen de contenedor); ingreso restringido al Worker; identidad administrada para Key Vault. Réplicas sin estado.
 - **Frontend**: Cloudflare Workers con activos estáticos, con ruta comodín `*.mesadepartesvirtual.win`; el Worker enruta `/api/*` al backend (R-01) y sirve la aplicación para el resto de rutas. El certificado comodín lo gestiona Cloudflare.
 - **Secretos**: Azure Key Vault en producción (claves de cifrado, secreto del Worker, credenciales de R2, de correo y de SMS, cadena de conexión); User Secrets y variables de entorno en desarrollo; ningún secreto en el código ni en el repositorio (principio III). Los secretos del Worker se definen en Cloudflare, no en el repositorio.
-- **Base de datos**: PostgreSQL gestionado con roles separados (`mpv_migrador`, `mpv_app`, `mpv_hangfire`), copias de seguridad y cifrado en reposo del proveedor.
+- **Base de datos**: PostgreSQL gestionado con roles separados (`mpv_migrador`, `mpv_app`, `mpv_hangfire` y, desde P022, `mpv_cifrado`, el único con acceso a `claves_institucion`), copias de seguridad y cifrado en reposo del proveedor.
 
 ---
 
