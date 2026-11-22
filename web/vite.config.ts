@@ -5,7 +5,7 @@ import { defineConfig } from 'vitest/config'
 
 // Dirección de la API que inyecta Aspire al recurso `web` (WithReference(api)).
 // Fuera de Aspire se usa la dirección local por defecto.
-const direccionDeLaApi = process.env['services__api__http__0'] ?? 'http://localhost:5080'
+const direccionDeLaApi = process.env['services__api__http__0'] ?? 'http://localhost:57138'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
