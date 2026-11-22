@@ -44,6 +44,7 @@ Desde la enmienda 3, los commits del proceso de especificación (especificación
 - Los commits T000 a T006 ya existentes se conservan como están.
 - La numeración de cada prefijo es continua y no se reutiliza. Las tareas de implementación de `tasks.md` empiezan en T007.
 - Todo commit lleva su identificador y un mensaje en español. El validador de commits de la integración continua acepta el patrón `^(P|T)[0-9]{3}` (tarea de configuración de CI, ver `tasks.md`).
+- Los commits de `dependabot[bot]` quedan exentos del validador. Dependabot redacta sus mensajes en inglés ("Bump ... from X to Y") y no puede llevar un identificador P o T de este proyecto, así que el trabajo `commits` de `ci.yml` se omite cuando el actor es `dependabot[bot]`. Sus Pull Requests siguen pasando por el resto de los chequeos (compilación, pruebas, cobertura, linter y auditoría), y quien los combina conserva el control: si se combinan con "squash", el mensaje final debe llevar su identificador y estar en español.
 - La constitución (principio VIII) y `CLAUDE.md` mencionan el identificador de tarea con el ejemplo T012; el prefijo P es una extensión de esa convención para el proceso. Una enmienda de `CLAUDE.md` que lo mencione queda a decisión de la persona responsable.
 
 ## Contexto técnico
