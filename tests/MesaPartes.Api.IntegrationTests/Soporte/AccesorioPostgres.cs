@@ -10,7 +10,7 @@ namespace MesaPartes.Api.IntegrationTests.Soporte;
 /// </summary>
 public sealed class AccesorioPostgres : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _contenedor = new PostgreSqlBuilder("postgres:17-alpine")
+    private readonly PostgreSqlContainer _contenedor = new PostgreSqlBuilder("postgres:18")
         .WithDatabase("mesapartes_pruebas")
         .Build();
 
