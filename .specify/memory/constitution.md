@@ -94,8 +94,10 @@ plataforma, no cumple su propósito.*
 
 ### VIII. Trazabilidad
 Cada requerimiento (RF/RNF) DEBE vincularse a su especificación, sus tareas, sus pruebas y sus
-commits. Cada commit DEBE incluir el identificador de su tarea (por ejemplo, T012) y un mensaje en
-español.
+commits. Cada commit DEBE citar su identificador de tres dígitos y llevar un mensaje en español: con
+el prefijo T y el identificador de su tarea (por ejemplo, T012) en los commits de implementación, o
+con el prefijo P (por ejemplo, P009) en los commits del proceso SDD (especificación, plan, tareas y
+enmiendas).
 
 *Razón: permite auditar qué se construyó, por qué y cómo se verificó.*
 
@@ -142,4 +144,4 @@ de código y de fase DEBE verificar el cumplimiento de estos principios; las des
 justificarse por escrito y aprobarse antes de aplicarse. La guía operativa para el agente se
 encuentra en `CLAUDE.md`.
 
-**Versión**: 1.0.0 | **Ratificada**: 2026-11-22 | **Última enmienda**: 2026-11-22
+**Versión**: 1.0.1 | **Ratificada**: 2026-11-22 | **Última enmienda**: 2026-11-22
