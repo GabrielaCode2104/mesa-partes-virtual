@@ -7,7 +7,7 @@ Este documento describe el modelo lógico. No incluye migraciones ni código. Lo
 ## Convenciones
 
 - **Ámbito**: *Institución* = la tabla lleva `institucion_id`, tiene filtro global de EF Core y política RLS (R-02). *Plataforma* = global, sin `institucion_id`.
-- **Cifrado**: las columnas marcadas **[C]** guardan el valor cifrado con AES-256-GCM y sobre por institución (R-05). Las marcadas **[I]** son un índice ciego HMAC-SHA256 del valor normalizado (no reversible). Ninguna columna cifrada se usa en `WHERE` salvo por su índice.
+- **Cifrado**: las columnas marcadas **[C]** guardan el valor cifrado con AES-256-GCM y sobre por institución (R-05). Las marcadas **[I]** son un índice ciego HMAC-SHA256 del valor normalizado (no reversible), calculado con la clave de índice de la institución. Ninguna columna cifrada se usa en `WHERE` salvo por su índice, **ni se puede ordenar en la base de datos**: los listados que muestran nombres o correos se ordenan en memoria, tras descifrar. Los datos asociados de cada valor cifrado son `institucion|tabla|columna|fila`; el identificador de la fila (UUID v7) lo genera la aplicación antes de guardar (R-04, R-05).
 - **Auditoría**: toda tabla con cambios sensibles genera eventos en `auditoria` (catálogo al final).
 - **Estados**: columnas de texto con una restricción `CHECK` sobre un conjunto cerrado de valores.
 
@@ -251,13 +251,14 @@ Unidades organizativas (FR-027). `nombre` único por institución sin distinguir
 
 Cuenta de acceso de Identity (FR-007 a FR-011, FR-018 a FR-023, FR-038, FR-044).
 
-- `dni` **[C]** y `dni_idx` **[I]**: índice único `(institucion_id, dni_idx)` para las cuentas de institución. Un mismo DNI puede existir en instituciones distintas, con cuentas independientes (FR-011).
+- **Identity** se usa solo para contraseña, bloqueo, TOTP y códigos de recuperación (R-04). Su `UserName` y su `NormalizedUserName` son el mismo valor que `dni_idx`, en una sola columna (`UserName` no tiene columna propia). `Email`, `NormalizedEmail`, `EmailConfirmed`, `PhoneNumber` y `PhoneNumberConfirmed` de Identity no se usan ni tienen columna; sus equivalentes son `correo`, `correo_idx`, `correo_verificado`, `celular` y `celular_verificado`.
+- `dni` **[C]** y `dni_idx` **[I]**: índice único `(institucion_id, dni_idx)` para las cuentas de institución, que reemplaza al índice único global de Identity sobre el nombre de usuario. Un mismo DNI puede existir en instituciones distintas, con cuentas independientes (FR-011); como la clave de índice es por institución, su `dni_idx` es distinto en cada una.
 - `correo` **[C]** y `correo_idx` **[I]**: índice único `(institucion_id, correo_idx)` para las cuentas de institución (FR-038).
 - **Superadministradores (`institucion_id` nulo)**: PostgreSQL trata los valores nulos como distintos entre sí, así que un índice único con `institucion_id` nulo no impediría duplicados. Por eso se definen **índices únicos parciales** propios de la plataforma: `(dni_idx)` y `(correo_idx)` con la condición `institucion_id IS NULL`, y los índices de institución llevan la condición `institucion_id IS NOT NULL`. Alternativa equivalente: `NULLS NOT DISTINCT` (PostgreSQL 15 o superior); se elige la opción de índices parciales porque no depende de la versión del servidor. Una prueba de integración comprueba que no se pueden crear dos superadministradores con el mismo DNI ni con el mismo correo.
 - `nombres` **[C]**, `celular` **[C]**.
 - `correo_verificado` y `celular_verificado` deben ser verdaderos para activar la casilla (FR-009, FR-013).
 - `hash_contrasena`: hash de ASP.NET Core Identity; `sello_seguridad` cambia al cambiar la contraseña o restablecer el segundo factor.
-- `clave_autenticador` **[C]** y `segundo_factor_activo`: TOTP (FR-023). Los códigos de recuperación se guardan en la tabla de tokens de Identity, cifrados.
+- `clave_autenticador` **[C]** y `segundo_factor_activo`: TOTP (FR-023). La clave se guarda en esta columna y no en la tabla de tokens de Identity. Los códigos de recuperación se guardan en la tabla de tokens de Identity como **índice HMAC** (por usuario e institución), no cifrados: solo se comparan y nunca se leen de vuelta.
 - `es_superadministrador` solo con `institucion_id` nulo; el DNI y el celular de un superadministrador se registran al activar su invitación; en esa fila los índices usan la clave de plataforma.
 - **Perfiles**: una cuenta puede tener perfil de administrado (existe una `casillas`), de personal (existe un `perfiles_personal`) o ambos (clarificación 1).
 - Nombres y DNI no son editables por el usuario. La corrección por el administrador de la institución (FR-046) está diferida.
