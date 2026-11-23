@@ -48,4 +48,20 @@
     <PackageVersion Include="StackExchange.Redis" Version="3.4.35" />
   </ItemGroup>
 
+  <!-- Aprobados de antemano (T045, T050, T056, T078): última versión estable compatible con .NET 10. Licencias en docs/licencias.md. -->
+  <ItemGroup>
+    <PackageVersion Include="Hangfire.Core" Version="1.8.25" />
+    <PackageVersion Include="Hangfire.AspNetCore" Version="1.8.25" />
+    <PackageVersion Include="Hangfire.PostgreSql" Version="1.21.1" />
+    <PackageVersion Include="Azure.Identity" Version="1.21.0" />
+    <PackageVersion Include="Azure.Security.KeyVault.Keys" Version="4.10.2" />
+    <PackageVersion Include="Azure.Extensions.AspNetCore.Configuration.Secrets" Version="1.5.2" />
+    <PackageVersion Include="AWSSDK.S3" Version="4.1.2" />
+    <PackageVersion Include="Testcontainers.Redis" Version="4.17.0" />
+  </ItemGroup>
+  <!-- Fijación transitiva: Hangfire.Core pide Newtonsoft.Json >= 11.0.1 (NU1903, vulnerabilidad alta); se fija la versión corregida. -->
+  <ItemGroup>
+    <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
+  </ItemGroup>
+
 </Project>
