@@ -2,6 +2,8 @@ using System.Linq.Expressions;
 using MesaPartes.Application.Puertos;
 using MesaPartes.Domain.Compartido;
 using MesaPartes.Infrastructure.Cifrado;
+using MesaPartes.Infrastructure.Identidad;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 
@@ -86,6 +88,7 @@ public class MesaPartesDbContext : DbContext
         ConfigurarEntidades(modelBuilder);
         AplicarFiltroPorInstitucion(modelBuilder);
         AplicarFiltroDeInstitucionOpcional(modelBuilder);
+        AplicarFiltroDeTokens(modelBuilder);
         AplicarUuidV7(modelBuilder);
         AplicarSnakeCase(modelBuilder);
     }
@@ -125,6 +128,17 @@ public class MesaPartesDbContext : DbContext
             var filtro = Expression.Lambda(Expression.Equal(deLaEntidad, delContexto), entidad);
             modelBuilder.Entity(tipo).HasQueryFilter(filtro);
         }
+    }
+
+    /// <summary>
+    /// Filtro global de <c>tokens_usuario</c> (<c>IdentityUserToken</c>), que no tiene <c>institucion_id</c>: solo se ven
+    /// los tokens de un usuario visible para el contexto (de la institución, o de plataforma). Falla cerrado como los
+    /// demás filtros. Segunda capa: la política RLS por usuario dueño (<c>data-model.md</c>, P023).
+    /// </summary>
+    private void AplicarFiltroDeTokens(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<IdentityUserToken<Guid>>().HasQueryFilter(
+            t => Set<Usuario>().Any(u => u.Id == t.UserId && u.InstitucionId == InstitucionDeUsuarios));
     }
 
     private static void AplicarUuidV7(ModelBuilder modelBuilder)

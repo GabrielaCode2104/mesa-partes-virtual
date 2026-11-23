@@ -208,6 +208,43 @@ public sealed class UsuarioConfiguracionTests(AccesorioPostgres postgres) : IAsy
     }
 
     [Fact]
+    public async Task El_filtro_global_de_tokens_solo_muestra_los_de_usuarios_visibles_y_falla_cerrado_sin_contexto()
+    {
+        var primera = await CrearInstitucionAsync("tokens-uno");
+        var segunda = await CrearInstitucionAsync("tokens-dos");
+        var deLaPrimera = NuevoUsuario(primera, "dni-tok-a", "correo-tok-a");
+        var deLaSegunda = NuevoUsuario(segunda, "dni-tok-b", "correo-tok-b");
+        var superadmin = NuevoSuperadministrador("dni-tok-s", "correo-tok-s");
+        foreach (var usuario in new[] { deLaPrimera, deLaSegunda, superadmin })
+        {
+            await GuardarAsync(usuario);
+            await GuardarAsync(new IdentityUserToken<Guid>
+            {
+                UserId = usuario.Id,
+                LoginProvider = "[AspNetUserStore]",
+                Name = "RecoveryCodes",
+                Value = "indice",
+            });
+        }
+
+        using (var comoPrimera = Abrir(InstitucionFijada(primera)))
+        {
+            var tokens = await comoPrimera.Set<IdentityUserToken<Guid>>().ToListAsync(TestContext.Current.CancellationToken);
+            Assert.Equal([deLaPrimera.Id], tokens.Select(t => t.UserId));
+        }
+
+        using (var comoPlataforma = Abrir(PlataformaFijada()))
+        {
+            var tokens = await comoPlataforma.Set<IdentityUserToken<Guid>>().ToListAsync(TestContext.Current.CancellationToken);
+            Assert.Equal([superadmin.Id], tokens.Select(t => t.UserId));
+        }
+
+        using var sinFijar = Abrir(new ContextoDeInstitucion());
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => sinFijar.Set<IdentityUserToken<Guid>>().ToListAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public void Usuario_usa_el_indice_ciego_como_nombre_de_usuario_y_siempre_tiene_el_bloqueo_habilitado()
     {
         var usuario = new Usuario { UserName = "indice-ciego" };
