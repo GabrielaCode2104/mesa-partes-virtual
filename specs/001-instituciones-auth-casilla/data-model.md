@@ -28,6 +28,7 @@ erDiagram
     USUARIOS ||--o{ ACEPTACIONES : "otorga"
     TEXTOS_LEGALES ||--o{ ACEPTACIONES : "versiona"
     USUARIOS ||--o{ SESIONES : "inicia"
+    USUARIOS ||--o{ TOKENS_USUARIO : "guarda códigos de recuperación"
     USUARIOS ||--o{ CODIGOS_VERIFICACION : "recibe"
     USUARIOS ||--o{ MENSAJES_SALIENTES : "destina"
     USUARIOS ||--o{ AUDITORIA : "actua en"
@@ -265,6 +266,22 @@ Cuenta de acceso de Identity (FR-007 a FR-011, FR-018 a FR-023, FR-038, FR-044).
 
 **Estados**: `activo`, `de_baja`. La baja impide iniciar sesión y conserva el historial (FR-029). El bloqueo temporal por intentos fallidos usa `bloqueado_hasta`, no el estado.
 
+### tokens_usuario *(Institución; hereda el aislamiento de `usuarios`)*
+
+Tabla de tokens de ASP.NET Core Identity (`IdentityUserToken<Guid>`), prevista por R-04: guarda **solo los códigos de recuperación del segundo factor** como índice HMAC por usuario e institución (nunca en claro ni cifrados, porque solo se comparan). La clave del autenticador **no** va aquí sino en `usuarios.clave_autenticador`.
+
+| Columna | Tipo | Descripción |
+|---------|------|-------------|
+| `usuario_id` | uuid, FK a `usuarios` | Cuenta dueña del token. Al borrar la cuenta se borran sus tokens |
+| `proveedor` | texto (≤ 128) | Proveedor de Identity (`[AspNetUserStore]`) |
+| `nombre` | texto (≤ 128) | Nombre del token (`RecoveryCodes`) |
+| `valor` | texto | Códigos de recuperación como índices HMAC separados por `;` |
+
+- **Clave primaria**: `(usuario_id, proveedor, nombre)`. No hay otros índices.
+- **No lleva `institucion_id`.** Es la entidad `IdentityUserToken<Guid>` de Identity, sin lugar para una columna propia: agregarla obligaría a reemplazar el tipo de token de todo el almacén de Identity por uno propio, sin ganancia de seguridad, porque la institución ya está en el usuario dueño.
+- **Aislamiento (dos capas)**: (1) **filtro global de EF Core** que solo deja ver los tokens cuyo usuario es visible para el contexto (el usuario ya está filtrado por institución o por plataforma); (2) **RLS** forzada con una política por usuario dueño: una fila es visible solo si su usuario lo es bajo la política de `usuarios`. Sin contexto o sin variable de sesión no se ve ninguna fila (falla cerrada). La migración inicial (T038) ya la crea; no hace falta una migración nueva.
+- La prueba estructural de aislamiento exige que esta tabla tenga filtro de consulta propio aunque no tenga `institucion_id` (lista de «dependientes de usuario»).
+
 ### casillas *(Institución)*
 
 Casilla electrónica gratuita, única por persona e institución (FR-014, FR-016, FR-017). Restricción única en `usuario_id`. Se crea en la misma transacción que activa la cuenta (administrado) o que activa el perfil de administrado de una cuenta de personal (FR-010). En este módulo no tiene contenido: solicitudes, notificaciones y documentos llegan en módulos posteriores; la API devuelve contadores en cero y listas vacías.
@@ -359,5 +376,7 @@ Eventos diferidos por la enmienda 3 (no se implementan en esta entrega): `instit
 | `instituciones` | Contexto institución: solo la fila propia; contexto plataforma: todas |
 | `claves_institucion` | Solo lectura desde el servicio de cifrado con rol propio; ni la plataforma ni los usuarios la consultan por la API |
 | `usuarios` con `institucion_id` nulo | Solo contexto plataforma |
+| `sesiones`, `mensajes_salientes` (institución opcional) | Contexto institución: solo las de esa institución; contexto plataforma: solo las de `institucion_id` nulo; `FORCE ROW LEVEL SECURITY` |
+| `tokens_usuario` (sin `institucion_id`) | Visible solo si su usuario dueño es visible bajo la política de `usuarios`; `FORCE ROW LEVEL SECURITY` |
 | `textos_legales` | Lectura para todos; escritura solo por migraciones |
 | `auditoria` | Inserción para `mpv_app`; sin `UPDATE` ni `DELETE`; lectura por institución o por vista de plataforma sin columnas protegidas |
