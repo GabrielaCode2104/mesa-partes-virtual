@@ -143,43 +143,80 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "Fallaron las pruebas de $($proyecto.Name)" }
           }
 
-      # Cobertura medida solo sobre MesaPartes.Domain y MesaPartes.Application. Se excluyen el
-      # código generado ([GeneratedCode], *.g.cs, Designer), las migraciones, Program.cs, AppHost
-      # y ServiceDefaults (este último y AppHost quedan fuera por el filtro de ensamblados).
-      - name: Informe de cobertura (ReportGenerator)
+      # Cobertura (principio V) medida por separado en dos grupos, con las pruebas unitarias y de
+      # integración: (a) MesaPartes.Domain y MesaPartes.Application; (b) MesaPartes.Infrastructure
+      # y MesaPartes.Api. Se excluyen el código generado ([GeneratedCode], *.g.cs, Designer), las
+      # migraciones y Program.cs; AppHost y ServiceDefaults quedan fuera por el filtro de ensamblados.
+      - name: Informe de cobertura por grupo (ReportGenerator)
         shell: pwsh
         run: |
           dotnet tool restore
-          dotnet tool run reportgenerator `
-            "-reports:TestResults/**/coverage.cobertura.xml" `
-            "-targetdir:coverage-report" `
-            "-reporttypes:HtmlInline_AzurePipelines;Cobertura;TextSummary" `
-            "-assemblyfilters:+MesaPartes.Domain;+MesaPartes.Application" `
-            "-filefilters:-*.g.cs;-*.Designer.cs;-*/obj/*;-*/Migrations/*;-*/Program.cs"
-          Get-Content coverage-report/Summary.txt
+          $archivos = "-filefilters:-*.g.cs;-*.Designer.cs;-*/obj/*;-*/Migrations/*;-*/Program.cs"
+          $grupos = @{
+            'coverage-report-nucleo'  = '+MesaPartes.Domain;+MesaPartes.Application'
+            'coverage-report-borde'   = '+MesaPartes.Infrastructure;+MesaPartes.Api'
+          }
+          foreach ($destino in $grupos.Keys) {
+            dotnet tool run reportgenerator `
+              "-reports:TestResults/**/coverage.cobertura.xml" `
+              "-targetdir:$destino" `
+              "-reporttypes:HtmlInline_AzurePipelines;Cobertura;TextSummary" `
+              "-assemblyfilters:$($grupos[$destino])" `
+              $archivos
+            if ($LASTEXITCODE -ne 0) { throw "Falló el informe de cobertura de $destino" }
+            Get-Content "$destino/Summary.txt"
+          }
 
-      - name: Umbral de cobertura del 70 % (bloqueante)
+      # Umbral de líneas del 90 % por grupo (bloqueante). Un grupo sin líneas medibles NO se exime:
+      # falla, porque el principio V exige el umbral en ambos grupos. La cobertura de ramas se
+      # reporta, sin umbral.
+      - name: Umbral de cobertura del 90 % en Domain y Application (bloqueante)
         shell: pwsh
         run: |
-          $xml = [xml](Get-Content coverage-report/Cobertura.xml -Raw)
+          $archivo = 'coverage-report-nucleo/Cobertura.xml'
+          if (-not (Test-Path $archivo)) { throw "No existe $archivo" }
+          $xml = [xml](Get-Content $archivo -Raw)
           $validas = [int]$xml.coverage.'lines-valid'
           $cubiertas = [int]$xml.coverage.'lines-covered'
+          $ramas = [math]::Round(100 * [double]::Parse($xml.coverage.'branch-rate', [cultureinfo]::InvariantCulture), 2)
           if ($validas -eq 0) {
-            Write-Host '::notice::Domain y Application aún no tienen líneas medibles; el umbral se evalúa en cuanto haya código.'
-            exit 0
+            Write-Host '::error::Domain y Application no tienen líneas medibles; no se puede verificar el umbral de 90 %.'
+            exit 1
           }
           $porcentaje = [math]::Round(100 * $cubiertas / $validas, 2)
-          Write-Host "Cobertura de líneas de Domain y Application: $porcentaje % ($cubiertas de $validas)"
-          if ($porcentaje -lt 70) {
-            Write-Host "::error::La cobertura de líneas ($porcentaje %) es menor que el umbral de 70 %."
+          Write-Host "Cobertura de líneas de Domain y Application: $porcentaje % ($cubiertas de $validas). Ramas (solo reporte): $ramas %"
+          if ($porcentaje -lt 90) {
+            Write-Host "::error::La cobertura de líneas de Domain y Application ($porcentaje %) es menor que el umbral de 90 %."
             exit 1
           }
 
-      - name: Subir el informe HTML de cobertura
+      - name: Umbral de cobertura del 90 % en Infrastructure y Api (bloqueante)
+        shell: pwsh
+        run: |
+          $archivo = 'coverage-report-borde/Cobertura.xml'
+          if (-not (Test-Path $archivo)) { throw "No existe $archivo" }
+          $xml = [xml](Get-Content $archivo -Raw)
+          $validas = [int]$xml.coverage.'lines-valid'
+          $cubiertas = [int]$xml.coverage.'lines-covered'
+          $ramas = [math]::Round(100 * [double]::Parse($xml.coverage.'branch-rate', [cultureinfo]::InvariantCulture), 2)
+          if ($validas -eq 0) {
+            Write-Host '::error::Infrastructure y Api no tienen líneas medibles; no se puede verificar el umbral de 90 %.'
+            exit 1
+          }
+          $porcentaje = [math]::Round(100 * $cubiertas / $validas, 2)
+          Write-Host "Cobertura de líneas de Infrastructure y Api: $porcentaje % ($cubiertas de $validas). Ramas (solo reporte): $ramas %"
+          if ($porcentaje -lt 90) {
+            Write-Host "::error::La cobertura de líneas de Infrastructure y Api ($porcentaje %) es menor que el umbral de 90 %."
+            exit 1
+          }
+
+      - name: Subir los informes HTML de cobertura
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: informe-de-cobertura
-          path: coverage-report
+          path: |
+            coverage-report-nucleo
+            coverage-report-borde
           retention-days: 14
           if-no-files-found: ignore
