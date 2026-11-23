@@ -370,9 +370,9 @@ Los valores viven en configuración (`SeguridadOptions`) y se cubren con pruebas
 
 ## R-19 Superadministradores iniciales
 
-- FR-044 (parcial) exige al menos dos superadministradores activos; en esta entrega no hay gestión de superadministradores por la interfaz. Los dos primeros se crean con un procedimiento de arranque (comando de línea de la API, ejecutado una vez con las credenciales de migración) que genera una invitación de activación para cada uno; ambos deben configurar el segundo factor al activar.
+- FR-044 (parcial) exige al menos dos superadministradores activos; en esta entrega no hay gestión de superadministradores por la interfaz. Los dos primeros se crean con un procedimiento de arranque (comando de línea de la API, ejecutado una vez) que genera una invitación de activación para cada uno en la tabla de plataforma `invitaciones_plataforma` (P026), solo si no existe ningún superadministrador; ambos deben configurar el segundo factor al activar. La activación pide DNI, celular y contraseña, sin códigos por SMS (el token del correo verifica el correo).
 - Altas posteriores de superadministradores las hace otro superadministrador desde el acceso de administración (`admin.mesadepartesvirtual.win`); toda alta, baja o restablecimiento queda en la auditoría.
-- La regla del último superadministrador activo se aplica en Domain y se refuerza con una restricción en la base de datos (disparador que impide dejar menos de dos activos) para que ni un error de aplicación la rompa.
+- La regla del último superadministrador activo se aplica en Domain y se refuerza con una restricción en la base de datos (disparador) para que ni un error de aplicación la rompa. Semántica (P026): impide desactivar, dar de baja, degradar o borrar a un superadministrador cuando hay exactamente dos activos; con menos de dos (el arranque) no bloquea.
 
 ---
 

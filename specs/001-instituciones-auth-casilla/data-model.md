@@ -306,6 +306,16 @@ Fechas sin atención (FR-031). Único por `(institucion_id, fecha)`. No se puede
 
 Invitación de activación del personal y del primer administrador (FR-001, FR-028). Contiene nombres y correo cifrados, el rol y el área, el hash del token de un solo uso y la vigencia de 72 horas. El token se guarda solo como hash y viaja siempre en el cuerpo de las solicitudes; en el enlace del correo va en el fragmento de la URL (`/invitacion#token=...`). Si el correo de la invitación coincide (por índice ciego) con el correo verificado de una cuenta existente de la institución, `usuario_id` apunta a ella y la activación agrega el perfil de personal sin duplicarla, pero **solo con una sesión activa de esa misma cuenta** (contraseña y, si lo tiene activo, segundo factor): el token por sí solo no basta. Si la sesión es de otra cuenta, o el correo de la invitación no coincide con el correo verificado de la cuenta, la activación se rechaza (`invitacion_no_corresponde`). Para el primer administrador, el superadministrador solo conoce nombres y correo; el DNI y el celular los completa la persona al activar (clarificación 5).
 
+### invitaciones_plataforma *(Plataforma)*
+
+Invitaciones de los superadministradores (FR-044, P026). Es una tabla de plataforma, sin `institucion_id`: `invitaciones.institucion_id` sigue siendo obligatorio. Campos: `id`, `nombres` **[C]** (por defecto «Superadministrador»), `correo` **[C]**, `correo_idx` (índice ciego con la clave de plataforma), `token_hash`, `expira_en` (72 horas), `usada_en`, `usuario_id` (cuenta creada al activarla) y `creada_en`. Cifrada con la clave de plataforma. Solo existe en el contexto `plataforma`: la política RLS exige `app.contexto = 'plataforma'` y la entidad falla cerrada fuera de él.
+
+**Comando de configuración inicial** (un solo uso, no un endpoint): `dotnet MesaPartes.Api.dll --configuracion-inicial` lee `Plataforma:SuperadministradoresIniciales` (exactamente dos correos distintos, separados por coma; cada uno puede escribirse `Nombres Apellidos <correo>`), crea las dos invitaciones y envía sus enlaces a `admin.{dominio}/invitacion#token=...`. Falla sin crear nada si ya existe algún superadministrador o si la configuración no tiene exactamente dos correos. Si se repite antes de activar las invitaciones, las anteriores sin usar quedan invalidadas.
+
+**Activación**: en el acceso de plataforma el token se busca en esta tabla (en una institución, en `invitaciones`). La persona informa DNI y celular y crea su contraseña; no hay códigos por SMS ni por correo (el token enviado al correo verifica el correo; el celular queda sin verificar). Se crea la cuenta de plataforma con `es_superadministrador`, la invitación queda usada y la sesión nace `pendiente_configurar`: el segundo factor es obligatorio (FR-043).
+
+**Mínimo de superadministradores**: un disparador sobre `usuarios` impide desactivar, dar de baja, degradar o borrar a un superadministrador activo cuando hay exactamente dos activos (dejaría menos de dos). Con menos de dos, que es el arranque, no bloquea.
+
 ### registros_pendientes *(Institución)*
 
 Datos de un registro de administrado que aún no verificó correo y celular (FR-007 a FR-013). Guarda los datos cifrados, el hash de contraseña y los textos aceptados. Expira a la hora. No bloquea el DNI ni el correo reales: la unicidad (FR-010, FR-038) se aplica sobre `usuarios`, de modo que quien teclee el DNI de otra persona no puede reservarlo. Se convierte en `usuarios` y `casillas` en una transacción al verificar ambos códigos; un envío doble simultáneo termina en una sola cuenta gracias a los índices únicos.
@@ -374,6 +384,7 @@ Eventos diferidos por la enmienda 3 (no se implementan en esta entrega): `instit
 |-------|----------|
 | Todas las tablas de institución | `institucion_id = app.institucion_id`; sin variable definida, sin filas (falla cerrada); `FORCE ROW LEVEL SECURITY` |
 | `instituciones` | Contexto institución: solo la fila propia; contexto plataforma: todas |
+| `invitaciones_plataforma` | Solo contexto plataforma (`app.contexto = 'plataforma'`); sin filas en cualquier otro contexto (P026) |
 | `claves_institucion` | Solo lectura desde el servicio de cifrado con rol propio; ni la plataforma ni los usuarios la consultan por la API |
 | `usuarios` con `institucion_id` nulo | Solo contexto plataforma |
 | `sesiones`, `mensajes_salientes` (institución opcional) | Contexto institución: solo las de esa institución; contexto plataforma: solo las de `institucion_id` nulo; `FORCE ROW LEVEL SECURITY` |
