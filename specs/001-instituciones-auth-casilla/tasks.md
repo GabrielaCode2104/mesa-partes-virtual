@@ -139,7 +139,7 @@ description: "Lista de tareas del módulo 1: instituciones, autenticación y cas
   3. Guardar con `dotnet user-secrets set "Cifrado:ClaveMaestraLocal" "<valor>" --project src/MesaPartes.Api`; hacer lo mismo con `Worker:SecretoOrigen` y `Auditoria:ClaveHuella` (un valor distinto para cada una).
   4. Guardar los correos de los dos primeros superadministradores de desarrollo en `Plataforma:SuperadministradoresIniciales` (separados por coma).
   5. No copiar ningún valor al repositorio ni a mensajes de commit. Avisar cuando esté hecho.
-- [ ] T045 [APROBACIÓN] Instalar el SDK de claves de Azure Key Vault y la autenticación de Azure (`Azure.Identity`). Cubre: principio III, R-05. Archivos: `Directory.Packages.props`, `src/MesaPartes.Infrastructure/MesaPartes.Infrastructure.csproj`. Depende de T025.
+- [x] T045 [APROBACIÓN] Instalar el SDK de claves de Azure Key Vault y la autenticación de Azure (`Azure.Identity`). Cubre: principio III, R-05. Archivos: `Directory.Packages.props`, `src/MesaPartes.Infrastructure/MesaPartes.Infrastructure.csproj`. Depende de T025.
 - [ ] T046 [MANUAL] Preparar Azure y Azure Key Vault. Cubre: principio III, R-05, R-17.
   1. Iniciar sesión en el portal de Azure con la suscripción del proyecto (por ejemplo la de estudiantes) y crear un grupo de recursos `rg-mesapartes`.
   2. Crear un Key Vault `kv-mesapartes-<sufijo>` con el modelo de permisos por roles (RBAC) y la protección contra borrado activada.
