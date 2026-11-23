@@ -375,7 +375,7 @@ public sealed class BandejaDeSalidaTests(AccesorioPostgres postgres) : IAsyncLif
     {
         await using var conexion = await AbrirComoPropietarioAsync();
         await using var comando = new NpgsqlCommand(sql, conexion);
-        return Convert.ToInt64(await comando.ExecuteScalarAsync(TestContext.Current.CancellationToken));
+        return Convert.ToInt64(await comando.ExecuteScalarAsync(TestContext.Current.CancellationToken), System.Globalization.CultureInfo.InvariantCulture);
     }
 
     private static bool Contiene(byte[] datos, string texto) => datos.AsSpan().IndexOf(Encoding.UTF8.GetBytes(texto)) >= 0;

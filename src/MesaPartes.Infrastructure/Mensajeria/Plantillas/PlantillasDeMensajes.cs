@@ -1,0 +1,75 @@
+using MesaPartes.Application.Mensajeria;
+
+namespace MesaPartes.Infrastructure.Mensajeria;
+
+/// <summary>Asunto (solo correo) y texto de un mensaje ya renderizado.</summary>
+public sealed record MensajeRenderizado(string Asunto, string Texto);
+
+/// <summary>
+/// Plantillas de mensajes en español (T052, R-08, FR-035). Solo llevan los datos indispensables: un código o un enlace y
+/// su vigencia, nunca nombres, DNI ni correos. Los enlaces llevan el token en el fragmento de la URL
+/// (<c>IConstructorDeEnlaces</c>, T053). Las plantillas de contenido propio de cada historia se agregan con ella.
+/// </summary>
+public static class PlantillasDeMensajes
+{
+    public const string CodigoDeVerificacion = "codigo_verificacion";
+    public const string Invitacion = "invitacion";
+    public const string RestablecerContrasena = "restablecer_contrasena";
+
+    private static readonly Dictionary<string, string[]> ParametrosObligatorios = new(StringComparer.Ordinal)
+    {
+        [CodigoDeVerificacion] = ["codigo", "minutos"],
+        [Invitacion] = ["enlace", "institucion", "horas"],
+        [RestablecerContrasena] = ["enlace", "minutos"],
+    };
+
+    /// <summary>Indica si la plantilla existe.</summary>
+    public static bool Existe(string plantilla) => ParametrosObligatorios.ContainsKey(plantilla);
+
+    /// <summary>Lanza <see cref="ArgumentException"/> si la plantilla no existe o falta un parámetro obligatorio.</summary>
+    public static void Validar(string plantilla, IReadOnlyDictionary<string, string> parametros)
+    {
+        ArgumentNullException.ThrowIfNull(parametros);
+        if (!ParametrosObligatorios.TryGetValue(plantilla, out var obligatorios))
+        {
+            throw new ArgumentException($"La plantilla '{plantilla}' no existe.", nameof(plantilla));
+        }
+
+        var faltantes = obligatorios.Where(p => !parametros.TryGetValue(p, out var valor) || string.IsNullOrWhiteSpace(valor)).ToList();
+        if (faltantes.Count > 0)
+        {
+            throw new ArgumentException(
+                $"Faltan parámetros de la plantilla '{plantilla}': {string.Join(", ", faltantes)}.", nameof(parametros));
+        }
+    }
+
+    /// <summary>Renderiza la plantilla para un canal.</summary>
+    public static MensajeRenderizado Renderizar(string plantilla, CanalDeMensaje canal, IReadOnlyDictionary<string, string> parametros)
+    {
+        Validar(plantilla, parametros);
+        var esSms = canal == CanalDeMensaje.Sms;
+
+        return plantilla switch
+        {
+            CodigoDeVerificacion => new MensajeRenderizado(
+                "Su código de verificación",
+                esSms
+                    ? $"Mesa de Partes Virtual: su código es {parametros["codigo"]}. Vence en {parametros["minutos"]} minutos. No lo comparta."
+                    : $"Su código de verificación es {parametros["codigo"]}. Vence en {parametros["minutos"]} minutos. " +
+                      "Si usted no lo solicitó, ignore este mensaje y no comparta el código con nadie."),
+            Invitacion => new MensajeRenderizado(
+                $"Invitación a {parametros["institucion"]}",
+                esSms
+                    ? $"Mesa de Partes Virtual: {parametros["institucion"]} le invita a activar su cuenta: {parametros["enlace"]}"
+                    : $"{parametros["institucion"]} le invita a activar su cuenta en Mesa de Partes Virtual. " +
+                      $"Ingrese a este enlace en las próximas {parametros["horas"]} horas: {parametros["enlace"]}"),
+            RestablecerContrasena => new MensajeRenderizado(
+                "Restablezca su contraseña",
+                esSms
+                    ? $"Mesa de Partes Virtual: restablezca su contraseña aquí: {parametros["enlace"]}"
+                    : $"Para restablecer su contraseña ingrese a este enlace en los próximos {parametros["minutos"]} minutos: " +
+                      $"{parametros["enlace"]}. Si usted no lo solicitó, ignore este mensaje."),
+            _ => throw new ArgumentException($"La plantilla '{plantilla}' no existe.", nameof(plantilla)),
+        };
+    }
+}

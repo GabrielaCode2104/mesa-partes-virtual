@@ -7,7 +7,7 @@ namespace MesaPartes.Api.Middleware;
 /// (T032) la fija una sola vez al comienzo de la solicitud. Falla cerrado: sin institución fijada ni ámbito de
 /// plataforma explícito, <see cref="InstitucionId"/> lanza excepción.
 /// </summary>
-public sealed class ContextoDeInstitucion : IContextoDeInstitucion
+public sealed class ContextoDeInstitucion : IContextoDeInstitucion, IFijadorDeContexto
 {
     private Guid? _institucionId;
     private bool _plataforma;
