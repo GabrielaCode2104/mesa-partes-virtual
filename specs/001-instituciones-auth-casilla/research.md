@@ -308,7 +308,7 @@ Los valores viven en configuración (`SeguridadOptions`) y se cubren con pruebas
 ## R-13 Tareas en segundo plano con Hangfire
 
 - Almacenamiento en PostgreSQL con el paquete `Hangfire.PostgreSql` en un esquema separado `hangfire`, con rol propio.
-- Trabajos (en esta entrega): envío de mensajes, limpieza de registros pendientes y códigos vencidos y eliminación diferida de logotipos. Los trabajos de la recuperación del segundo factor con espera de 24 horas (ejecución, recordatorios y revisión) están diferidos con FR-023 parcial.
+- Trabajos (en esta entrega): envío de mensajes, **barrido de mensajes pendientes cada 5 minutos por institución (P025: vuelve a publicar los pendientes sin trabajo con más de 10 minutos; el envío es idempotente con `FOR UPDATE SKIP LOCKED`)**, limpieza de registros pendientes y códigos vencidos y eliminación diferida de logotipos. Los trabajos de la recuperación del segundo factor con espera de 24 horas (ejecución, recordatorios y revisión) están diferidos con FR-023 parcial.
 - Los argumentos de los trabajos solo contienen identificadores; el trabajo establece el contexto de institución antes de abrir la conexión (R-02).
 - El panel de Hangfire no se expone públicamente: solo disponible en desarrollo y, en producción, detrás de la identidad de plataforma con segundo factor, o desactivado.
 - Los trabajos son idempotentes (se reintentan sin repetir efectos).
