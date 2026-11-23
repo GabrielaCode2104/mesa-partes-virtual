@@ -1,0 +1,82 @@
+/*
+ * Router por áreas (T070). Cada acceso tiene su propia tabla de rutas: en el de una institución conviven el administrado
+ * (celular) y el personal (escritorio, bajo /institucion); en el de la plataforma solo los superadministradores. Las
+ * pantallas de cada ruta llegan con las tareas de las historias (T073, T087, T115...): por ahora cada ruta muestra un
+ * marcador para que el router, los diseños y el contexto de institución ya funcionen de punta a punta.
+ */
+import { createBrowserRouter, createMemoryRouter, Navigate, type RouteObject } from 'react-router'
+import type { crearClienteDeApi } from '../api/cliente'
+import { ProveedorDeInstitucion } from '../areas/comun/ContextoDeInstitucion'
+import { EstadoVacio } from '../componentes'
+import { accesoDelAnfitrion, RUTAS, type Acceso } from './areas'
+import {
+  DisenoDeCelular,
+  DisenoDeEscritorioDeInstitucion,
+  DisenoDeEscritorioDePlataforma,
+  RaizDeInstitucion,
+} from './disenos'
+
+type ClienteDeApi = ReturnType<typeof crearClienteDeApi>
+
+/** Marcador de una pantalla que todavía no se implementa. */
+function PantallaPendiente({ nombre }: { nombre: string }) {
+  return <EstadoVacio titulo={nombre} descripcion="Esta pantalla estará disponible pronto." />
+}
+
+function NoEncontrada() {
+  return <EstadoVacio titulo="No encontramos esta página" descripcion="Revise la dirección o vuelva al inicio." />
+}
+
+function rutasDeInstitucion(cliente?: ClienteDeApi): RouteObject[] {
+  return [
+    {
+      element: (
+        <ProveedorDeInstitucion {...(cliente === undefined ? {} : { cliente })}>
+          <RaizDeInstitucion />
+        </ProveedorDeInstitucion>
+      ),
+      children: [
+        {
+          element: <DisenoDeCelular />,
+          children: [
+            { path: RUTAS.administrado.portada, element: <PantallaPendiente nombre="Portada de la institución" /> },
+            { path: RUTAS.administrado.ingresar, element: <PantallaPendiente nombre="Iniciar sesión" /> },
+            { path: RUTAS.administrado.casilla, element: <PantallaPendiente nombre="Casilla electrónica" /> },
+            { path: RUTAS.administrado.cuenta, element: <PantallaPendiente nombre="Mi cuenta" /> },
+          ],
+        },
+        {
+          element: <DisenoDeEscritorioDeInstitucion />,
+          children: [{ path: RUTAS.institucion.inicio, element: <PantallaPendiente nombre="Panel de la institución" /> }],
+        },
+        { path: '*', element: <NoEncontrada /> },
+      ],
+    },
+  ]
+}
+
+function rutasDePlataforma(): RouteObject[] {
+  return [
+    { path: '/', element: <Navigate to={RUTAS.plataforma.inicio} replace /> },
+    {
+      element: <DisenoDeEscritorioDePlataforma />,
+      children: [{ path: RUTAS.plataforma.inicio, element: <PantallaPendiente nombre="Panel de la plataforma" /> }],
+    },
+    { path: '*', element: <NoEncontrada /> },
+  ]
+}
+
+/** Tabla de rutas del acceso indicado. */
+export function crearRutas(acceso: Acceso, cliente?: ClienteDeApi): RouteObject[] {
+  return acceso === 'plataforma' ? rutasDePlataforma() : rutasDeInstitucion(cliente)
+}
+
+/** Router del navegador para el anfitrión actual. */
+export function crearEnrutadorDelNavegador(anfitrion: string = window.location.hostname) {
+  return createBrowserRouter(crearRutas(accesoDelAnfitrion(anfitrion)))
+}
+
+/** Router en memoria para pruebas. */
+export function crearEnrutadorEnMemoria(acceso: Acceso, rutaInicial: string, cliente?: ClienteDeApi) {
+  return createMemoryRouter(crearRutas(acceso, cliente), { initialEntries: [rutaInicial] })
+}

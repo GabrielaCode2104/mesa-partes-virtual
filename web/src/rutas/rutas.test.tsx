@@ -1,0 +1,140 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen } from '@testing-library/react'
+import { RouterProvider } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { crearClienteDeApi } from '../api/cliente'
+import { aplicarAcentoInstitucional, VARIABLE_DEL_ACENTO } from '../areas/comun/ContextoDeInstitucion'
+import { accesoDelAnfitrion } from './areas'
+import { crearEnrutadorEnMemoria } from './rutas'
+
+const INSTITUCION = {
+  nombre: 'Colegio Los Andes',
+  tipo: 'privada',
+  subdominio: 'losandes',
+  colorInstitucional: '#1F4E79',
+}
+
+function clienteQueResponde(respuesta: () => Response) {
+  return crearClienteDeApi({ baseUrl: 'http://institucion.prueba/api', fetch: vi.fn<typeof fetch>(async () => respuesta()) })
+}
+
+function mostrar(acceso: 'institucion' | 'plataforma', ruta: string, cliente = clienteQueResponde(() => Response.json(INSTITUCION))) {
+  const consultas = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={consultas}>
+      <RouterProvider router={crearEnrutadorEnMemoria(acceso, ruta, cliente)} />
+    </QueryClientProvider>,
+  )
+}
+
+afterEach(() => {
+  document.documentElement.style.removeProperty(VARIABLE_DEL_ACENTO)
+})
+
+describe('accesoDelAnfitrion', () => {
+  it.each([
+    ['admin.mesadepartesvirtual.win', 'plataforma'],
+    ['ADMIN.mesadepartesvirtual.win', 'plataforma'],
+    ['losandes.mesadepartesvirtual.win', 'institucion'],
+    ['administrador.mesadepartesvirtual.win', 'institucion'],
+    ['localhost', 'institucion'],
+  ])('%s es de %s', (anfitrion, esperado) => {
+    expect(accesoDelAnfitrion(anfitrion)).toBe(esperado)
+  })
+})
+
+describe('aplicarAcentoInstitucional', () => {
+  it('fija el color como variable CSS', () => {
+    aplicarAcentoInstitucional('#1F4E79')
+    expect(document.documentElement.style.getPropertyValue(VARIABLE_DEL_ACENTO)).toBe('#1F4E79')
+  })
+
+  it.each(['red', '#12345', 'url(javascript:alert(1))', '#1F4E79; background: red'])(
+    'ignora el valor no válido %j',
+    (color) => {
+      aplicarAcentoInstitucional(color)
+      expect(document.documentElement.style.getPropertyValue(VARIABLE_DEL_ACENTO)).toBe('')
+    },
+  )
+})
+
+describe('rutas de una institución', () => {
+  it('cargan la institución, muestran su encabezado y aplican su acento', async () => {
+    mostrar('institucion', '/casilla')
+
+    expect(await screen.findByText('Colegio Los Andes')).toBeInTheDocument()
+    expect(screen.getByText('Casilla electrónica')).toBeInTheDocument()
+    expect(document.documentElement.style.getPropertyValue(VARIABLE_DEL_ACENTO)).toBe('#1F4E79')
+  })
+
+  it('el administrado tiene navegación inferior sin la pestaña de trámites', async () => {
+    mostrar('institucion', '/')
+
+    const navegacion = await screen.findByRole('navigation', { name: 'Navegación principal' })
+    expect(navegacion).toHaveTextContent('Casilla')
+    expect(navegacion).toHaveTextContent('Mi cuenta')
+    expect(navegacion).not.toHaveTextContent(/trámites/i)
+  })
+
+  it('el personal usa el diseño de escritorio, sin navegación inferior', async () => {
+    mostrar('institucion', '/institucion')
+
+    expect(await screen.findByText('Panel de la institución')).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Navegación principal' })).toBeNull()
+  })
+
+  it('un subdominio desconocido muestra el mensaje en español del error de la API', async () => {
+    const cliente = clienteQueResponde(
+      () =>
+        new Response(
+          JSON.stringify({ type: 'about:blank', title: 'No encontrada', status: 404, codigo: 'institucion_no_encontrada' }),
+          { status: 404, headers: { 'Content-Type': 'application/problem+json' } },
+        ),
+    )
+    mostrar('institucion', '/', cliente)
+
+    expect(await screen.findByText('No pudimos abrir esta institución')).toBeInTheDocument()
+    expect(screen.getByText(/No encontramos esta institución/)).toBeInTheDocument()
+  })
+
+  it('una institución desactivada muestra que no está disponible', async () => {
+    const cliente = clienteQueResponde(
+      () =>
+        new Response(
+          JSON.stringify({ type: 'about:blank', title: 'Prohibido', status: 403, codigo: 'institucion_no_disponible' }),
+          { status: 403, headers: { 'Content-Type': 'application/problem+json' } },
+        ),
+    )
+    mostrar('institucion', '/', cliente)
+
+    expect(await screen.findByText(/no está disponible por ahora/)).toBeInTheDocument()
+  })
+
+  it('una ruta desconocida muestra la página no encontrada', async () => {
+    mostrar('institucion', '/no-existe')
+
+    expect(await screen.findByText('No encontramos esta página')).toBeInTheDocument()
+  })
+
+  it('no existen rutas de la plataforma en una institución', async () => {
+    mostrar('institucion', '/plataforma')
+
+    expect(await screen.findByText('No encontramos esta página')).toBeInTheDocument()
+  })
+})
+
+describe('rutas de la plataforma', () => {
+  it('la raíz lleva al panel de la plataforma sin cargar ninguna institución', async () => {
+    const respuesta = vi.fn<() => Response>(() => Response.json(INSTITUCION))
+    mostrar('plataforma', '/', clienteQueResponde(respuesta))
+
+    expect(await screen.findByText('Panel de la plataforma')).toBeInTheDocument()
+    expect(respuesta).not.toHaveBeenCalled()
+  })
+
+  it('no existen las rutas del administrado ni del personal', async () => {
+    mostrar('plataforma', '/casilla')
+
+    expect(await screen.findByText('No encontramos esta página')).toBeInTheDocument()
+  })
+})

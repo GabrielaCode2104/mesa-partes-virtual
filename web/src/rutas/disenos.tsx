@@ -1,0 +1,80 @@
+/*
+ * Diseños de las áreas (T070, RNF-14): celular para el administrado (390 px de ancho en los prototipos) y escritorio para
+ * el personal y la plataforma (1280 px). La navegación inferior solo incluye lo que existe en el módulo 1: la pestaña
+ * «Trámites» pertenece a un módulo posterior y no se muestra.
+ */
+import { Outlet } from 'react-router'
+import { EncabezadoInstitucional, EstadoVacio, NavegacionInferior, type ElementoDeNavegacion } from '../componentes'
+import { useInstitucion } from '../areas/comun/ContextoDeInstitucion'
+import { RUTAS } from './areas'
+
+const NAVEGACION_DEL_ADMINISTRADO: readonly ElementoDeNavegacion[] = [
+  { etiqueta: 'Casilla', ruta: RUTAS.administrado.casilla },
+  { etiqueta: 'Mi cuenta', ruta: RUTAS.administrado.cuenta },
+]
+
+/** Raíz de las rutas de una institución: espera su identidad y muestra el error si el subdominio no sirve (FR-005). */
+export function RaizDeInstitucion() {
+  const institucion = useInstitucion()
+
+  if (institucion.estado === 'cargando') {
+    return <p role="status" className="p-4 text-tinta-sepia">Cargando…</p>
+  }
+  if (institucion.estado === 'error') {
+    return <EstadoVacio titulo="No pudimos abrir esta institución" descripcion={institucion.error.message} />
+  }
+  return <Outlet />
+}
+
+/** Diseño de celular del administrado: encabezado institucional, contenido y navegación inferior. */
+export function DisenoDeCelular() {
+  const institucion = useInstitucion()
+
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-md flex-col bg-pergamino">
+      {institucion.estado === 'lista' ? (
+        <EncabezadoInstitucional
+          nombre={institucion.institucion.nombre}
+          logotipoUrl={institucion.institucion.logotipoUrl}
+        />
+      ) : null}
+      <main className="flex-1 p-4">
+        <Outlet />
+      </main>
+      <NavegacionInferior elementos={NAVEGACION_DEL_ADMINISTRADO} />
+    </div>
+  )
+}
+
+/** Diseño de escritorio del personal de la institución. */
+export function DisenoDeEscritorioDeInstitucion() {
+  const institucion = useInstitucion()
+
+  return (
+    <div className="flex min-h-dvh flex-col bg-pergamino">
+      {institucion.estado === 'lista' ? (
+        <EncabezadoInstitucional
+          nombre={institucion.institucion.nombre}
+          logotipoUrl={institucion.institucion.logotipoUrl}
+        />
+      ) : null}
+      <main className="mx-auto w-full max-w-6xl flex-1 p-6">
+        <Outlet />
+      </main>
+    </div>
+  )
+}
+
+/** Diseño de escritorio de la plataforma (superadministradores); no carga ninguna institución. */
+export function DisenoDeEscritorioDePlataforma() {
+  return (
+    <div className="flex min-h-dvh flex-col bg-pergamino">
+      <header className="border-b-4 border-lacre bg-pergamino px-4 py-3">
+        <p className="font-titulo text-lg font-bold text-tinta-sepia">Mesa de Partes Virtual · Plataforma</p>
+      </header>
+      <main className="mx-auto w-full max-w-6xl flex-1 p-6">
+        <Outlet />
+      </main>
+    </div>
+  )
+}
