@@ -17,6 +17,9 @@ public enum TipoDeError
 
     /// <summary>La operación choca con el estado actual, por ejemplo un valor repetido (409).</summary>
     Conflicto,
+
+    /// <summary>Se superó un límite de envíos o de intentos (429 con <c>Retry-After</c>).</summary>
+    DemasiadasSolicitudes,
 }
 
 /// <summary>
@@ -47,6 +50,9 @@ public sealed record ErrorDeDominio
     public static ErrorDeDominio NoEncontrado(string codigo, string mensaje) => Crear(codigo, mensaje, TipoDeError.NoEncontrado);
 
     public static ErrorDeDominio Conflicto(string codigo, string mensaje) => Crear(codigo, mensaje, TipoDeError.Conflicto);
+
+    public static ErrorDeDominio DemasiadasSolicitudes(string codigo, string mensaje)
+        => Crear(codigo, mensaje, TipoDeError.DemasiadasSolicitudes);
 
     private static ErrorDeDominio Crear(string codigo, string mensaje, TipoDeError tipo)
     {

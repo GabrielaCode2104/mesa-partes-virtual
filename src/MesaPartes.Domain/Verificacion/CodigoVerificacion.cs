@@ -41,6 +41,15 @@ public class CodigoVerificacion : IPerteneceAInstitucion
     /// <summary>Intentos fallidos de verificación; el máximo es 5 (R-06).</summary>
     public int Intentos { get; set; }
 
+    /// <summary>
+    /// Índice ciego del destino (correo o celular) con la clave de la institución; nunca el destino (T055). Sirve para
+    /// contar los envíos por destino. Nulo en las filas anteriores a T055.
+    /// </summary>
+    public string? DestinoIdx { get; set; }
+
+    /// <summary>Instante de emisión: con <see cref="DestinoIdx"/> sostiene la espera y el máximo por hora (T055).</summary>
+    public DateTimeOffset CreadoEn { get; set; }
+
     public DateTimeOffset ExpiraEn { get; set; }
 
     /// <summary>Instante en que se usó el código; nulo mientras no se haya usado.</summary>

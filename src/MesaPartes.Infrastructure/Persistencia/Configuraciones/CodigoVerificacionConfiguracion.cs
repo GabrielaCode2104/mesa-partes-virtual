@@ -41,6 +41,8 @@ public sealed class CodigoVerificacionConfiguracion : IEntityTypeConfiguration<C
         builder.Property(c => c.Proposito).HasColumnName("proposito").HasMaxLength(24).IsRequired();
         builder.Property(c => c.CodigoHash).HasColumnName("codigo_hash").HasMaxLength(128).IsRequired();
         builder.Property(c => c.Intentos).HasColumnName("intentos").IsRequired();
+        builder.Property(c => c.DestinoIdx).HasColumnName("destino_idx").HasMaxLength(64);
+        builder.Property(c => c.CreadoEn).HasColumnName("creado_en").IsRequired();
         builder.Property(c => c.ExpiraEn).HasColumnName("expira_en").IsRequired();
         builder.Property(c => c.UsadoEn).HasColumnName("usado_en");
 
@@ -56,6 +58,8 @@ public sealed class CodigoVerificacionConfiguracion : IEntityTypeConfiguration<C
 
         builder.HasIndex(c => new { c.InvitacionId, c.Canal, c.Proposito }).HasDatabaseName("ix_codigos_verificacion_invitacion");
         builder.HasIndex(c => new { c.RegistroPendienteId, c.Canal, c.Proposito }).HasDatabaseName("ix_codigos_verificacion_registro");
+        // T055: conteo de envíos por destino y canal en una ventana de tiempo.
+        builder.HasIndex(c => new { c.Canal, c.DestinoIdx, c.CreadoEn }).HasDatabaseName("ix_codigos_verificacion_destino");
         builder.HasIndex(c => c.ExpiraEn).HasDatabaseName("ix_codigos_verificacion_expira_en");
     }
 }

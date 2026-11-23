@@ -298,6 +298,15 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("character varying(128)")
                         .HasColumnName("codigo_hash");
 
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<string>("DestinoIdx")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("destino_idx");
+
                     b.Property<DateTimeOffset>("ExpiraEn")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expira_en");
@@ -343,6 +352,9 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
 
                     b.HasIndex("UsuarioId")
                         .HasDatabaseName("ix_codigos_verificacion_usuario_id");
+
+                    b.HasIndex("Canal", "DestinoIdx", "CreadoEn")
+                        .HasDatabaseName("ix_codigos_verificacion_destino");
 
                     b.HasIndex("InvitacionId", "Canal", "Proposito")
                         .HasDatabaseName("ix_codigos_verificacion_invitacion");
