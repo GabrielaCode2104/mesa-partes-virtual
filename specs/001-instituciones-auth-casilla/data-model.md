@@ -226,7 +226,7 @@ Representa a una institución educativa (FR-001, FR-003).
 | `tipo` | `publica` (usa TUPA) o `privada` (usa tarifario). Solo lo cambia el superadministrador |
 | `subdominio` | Único globalmente; formato `[a-z0-9]([a-z0-9-]{1,28}[a-z0-9])`, de 3 a 30 caracteres, sin guiones al inicio ni al final; no puede ser `www`, `api`, `admin`, `app`, `mail`, `static` ni `status` (regla de Domain más una restricción `CHECK`) (FR-002). Queda fijo tras el registro: la corrección con redirección (FR-042) está diferida |
 | `estado` | `activa` o `desactivada`. Desactivar bloquea el acceso, el registro y las sesiones; los datos se conservan; reactivar los restaura (FR-003, FR-005) |
-| `logotipo_clave` | Clave del objeto en R2; PNG o SVG de hasta 1 MB (R-09) |
+| `logotipo_clave` | Clave del objeto en R2; PNG, JPEG o WebP de hasta 1 MB, sin SVG (R-09, P024) |
 | `color_institucional` | Hexadecimal `#RRGGBB`. Debe tener razón de contraste ≥ 4,5:1 frente a `#F3EBDD` (FR-006) |
 
 **Transiciones**: `activa → desactivada → activa`. No se elimina una institución en este módulo.
@@ -361,7 +361,7 @@ Eventos diferidos por la enmienda 3 (no se implementan en esta entrega): `instit
 | Contraseña: 12 a 128 caracteres, fuera de la lista de comunes, sin contener el DNI | R-06 |
 | Subdominio: formato válido, único, no reservado | FR-002 |
 | Color: contraste ≥ 4,5:1 frente a `#F3EBDD` | FR-006 |
-| Logotipo: PNG o SVG saneado, ≤ 1 MB | FR-006 |
+| Logotipo: PNG, JPEG o WebP por firma de bytes (nunca SVG), ≤ 1 MB, ≤ 1024 × 1024 | FR-006 |
 | Tramos de horario sin solapamientos y con cierre posterior a la apertura | FR-030 |
 | Día inhábil no puede ser de fecha pasada | FR-031 |
 | Activar una invitación para una cuenta existente exige sesión activa de esa cuenta y correo de la invitación igual al correo verificado de la cuenta | FR-048 |

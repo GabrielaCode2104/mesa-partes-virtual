@@ -1218,8 +1218,9 @@ paths:
       summary: Subir o reemplazar el logotipo de una institución
       description: |
         FR-001 y FR-003. Se usa después de registrar la institución (pantalla 8 del prototipo) y para
-        reemplazarlo luego (en esta entrega solo lo hace el superadministrador; FR-047 diferido). PNG o SVG, máximo 1 MB; el
-        SVG se sanea en el servidor (FR-006).
+        reemplazarlo luego (en esta entrega solo lo hace el superadministrador; FR-047 diferido). PNG, JPEG o WebP, máximo 1 MB. El
+        formato se identifica por la firma de bytes del archivo, no por su extensión ni por el `Content-Type`; no se
+        aceptan SVG (FR-006).
       operationId: reemplazarLogotipoInstitucion
       parameters:
         - $ref: '#/components/parameters/InstitucionId'

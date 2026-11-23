@@ -32,7 +32,7 @@ public class Institucion
     /// <summary><see cref="EstadoActiva"/> o <see cref="EstadoDesactivada"/> (FR-003, FR-005).</summary>
     public string Estado { get; set; } = EstadoActiva;
 
-    /// <summary>Clave del logotipo en R2; PNG o SVG de hasta 1 MB (R-09).</summary>
+    /// <summary>Clave del logotipo en R2; PNG, JPEG o WebP de hasta 1 MB, sin SVG (R-09, P024).</summary>
     public string? LogotipoClave { get; set; }
 
     /// <summary>Hexadecimal <c>#RRGGBB</c> con contraste mínimo de 4,5:1 frente a <c>#F3EBDD</c> (FR-006).</summary>
