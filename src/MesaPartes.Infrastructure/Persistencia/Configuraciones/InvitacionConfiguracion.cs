@@ -31,6 +31,10 @@ public sealed class InvitacionConfiguracion : IEntityTypeConfiguration<Invitacio
 
         builder.HasKey(i => i.Id);
 
+        // Los textos en claro nunca llegan a la base: viven solo en memoria (T043).
+        builder.Ignore(i => i.NombresEnClaro);
+        builder.Ignore(i => i.CorreoEnClaro);
+
         builder.Property(i => i.InstitucionId).HasColumnName("institucion_id").IsRequired();
         builder.Property(i => i.UsuarioId).HasColumnName("usuario_id");
         builder.Property(i => i.Nombres).HasColumnName("nombres").IsRequired();

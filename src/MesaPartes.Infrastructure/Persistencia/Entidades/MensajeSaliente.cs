@@ -32,6 +32,12 @@ public class MensajeSaliente : IConInstitucionOpcional
     /// <summary>Parámetros de la plantilla, cifrados; nulos tras la purga de 30 días.</summary>
     public byte[]? Parametros { get; set; }
 
+    /// <summary>Destinatario en claro: no se guarda; el interceptor de cifrado lo cifra en <see cref="Destinatario"/> (T043).</summary>
+    public string? DestinatarioEnClaro { get; set; }
+
+    /// <summary>Parámetros en claro (texto serializado): no se guardan; se cifran en <see cref="Parametros"/> (T043).</summary>
+    public string? ParametrosEnClaro { get; set; }
+
     public string Estado { get; set; } = EstadoPendiente;
 
     public int Intentos { get; set; }

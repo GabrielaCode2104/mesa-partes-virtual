@@ -30,6 +30,10 @@ public sealed class MensajeSalienteConfiguracion : IEntityTypeConfiguration<Mens
 
         builder.HasKey(m => m.Id);
 
+        // Los textos en claro nunca llegan a la base: viven solo en memoria (T043).
+        builder.Ignore(m => m.DestinatarioEnClaro);
+        builder.Ignore(m => m.ParametrosEnClaro);
+
         builder.Property(m => m.InstitucionId).HasColumnName("institucion_id");
         builder.Property(m => m.Canal).HasColumnName("canal").HasMaxLength(6).IsRequired();
         builder.Property(m => m.Plantilla).HasColumnName("plantilla").HasMaxLength(60).IsRequired();

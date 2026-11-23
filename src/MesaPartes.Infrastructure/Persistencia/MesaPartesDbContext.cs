@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using MesaPartes.Application.Puertos;
 using MesaPartes.Domain.Compartido;
+using MesaPartes.Infrastructure.Cifrado;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 
@@ -18,19 +19,40 @@ namespace MesaPartes.Infrastructure.Persistencia;
 public class MesaPartesDbContext : DbContext
 {
     public MesaPartesDbContext(
-        DbContextOptions<MesaPartesDbContext> opciones, IContextoDeInstitucion contexto, IReloj reloj)
-        : this((DbContextOptions)opciones, contexto, reloj)
+        DbContextOptions<MesaPartesDbContext> opciones,
+        IContextoDeInstitucion contexto,
+        IReloj reloj,
+        IProtectorDeDatos? protector = null,
+        CalculadorDeIndiceCiego? indices = null)
+        : this((DbContextOptions)opciones, contexto, reloj, protector, indices)
     {
     }
 
-    protected MesaPartesDbContext(DbContextOptions opciones, IContextoDeInstitucion contexto, IReloj reloj)
+    protected MesaPartesDbContext(
+        DbContextOptions opciones,
+        IContextoDeInstitucion contexto,
+        IReloj reloj,
+        IProtectorDeDatos? protector = null,
+        CalculadorDeIndiceCiego? indices = null)
         : base(opciones)
     {
         ArgumentNullException.ThrowIfNull(contexto);
         ArgumentNullException.ThrowIfNull(reloj);
         Contexto = contexto;
         Reloj = reloj;
+        Protector = protector;
+        Indices = indices;
     }
+
+    /// <summary>
+    /// Protector de datos de la solicitud (T043): los interceptores de cifrado, que son singletons, lo toman del
+    /// contexto en uso para cifrar y descifrar con la institución de esa solicitud. Es <c>null</c> en los contextos que no
+    /// manejan datos personales cifrados.
+    /// </summary>
+    public IProtectorDeDatos? Protector { get; }
+
+    /// <summary>Calculador de índices ciegos de la solicitud (T043), tomado del contexto por el interceptor de índices.</summary>
+    public CalculadorDeIndiceCiego? Indices { get; }
 
     /// <summary>Contexto de institución de la solicitud; lo leen el filtro global y el interceptor de conexión.</summary>
     public IContextoDeInstitucion Contexto { get; }

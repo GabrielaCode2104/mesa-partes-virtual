@@ -1,0 +1,86 @@
+using System.Reflection;
+using MesaPartes.Domain.Invitaciones;
+using MesaPartes.Infrastructure.Identidad;
+using MesaPartes.Infrastructure.Persistencia.Entidades;
+
+namespace MesaPartes.Infrastructure.Cifrado;
+
+/// <summary>
+/// Una columna <c>bytea</c> cifrada y la propiedad en memoria con el texto en claro que la origina (T043, R-05). La
+/// propiedad en claro no se mapea: el interceptor la cifra en <see cref="Cifrada"/> al guardar y la vuelve a llenar al
+/// leer.
+/// </summary>
+public sealed class ColumnaCifrada
+{
+    public ColumnaCifrada(Type entidad, string tabla, string columna, string propiedadEnClaro, string propiedadCifrada)
+    {
+        Entidad = entidad;
+        Tabla = tabla;
+        Columna = columna;
+        EnClaro = entidad.GetProperty(propiedadEnClaro)
+            ?? throw new InvalidOperationException($"{entidad.Name} no tiene la propiedad {propiedadEnClaro}.");
+        Cifrada = entidad.GetProperty(propiedadCifrada)
+            ?? throw new InvalidOperationException($"{entidad.Name} no tiene la propiedad {propiedadCifrada}.");
+        Identificador = entidad.GetProperty("Id")
+            ?? throw new InvalidOperationException($"{entidad.Name} no tiene identificador.");
+    }
+
+    public Type Entidad { get; }
+
+    /// <summary>Tabla, parte de los datos asociados del cifrado.</summary>
+    public string Tabla { get; }
+
+    /// <summary>Columna, parte de los datos asociados del cifrado.</summary>
+    public string Columna { get; }
+
+    /// <summary>Propiedad <c>string</c> con el texto en claro (no mapeada).</summary>
+    public PropertyInfo EnClaro { get; }
+
+    /// <summary>Propiedad <c>byte[]</c> con el valor cifrado (mapeada a la columna).</summary>
+    public PropertyInfo Cifrada { get; }
+
+    private PropertyInfo Identificador { get; }
+
+    public string? LeerEnClaro(object entidad) => (string?)EnClaro.GetValue(entidad);
+
+    public void EscribirEnClaro(object entidad, string? valor) => EnClaro.SetValue(entidad, valor);
+
+    public byte[]? LeerCifrado(object entidad) => (byte[]?)Cifrada.GetValue(entidad);
+
+    /// <summary>Identificador de la fila (UUID v7 generado por la aplicación), parte de los datos asociados.</summary>
+    public Guid FilaDe(object entidad) => (Guid)Identificador.GetValue(entidad)!;
+}
+
+/// <summary>
+/// Catálogo de las columnas de datos personales cifrados de las entidades de este módulo (T043). La clave de la
+/// autenticación de dos pasos (<c>usuarios.clave_autenticador</c>) y los códigos de recuperación los protege el almacén
+/// de usuarios, no este catálogo.
+/// </summary>
+public static class ColumnasCifradas
+{
+    private static readonly Dictionary<Type, ColumnaCifrada[]> PorEntidad = new[]
+    {
+        new ColumnaCifrada(typeof(Usuario), "usuarios", "dni", nameof(Usuario.Dni), nameof(Usuario.DniCifrado)),
+        new ColumnaCifrada(typeof(Usuario), "usuarios", "nombres", nameof(Usuario.Nombres), nameof(Usuario.NombresCifrado)),
+        new ColumnaCifrada(typeof(Usuario), "usuarios", "correo", nameof(Usuario.Correo), nameof(Usuario.CorreoCifrado)),
+        new ColumnaCifrada(typeof(Usuario), "usuarios", "celular", nameof(Usuario.Celular), nameof(Usuario.CelularCifrado)),
+        new ColumnaCifrada(typeof(Invitacion), "invitaciones", "nombres", nameof(Invitacion.NombresEnClaro), nameof(Invitacion.Nombres)),
+        new ColumnaCifrada(typeof(Invitacion), "invitaciones", "correo", nameof(Invitacion.CorreoEnClaro), nameof(Invitacion.Correo)),
+        new ColumnaCifrada(
+            typeof(MensajeSaliente), "mensajes_salientes", "destinatario",
+            nameof(MensajeSaliente.DestinatarioEnClaro), nameof(MensajeSaliente.Destinatario)),
+        new ColumnaCifrada(
+            typeof(MensajeSaliente), "mensajes_salientes", "parametros",
+            nameof(MensajeSaliente.ParametrosEnClaro), nameof(MensajeSaliente.Parametros)),
+    }.GroupBy(c => c.Entidad).ToDictionary(g => g.Key, g => g.ToArray());
+
+    /// <summary>Todas las columnas cifradas del catálogo.</summary>
+    public static IEnumerable<ColumnaCifrada> Todas => PorEntidad.Values.SelectMany(c => c);
+
+    /// <summary>Las columnas cifradas del tipo de entidad indicado (vacío si no tiene).</summary>
+    public static IReadOnlyList<ColumnaCifrada> De(Type entidad)
+    {
+        ArgumentNullException.ThrowIfNull(entidad);
+        return PorEntidad.TryGetValue(entidad, out var columnas) ? columnas : [];
+    }
+}

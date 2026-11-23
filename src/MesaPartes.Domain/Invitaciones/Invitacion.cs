@@ -30,6 +30,15 @@ public class Invitacion : IPerteneceAInstitucion
     /// <summary>Correo de la persona invitada, cifrado.</summary>
     public byte[] Correo { get; set; } = [];
 
+    /// <summary>
+    /// Nombres en claro: no se guardan. El interceptor de cifrado los cifra en <see cref="Nombres"/> al guardar y los
+    /// vuelve a llenar al leer (T043).
+    /// </summary>
+    public string? NombresEnClaro { get; set; }
+
+    /// <summary>Correo en claro: no se guarda. Se cifra en <see cref="Correo"/> y de él sale <see cref="CorreoIdx"/> (T043).</summary>
+    public string? CorreoEnClaro { get; set; }
+
     /// <summary>Índice ciego del correo, para buscar la cuenta existente sin descifrar.</summary>
     public string CorreoIdx { get; set; } = string.Empty;
 
