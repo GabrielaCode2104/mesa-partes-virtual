@@ -501,6 +501,8 @@ TestResults/
 # Cobertura
 coverage/
 coverage-report/
+coverage-report-nucleo/
+coverage-report-borde/
 *.coverage
 *.cobertura.xml
 coverage.*.json

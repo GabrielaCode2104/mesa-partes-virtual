@@ -120,11 +120,11 @@ Diferido por la enmienda 3. En esta entrega el subdominio queda fijo tras el reg
 | `dotnet test --filter Category=Unit` | Reglas de Domain y Application |
 | `dotnet test --filter Category=Integration` | Cada endpoint con PostgreSQL real (Testcontainers), cifrado, aislamiento con y sin filtros de EF Core, RLS |
 | `dotnet test --filter Category=Architecture` | Reglas de capas con NetArchTest |
-| `dotnet test --collect:"XPlat Code Coverage"` | Cobertura mínima de 70 % |
+| `dotnet test --collect:"XPlat Code Coverage"` | Cobertura mínima de 90 % de líneas en cada grupo (Domain y Application; Infrastructure y Api) |
 | `npx playwright test` (carpeta `e2e/`) | Flujos críticos de extremo a extremo y accesibilidad con axe |
 | `k6 run load/humo.js` | Prueba de humo de rendimiento (inicio de sesión y registro); obligatoria en esta entrega (P019) |
 
-Antes de entregar el módulo: compilación sin errores, todas las pruebas en verde, cobertura ≥ 70 %, y los flujos críticos de Playwright en verde (flujo de calidad de la constitución).
+Antes de entregar el módulo: compilación sin errores, todas las pruebas en verde, cobertura de líneas ≥ 90 % en cada grupo, y los flujos críticos de Playwright en verde (flujo de calidad de la constitución).
 
 ## 5. Comprobaciones transversales
 

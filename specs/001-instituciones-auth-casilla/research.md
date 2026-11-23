@@ -344,7 +344,7 @@ Los valores viven en configuración (`SeguridadOptions`) y se cubren con pruebas
 | Arquitectura | NetArchTest | Domain sin dependencias; Application solo depende de Domain; Infrastructure implementa interfaces de Application; Api solo expone endpoints; ningún uso de MediatR ni AutoMapper; toda entidad con `institucion_id` filtrada; `IgnoreQueryFilters` solo en la lista autorizada |
 | Extremo a extremo | Playwright (carpeta `e2e/`) | Flujos críticos: registro completo, inicio de sesión con segundo factor, recuperación de contraseña, registro de institución por el superadministrador, aislamiento visible entre dos subdominios (recuperación con espera y cambio de logotipo por el administrador, diferidos) |
 | Accesibilidad | axe con Playwright | Pantallas del prototipo contra WCAG 2.1 AA |
-| Cobertura | Coverlet | Mínimo 70 % (principio V); cambio que la reduzca por debajo se bloquea |
+| Cobertura | Coverlet | Mínimo 90 % de líneas, medido por separado en Domain y Application, y en Infrastructure y Api (principio V); un cambio que reduzca cualquiera de los dos grupos por debajo se bloquea; la cobertura de ramas solo se reporta |
 | Carga | k6 (carpeta `load/`, herramienta nueva a aprobar) | Prueba de humo del inicio de sesión y del registro para validar objetivos de rendimiento |
 
 **Pruebas de aislamiento específicas** (principio II): con dos instituciones y datos de prueba, (1) lectura y escritura cruzada por la API; (2) la misma consulta con `IgnoreQueryFilters` debe seguir devolviendo cero filas gracias a RLS; (3) SQL directo con el rol de aplicación y variable de sesión de otra institución; (4) variable de sesión ausente devuelve cero filas; (5) el contexto plataforma no puede leer tablas de institución.
