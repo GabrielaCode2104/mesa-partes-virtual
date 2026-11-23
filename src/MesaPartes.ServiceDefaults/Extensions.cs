@@ -47,6 +47,8 @@ public static class Extensions
         {
             logging.IncludeFormattedMessage = true;
             logging.IncludeScopes = true;
+            // T066: red de seguridad que redacta datos personales y credenciales antes de exportar.
+            logging.AddProcessor(new ProcesadorDeRedaccionDeRegistros());
         });
 
         builder.Services.AddOpenTelemetry()
@@ -66,7 +68,8 @@ public static class Extensions
                             && !contexto.Request.Path.StartsWithSegments(RutaDeVida))
                     .AddHttpClientInstrumentation()
                     // T068: ninguna traza lleva cuerpos de solicitudes ni de respuestas (RNF-12).
-                    .AddProcessor(new ProcesadorSinCuerposDeSolicitud());
+                    .AddProcessor(new ProcesadorSinCuerposDeSolicitud())
+                    .AddProcessor(new ProcesadorDeRedaccionDeTrazas());
             });
 
         builder.AddOpenTelemetryExporters();

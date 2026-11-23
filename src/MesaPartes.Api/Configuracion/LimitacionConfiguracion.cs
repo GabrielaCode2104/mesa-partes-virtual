@@ -1,0 +1,89 @@
+using System.Globalization;
+using System.Threading.RateLimiting;
+using MesaPartes.Application.Puertos;
+using Microsoft.AspNetCore.RateLimiting;
+
+namespace MesaPartes.Api.Configuracion;
+
+/// <summary>Límites de solicitudes por política (R-11); valores en la sección <c>Limites</c> de la configuración.</summary>
+public sealed class LimitesOptions
+{
+    /// <summary>Inicio de sesión por IP e institución.</summary>
+    public int InicioDeSesionPorMinuto { get; set; } = 10;
+
+    /// <summary>Registro y activación de invitaciones por IP e institución.</summary>
+    public int RegistroPorMinuto { get; set; } = 5;
+
+    /// <summary>Recuperación de contraseña por IP e institución.</summary>
+    public int RecuperacionPorMinuto { get; set; } = 5;
+
+    /// <summary>Solicitud de códigos por IP e institución (el límite por destino vive en la base de datos, T055).</summary>
+    public int CodigosPorMinuto { get; set; } = 10;
+}
+
+/// <summary>Nombres de las políticas de limitación.</summary>
+public static class PoliticasDeLimite
+{
+    public const string InicioDeSesion = "limite_inicio_sesion";
+    public const string Registro = "limite_registro";
+    public const string Recuperacion = "limite_recuperacion";
+    public const string Codigos = "limite_codigos";
+}
+
+/// <summary>
+/// Limitación de solicitudes (T066, R-11): limitador nativo de ASP.NET Core por IP e institución como defensa en profundidad
+/// contra ráfagas. Los límites críticos para la seguridad no dependen de él: el bloqueo de cuenta y los códigos de
+/// verificación se cuentan en PostgreSQL (T055, T063) porque la memoria de cada réplica no vale para todas. Responde
+/// <c>429</c> con <c>Retry-After</c> y el código <c>demasiadas_solicitudes</c>.
+/// </summary>
+public static class LimitacionConfiguracion
+{
+    public static IServiceCollection AgregarLimitacion(this IServiceCollection servicios, LimitesOptions limites)
+    {
+        ArgumentNullException.ThrowIfNull(servicios);
+        ArgumentNullException.ThrowIfNull(limites);
+
+        servicios.AddRateLimiter(opciones =>
+        {
+            opciones.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            opciones.AddPolicy(PoliticasDeLimite.InicioDeSesion, contexto => Ventana(contexto, "inicio", limites.InicioDeSesionPorMinuto));
+            opciones.AddPolicy(PoliticasDeLimite.Registro, contexto => Ventana(contexto, "registro", limites.RegistroPorMinuto));
+            opciones.AddPolicy(PoliticasDeLimite.Recuperacion, contexto => Ventana(contexto, "recuperacion", limites.RecuperacionPorMinuto));
+            opciones.AddPolicy(PoliticasDeLimite.Codigos, contexto => Ventana(contexto, "codigos", limites.CodigosPorMinuto));
+            opciones.OnRejected = async (contexto, cancelacion) =>
+            {
+                if (contexto.Lease.TryGetMetadata(MetadataName.RetryAfter, out var espera))
+                {
+                    contexto.HttpContext.Response.Headers.RetryAfter = ((int)Math.Ceiling(espera.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+                }
+                else
+                {
+                    contexto.HttpContext.Response.Headers.RetryAfter = "60";
+                }
+
+                await Middleware.RespuestaProblema.EscribirAsync(
+                    contexto.HttpContext.Response, StatusCodes.Status429TooManyRequests, "demasiadas_solicitudes",
+                    "Hizo demasiadas solicitudes. Espere un momento.");
+            };
+        });
+        return servicios;
+    }
+
+    /// <summary>La partición es la IP de origen y la institución de la solicitud: una institución no agota el cupo de otra.</summary>
+    private static RateLimitPartition<string> Ventana(HttpContext contexto, string politica, int permitidas)
+    {
+        var institucion = contexto.RequestServices.GetService<IContextoDeInstitucion>() is { EstaFijado: true, EsPlataforma: false } fijado
+            ? fijado.InstitucionId.ToString("N")
+            : "plataforma";
+        var ip = contexto.Connection.RemoteIpAddress?.ToString() ?? "sin-ip";
+        return RateLimitPartition.GetFixedWindowLimiter(
+            $"{politica}|{institucion}|{ip}",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = permitidas,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true,
+            });
+    }
+}

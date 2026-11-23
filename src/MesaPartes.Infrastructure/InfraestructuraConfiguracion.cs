@@ -1,0 +1,115 @@
+using MesaPartes.Application.Auditoria;
+using MesaPartes.Application.Compartido;
+using MesaPartes.Application.Mensajeria;
+using MesaPartes.Application.Puertos;
+using MesaPartes.Domain.Compartido;
+using MesaPartes.Infrastructure.Cache;
+using MesaPartes.Infrastructure.Cifrado;
+using MesaPartes.Infrastructure.Identidad;
+using MesaPartes.Infrastructure.Mensajeria;
+using MesaPartes.Infrastructure.Persistencia;
+using MesaPartes.Infrastructure.TareasEnSegundoPlano;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+
+namespace MesaPartes.Infrastructure;
+
+/// <summary>
+/// Composición de Infrastructure (T066): registra persistencia, cifrado, caché, sesiones, identidad, códigos, auditoría y
+/// mensajería con lo que T030 a T063 dejaron sin cablear. Falla al arrancar, con el nombre de la configuración que falta pero
+/// nunca su valor, si falta algo crítico: una clave maestra ausente no se descubre en la primera solicitud.
+/// </summary>
+/// <remarks>
+/// Nombres de configuración (User Secrets, variables de entorno o Key Vault; nunca en el repositorio):
+/// <c>ConnectionStrings:Aplicacion</c> (rol <c>mpv_app</c>; en Aspire, <c>ConnectionStrings:mesapartes</c>),
+/// <c>ConnectionStrings:Cifrado</c> (rol <c>mpv_cifrado</c>), <c>ConnectionStrings:Hangfire</c> (rol <c>mpv_hangfire</c>,
+/// opcional), <c>ConnectionStrings:Redis</c> (opcional), <c>Cifrado:ClaveMaestraLocal</c> y <c>Auditoria:ClaveHuella</c>. La
+/// conexión debe ser directa a PostgreSQL, no al pooler de transacciones (T039). Las secciones <c>Seguridad</c> y
+/// <c>Plataforma</c> ajustan los parámetros de R-06 y los enlaces.
+/// </remarks>
+public static class InfraestructuraConfiguracion
+{
+    /// <summary>
+    /// Registra Infrastructure. El llamador (Api) debe registrar antes <see cref="IContextoDeInstitucion"/> e
+    /// <see cref="IFijadorDeContexto"/>, que viven en la capa de solicitudes.
+    /// </summary>
+    public static IServiceCollection AgregarInfraestructura(
+        this IServiceCollection servicios, IConfiguration configuracion, bool esDesarrollo)
+    {
+        ArgumentNullException.ThrowIfNull(servicios);
+        ArgumentNullException.ThrowIfNull(configuracion);
+
+        var cadenaDeLaAplicacion = Requerida(configuracion.GetConnectionString("Aplicacion") ?? configuracion.GetConnectionString("mesapartes"), "ConnectionStrings:Aplicacion");
+        var cadenaDeCifrado = Requerida(configuracion.GetConnectionString("Cifrado"), "ConnectionStrings:Cifrado");
+        var envoltura = EnvolturaLocalDeClaveMaestra.DesdeBase64(configuracion["Cifrado:ClaveMaestraLocal"]);
+        var claveDeHuella = LeerClave(configuracion, "Auditoria:ClaveHuella");
+        var dominioBase = Requerida(configuracion["Plataforma:DominioBase"], "Plataforma:DominioBase");
+        var seguridad = configuracion.GetSection("Seguridad").Get<SeguridadOptions>() ?? new SeguridadOptions();
+        var cadenaDeHangfire = configuracion.GetConnectionString("Hangfire");
+
+        // Persistencia y cifrado (T030, T042, T043): los interceptores son singletons por la regla de EF Core.
+        servicios.AddSingleton<IReloj, RelojDelSistema>();
+        servicios.AddSingleton(NpgsqlDataSource.Create(cadenaDeLaAplicacion));
+        servicios.AddSingleton<IResolutorDeInstitucion, ResolutorDeInstitucion>();
+        servicios.AddSingleton<InterceptorDeConexion>();
+        servicios.AddSingleton<InterceptorDeCifradoDeColumnas>();
+        servicios.AddSingleton<InterceptorDeIndicesCiegos>();
+        servicios.AddDbContext<MesaPartesDbContext>((proveedor, opciones) => opciones
+            .UseNpgsql(cadenaDeLaAplicacion)
+            .AddInterceptors(
+                proveedor.GetRequiredService<InterceptorDeConexion>(),
+                proveedor.GetRequiredService<InterceptorDeCifradoDeColumnas>(),
+                proveedor.GetRequiredService<InterceptorDeIndicesCiegos>()));
+        servicios.AddPooledDbContextFactory<ClavesDbContext>(opciones => opciones.UseNpgsql(cadenaDeCifrado));
+        servicios.AddSingleton<IEnvolturaDeClaveMaestra>(envoltura);
+        servicios.AddSingleton<IRepositorioDeClaves, RepositorioDeClaves>();
+        servicios.AddSingleton<IProveedorDeClaves, ProveedorDeClavesDeInstitucion>();
+        servicios.AddScoped<ProtectorDeDatos>();
+        servicios.AddScoped<IProtectorDeDatos>(p => p.GetRequiredService<ProtectorDeDatos>());
+        servicios.AddScoped<CalculadorDeIndiceCiego>();
+
+        // Auditoría, caché, sesiones, identidad y códigos de verificación.
+        servicios.AddSingleton(new HuellaDeOrigen(claveDeHuella));
+        servicios.AddScoped<IRegistroDeAuditoria, RegistroDeAuditoria>();
+        servicios.AgregarCacheDeInstitucion(configuracion.GetConnectionString("Redis"));
+        servicios.AgregarSesiones(seguridad);
+        servicios.AgregarIdentidad(seguridad);
+        servicios.AgregarCodigosDeVerificacion(seguridad);
+        servicios.AddSingleton<IConstructorDeEnlaces>(_ => new ConstructorDeEnlaces(
+            dominioBase,
+            configuracion["Plataforma:Esquema"] ?? "https",
+            configuracion.GetValue<int?>("Plataforma:Puerto")));
+
+        // Mensajería y trabajos en segundo plano.
+        var hayServidorDeTrabajos = !string.IsNullOrWhiteSpace(cadenaDeHangfire);
+        servicios.AgregarMensajeria(
+            usarAdaptadoresFalsos: esDesarrollo || configuracion.GetValue<bool>("Mensajeria:UsarAdaptadoresFalsos"),
+            registrarPublicadorDeHangfire: hayServidorDeTrabajos);
+        if (hayServidorDeTrabajos)
+        {
+            servicios.AgregarTareasEnSegundoPlano(cadenaDeHangfire!, iniciarServidor: true);
+        }
+        else
+        {
+            servicios.AddSingleton<IPublicadorDeEnvios, PublicadorDeEnviosInactivo>();
+        }
+
+        return servicios;
+    }
+
+    private static string Requerida(string? valor, string nombre)
+        => string.IsNullOrWhiteSpace(valor)
+            ? throw new InvalidOperationException($"Falta la configuración {nombre}; la API no puede arrancar sin ella.")
+            : valor;
+
+    private static byte[] LeerClave(IConfiguration configuracion, string nombre)
+    {
+        var texto = Requerida(configuracion[nombre], nombre);
+        var buffer = new byte[64];
+        return Convert.TryFromBase64String(texto, buffer, out var escritos) && escritos >= 32
+            ? buffer[..escritos]
+            : throw new InvalidOperationException($"La configuración {nombre} debe ser una clave de al menos 256 bits en base64.");
+    }
+}

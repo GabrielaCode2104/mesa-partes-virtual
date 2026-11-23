@@ -5,6 +5,7 @@ using MesaPartes.Application.Autenticacion;
 using MesaPartes.Domain.Seguridad;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace MesaPartes.Api.Controladores;
 
@@ -15,6 +16,7 @@ public sealed class AutenticacionController(IAutenticacion autenticacion) : Cont
 {
     [HttpPost("iniciar-sesion")]
     [AllowAnonymous]
+    [EnableRateLimiting(PoliticasDeLimite.InicioDeSesion)]
     public async Task<IActionResult> IniciarSesion([FromBody] IniciarSesionSolicitud solicitud, CancellationToken cancelacion)
     {
         var resultado = await autenticacion.IniciarSesionAsync(solicitud.Dni, solicitud.Contrasena, Ip, cancelacion);
