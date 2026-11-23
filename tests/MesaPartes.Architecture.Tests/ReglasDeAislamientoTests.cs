@@ -2,6 +2,7 @@ using System.Reflection;
 using MesaPartes.Application.Puertos;
 using MesaPartes.Domain.Compartido;
 using MesaPartes.Domain.Seguridad;
+using MesaPartes.Infrastructure.Cifrado;
 using MesaPartes.Infrastructure.Persistencia;
 using Microsoft.EntityFrameworkCore;
 
@@ -121,6 +122,165 @@ public class ReglasDeAislamientoTests
 
         Assert.True(sinFiltro.Count == 0,
             $"Entidades por institución sin filtro global en el modelo de EF Core: {string.Join(", ", sinFiltro)}");
+    }
+
+    // ---------- Recorrido del modelo de EF Core de cada DbContext (T030, P023) ----------
+
+    private const string ColumnaDeInstitucion = "institucion_id";
+
+    /// <summary>
+    /// Tablas que no tienen <c>institucion_id</c> pero dependen de un usuario y por eso también deben tener filtro de
+    /// consulta propio (<c>data-model.md</c> «tokens_usuario»).
+    /// </summary>
+    private static readonly string[] TablasDependientesDeUsuario = ["tokens_usuario"];
+
+    /// <summary>
+    /// Contextos provisionales de la prueba de concepto de T026 que todavía no filtran por institución. T063 los retira y
+    /// con ellos esta excepción (P023). Cualquier otro <c>DbContext</c> de Infrastructure debe cumplir la regla.
+    /// </summary>
+    private static readonly string[] ContextosProvisionalesExcluidos = ["IdentidadDbContext"];
+
+    private static readonly Dictionary<Type, Func<DbContext>> FabricasDeContextos = new()
+    {
+        [typeof(MesaPartesDbContext)] = () => new MesaPartesDbContext(
+            new DbContextOptionsBuilder<MesaPartesDbContext>().UseNpgsql("Host=localhost").Options, new ContextoFalso(), new RelojFalso()),
+        [typeof(ClavesDbContext)] = () => new ClavesDbContext(
+            new DbContextOptionsBuilder<ClavesDbContext>().UseNpgsql("Host=localhost").Options),
+    };
+
+    [Fact]
+    public void Todo_DbContext_de_Infrastructure_esta_cubierto_por_la_regla_o_excluido_de_forma_explicita()
+    {
+        var contextos = typeof(MesaPartesDbContext).Assembly.GetTypes()
+            .Where(t => t.IsClass && !t.IsAbstract && typeof(DbContext).IsAssignableFrom(t))
+            .Where(t => !ContextosProvisionalesExcluidos.Contains(t.Name))
+            .ToList();
+
+        Assert.NotEmpty(contextos);
+        var sinCubrir = contextos.Where(t => !FabricasDeContextos.ContainsKey(t)).Select(t => t.Name).ToList();
+        Assert.True(sinCubrir.Count == 0,
+            $"DbContext sin fábrica en esta prueba (agregarla o excluirlo con motivo): {string.Join(", ", sinCubrir)}");
+    }
+
+    [Fact]
+    public void Toda_entidad_con_institucion_id_de_cualquier_DbContext_tiene_filtro_de_consulta_propio_salvo_las_de_plataforma_autorizadas()
+    {
+        foreach (var (tipo, fabrica) in FabricasDeContextos)
+        {
+            using var contexto = fabrica();
+
+            var sinFiltro = EntidadesSinFiltro(contexto.Model);
+
+            Assert.True(sinFiltro.Count == 0,
+                $"{tipo.Name}: entidades con {ColumnaDeInstitucion} (o dependientes de usuario) sin filtro de consulta propio: " +
+                string.Join(", ", sinFiltro));
+        }
+    }
+
+    [Fact]
+    public void La_regla_recorre_Sesion_MensajeSaliente_Usuario_y_tokens_usuario_y_todas_tienen_filtro()
+    {
+        using var contexto = FabricasDeContextos[typeof(MesaPartesDbContext)]();
+
+        var evaluadas = EntidadesEvaluadas(contexto.Model).Select(t => t.ClrType.Name).ToList();
+
+        foreach (var esperada in new[] { "Sesion", "MensajeSaliente", "Usuario", "IdentityUserToken<Guid>", "CodigoVerificacion", "Invitacion" })
+        {
+            Assert.Contains(esperada.Split('<')[0], evaluadas.Select(n => n.Split('`')[0]));
+        }
+
+        Assert.Empty(EntidadesSinFiltro(contexto.Model));
+    }
+
+    [Fact]
+    public void La_regla_detecta_una_entidad_con_institucion_id_sin_filtro_de_consulta()
+    {
+        using var contexto = new ContextoDeDemostracion();
+
+        var sinFiltro = EntidadesSinFiltro(contexto.Model);
+
+        // Solo se marcan las que carecen de filtro: la entidad con filtro y la que no tiene institución quedan fuera.
+        Assert.Equal(
+            [nameof(ContextoDeDemostracion.EntidadSinFiltro), nameof(ContextoDeDemostracion.TokenSinFiltro)],
+            sinFiltro.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void La_regla_detecta_una_tabla_dependiente_de_usuario_sin_filtro()
+    {
+        using var contexto = new ContextoDeDemostracion();
+
+        // La tabla «tokens_usuario» de la demostración no tiene institucion_id pero sí debe tener filtro.
+        Assert.Contains(nameof(ContextoDeDemostracion.TokenSinFiltro), EntidadesSinFiltro(contexto.Model));
+    }
+
+    [Fact]
+    public void La_regla_no_marca_la_entidad_de_plataforma_autorizada()
+    {
+        using var contexto = FabricasDeContextos[typeof(ClavesDbContext)]();
+
+        Assert.Contains(EntidadesEvaluadasSinExcepciones(contexto.Model), t => t.ClrType.Name == nameof(ClaveInstitucion));
+        Assert.Empty(EntidadesSinFiltro(contexto.Model));
+    }
+
+    private static List<string> EntidadesSinFiltro(Microsoft.EntityFrameworkCore.Metadata.IModel modelo)
+        => EntidadesEvaluadas(modelo)
+            .Where(t => t.GetDeclaredQueryFilters().Count == 0)
+            .Select(t => t.ClrType.Name)
+            .ToList();
+
+    /// <summary>Entidades que deben tener filtro: las que no son de plataforma autorizada y tienen la columna de institución.</summary>
+    private static IEnumerable<Microsoft.EntityFrameworkCore.Metadata.IEntityType> EntidadesEvaluadas(
+        Microsoft.EntityFrameworkCore.Metadata.IModel modelo)
+        => EntidadesEvaluadasSinExcepciones(modelo).Where(t => !EntidadesDePlataformaAutorizadas.Contains(t.ClrType.Name));
+
+    private static IEnumerable<Microsoft.EntityFrameworkCore.Metadata.IEntityType> EntidadesEvaluadasSinExcepciones(
+        Microsoft.EntityFrameworkCore.Metadata.IModel modelo)
+        => modelo.GetEntityTypes()
+            .Where(t => t.BaseType is null)
+            .Where(t => t.GetProperties().Any(p => p.GetColumnName() == ColumnaDeInstitucion)
+                        || TablasDependientesDeUsuario.Contains(t.GetTableName()));
+
+    /// <summary>Contexto de demostración con una entidad sin filtro, una con filtro y un token sin filtro.</summary>
+    private sealed class ContextoDeDemostracion : DbContext
+    {
+        protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+            => optionsBuilder.UseNpgsql("Host=localhost");
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            modelBuilder.Entity<EntidadSinFiltro>().Property(e => e.InstitucionId).HasColumnName(ColumnaDeInstitucion);
+            modelBuilder.Entity<EntidadConFiltro>().Property(e => e.InstitucionId).HasColumnName(ColumnaDeInstitucion);
+            modelBuilder.Entity<EntidadConFiltro>().HasQueryFilter(e => e.InstitucionId != Guid.Empty);
+            modelBuilder.Entity<TokenSinFiltro>().ToTable("tokens_usuario");
+
+            // Una entidad sin la columna ni dependencia de usuario no se evalúa.
+            modelBuilder.Entity<EntidadSinInstitucion>();
+        }
+
+        public sealed class EntidadSinFiltro
+        {
+            public Guid Id { get; set; }
+
+            public Guid InstitucionId { get; set; }
+        }
+
+        public sealed class EntidadConFiltro
+        {
+            public Guid Id { get; set; }
+
+            public Guid InstitucionId { get; set; }
+        }
+
+        public sealed class TokenSinFiltro
+        {
+            public Guid Id { get; set; }
+        }
+
+        public sealed class EntidadSinInstitucion
+        {
+            public Guid Id { get; set; }
+        }
     }
 
     private sealed class ContextoFalso : IContextoDeInstitucion
