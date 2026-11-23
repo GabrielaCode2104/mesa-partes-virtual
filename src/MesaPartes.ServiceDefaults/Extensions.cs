@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using MesaPartes.ServiceDefaults;
 using OpenTelemetry;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
@@ -14,7 +15,9 @@ namespace Microsoft.Extensions.Hosting;
 /// Configuración compartida de todos los servicios de la solución (T010):
 /// OpenTelemetry básico, comprobaciones de salud, descubrimiento de servicios
 /// y resiliencia por defecto en los clientes HTTP (R-14).
-/// La redacción de datos personales y los atributos de institución se agregan en T068.
+/// T068 agrega el atributo de institución por identificador y el filtro que impide registrar cuerpos de solicitudes
+/// (<see cref="MesaPartes.ServiceDefaults.AtributosDeObservabilidad"/>); la redacción de cookies y encabezados de
+/// autorización llega con T066.
 /// </summary>
 public static class Extensions
 {
@@ -61,7 +64,9 @@ public static class Extensions
                         opciones.Filter = contexto =>
                             !contexto.Request.Path.StartsWithSegments(RutaDeSalud)
                             && !contexto.Request.Path.StartsWithSegments(RutaDeVida))
-                    .AddHttpClientInstrumentation();
+                    .AddHttpClientInstrumentation()
+                    // T068: ninguna traza lleva cuerpos de solicitudes ni de respuestas (RNF-12).
+                    .AddProcessor(new ProcesadorSinCuerposDeSolicitud());
             });
 
         builder.AddOpenTelemetryExporters();

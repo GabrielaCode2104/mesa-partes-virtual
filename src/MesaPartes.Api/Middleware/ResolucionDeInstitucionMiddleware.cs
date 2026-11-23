@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using MesaPartes.Application.Instituciones;
 using MesaPartes.Application.Puertos;
+using MesaPartes.ServiceDefaults;
 using Microsoft.Extensions.Options;
 
 namespace MesaPartes.Api.Middleware;
@@ -109,6 +110,8 @@ public sealed class ResolucionDeInstitucionMiddleware
                 }
 
                 institucion.FijarInstitucion(resuelta.InstitucionId);
+                // T068: la traza de la solicitud lleva la institución solo por su identificador.
+                AtributosDeObservabilidad.EtiquetarInstitucion(resuelta.InstitucionId);
                 break;
 
             default:
