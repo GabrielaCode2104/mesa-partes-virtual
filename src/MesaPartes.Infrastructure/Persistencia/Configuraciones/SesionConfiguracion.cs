@@ -30,6 +30,8 @@ public sealed class SesionConfiguracion : IEntityTypeConfiguration<Sesion>
 
         builder.Property(s => s.InstitucionId).HasColumnName("institucion_id");
         builder.Property(s => s.UsuarioId).HasColumnName("usuario_id").IsRequired();
+        builder.Property(s => s.Rol).HasColumnName("rol").HasMaxLength(30).IsRequired();
+        builder.Property(s => s.TokenHash).HasColumnName("token_hash").HasMaxLength(64).IsRequired();
         builder.Property(s => s.Estado).HasColumnName("estado").HasMaxLength(24).IsRequired();
         builder.Property(s => s.CreadaEn).HasColumnName("creada_en").IsRequired();
         builder.Property(s => s.UltimoUso).HasColumnName("ultimo_uso").IsRequired();

@@ -28,6 +28,26 @@ public sealed class SeguridadOptions
     /// <summary>Ventana de conteo de <see cref="MaximoDeEnviosPorHora"/>.</summary>
     public TimeSpan VentanaDeEnvios { get; set; } = TimeSpan.FromHours(1);
 
+    // ----- Sesiones (R-03, T061) -----
+
+    public TimeSpan InactividadDelAdministrado { get; set; } = TimeSpan.FromMinutes(30);
+
+    public TimeSpan DuracionMaximaDelAdministrado { get; set; } = TimeSpan.FromHours(12);
+
+    public TimeSpan InactividadDelPersonal { get; set; } = TimeSpan.FromMinutes(20);
+
+    public TimeSpan DuracionMaximaDelPersonal { get; set; } = TimeSpan.FromHours(8);
+
+    public TimeSpan InactividadDelSuperadministrador { get; set; } = TimeSpan.FromMinutes(15);
+
+    public TimeSpan DuracionMaximaDelSuperadministrador { get; set; } = TimeSpan.FromHours(8);
+
+    /// <summary>Vigencia de una sesión que aún espera el segundo factor o su configuración.</summary>
+    public TimeSpan DuracionDeSesionPendiente { get; set; } = TimeSpan.FromMinutes(10);
+
+    /// <summary>Cada cuánto, como máximo, se registra la actividad de una sesión en la base de datos.</summary>
+    public TimeSpan IntervaloDeActualizacionDeSesion { get; set; } = TimeSpan.FromMinutes(1);
+
     // ----- Contraseña, bloqueo y enlaces (los usan T063 y T065) -----
 
     public int LongitudMinimaDeContrasena { get; set; } = 12;

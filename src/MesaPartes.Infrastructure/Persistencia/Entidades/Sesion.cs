@@ -24,6 +24,14 @@ public class Sesion : IConInstitucionOpcional
 
     public Guid UsuarioId { get; set; }
 
+    /// <summary>
+    /// Rol con el que se abrió la sesión (T061); sale de las vigencias y de la autorización. Un cambio de rol revoca la sesión.
+    /// </summary>
+    public string Rol { get; set; } = "administrado";
+
+    /// <summary>Hash SHA-256 (base64url) del secreto de la cookie; el secreto nunca se guarda (T061).</summary>
+    public string TokenHash { get; set; } = string.Empty;
+
     public string Estado { get; set; } = EstadoPendienteSegundoFactor;
 
     public DateTimeOffset CreadaEn { get; set; }
