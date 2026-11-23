@@ -31,6 +31,10 @@ namespace MesaPartes.Infrastructure;
 /// </remarks>
 public static class InfraestructuraConfiguracion
 {
+    private static readonly InterceptorDeConexion InterceptorDeConexionCompartido = new();
+    private static readonly InterceptorDeCifradoDeColumnas InterceptorDeCifradoCompartido = new();
+    private static readonly InterceptorDeIndicesCiegos InterceptorDeIndicesCompartido = new();
+
     /// <summary>
     /// Registra Infrastructure. El llamador (Api) debe registrar antes <see cref="IContextoDeInstitucion"/> e
     /// <see cref="IFijadorDeContexto"/>, que viven en la capa de solicitudes.
@@ -53,15 +57,14 @@ public static class InfraestructuraConfiguracion
         servicios.AddSingleton<IReloj, RelojDelSistema>();
         servicios.AddSingleton(NpgsqlDataSource.Create(cadenaDeLaAplicacion));
         servicios.AddSingleton<IResolutorDeInstitucion, ResolutorDeInstitucion>();
-        servicios.AddSingleton<InterceptorDeConexion>();
-        servicios.AddSingleton<InterceptorDeCifradoDeColumnas>();
-        servicios.AddSingleton<InterceptorDeIndicesCiegos>();
+        // Una sola instancia por proceso: EF Core crea un proveedor interno por cada instancia distinta de interceptor y avisa
+        // (como error) al pasar de 20; las pruebas arrancan muchas veces la API en el mismo proceso.
+        servicios.AddSingleton(InterceptorDeConexionCompartido);
+        servicios.AddSingleton(InterceptorDeCifradoCompartido);
+        servicios.AddSingleton(InterceptorDeIndicesCompartido);
         servicios.AddDbContext<MesaPartesDbContext>((proveedor, opciones) => opciones
             .UseNpgsql(cadenaDeLaAplicacion)
-            .AddInterceptors(
-                proveedor.GetRequiredService<InterceptorDeConexion>(),
-                proveedor.GetRequiredService<InterceptorDeCifradoDeColumnas>(),
-                proveedor.GetRequiredService<InterceptorDeIndicesCiegos>()));
+            .AddInterceptors(InterceptorDeConexionCompartido, InterceptorDeCifradoCompartido, InterceptorDeIndicesCompartido));
         servicios.AddPooledDbContextFactory<ClavesDbContext>(opciones => opciones.UseNpgsql(cadenaDeCifrado));
         servicios.AddSingleton<IEnvolturaDeClaveMaestra>(envoltura);
         servicios.AddSingleton<IRepositorioDeClaves, RepositorioDeClaves>();

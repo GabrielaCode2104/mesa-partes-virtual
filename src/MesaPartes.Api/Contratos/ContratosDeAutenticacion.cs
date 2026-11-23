@@ -22,6 +22,33 @@ public sealed record SesionActualRespuesta(
 /// <summary>Respuesta de <c>POST /cuenta/segundo-factor/confirmar</c>: los códigos se muestran una sola vez.</summary>
 public sealed record CodigosDeRecuperacionRespuesta(IReadOnlyList<string> CodigosRecuperacion);
 
+/// <summary>Cuerpo de <c>POST /invitaciones/consultar</c>.</summary>
+public sealed record TokenSolicitud([Required, StringLength(512, MinimumLength = 1)] string Token);
+
+/// <summary>Cuerpo de <c>POST /invitaciones/codigos</c>.</summary>
+public sealed record SolicitarCodigosSolicitud(
+    [Required, StringLength(512, MinimumLength = 1)] string Token,
+    [Required, RegularExpression("^[0-9]{8}$")] string Dni,
+    [Required, RegularExpression("^9[0-9]{8}$")] string Celular);
+
+/// <summary>Cuerpo de <c>POST /invitaciones/activar</c> para una persona sin cuenta.</summary>
+public sealed record ActivarInvitacionSolicitud(
+    [Required, StringLength(512, MinimumLength = 1)] string Token,
+    [RegularExpression("^[0-9]{8}$")] string? Dni,
+    [RegularExpression("^9[0-9]{8}$")] string? Celular,
+    [StringLength(128)] string? Contrasena,
+    [RegularExpression("^[0-9]{6}$")] string? CodigoCorreo,
+    [RegularExpression("^[0-9]{6}$")] string? CodigoCelular);
+
+/// <summary>Esquema <c>Invitacion</c> del contrato (sin <c>institucion</c> en el acceso de plataforma).</summary>
+public sealed record InvitacionRespuesta(
+    MesaPartes.Application.Administracion.IdentidadPublicaDeInstitucion? Institucion,
+    string Rol,
+    string Nombres,
+    string CorreoEnmascarado,
+    bool RequiereDatosPersonales,
+    bool RequiereSesion);
+
 /// <summary>Traduce un error de dominio a una respuesta RFC 9457 con el campo <c>codigo</c> (RNF-12).</summary>
 public static class RespuestasDeError
 {

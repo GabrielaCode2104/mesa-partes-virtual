@@ -23,7 +23,7 @@ public class ReglasDeAislamientoTests
     /// <c>IPerteneceAInstitucion</c> (sin filtro global; con política y rol propios, P021). Agregar una entidad
     /// aquí es una decisión de la persona responsable y debe quedar en la especificación.
     /// </summary>
-    private static readonly string[] EntidadesDePlataformaAutorizadas = ["ClaveInstitucion"];
+    private static readonly string[] EntidadesDePlataformaAutorizadas = ["ClaveInstitucion", "InvitacionPlataforma"];
 
     /// <summary>Archivos de producción autorizados a usar IgnoreQueryFilters (ruta relativa a src/).</summary>
     private static readonly string[] ArchivosAutorizadosParaIgnorarFiltros = [];
@@ -41,9 +41,20 @@ public class ReglasDeAislamientoTests
     }
 
     [Fact]
-    public void La_lista_de_plataforma_autorizada_contiene_solo_ClaveInstitucion()
+    public void La_lista_de_plataforma_autorizada_contiene_solo_ClaveInstitucion_e_InvitacionPlataforma()
     {
-        Assert.Equal(["ClaveInstitucion"], EntidadesDePlataformaAutorizadas);
+        Assert.Equal(["ClaveInstitucion", "InvitacionPlataforma"], EntidadesDePlataformaAutorizadas);
+    }
+
+    [Fact]
+    public void Toda_entidad_de_plataforma_sin_institucion_implementa_IDePlataforma_y_esta_en_la_lista()
+    {
+        var dominio = CapasDeLaSolucion.Cargar(CapasDeLaSolucion.Domain);
+
+        var dePlataforma = dominio.GetTypes().Where(t => t.GetInterfaces().Any(i => i.Name == "IDePlataforma")).Select(t => t.Name).ToList();
+
+        Assert.Equal(["InvitacionPlataforma"], dePlataforma);
+        Assert.All(dePlataforma, nombre => Assert.Contains(nombre, EntidadesDePlataformaAutorizadas));
     }
 
     [Fact]

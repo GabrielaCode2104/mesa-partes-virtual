@@ -73,6 +73,18 @@ public sealed class CodigosRepositorio(MesaPartesDbContext db, CalculadorDeIndic
             .Select(c => new CodigoGuardado(c.Id, c.CodigoHash, c.Intentos, c.ExpiraEn))
             .FirstOrDefaultAsync(cancelacion);
 
+    public async Task<bool> CoincideElDestinoAsync(
+        PropietarioDeCodigo propietario, string canal, string proposito, string destino, CancellationToken cancelacion)
+    {
+        var indice = IndiceDelDestino(canal, destino);
+        var ultimo = await DelPropietario(propietario, canal, proposito)
+            .Where(c => c.UsadoEn == null)
+            .OrderByDescending(c => c.CreadoEn)
+            .Select(c => c.DestinoIdx)
+            .FirstOrDefaultAsync(cancelacion);
+        return ultimo == indice;
+    }
+
     public async Task<int> RegistrarIntentoFallidoAsync(Guid id, CancellationToken cancelacion)
     {
         await db.Set<CodigoVerificacion>()

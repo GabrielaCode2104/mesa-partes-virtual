@@ -47,6 +47,7 @@ public static class IdentidadConfiguracion
         servicios.AddScoped<ILookupNormalizer, NormalizadorSinCambios>();
 
         servicios.TryAddScoped<IProveedorDeRoles, ProveedorDeRoles>();
+        servicios.TryAddScoped<Application.Administracion.IInvitaciones, ServicioDeInvitaciones>();
         servicios.TryAddScoped<IAutenticacion, ServicioDeAutenticacion>();
         servicios.TryAddScoped<ISegundoFactorDeCuenta, ServicioDeSegundoFactor>();
         return servicios;

@@ -273,6 +273,7 @@ public sealed class ColumnasCifradasTests(AccesorioPostgres postgres) : IAsyncLi
         Assert.Equal(
             [
                 "invitaciones.correo", "invitaciones.nombres",
+                "invitaciones_plataforma.correo", "invitaciones_plataforma.nombres",
                 "mensajes_salientes.destinatario", "mensajes_salientes.parametros",
                 "usuarios.celular", "usuarios.correo", "usuarios.dni", "usuarios.nombres",
             ],

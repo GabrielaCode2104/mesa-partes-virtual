@@ -26,6 +26,15 @@ Los secretos se guardan con User Secrets (nunca en el repositorio):
 
 El procedimiento exacto para generarlos se documenta en la tarea de configuración del proyecto.
 
+### Configuración inicial de los superadministradores (R-19, T065)
+
+Con la API configurada (secretos y cadenas de conexión), se crean una sola vez las invitaciones de los dos primeros superadministradores:
+
+1. Guardar `Plataforma:SuperadministradoresIniciales` con exactamente dos correos distintos separados por coma (cada uno puede escribirse `Nombres Apellidos <correo>`) y `Plataforma:DominioBase`.
+2. Ejecutar `dotnet run --project src/MesaPartes.Api -- --configuracion-inicial`. El comando crea las invitaciones, envía los enlaces `https://admin.{dominio}/invitacion#token=...` y termina sin levantar la API. En desarrollo, los enlaces se leen en `GET /dev/mensajes`.
+3. Falla sin crear nada si ya existe algún superadministrador o si la configuración no tiene dos correos válidos. Repetirlo antes de activar invalida las invitaciones anteriores.
+4. Cada persona abre su enlace, informa DNI y celular, crea su contraseña y configura obligatoriamente la verificación en dos pasos (sin códigos por SMS en esta entrega).
+
 ## 2. Levantar el entorno
 
 1. Abrir `MesaPartes.slnx` en Visual Studio 2026 y establecer `MesaPartes.AppHost` como proyecto de inicio, o ejecutar `dotnet run --project src/MesaPartes.AppHost`.

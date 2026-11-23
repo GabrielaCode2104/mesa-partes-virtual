@@ -128,7 +128,7 @@ public sealed class CodigosDeVerificacion(
     }
 
     /// <summary>Correo en minúsculas y sin espacios; celular solo con dígitos.</summary>
-    private static string NormalizarDestino(string canal, string destino)
+    public static string NormalizarDestino(string canal, string destino)
         => canal == "sms"
             ? new string(destino.Where(char.IsAsciiDigit).ToArray())
             : destino.Trim().ToLowerInvariant();

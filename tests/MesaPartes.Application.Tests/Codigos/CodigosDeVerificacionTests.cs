@@ -426,6 +426,14 @@ public sealed class CodigosDeVerificacionTests
             return Task.FromResult(codigo is null ? null : new CodigoGuardado(codigo.Id, codigo.CodigoHash, codigo.Intentos, codigo.ExpiraEn));
         }
 
+        public Task<bool> CoincideElDestinoAsync(
+            PropietarioDeCodigo propietario, string canal, string proposito, string destino, CancellationToken cancelacion)
+            => Task.FromResult(Codigos
+                .Where(c => c.Propietario == propietario && c.Canal == canal && c.Proposito == proposito && c.UsadoEn is null)
+                .OrderByDescending(c => c.CreadoEn)
+                .Select(c => c.Destino)
+                .FirstOrDefault() == destino);
+
         public Task<int> RegistrarIntentoFallidoAsync(Guid id, CancellationToken cancelacion)
         {
             var codigo = Codigos.Single(c => c.Id == id);

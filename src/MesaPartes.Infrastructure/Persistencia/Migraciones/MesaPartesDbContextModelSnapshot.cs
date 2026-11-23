@@ -178,6 +178,67 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                         });
                 });
 
+            modelBuilder.Entity("MesaPartes.Domain.Invitaciones.InvitacionPlataforma", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<byte[]>("Correo")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("correo");
+
+                    b.Property<string>("CorreoIdx")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("correo_idx");
+
+                    b.Property<DateTimeOffset>("CreadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creada_en");
+
+                    b.Property<DateTimeOffset>("ExpiraEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expira_en");
+
+                    b.Property<byte[]>("Nombres")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("nombres");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<DateTimeOffset?>("UsadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("usada_en");
+
+                    b.Property<Guid?>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_invitaciones_plataforma");
+
+                    b.HasIndex("CorreoIdx")
+                        .HasDatabaseName("ix_invitaciones_plataforma_correo");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ux_invitaciones_plataforma_token");
+
+                    b.HasIndex("UsuarioId")
+                        .HasDatabaseName("ix_invitaciones_plataforma_usuario_id");
+
+                    b.ToTable("invitaciones_plataforma", (string)null);
+                });
+
             modelBuilder.Entity("MesaPartes.Domain.Legal.TextoLegal", b =>
                 {
                     b.Property<Guid>("Id")
@@ -789,6 +850,15 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                         .HasForeignKey("UsuarioId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_invitaciones_usuarios_usuario_id");
+                });
+
+            modelBuilder.Entity("MesaPartes.Domain.Invitaciones.InvitacionPlataforma", b =>
+                {
+                    b.HasOne("MesaPartes.Infrastructure.Identidad.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_invitaciones_plataforma_usuarios_usuario_id");
                 });
 
             modelBuilder.Entity("MesaPartes.Domain.Seguridad.ClaveInstitucion", b =>

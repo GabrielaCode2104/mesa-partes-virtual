@@ -86,6 +86,13 @@ public interface ICodigosRepositorio
     Task<CodigoGuardado?> ObtenerVigenteAsync(
         PropietarioDeCodigo propietario, string canal, string proposito, CancellationToken cancelacion);
 
+    /// <summary>
+    /// Indica si el código sin usar más reciente del propietario, canal y propósito se envió a ese destino (por ejemplo, para
+    /// comprobar que el celular con el que se activa una invitación es al que se enviaron los códigos).
+    /// </summary>
+    Task<bool> CoincideElDestinoAsync(
+        PropietarioDeCodigo propietario, string canal, string proposito, string destino, CancellationToken cancelacion);
+
     /// <summary>Suma un intento fallido y devuelve el total.</summary>
     Task<int> RegistrarIntentoFallidoAsync(Guid id, CancellationToken cancelacion);
 

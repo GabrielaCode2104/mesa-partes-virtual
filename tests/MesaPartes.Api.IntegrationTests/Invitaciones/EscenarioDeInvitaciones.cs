@@ -70,6 +70,9 @@ internal sealed partial class EscenarioDeInvitaciones : IAsyncDisposable
 
     public Guid InstitucionB { get; }
 
+    /// <summary>Cuenta de la institución A que figura como creadora de las invitaciones.</summary>
+    public Guid CreadorDeInvitaciones { get; } = Guid.CreateVersion7();
+
     public RelojSimulado Reloj { get; } = new(new DateTimeOffset(2026, 12, 1, 12, 0, 5, TimeSpan.Zero));
 
     public PublicadorGrabador Publicador { get; } = new();
@@ -93,6 +96,18 @@ internal sealed partial class EscenarioDeInvitaciones : IAsyncDisposable
             INSERT INTO instituciones (id, nombre, tipo, subdominio, estado, color_institucional, creada_en, actualizada_en)
             VALUES ('{a}', 'Colegio Los Andes', 'privada', 'invita-a', 'activa', '#1F3A5F', now(), now()),
                    ('{b}', 'Colegio del Sol', 'publica', 'invita-b', 'activa', '#1F3A5F', now(), now());
+            """,
+            cancelacion);
+
+        // Quien crea las invitaciones es una cuenta de la institución (clave foránea creada_por).
+        await postgres.EjecutarEnBaseAsync(
+            escenario._nombreBase,
+            $"""
+            SET session_replication_role = replica;
+            INSERT INTO usuarios (id, institucion_id, dni_idx, correo_idx, dni, nombres, correo, celular, correo_verificado,
+                celular_verificado, segundo_factor_activo, intentos_fallidos, estado, es_superadministrador, creado_en)
+            VALUES ('{escenario.CreadorDeInvitaciones}', '{a}', 'dni-creador', 'c-creador', '\x01', '\x02', '\x03', '\x04', true, true, true, 0,
+                'activo', false, now());
             """,
             cancelacion);
         return escenario;
@@ -177,7 +192,7 @@ internal sealed partial class EscenarioDeInvitaciones : IAsyncDisposable
     {
         await using var ambito = Ambito(institucion);
         var creada = await ambito.ServiceProvider.GetRequiredService<Application.Administracion.IInvitaciones>()
-            .CrearAsync(new Application.Administracion.NuevaInvitacion(rol, nombres, correo, null, Guid.CreateVersion7()), TestContext.Current.CancellationToken);
+            .CrearAsync(new Application.Administracion.NuevaInvitacion(rol, nombres, correo, null, CreadorDeInvitaciones), TestContext.Current.CancellationToken);
         Assert.True(creada.EsExito, creada.Error?.Codigo);
         return creada.Valor.Token;
     }

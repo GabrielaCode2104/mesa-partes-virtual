@@ -27,6 +27,7 @@
   <!-- T038: el script que ejecuta el migrador viaja dentro del ensamblado; roles.sql lo ejecuta el propietario aparte. -->
   <ItemGroup>
     <EmbeddedResource Include="Persistencia\Scripts\resolver_subdominio.sql" />
+    <EmbeddedResource Include="Persistencia\Scripts\minimo_superadministradores.sql" />
   </ItemGroup>
 
 </Project>

@@ -75,6 +75,14 @@ public class MesaPartesDbContext : DbContext
     /// </summary>
     public Guid? InstitucionDeUsuarios => Contexto.EsPlataforma ? null : Contexto.InstitucionId;
 
+    /// <summary>
+    /// Verdadero solo en el ámbito de plataforma; lo lee el filtro de las entidades <see cref="IDePlataforma"/>. Falla cerrado:
+    /// en una institución, o sin contexto fijado, lanza excepción en vez de devolver o filtrar filas (T065, P026).
+    /// </summary>
+    public bool SoloPlataforma => Contexto.EsPlataforma
+        ? true
+        : throw new InvalidOperationException("Esta entidad solo existe en el ámbito de plataforma.");
+
     /// <summary>Agrega las entidades y sus configuraciones; se llama antes de aplicar las reglas comunes.</summary>
     protected virtual void ConfigurarEntidades(ModelBuilder modelBuilder)
     {
@@ -89,6 +97,7 @@ public class MesaPartesDbContext : DbContext
         AplicarFiltroPorInstitucion(modelBuilder);
         AplicarFiltroDeInstitucionOpcional(modelBuilder);
         AplicarFiltroDeTokens(modelBuilder);
+        AplicarFiltroDePlataforma(modelBuilder);
         AplicarUuidV7(modelBuilder);
         AplicarSnakeCase(modelBuilder);
     }
@@ -139,6 +148,20 @@ public class MesaPartesDbContext : DbContext
     {
         modelBuilder.Entity<IdentityUserToken<Guid>>().HasQueryFilter(
             t => Set<Usuario>().Any(u => u.Id == t.UserId && u.InstitucionId == InstitucionDeUsuarios));
+    }
+
+    /// <summary>Filtro de las entidades de plataforma: solo se consultan con el ámbito de plataforma declarado.</summary>
+    private void AplicarFiltroDePlataforma(ModelBuilder modelBuilder)
+    {
+        foreach (var tipo in modelBuilder.Model.GetEntityTypes()
+                     .Where(t => t.BaseType is null && typeof(IDePlataforma).IsAssignableFrom(t.ClrType))
+                     .Select(t => t.ClrType)
+                     .ToList())
+        {
+            var entidad = Expression.Parameter(tipo, "e");
+            var cuerpo = Expression.Property(Expression.Constant(this, GetType()), nameof(SoloPlataforma));
+            modelBuilder.Entity(tipo).HasQueryFilter(Expression.Lambda(cuerpo, entidad));
+        }
     }
 
     private static void AplicarUuidV7(ModelBuilder modelBuilder)

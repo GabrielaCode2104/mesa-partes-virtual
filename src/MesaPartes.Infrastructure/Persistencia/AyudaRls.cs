@@ -107,6 +107,21 @@ public static partial class AyudaRls
         return HabilitarConCondicionSql(tabla, "true", destinatario: rol);
     }
 
+    /// <summary>
+    /// SQL de RLS para una tabla de plataforma sin <c>institucion_id</c> (por ejemplo <c>invitaciones_plataforma</c>): solo hay
+    /// filas visibles y escribibles con el contexto «plataforma»; en una institución o sin contexto no hay ninguna (falla cerrada).
+    /// </summary>
+    public static string HabilitarSoloPlataformaSql(string tabla)
+        => HabilitarConCondicionSql(tabla, "current_setting('app.contexto', true) = 'plataforma'", destinatario: null);
+
+    /// <summary>Habilita RLS de solo plataforma en una migración.</summary>
+    public static OperationBuilder<Microsoft.EntityFrameworkCore.Migrations.Operations.SqlOperation> HabilitarRlsSoloPlataforma(
+        this MigrationBuilder migrationBuilder, string tabla)
+    {
+        ArgumentNullException.ThrowIfNull(migrationBuilder);
+        return migrationBuilder.Sql(HabilitarSoloPlataformaSql(tabla));
+    }
+
     /// <summary>Habilita RLS para una tabla con institución opcional en una migración.</summary>
     public static OperationBuilder<Microsoft.EntityFrameworkCore.Migrations.Operations.SqlOperation> HabilitarRlsInstitucionOpcional(
         this MigrationBuilder migrationBuilder, string tabla, string columna = "institucion_id")

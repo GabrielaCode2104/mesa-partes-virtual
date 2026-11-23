@@ -7,7 +7,9 @@ using MesaPartes.Domain.Compartido;
 using MesaPartes.Domain.Seguridad;
 using MesaPartes.Infrastructure.Cifrado;
 using MesaPartes.Infrastructure.Persistencia;
+using MesaPartes.Domain.Invitaciones;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 
 namespace MesaPartes.Infrastructure.Identidad;
 
@@ -28,13 +30,25 @@ public sealed class ValidadorDeContrasena(PoliticaDeContrasena politica) : IPass
 }
 
 /// <summary>
-/// Rol con el que abre sesión una persona. Hasta que exista el perfil de personal (historia 3) solo distingue al
-/// superadministrador del administrado; el personal obtendrá su rol del perfil.
+/// Rol con el que abre sesión una persona: superadministrador, el de la invitación de personal que activó o, si no hay
+/// ninguna, administrado. Hasta que exista el perfil de personal (historia 3) la invitación usada es el registro del rol.
 /// </summary>
-public sealed class ProveedorDeRoles : IProveedorDeRoles
+public sealed class ProveedorDeRoles(MesaPartesDbContext db) : IProveedorDeRoles
 {
-    public Task<string> ObtenerRolAsync(Guid usuarioId, Guid? institucionId, bool esSuperadministrador, CancellationToken cancelacion)
-        => Task.FromResult(esSuperadministrador ? Roles.Superadministrador : Roles.Administrado);
+    public async Task<string> ObtenerRolAsync(Guid usuarioId, Guid? institucionId, bool esSuperadministrador, CancellationToken cancelacion)
+    {
+        if (esSuperadministrador || institucionId is null)
+        {
+            return Roles.Superadministrador;
+        }
+
+        var rolDePersonal = await db.Set<Invitacion>()
+            .Where(i => i.UsuarioId == usuarioId && i.UsadaEn != null)
+            .OrderByDescending(i => i.UsadaEn)
+            .Select(i => i.Rol)
+            .FirstOrDefaultAsync(cancelacion);
+        return rolDePersonal ?? Roles.Administrado;
+    }
 }
 
 /// <summary>Inicio y cierre de sesión con Identity, sesiones de servidor y auditoría (T063).</summary>

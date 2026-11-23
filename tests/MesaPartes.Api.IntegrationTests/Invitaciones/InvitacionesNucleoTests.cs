@@ -252,7 +252,7 @@ public sealed class InvitacionesNucleoTests(AccesorioPostgres postgres) : IAsync
         Assert.Equal(HttpStatusCode.NotFound, otraVez.StatusCode);
         Assert.Equal("invitacion_invalida", (await EscenarioDeInvitaciones.JsonAsync(otraVez)).GetProperty("codigo").GetString());
         Assert.Equal(HttpStatusCode.NotFound, consulta.StatusCode);
-        Assert.Equal(1, await _escenario.ContarAsync("SELECT count(*) FROM usuarios"));
+        Assert.Equal(1, await _escenario.ContarAsync("SELECT count(*) FROM usuarios WHERE dni_idx <> 'dni-creador'"));
     }
 
     [Fact]
@@ -274,7 +274,7 @@ public sealed class InvitacionesNucleoTests(AccesorioPostgres postgres) : IAsync
         var agotado = await Activar(token, incorrecto, codigoCelular);
         Assert.Equal("intentos_agotados", (await EscenarioDeInvitaciones.JsonAsync(agotado)).GetProperty("codigo").GetString());
         Assert.Equal(0, await _escenario.ContarAsync("SELECT count(*) FROM invitaciones WHERE usada_en IS NOT NULL"));
-        Assert.Equal(0, await _escenario.ContarAsync("SELECT count(*) FROM usuarios"));
+        Assert.Equal(0, await _escenario.ContarAsync("SELECT count(*) FROM usuarios WHERE dni_idx <> 'dni-creador'"));
     }
 
     [Fact]
@@ -305,7 +305,7 @@ public sealed class InvitacionesNucleoTests(AccesorioPostgres postgres) : IAsync
         });
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, otroCelular.StatusCode);
-        Assert.Equal(0, await _escenario.ContarAsync("SELECT count(*) FROM usuarios"));
+        Assert.Equal(0, await _escenario.ContarAsync("SELECT count(*) FROM usuarios WHERE dni_idx <> 'dni-creador'"));
     }
 
     [Fact]

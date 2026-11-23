@@ -67,6 +67,12 @@ public static class ColumnasCifradas
         new ColumnaCifrada(typeof(Invitacion), "invitaciones", "nombres", nameof(Invitacion.NombresEnClaro), nameof(Invitacion.Nombres)),
         new ColumnaCifrada(typeof(Invitacion), "invitaciones", "correo", nameof(Invitacion.CorreoEnClaro), nameof(Invitacion.Correo)),
         new ColumnaCifrada(
+            typeof(InvitacionPlataforma), "invitaciones_plataforma", "nombres",
+            nameof(InvitacionPlataforma.NombresEnClaro), nameof(InvitacionPlataforma.Nombres)),
+        new ColumnaCifrada(
+            typeof(InvitacionPlataforma), "invitaciones_plataforma", "correo",
+            nameof(InvitacionPlataforma.CorreoEnClaro), nameof(InvitacionPlataforma.Correo)),
+        new ColumnaCifrada(
             typeof(MensajeSaliente), "mensajes_salientes", "destinatario",
             nameof(MensajeSaliente.DestinatarioEnClaro), nameof(MensajeSaliente.Destinatario)),
         new ColumnaCifrada(
