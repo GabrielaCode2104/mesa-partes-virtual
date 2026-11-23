@@ -43,6 +43,7 @@ public sealed class MensajeSalienteConfiguracion : IEntityTypeConfiguration<Mens
         builder.Property(m => m.Intentos).HasColumnName("intentos").IsRequired();
         builder.Property(m => m.CreadoEn).HasColumnName("creado_en").IsRequired();
         builder.Property(m => m.EnviadoEn).HasColumnName("enviado_en");
+        builder.Property(m => m.PublicadoEn).HasColumnName("publicado_en");
 
         builder.HasOne<Institucion>()
             .WithMany()

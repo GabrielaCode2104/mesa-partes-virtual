@@ -44,5 +44,11 @@ public class MensajeSaliente : IConInstitucionOpcional
 
     public DateTimeOffset CreadoEn { get; set; }
 
+    /// <summary>
+    /// Instante en que se publicó el trabajo de envío; nulo mientras no tenga trabajo asociado. El barrido recurrente
+    /// (P025) vuelve a publicar los pendientes que llevan más de 10 minutos sin él.
+    /// </summary>
+    public DateTimeOffset? PublicadoEn { get; set; }
+
     public DateTimeOffset? EnviadoEn { get; set; }
 }

@@ -111,7 +111,7 @@ public sealed class BandejaDeSalidaTests(AccesorioPostgres postgres) : IAsyncLif
         Assert.Empty(publicador.Publicados);
 
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-        bandeja.PublicarPendientes();
+        await bandeja.PublicarPendientesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal([(id, (Guid?)_institucion)], publicador.Publicados);
     }
@@ -277,7 +277,7 @@ public sealed class BandejaDeSalidaTests(AccesorioPostgres postgres) : IAsyncLif
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         if (publicar)
         {
-            bandeja.PublicarPendientes();
+            await bandeja.PublicarPendientesAsync(TestContext.Current.CancellationToken);
         }
 
         return id;

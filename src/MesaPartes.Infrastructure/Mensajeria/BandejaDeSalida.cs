@@ -4,13 +4,14 @@ using MesaPartes.Application.Puertos;
 using MesaPartes.Domain.Compartido;
 using MesaPartes.Infrastructure.Persistencia;
 using MesaPartes.Infrastructure.Persistencia.Entidades;
+using Microsoft.EntityFrameworkCore;
 
 namespace MesaPartes.Infrastructure.Mensajeria;
 
 /// <summary>
 /// Bandeja de salida sobre el <see cref="MesaPartesDbContext"/> de la solicitud (T052, R-08, FR-035). El mensaje se agrega
 /// a la unidad de trabajo: se guarda en la misma transacción que el cambio de negocio. El destinatario y los parámetros se
-/// cifran al guardar (T043). <see cref="PublicarPendientes"/> se llama después de confirmar y encola un trabajo por
+/// cifran al guardar (T043). <see cref="PublicarPendientesAsync"/> se llama después de confirmar y encola un trabajo por
 /// mensaje con solo sus identificadores.
 /// </summary>
 public sealed class BandejaDeSalida(
@@ -40,13 +41,25 @@ public sealed class BandejaDeSalida(
         return mensaje.Id;
     }
 
-    public void PublicarPendientes()
+    public async Task PublicarPendientesAsync(CancellationToken cancelacion = default)
     {
+        if (_pendientes.Count == 0)
+        {
+            return;
+        }
+
+        // Primero se publica y después se marca: si el proceso muere en medio, el mensaje queda sin marca y el barrido lo
+        // vuelve a publicar (el envío es idempotente). Al revés, un mensaje marcado sin trabajo no se recuperaría nunca.
         foreach (var (mensajeId, institucionId) in _pendientes)
         {
             publicador.Publicar(mensajeId, institucionId);
         }
 
+        var ids = _pendientes.Select(p => p.MensajeId).ToList();
+        var ahora = reloj.AhoraUtc;
+        await db.Set<MensajeSaliente>()
+            .Where(m => ids.Contains(m.Id))
+            .ExecuteUpdateAsync(m => m.SetProperty(x => x.PublicadoEn, ahora), cancelacion);
         _pendientes.Clear();
     }
 }

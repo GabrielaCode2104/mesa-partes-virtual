@@ -640,6 +640,10 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("character varying(60)")
                         .HasColumnName("plantilla");
 
+                    b.Property<DateTimeOffset?>("PublicadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("publicado_en");
+
                     b.HasKey("Id")
                         .HasName("pk_mensajes_salientes");
 

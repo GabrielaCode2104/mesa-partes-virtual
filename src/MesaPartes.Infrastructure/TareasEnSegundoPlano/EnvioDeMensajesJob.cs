@@ -45,10 +45,17 @@ public sealed partial class EnvioDeMensajesJob(
             fijador.FijarPlataforma();
         }
 
-        var mensaje = await db.Set<MensajeSaliente>().SingleOrDefaultAsync(m => m.Id == mensajeId, cancelacion);
-        if (mensaje is null || mensaje.Estado != MensajeSaliente.EstadoPendiente)
+        // El mensaje se toma con un bloqueo de fila: si otro trabajo (por ejemplo, el publicado de nuevo por el barrido) ya lo
+        // está enviando, este se salta (SKIP LOCKED) y nunca se envía dos veces a la vez. Si el otro ya terminó, el estado
+        // deja de ser «pendiente» y tampoco se envía.
+        await using var transaccion = await db.Database.BeginTransactionAsync(cancelacion);
+        var mensaje = await db.Set<MensajeSaliente>()
+            .FromSqlInterpolated(
+                $"SELECT * FROM mensajes_salientes WHERE id = {mensajeId} AND estado = 'pendiente' FOR UPDATE SKIP LOCKED")
+            .SingleOrDefaultAsync(cancelacion);
+        if (mensaje is null)
         {
-            return; // idempotente: ya enviado, fallido o inexistente para esta institución
+            return; // idempotente: ya enviado, fallido, tomado por otro trabajo o inexistente para esta institución
         }
 
         mensaje.Intentos++;
@@ -58,6 +65,7 @@ public sealed partial class EnvioDeMensajesJob(
             mensaje.Estado = MensajeSaliente.EstadoEnviado;
             mensaje.EnviadoEn = reloj.AhoraUtc;
             await db.SaveChangesAsync(cancelacion);
+            await transaccion.CommitAsync(cancelacion);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -68,10 +76,12 @@ public sealed partial class EnvioDeMensajesJob(
             {
                 mensaje.Estado = MensajeSaliente.EstadoFallido;
                 await db.SaveChangesAsync(CancellationToken.None);
+                await transaccion.CommitAsync(CancellationToken.None);
                 return;
             }
 
             await db.SaveChangesAsync(CancellationToken.None);
+            await transaccion.CommitAsync(CancellationToken.None);
             throw new InvalidOperationException(
                 $"Falló el envío del mensaje {mensajeId} (intento {mensaje.Intentos}, {ex.GetType().Name}).");
         }
