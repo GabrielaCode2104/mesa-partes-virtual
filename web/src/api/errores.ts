@@ -1,0 +1,133 @@
+/*
+ * Errores de la API (T069, RNF-12). La API responde con application/problem+json (RFC 9457) y un campo `codigo`
+ * estable; la interfaz traduce ese código a un mensaje en español. Los mensajes no incluyen datos personales y los de
+ * seguridad no revelan si un DNI o un correo existen.
+ */
+
+/** Cuerpo de un error de la API (esquema `Problema` de openapi.yaml). */
+export interface Problema {
+  type: string
+  title: string
+  status: number
+  detail?: string
+  codigo: string
+  errores?: { campo?: string; codigo?: string }[]
+}
+
+/** Mensaje cuando la API responde con un código que la interfaz no conoce. */
+export const MENSAJE_GENERICO = 'No pudimos completar la operación. Inténtelo de nuevo en unos minutos.'
+
+/** Mensaje cuando no hay respuesta de la API (sin red, corte o tiempo agotado). */
+export const MENSAJE_SIN_CONEXION = 'No pudimos conectarnos. Revise su conexión a internet e inténtelo de nuevo.'
+
+/** Mensajes en español por código de error. */
+export const MENSAJES_POR_CODIGO: Readonly<Record<string, string>> = {
+  sin_conexion: MENSAJE_SIN_CONEXION,
+  validacion: 'Revise los datos ingresados: hay campos con errores.',
+  no_autenticado: 'Su sesión no está activa. Inicie sesión para continuar.',
+  prohibido: 'No tiene permiso para realizar esta acción.',
+  accion_no_permitida: 'Esta acción no está permitida.',
+  no_encontrado: 'No encontramos lo que busca.',
+  demasiadas_solicitudes: 'Hizo demasiados intentos. Espere un momento e inténtelo de nuevo.',
+
+  // Institución (FR-004, FR-005).
+  institucion_no_encontrada: 'No encontramos esta institución. Verifique la dirección que le entregaron.',
+  institucion_no_disponible: 'Esta institución no está disponible por ahora.',
+  subdominio_en_uso: 'Esa dirección ya está en uso. Elija otra.',
+  subdominio_reservado: 'Esa dirección está reservada. Elija otra.',
+  logotipo_invalido: 'El logotipo debe ser una imagen PNG o SVG válida.',
+  logotipo_demasiado_grande: 'El logotipo supera el tamaño permitido de 1 MB.',
+  contraste_insuficiente: 'El color elegido tiene poco contraste con el fondo. Elija uno más oscuro.',
+
+  // Registro y verificación (FR-007 a FR-015).
+  dni_ya_registrado: 'No fue posible completar el registro con los datos ingresados.',
+  correo_no_disponible: 'No fue posible completar el registro con los datos ingresados.',
+  contrasena_insegura: 'La contraseña es muy común o débil. Use una más larga y difícil de adivinar.',
+  aceptacion_requerida: 'Debe aceptar todas las declaraciones para continuar.',
+  codigo_invalido: 'El código no es correcto. Revíselo e inténtelo de nuevo.',
+  codigo_vencido: 'El código venció. Solicite uno nuevo.',
+  intentos_agotados: 'Superó el número de intentos. Solicite un código nuevo.',
+
+  // Inicio de sesión y segundo factor (FR-018 a FR-023). No revelan si el DNI existe.
+  credenciales_invalidas: 'El DNI o la contraseña no son correctos.',
+  cuenta_bloqueada: 'Su cuenta está bloqueada temporalmente. Inténtelo de nuevo más tarde.',
+  segundo_factor_obligatorio: 'Debe activar la verificación en dos pasos para continuar.',
+  token_invalido: 'El enlace no es válido o ya venció. Solicite uno nuevo.',
+
+  // Casilla (FR-016).
+  casilla_existente: 'Ya tiene una casilla electrónica activa.',
+  sin_casilla: 'Todavía no tiene una casilla electrónica.',
+
+  // Invitaciones (FR-028, FR-048).
+  invitacion_invalida: 'La invitación no es válida o ya venció. Pida una nueva a su institución.',
+  invitacion_no_corresponde: 'Esta invitación no corresponde a su cuenta. Inicie sesión con la cuenta invitada.',
+
+  // Administración de la institución (FR-027 a FR-031).
+  area_duplicada: 'Ya existe un área con ese nombre.',
+  horario_invalido: 'El horario no es válido: revise que los tramos no se solapen y que el cierre sea posterior a la apertura.',
+  dia_inhabil_duplicado: 'Ese día inhábil ya está registrado.',
+  fecha_pasada: 'La fecha no puede ser anterior a hoy.',
+}
+
+/** Mensaje en español para un código de error; si no se conoce, un mensaje genérico. */
+export function mensajeParaCodigo(codigo: string | undefined): string {
+  if (codigo !== undefined && Object.hasOwn(MENSAJES_POR_CODIGO, codigo)) {
+    return MENSAJES_POR_CODIGO[codigo] ?? MENSAJE_GENERICO
+  }
+  return MENSAJE_GENERICO
+}
+
+/** Error de la API con su estado HTTP, su código estable y el mensaje en español para mostrar. */
+export class ErrorDeApi extends Error {
+  readonly estado: number
+  readonly codigo: string
+  /** Errores por campo (`campo` y `codigo`) cuando la API valida un formulario. */
+  readonly errores: readonly { campo?: string; codigo?: string }[]
+  /** Segundos de espera indicados por `Retry-After` en una respuesta 429. */
+  readonly reintentarEnSegundos: number | undefined
+
+  constructor(estado: number, codigo: string, errores: Problema['errores'] = [], reintentarEnSegundos?: number) {
+    super(mensajeParaCodigo(codigo))
+    this.name = 'ErrorDeApi'
+    this.estado = estado
+    this.codigo = codigo
+    this.errores = errores
+    this.reintentarEnSegundos = reintentarEnSegundos
+  }
+
+  /** Mensaje en español de un error de un campo concreto, si la API lo informó. */
+  mensajeDelCampo(campo: string): string | undefined {
+    const error = this.errores.find((e) => e.campo === campo)
+    return error?.codigo === undefined ? undefined : mensajeParaCodigo(error.codigo)
+  }
+}
+
+/** Código con el que se identifica un fallo de red (sin respuesta de la API). */
+export const CODIGO_SIN_CONEXION = 'sin_conexion'
+
+function esProblema(valor: unknown): valor is Problema {
+  return (
+    typeof valor === 'object' &&
+    valor !== null &&
+    'codigo' in valor &&
+    typeof (valor as { codigo: unknown }).codigo === 'string'
+  )
+}
+
+/**
+ * Convierte una respuesta de error en un `ErrorDeApi`. Usa el `codigo` del cuerpo; si el cuerpo no es un `Problema`
+ * (por ejemplo, una página de error del proxy) conserva solo el estado HTTP.
+ */
+export function aErrorDeApi(respuesta: Response, cuerpo: unknown): ErrorDeApi {
+  const espera = Number(respuesta.headers.get('Retry-After'))
+  const reintentar = Number.isFinite(espera) && espera > 0 ? espera : undefined
+  if (esProblema(cuerpo)) {
+    return new ErrorDeApi(respuesta.status, cuerpo.codigo, cuerpo.errores, reintentar)
+  }
+  return new ErrorDeApi(respuesta.status, respuesta.status === 429 ? 'demasiadas_solicitudes' : 'desconocido', [], reintentar)
+}
+
+/** Error cuando no hubo respuesta de la API. */
+export function errorSinConexion(): ErrorDeApi {
+  return new ErrorDeApi(0, CODIGO_SIN_CONEXION)
+}

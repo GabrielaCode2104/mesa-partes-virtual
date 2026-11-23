@@ -11,6 +11,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "api:generar": "openapi-typescript ../specs/001-instituciones-auth-casilla/contracts/openapi.yaml -o src/api/esquema.d.ts",
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {

@@ -197,7 +197,7 @@ description: "Lista de tareas del módulo 1: instituciones, autenticación y cas
 
 ### Frontend base
 
-- [ ] T069 Configurar el cliente de la API generado desde `contracts/openapi.yaml` (comando de generación en `package.json`), TanStack Query y el manejo de errores por `codigo` con mensajes en español. Cubre: RNF-12, principio VII. Archivos: `web/src/api/`, `web/package.json`. Depende de T015.
+- [x] T069 Configurar el cliente de la API generado desde `contracts/openapi.yaml` (comando de generación en `package.json`), TanStack Query y el manejo de errores por `codigo` con mensajes en español. Cubre: RNF-12, principio VII. Archivos: `web/src/api/`, `web/package.json`. Depende de T015.
 - [ ] T070 Implementar el router por áreas (administrado, institución y plataforma), el contexto de institución que lee `GET /institucion/actual` y aplica el acento institucional como variable CSS, los diseños de celular y de escritorio y el ayudante de tokens en el fragmento de la URL (lee, envía en el cuerpo, borra con `history.replaceState` y no guarda), con pruebas con Vitest. Cubre: FR-004, RNF-14, RNF-12. Archivos: `web/src/rutas/`, `web/src/areas/comun/ContextoDeInstitucion.tsx`, `web/src/api/tokenEnFragmento.ts`, `web/src/api/tokenEnFragmento.test.ts`. Depende de T016 y T069.
 - [ ] T071 [P] Implementar los componentes comunes según los prototipos: sello, filete, campo de formulario accesible con etiqueta y error asociados, botón, tarjeta, encabezado institucional, navegación inferior y estados vacíos, con pruebas de componentes. Cubre: RNF-14, principio VII. Archivos: `web/src/componentes/`. Depende de T016.
 - [ ] T072 [MANUAL] Revisar y aprobar los prototipos de las pantallas que faltan en el lienzo aprobado (hoy solo hay 14). Cubre: RNF-14, principio VII.
