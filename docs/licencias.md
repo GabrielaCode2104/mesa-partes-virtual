@@ -34,6 +34,8 @@ La licencia se verificó leyendo el `.nuspec` (y, cuando es un archivo, su `LICE
 | Testcontainers.Redis | 4.17.0 | MIT | Contenedor de Redis en las pruebas de integración (T056; misma versión que Testcontainers.PostgreSql). |
 | Newtonsoft.Json | 13.0.4 | MIT | Solo fijación de versión transitiva: Hangfire.Core pide `>= 11.0.1`, que tiene la vulnerabilidad GHSA-5crp-9r3c-p9vr (NU1903); no se usa directamente. |
 
+**Decisión de T078 (P024): sin paquetes para imágenes.** No se aceptan logotipos SVG. Los logotipos son PNG, JPEG o WebP, identificados por su firma de bytes, y sus dimensiones se leen del encabezado con código propio; por eso no se instala ninguna biblioteca de imágenes (se evitan las de licencia comercial) ni de saneamiento de SVG.
+
 Hangfire se usa bajo LGPL-3.0 como biblioteca sin modificar (enlace dinámico por NuGet); no se adquiere ni se usa la edición comercial.
 
 ## T059: lista de contraseñas comunes
