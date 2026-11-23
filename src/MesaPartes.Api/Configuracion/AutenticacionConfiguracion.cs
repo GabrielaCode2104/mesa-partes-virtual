@@ -48,6 +48,12 @@ public static class Politicas
 
     /// <summary>Solo para configurar el segundo factor (personal y superadministradores sin él, FR-022, FR-043).</summary>
     public const string PendienteConfigurar = "pendiente_configurar";
+
+    /// <summary>Cualquier sesión válida, en cualquier estado (consultar o cerrar la sesión).</summary>
+    public const string CualquierSesion = "cualquier_sesion";
+
+    /// <summary>Sesión activa o pendiente de configurar el segundo factor (configurarlo desde la cuenta).</summary>
+    public const string ActivaOPendienteConfigurar = "activa_o_pendiente_configurar";
 }
 
 /// <summary>Registro de la autenticación por sesión de servidor y de sus políticas.</summary>
@@ -61,6 +67,8 @@ public static class AutenticacionConfiguracion
 
     public const string TipoDeInstitucion = "institucion_id";
 
+    public const string TipoDeExpiracion = "expira_inactividad";
+
     public static IServiceCollection AgregarAutenticacionPorSesion(this IServiceCollection servicios)
     {
         ArgumentNullException.ThrowIfNull(servicios);
@@ -71,7 +79,16 @@ public static class AutenticacionConfiguracion
             .SetDefaultPolicy(PoliticaDeEstado(EstadosDeSesion.Activa))
             .AddPolicy(Politicas.SesionActiva, PoliticaDeEstado(EstadosDeSesion.Activa))
             .AddPolicy(Politicas.PendienteSegundoFactor, PoliticaDeEstado(EstadosDeSesion.PendienteSegundoFactor))
-            .AddPolicy(Politicas.PendienteConfigurar, PoliticaDeEstado(EstadosDeSesion.PendienteConfigurar));
+            .AddPolicy(Politicas.PendienteConfigurar, PoliticaDeEstado(EstadosDeSesion.PendienteConfigurar))
+            .AddPolicy(
+                Politicas.CualquierSesion,
+                new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder(Esquema).RequireAuthenticatedUser().Build())
+            .AddPolicy(
+                Politicas.ActivaOPendienteConfigurar,
+                new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder(Esquema)
+                    .RequireAuthenticatedUser()
+                    .RequireClaim(TipoDeEstado, EstadosDeSesion.Activa, EstadosDeSesion.PendienteConfigurar)
+                    .Build());
         return servicios;
     }
 
@@ -119,6 +136,9 @@ public sealed class ManejadorDeSesion(
             new Claim(AutenticacionConfiguracion.TipoDeEstado, sesion.Estado),
             new Claim(AutenticacionConfiguracion.TipoDeSesion, sesion.Id.ToString("D")),
             new Claim(AutenticacionConfiguracion.TipoDeInstitucion, sesion.InstitucionId?.ToString("D") ?? string.Empty),
+            new Claim(
+                AutenticacionConfiguracion.TipoDeExpiracion,
+                sesion.ExpiraInactividad.ToString("O", System.Globalization.CultureInfo.InvariantCulture)),
         ],
         Scheme.Name, ClaimTypes.Name, ClaimTypes.Role);
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identidad), Scheme.Name));

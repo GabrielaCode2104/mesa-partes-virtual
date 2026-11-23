@@ -47,6 +47,12 @@ public interface ISesiones
     /// <summary>Pasa una sesión pendiente a activa y renueva sus vigencias; falso si no estaba pendiente.</summary>
     Task<bool> ActivarAsync(Guid sesionId, CancellationToken cancelacion);
 
+    /// <summary>
+    /// Pasa una sesión <c>pendiente_segundo_factor</c> a <c>pendiente_configurar</c> (tras usar un código de recuperación,
+    /// FR-023); falso si no estaba en ese estado.
+    /// </summary>
+    Task<bool> PasarAConfigurarAsync(Guid sesionId, CancellationToken cancelacion);
+
     /// <summary>Revoca una sesión.</summary>
     Task RevocarAsync(Guid sesionId, string motivo, CancellationToken cancelacion);
 
@@ -71,6 +77,9 @@ public interface ISesionesRepositorio
     /// <summary>Pasa de pendiente a activa con vigencias nuevas; falso si no estaba pendiente.</summary>
     Task<bool> ActivarAsync(
         Guid id, DateTimeOffset ahora, DateTimeOffset expiraInactividad, DateTimeOffset expiraAbsoluta, CancellationToken cancelacion);
+
+    /// <summary>Pasa de <c>pendiente_segundo_factor</c> a <c>pendiente_configurar</c>; falso si no estaba en ese estado.</summary>
+    Task<bool> PasarAConfigurarAsync(Guid id, CancellationToken cancelacion);
 
     Task<IReadOnlyList<SesionRevocada>> RevocarAsync(Guid id, DateTimeOffset ahora, string motivo, CancellationToken cancelacion);
 

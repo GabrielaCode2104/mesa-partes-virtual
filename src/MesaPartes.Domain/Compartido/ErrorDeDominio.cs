@@ -20,6 +20,9 @@ public enum TipoDeError
 
     /// <summary>Se superó un límite de envíos o de intentos (429 con <c>Retry-After</c>).</summary>
     DemasiadasSolicitudes,
+
+    /// <summary>La cuenta está bloqueada temporalmente (423).</summary>
+    Bloqueado,
 }
 
 /// <summary>
@@ -53,6 +56,8 @@ public sealed record ErrorDeDominio
 
     public static ErrorDeDominio DemasiadasSolicitudes(string codigo, string mensaje)
         => Crear(codigo, mensaje, TipoDeError.DemasiadasSolicitudes);
+
+    public static ErrorDeDominio Bloqueado(string codigo, string mensaje) => Crear(codigo, mensaje, TipoDeError.Bloqueado);
 
     private static ErrorDeDominio Crear(string codigo, string mensaje, TipoDeError tipo)
     {

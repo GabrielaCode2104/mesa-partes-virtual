@@ -1,0 +1,95 @@
+using MesaPartes.Application.Auditoria;
+using MesaPartes.Application.Autenticacion;
+using MesaPartes.Application.Cuenta;
+using MesaPartes.Application.Puertos;
+using MesaPartes.Domain.Auditoria;
+using MesaPartes.Domain.Compartido;
+using MesaPartes.Infrastructure.Persistencia;
+using Microsoft.AspNetCore.Identity;
+
+namespace MesaPartes.Infrastructure.Identidad;
+
+/// <summary>Configuración del segundo factor de la propia cuenta (T063, FR-021 a FR-023).</summary>
+public sealed class ServicioDeSegundoFactor(
+    UserManager<Usuario> usuarios,
+    AlmacenDeUsuarios<MesaPartesDbContext> almacen,
+    MesaPartesDbContext db,
+    ISesiones sesiones,
+    IRegistroDeAuditoria auditoria,
+    IReloj reloj) : ISegundoFactorDeCuenta
+{
+    private const string Emisor = "Mesa de Partes Virtual";
+
+    public async Task<Resultado<ConfiguracionDeSegundoFactor>> IniciarConfiguracionAsync(Guid usuarioId, CancellationToken cancelacion)
+    {
+        var usuario = await usuarios.FindByIdAsync(usuarioId.ToString("D"));
+        if (usuario is null)
+        {
+            return Resultado.Fallo<ConfiguracionDeSegundoFactor>(ErrorDeDominio.NoEncontrado("no_encontrado", "La cuenta no existe."));
+        }
+
+        if (usuario.TwoFactorEnabled)
+        {
+            return Resultado.Fallo<ConfiguracionDeSegundoFactor>(
+                ErrorDeDominio.Prohibido("accion_no_permitida", "El segundo factor ya está activo."));
+        }
+
+        usuario.UltimoPasoTotp = null; // clave nueva: ningún paso anterior cuenta
+        await usuarios.ResetAuthenticatorKeyAsync(usuario);
+        var clave = (await usuarios.GetAuthenticatorKeyAsync(usuario))!;
+
+        var emisor = Uri.EscapeDataString(Emisor);
+        var uri = $"otpauth://totp/{emisor}?secret={clave}&issuer={emisor}&algorithm=SHA1&digits={Totp.Digitos}&period={Totp.PasoEnSegundos}";
+        var manual = string.Join(' ', Enumerable.Range(0, (clave.Length + 3) / 4).Select(i => clave.Substring(i * 4, Math.Min(4, clave.Length - (i * 4)))));
+        return Resultado.Exito(new ConfiguracionDeSegundoFactor(manual, uri));
+    }
+
+    public async Task<Resultado<IReadOnlyList<string>>> ConfirmarAsync(
+        Guid usuarioId, Guid? sesionId, string codigo, string? direccionIp, CancellationToken cancelacion)
+    {
+        var usuario = await usuarios.FindByIdAsync(usuarioId.ToString("D"));
+        if (usuario is null)
+        {
+            return Resultado.Fallo<IReadOnlyList<string>>(ErrorDeDominio.NoEncontrado("no_encontrado", "La cuenta no existe."));
+        }
+
+        var clave = usuario.TwoFactorEnabled ? null : await usuarios.GetAuthenticatorKeyAsync(usuario);
+        if (clave is null)
+        {
+            return Resultado.Fallo<IReadOnlyList<string>>(
+                ErrorDeDominio.Prohibido("accion_no_permitida", "Primero inicie la configuración del segundo factor."));
+        }
+
+        var paso = Totp.Validar(clave, codigo, reloj.AhoraUtc, usuario.UltimoPasoTotp);
+        if (paso is null)
+        {
+            await usuarios.AccessFailedAsync(usuario);
+            return Resultado.Fallo<IReadOnlyList<string>>(ErrorDeDominio.Validacion("codigo_invalido", "El código no es correcto."));
+        }
+
+        var codigos = CodigosDeRecuperacion.Generar();
+        await almacen.ReplaceCodesAsync(usuario, codigos, cancelacion);
+        usuario.TwoFactorEnabled = true;
+        usuario.UltimoPasoTotp = paso;
+        var guardado = await usuarios.UpdateAsync(usuario);
+        if (!guardado.Succeeded)
+        {
+            return Resultado.Fallo<IReadOnlyList<string>>(ErrorDeDominio.Validacion("codigo_invalido", "El código no es correcto."));
+        }
+
+        if (sesionId is { } id)
+        {
+            await sesiones.ActivarAsync(id, cancelacion);
+        }
+
+        auditoria.Registrar(new SolicitudDeAuditoria(CatalogoDeAcciones.SegundoFactorActivado, ResultadoDeAuditoria.Exito)
+        {
+            ActorUsuarioId = usuario.Id,
+            EntidadTipo = "usuario",
+            EntidadId = usuario.Id,
+            DireccionIp = direccionIp,
+        });
+        await db.SaveChangesAsync(cancelacion);
+        return Resultado.Exito(codigos);
+    }
+}

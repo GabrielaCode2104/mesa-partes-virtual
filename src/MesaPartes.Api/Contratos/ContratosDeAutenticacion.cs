@@ -1,0 +1,52 @@
+using System.ComponentModel.DataAnnotations;
+using MesaPartes.Domain.Compartido;
+using Microsoft.AspNetCore.Mvc;
+
+namespace MesaPartes.Api.Contratos;
+
+/// <summary>Cuerpo de <c>POST /auth/iniciar-sesion</c>.</summary>
+public sealed record IniciarSesionSolicitud(
+    [Required, RegularExpression("^[0-9]{8}$")] string Dni,
+    [Required, StringLength(128, MinimumLength = 1)] string Contrasena);
+
+/// <summary>Cuerpo de los endpoints que reciben el código de 6 dígitos de la aplicación autenticadora.</summary>
+public sealed record CodigoSolicitud([Required, RegularExpression("^[0-9]{6}$")] string Codigo);
+
+/// <summary>Cuerpo de <c>POST /auth/segundo-factor/recuperacion</c>.</summary>
+public sealed record CodigoDeRecuperacionSolicitud([Required, StringLength(32, MinimumLength = 8)] string CodigoRecuperacion);
+
+/// <summary>Esquema <c>SesionActual</c> de <c>openapi.yaml</c>.</summary>
+public sealed record SesionActualRespuesta(
+    string Estado, IReadOnlyList<string> Roles, string? Nombres, DateTimeOffset? ExpiraPorInactividadEn);
+
+/// <summary>Respuesta de <c>POST /cuenta/segundo-factor/confirmar</c>: los códigos se muestran una sola vez.</summary>
+public sealed record CodigosDeRecuperacionRespuesta(IReadOnlyList<string> CodigosRecuperacion);
+
+/// <summary>Traduce un error de dominio a una respuesta RFC 9457 con el campo <c>codigo</c> (RNF-12).</summary>
+public static class RespuestasDeError
+{
+    public static ObjectResult De(ErrorDeDominio error)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+        var estado = error.Tipo switch
+        {
+            TipoDeError.NoAutenticado => StatusCodes.Status401Unauthorized,
+            TipoDeError.Prohibido => StatusCodes.Status403Forbidden,
+            TipoDeError.NoEncontrado => StatusCodes.Status404NotFound,
+            TipoDeError.Conflicto => StatusCodes.Status409Conflict,
+            TipoDeError.DemasiadasSolicitudes => StatusCodes.Status429TooManyRequests,
+            TipoDeError.Bloqueado => StatusCodes.Status423Locked,
+            _ => StatusCodes.Status422UnprocessableEntity,
+        };
+        var cuerpo = new Dictionary<string, object>
+        {
+            ["type"] = "about:blank",
+            ["title"] = error.Mensaje,
+            ["status"] = estado,
+            ["codigo"] = error.Codigo,
+        };
+        var resultado = new ObjectResult(cuerpo) { StatusCode = estado };
+        resultado.ContentTypes.Add("application/problem+json");
+        return resultado;
+    }
+}

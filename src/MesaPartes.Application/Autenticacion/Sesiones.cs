@@ -122,6 +122,19 @@ public sealed class Sesiones(
         return activada;
     }
 
+    public async Task<bool> PasarAConfigurarAsync(Guid sesionId, CancellationToken cancelacion)
+    {
+        var actual = await repositorio.ObtenerAsync(sesionId, cancelacion);
+        if (actual is null || actual.Estado != EstadosDeSesion.PendienteSegundoFactor)
+        {
+            return false;
+        }
+
+        var cambiada = await repositorio.PasarAConfigurarAsync(sesionId, cancelacion);
+        await cache.InvalidarAsync(actual.InstitucionId, ClavesDeCache.Sesion(sesionId), cancelacion);
+        return cambiada;
+    }
+
     public async Task RevocarAsync(Guid sesionId, string motivo, CancellationToken cancelacion)
         => await InvalidarAsync(await repositorio.RevocarAsync(sesionId, reloj.AhoraUtc, motivo, cancelacion), cancelacion);
 

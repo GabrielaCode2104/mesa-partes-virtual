@@ -58,6 +58,11 @@ public sealed class SesionesRepositorio(MesaPartesDbContext db) : ISesionesRepos
                     .SetProperty(x => x.ExpiraAbsoluta, expiraAbsoluta),
                 cancelacion) == 1;
 
+    public async Task<bool> PasarAConfigurarAsync(Guid id, CancellationToken cancelacion)
+        => await db.Set<Sesion>()
+            .Where(s => s.Id == id && s.Estado == EstadosDeSesion.PendienteSegundoFactor)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Estado, EstadosDeSesion.PendienteConfigurar), cancelacion) == 1;
+
     public Task<IReadOnlyList<SesionRevocada>> RevocarAsync(Guid id, DateTimeOffset ahora, string motivo, CancellationToken cancelacion)
         => RevocarDondeAsync(db.Set<Sesion>().Where(s => s.Id == id), ahora, motivo, cancelacion);
 

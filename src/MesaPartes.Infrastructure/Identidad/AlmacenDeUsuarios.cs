@@ -1,3 +1,4 @@
+using MesaPartes.Application.Autenticacion;
 using MesaPartes.Infrastructure.Cifrado;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -70,5 +71,5 @@ public sealed class AlmacenDeUsuarios<TContexto>(
     }
 
     private string IndiceDelCodigo(Usuario user, string codigo)
-        => indices.Calcular($"recuperacion|{user.Id:N}", codigo);
+        => indices.Calcular($"recuperacion|{user.Id:N}", CodigosDeRecuperacion.Normalizar(codigo));
 }

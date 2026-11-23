@@ -134,12 +134,6 @@ public class ReglasDeAislamientoTests
     /// </summary>
     private static readonly string[] TablasDependientesDeUsuario = ["tokens_usuario"];
 
-    /// <summary>
-    /// Contextos provisionales de la prueba de concepto de T026 que todavía no filtran por institución. T063 los retira y
-    /// con ellos esta excepción (P023). Cualquier otro <c>DbContext</c> de Infrastructure debe cumplir la regla.
-    /// </summary>
-    private static readonly string[] ContextosProvisionalesExcluidos = ["IdentidadDbContext"];
-
     private static readonly Dictionary<Type, Func<DbContext>> FabricasDeContextos = new()
     {
         [typeof(MesaPartesDbContext)] = () => new MesaPartesDbContext(
@@ -149,11 +143,10 @@ public class ReglasDeAislamientoTests
     };
 
     [Fact]
-    public void Todo_DbContext_de_Infrastructure_esta_cubierto_por_la_regla_o_excluido_de_forma_explicita()
+    public void Todo_DbContext_de_Infrastructure_esta_cubierto_por_la_regla()
     {
         var contextos = typeof(MesaPartesDbContext).Assembly.GetTypes()
             .Where(t => t.IsClass && !t.IsAbstract && typeof(DbContext).IsAssignableFrom(t))
-            .Where(t => !ContextosProvisionalesExcluidos.Contains(t.Name))
             .ToList();
 
         Assert.NotEmpty(contextos);

@@ -1,0 +1,54 @@
+using MesaPartes.Application.Autenticacion;
+using MesaPartes.Application.Compartido;
+using MesaPartes.Application.Cuenta;
+using MesaPartes.Infrastructure.Persistencia;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace MesaPartes.Infrastructure.Identidad;
+
+/// <summary>
+/// Registro de la autenticación base (T063, R-04, R-06): Identity solo para contraseña, bloqueo y claves de segundo factor,
+/// con el almacén propio, el nombre de usuario como índice ciego del DNI, la política de contraseñas de R-06 (sin reglas de
+/// composición) y sin <c>ProtectPersonalData</c> (P016). Requiere que el llamador registre el contexto de EF Core con los
+/// interceptores de cifrado, el protector y el calculador de índices, las sesiones, la caché y la auditoría.
+/// </summary>
+public static class IdentidadConfiguracion
+{
+    public static IServiceCollection AgregarIdentidad(this IServiceCollection servicios, SeguridadOptions opciones)
+    {
+        ArgumentNullException.ThrowIfNull(servicios);
+        ArgumentNullException.ThrowIfNull(opciones);
+
+        servicios.TryAddSingleton(opciones);
+        servicios.TryAddSingleton(_ => new PoliticaDeContrasena(opciones, ListaDeContrasenasComunes.Cargar()));
+
+        servicios.AddIdentityCore<Usuario>(o =>
+            {
+                o.User.RequireUniqueEmail = false;
+                // El nombre de usuario es un índice ciego en base64url; no se transforma.
+                o.User.AllowedUserNameCharacters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+                o.Password.RequiredLength = opciones.LongitudMinimaDeContrasena;
+                o.Password.RequireDigit = false;
+                o.Password.RequireLowercase = false;
+                o.Password.RequireUppercase = false;
+                o.Password.RequireNonAlphanumeric = false;
+                o.Password.RequiredUniqueChars = 1;
+                o.Lockout.MaxFailedAccessAttempts = opciones.IntentosFallidosParaBloquear;
+                o.Lockout.DefaultLockoutTimeSpan = opciones.DuracionDelBloqueo;
+            })
+            .AddEntityFrameworkStores<MesaPartesDbContext>()
+            .AddPasswordValidator<ValidadorDeContrasena>();
+
+        // El almacén propio (cifra la clave del autenticador y guarda los códigos de recuperación como HMAC) reemplaza al de Identity.
+        servicios.AddScoped<AlmacenDeUsuarios<MesaPartesDbContext>>();
+        servicios.AddScoped<IUserStore<Usuario>>(p => p.GetRequiredService<AlmacenDeUsuarios<MesaPartesDbContext>>());
+        servicios.AddScoped<ILookupNormalizer, NormalizadorSinCambios>();
+
+        servicios.TryAddScoped<IProveedorDeRoles, ProveedorDeRoles>();
+        servicios.TryAddScoped<IAutenticacion, ServicioDeAutenticacion>();
+        servicios.TryAddScoped<ISegundoFactorDeCuenta, ServicioDeSegundoFactor>();
+        return servicios;
+    }
+}

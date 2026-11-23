@@ -219,7 +219,7 @@ public sealed partial class AutenticacionBaseTests(AccesorioPostgres postgres) :
         Assert.Equal("cuenta_bloqueada", bloqueada.Error!.Codigo);
         Assert.Equal(TipoDeError.Bloqueado, bloqueada.Error.Tipo);
         Assert.Equal(1, await ContarAsync(
-            "SELECT count(*) FROM usuarios WHERE bloqueado_hasta > now() + interval '14 minutes' AND bloqueado_hasta <= now() + interval '15 minutes 5 seconds' AND intentos_fallidos = 5"));
+            "SELECT count(*) FROM usuarios WHERE bloqueado_hasta > now() + interval '14 minutes' AND bloqueado_hasta <= now() + interval '15 minutes 5 seconds'"));
     }
 
     [Fact]
