@@ -165,6 +165,44 @@ public class ProveedorDeClavesDeInstitucionTests
         Assert.NotEqual(dek, proveedor.ObtenerClaveDeDatos(Institucion, 1));
     }
 
+    [Fact]
+    public void Las_claves_derivadas_de_plataforma_son_distintas_entre_si_y_de_las_de_cualquier_institucion()
+    {
+        var proveedor = Crear();
+        var claves = new List<byte[]>
+        {
+            proveedor.ObtenerClaveDeDatos(Guid.Empty, proveedor.VersionActiva(Guid.Empty)),
+            proveedor.ObtenerClaveDeIndice(Guid.Empty),
+        };
+
+        // Cuatro instituciones: la clave de datos y la de índice de cada una.
+        for (var i = 0; i < 4; i++)
+        {
+            var institucion = Guid.CreateVersion7();
+            claves.Add(proveedor.ObtenerClaveDeDatos(institucion, proveedor.VersionActiva(institucion)));
+            claves.Add(proveedor.ObtenerClaveDeIndice(institucion));
+        }
+
+        Assert.All(claves, c => Assert.Equal(32, c.Length));
+        Assert.Equal(claves.Count, claves.Select(Convert.ToHexString).Distinct().Count());
+    }
+
+    [Fact]
+    public void Las_claves_de_plataforma_se_derivan_de_la_clave_maestra_con_HKDF_SHA256_y_etiquetas_distintas()
+    {
+        var maestra = RandomNumberGenerator.GetBytes(32);
+        var envoltura = new EnvolturaLocalDeClaveMaestra(maestra);
+
+        var esperadaDeDatos = HKDF.DeriveKey(
+            HashAlgorithmName.SHA256, maestra, 32, salt: [], info: System.Text.Encoding.UTF8.GetBytes("mesapartes|plataforma|datos"));
+        var esperadaDeIndice = HKDF.DeriveKey(
+            HashAlgorithmName.SHA256, maestra, 32, salt: [], info: System.Text.Encoding.UTF8.GetBytes("mesapartes|plataforma|indice"));
+
+        Assert.Equal(esperadaDeDatos, envoltura.ClaveDePlataforma("datos"));
+        Assert.Equal(esperadaDeIndice, envoltura.ClaveDePlataforma("indice"));
+        Assert.NotEqual(esperadaDeDatos, esperadaDeIndice);
+    }
+
     private static byte[] DatosAsociados(Guid institucionId, string proposito, int version)
         => System.Text.Encoding.UTF8.GetBytes($"{institucionId:N}|{proposito}|{version}");
 
