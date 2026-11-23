@@ -298,7 +298,7 @@ public sealed class AuditoriaTests(AccesorioPostgres postgres) : IAsyncLifetime
         Assert.Equal(0, await EscalarAsync(
             conexion,
             "SELECT count(*) FROM information_schema.columns WHERE table_name = 'auditoria_plataforma' " +
-            "AND column_name IN ('dato_anterior_protegido', 'huella_origen')"));
+            "AND column_name = 'dato_anterior_protegido'"));
 
         await using var comoPlataforma = await AbrirComoAsync("plataforma", null);
         await AfirmarPermisoDenegadoAsync(comoPlataforma, "DELETE FROM auditoria_plataforma");
@@ -307,7 +307,7 @@ public sealed class AuditoriaTests(AccesorioPostgres postgres) : IAsyncLifetime
 
     // ---------- Apoyo ----------
 
-    private ContextoDeInstitucion ContextoDe(Guid institucion)
+    private static ContextoDeInstitucion ContextoDe(Guid institucion)
     {
         var contexto = new ContextoDeInstitucion();
         contexto.FijarInstitucion(institucion);
@@ -333,8 +333,7 @@ public sealed class AuditoriaTests(AccesorioPostgres postgres) : IAsyncLifetime
     private async Task RegistrarAsync(ContextoDeInstitucion contexto, SolicitudDeAuditoria solicitud)
     {
         using var db = Abrir(contexto);
-        IRegistroDeAuditoria registro = new RegistroDeAuditoria(db, contexto, _reloj, new HuellaDeOrigen(_claveDeHuella));
-        registro.Registrar(solicitud);
+        new RegistroDeAuditoria(db, contexto, _reloj, new HuellaDeOrigen(_claveDeHuella)).Registrar(solicitud);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 

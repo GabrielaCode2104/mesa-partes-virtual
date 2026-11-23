@@ -64,5 +64,18 @@ BEGIN
 END
 $$;
 
+-- La auditoría es de solo inserción (T049, R-12): se retira de nuevo cualquier permiso de modificar o borrar que la
+-- concesión general de arriba le haya devuelto a la API, y la vista de plataforma queda de solo lectura.
+DO $$
+BEGIN
+    IF to_regclass('public.auditoria') IS NOT NULL THEN
+        REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public.auditoria FROM PUBLIC, mpv_app, mpv_hangfire;
+    END IF;
+    IF to_regclass('public.auditoria_plataforma') IS NOT NULL THEN
+        REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE public.auditoria_plataforma FROM mpv_app;
+    END IF;
+END
+$$;
+
 -- Hangfire: su propio esquema, sin acceso a las tablas de la aplicación.
 CREATE SCHEMA IF NOT EXISTS hangfire AUTHORIZATION mpv_hangfire;

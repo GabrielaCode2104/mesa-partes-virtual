@@ -498,6 +498,86 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                         });
                 });
 
+            modelBuilder.Entity("MesaPartes.Infrastructure.Persistencia.Entidades.EventoDeAuditoria", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Accion")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("accion");
+
+                    b.Property<string>("ActorRol")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("actor_rol");
+
+                    b.Property<Guid?>("ActorUsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_usuario_id");
+
+                    b.Property<string>("CorrelacionId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("correlacion_id");
+
+                    b.Property<Guid?>("EntidadId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entidad_id");
+
+                    b.Property<string>("EntidadTipo")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("entidad_tipo");
+
+                    b.Property<string>("HuellaOrigen")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("huella_origen");
+
+                    b.Property<Guid?>("InstitucionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("institucion_id");
+
+                    b.Property<string>("Motivo")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("motivo");
+
+                    b.Property<DateTimeOffset>("OcurrioEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ocurrio_en");
+
+                    b.Property<string>("Resultado")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("resultado");
+
+                    b.HasKey("Id")
+                        .HasName("pk_auditoria");
+
+                    b.HasIndex("ActorUsuarioId")
+                        .HasDatabaseName("ix_auditoria_actor_usuario_id");
+
+                    b.HasIndex("EntidadTipo", "EntidadId")
+                        .HasDatabaseName("ix_auditoria_entidad");
+
+                    b.HasIndex("InstitucionId", "OcurrioEn")
+                        .HasDatabaseName("ix_auditoria_institucion_fecha");
+
+                    b.ToTable("auditoria", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_auditoria_accion", "accion IN ('institucion.registrada', 'institucion.editada', 'institucion.desactivada', 'institucion.reactivada', 'usuario.registrado', 'usuario.casilla_activada', 'usuario.aceptaciones_registradas', 'sesion.iniciada', 'sesion.fallida', 'sesion.bloqueo', 'sesion.cerrada', 'sesion.revocada', 'contrasena.cambiada', 'contrasena.restablecida', 'segundo_factor.activado', 'segundo_factor.desactivado', 'segundo_factor.codigo_recuperacion_usado', 'personal.invitacion_activada', 'personal.invitacion_rechazada', 'segundo_factor.restablecido_por_administrador', 'segundo_factor.restablecido_por_superadministrador', 'administrado.busqueda_para_restablecimiento', 'personal.alta', 'personal.modificado', 'personal.baja', 'personal.rol_cambiado', 'area.creada', 'area.editada', 'area.desactivada', 'horario.actualizado', 'dia_inhabil.creado', 'dia_inhabil.editado', 'dia_inhabil.eliminado')");
+
+                            t.HasCheckConstraint("ck_auditoria_resultado", "resultado IN ('exito', 'fallo')");
+                        });
+                });
+
             modelBuilder.Entity("MesaPartes.Infrastructure.Persistencia.Entidades.MensajeSaliente", b =>
                 {
                     b.Property<Guid>("Id")
@@ -722,6 +802,21 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                         .HasForeignKey("InstitucionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_usuarios_instituciones_institucion_id");
+                });
+
+            modelBuilder.Entity("MesaPartes.Infrastructure.Persistencia.Entidades.EventoDeAuditoria", b =>
+                {
+                    b.HasOne("MesaPartes.Infrastructure.Identidad.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("ActorUsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_auditoria_usuarios_actor_usuario_id");
+
+                    b.HasOne("MesaPartes.Domain.Instituciones.Institucion", null)
+                        .WithMany()
+                        .HasForeignKey("InstitucionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_auditoria_instituciones_institucion_id");
                 });
 
             modelBuilder.Entity("MesaPartes.Infrastructure.Persistencia.Entidades.MensajeSaliente", b =>
