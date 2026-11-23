@@ -322,6 +322,29 @@ public sealed partial class AutenticacionBaseTests(AccesorioPostgres postgres) :
     }
 
     [Fact]
+    public async Task Al_usar_un_codigo_de_recuperacion_se_revocan_las_demas_sesiones_del_usuario_y_no_las_de_otros()
+    {
+        var usuario = await CrearUsuarioAsync(_institucionA, "40000015", conSegundoFactor: true);
+        var otroUsuario = await CrearUsuarioAsync(_institucionA, "40000016");
+        var actual = (await IniciarAsync(_institucionA, "40000015")).Valor;
+        var otraSesion = (await IniciarAsync(_institucionA, "40000015")).Valor;
+        var deOtro = (await IniciarAsync(_institucionA, "40000016")).Valor;
+
+        var resultado = await UsarCodigoDeRecuperacionAsync(_institucionA, actual, usuario.CodigosDeRecuperacion[0]);
+
+        Assert.True(resultado.EsExito, resultado.Error?.Codigo);
+        Assert.Equal(EstadosDeSesion.PendienteConfigurar, await EstadoDeLaSesionAsync(actual.Sesion.SesionId));
+        Assert.Equal(EstadosDeSesion.Revocada, await EstadoDeLaSesionAsync(otraSesion.Sesion.SesionId));
+        Assert.Equal(EstadosDeSesion.Activa, await EstadoDeLaSesionAsync(deOtro.Sesion.SesionId));
+        await using var ambito = Abrir(_institucionA);
+        var sesiones = ambito.ServiceProvider.GetRequiredService<ISesiones>();
+        Assert.True((await sesiones.ValidarAsync(actual.Sesion.Cookie, TestContext.Current.CancellationToken)).EsExito);
+        Assert.True((await sesiones.ValidarAsync(otraSesion.Sesion.Cookie, TestContext.Current.CancellationToken)).EsFallo);
+        Assert.Equal(1, await ContarAsync($"SELECT count(*) FROM sesiones WHERE id = '{otraSesion.Sesion.SesionId}' AND motivo_revocacion = 'codigo_de_recuperacion'"));
+        Assert.NotEqual(otroUsuario.Id, usuario.Id);
+    }
+
+    [Fact]
     public async Task Un_codigo_de_recuperacion_inventado_se_rechaza()
     {
         await CrearUsuarioAsync(_institucionA, "40000014", conSegundoFactor: true);

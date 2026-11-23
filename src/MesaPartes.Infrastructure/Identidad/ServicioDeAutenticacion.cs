@@ -142,6 +142,8 @@ public sealed class ServicioDeAutenticacion(
         await usuarios.SetTwoFactorEnabledAsync(usuario, false);
         await usuarios.ResetAccessFailedCountAsync(usuario);
         await sesiones.PasarAConfigurarAsync(sesionId, cancelacion);
+        // Quien usa un código de recuperación perdió su dispositivo (o es un intruso): se cierran todas las demás sesiones (P027).
+        await sesiones.RevocarDeUsuarioAsync(usuario.Id, sesionId, "codigo_de_recuperacion", cancelacion);
         await RegistrarAsync(CatalogoDeAcciones.SegundoFactorCodigoDeRecuperacionUsado, ResultadoDeAuditoria.Exito, usuario, direccionIp, null, cancelacion);
         await RegistrarAsync(CatalogoDeAcciones.SegundoFactorDesactivado, ResultadoDeAuditoria.Exito, usuario, direccionIp, "recuperacion", cancelacion);
         return Resultado.Exito();
