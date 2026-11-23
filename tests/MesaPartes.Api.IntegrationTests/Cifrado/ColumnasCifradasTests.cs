@@ -27,9 +27,12 @@ public sealed class ColumnasCifradasTests(AccesorioPostgres postgres) : IAsyncLi
     private readonly Guid _institucionA = Guid.CreateVersion7();
     private readonly Guid _institucionB = Guid.CreateVersion7();
     private readonly RelojSimulado _reloj = new();
-    private readonly InterceptorDeConexion _interceptorDeConexion = new();
-    private readonly InterceptorDeCifradoDeColumnas _interceptorDeCifrado = new();
-    private readonly InterceptorDeIndicesCiegos _interceptorDeIndices = new();
+    // Como en producción, los interceptores son singletons: xunit crea una instancia de la clase por prueba y EF Core crea
+    // un proveedor interno por cada conjunto distinto de interceptores (más de 20 en el proceso es un error).
+    private static readonly InterceptorDeConexion InterceptorDeConexionCompartido = new();
+    private static readonly InterceptorDeCifradoDeColumnas InterceptorDeCifrado = new();
+    private static readonly InterceptorDeIndicesCiegos InterceptorDeIndices = new();
+
     private ProveedorDeClavesDeInstitucion _proveedor = null!;
 
     public async ValueTask InitializeAsync()
@@ -302,7 +305,7 @@ public sealed class ColumnasCifradasTests(AccesorioPostgres postgres) : IAsyncLi
         var contexto = Fijar(institucion);
         var opciones = new DbContextOptionsBuilder<MesaPartesDbContext>()
             .UseNpgsql(postgres.CadenaDeConexionPara(_nombreBase, RolDeBaseDeDatos.Aplicacion))
-            .AddInterceptors(_interceptorDeConexion, _interceptorDeCifrado, _interceptorDeIndices)
+            .AddInterceptors(InterceptorDeConexionCompartido, InterceptorDeCifrado, InterceptorDeIndices)
             .Options;
         return conProtector
             ? new MesaPartesDbContext(
