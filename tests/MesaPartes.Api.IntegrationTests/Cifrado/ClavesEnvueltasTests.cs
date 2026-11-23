@@ -10,13 +10,13 @@ namespace MesaPartes.Api.IntegrationTests.Cifrado;
 
 /// <summary>
 /// Comprueba que las claves de <c>claves_institucion</c> se guardan envueltas con la clave maestra y nunca en claro
-/// (R-05, P022, T042). Queda marcada con <c>Skip</c> hasta T038, que aporta la migración inicial y el rol
-/// <c>mpv_cifrado</c>; T038 retira la marca y hace que el repositorio use la conexión de ese rol.
+/// (R-05, P022, T042). Se escribió en T042 con <c>Skip</c> porque necesitaba la migración inicial y el rol
+/// <c>mpv_cifrado</c>; T038 retiró la marca y el repositorio usa ahora la conexión de ese rol.
 /// </summary>
 [Collection(ColeccionPostgres.Nombre)]
 public sealed class ClavesEnvueltasTests(AccesorioPostgres postgres)
 {
-    [Fact(Skip = EsquemaInicial.PendienteHastaT038)]
+    [Fact]
     public async Task Las_claves_de_una_institucion_se_guardan_envueltas_y_solo_se_recuperan_con_la_clave_maestra()
     {
         var cancelacion = TestContext.Current.CancellationToken;
@@ -28,7 +28,7 @@ public sealed class ClavesEnvueltasTests(AccesorioPostgres postgres)
         var claveMaestra = RandomNumberGenerator.GetBytes(32);
         var envoltura = new EnvolturaLocalDeClaveMaestra(claveMaestra);
         var opciones = new DbContextOptionsBuilder<ClavesDbContext>()
-            .UseNpgsql(postgres.CadenaDeConexionPara(baseDeDatos, RolDeBaseDeDatos.Propietario)) // T038: rol mpv_cifrado
+            .UseNpgsql(postgres.CadenaDeConexionPara(baseDeDatos, RolDeBaseDeDatos.Cifrado)) // el único rol con permisos
             .Options;
         var proveedor = new ProveedorDeClavesDeInstitucion(
             new RepositorioDeClaves(new PooledDbContextFactory<ClavesDbContext>(opciones)), envoltura, new RelojSimulado());

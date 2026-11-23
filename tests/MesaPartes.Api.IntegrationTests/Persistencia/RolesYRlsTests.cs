@@ -41,10 +41,10 @@ public sealed class RolesYRlsTests(AccesorioPostgres postgres) : IAsyncLifetime
     {
         var atributos = await ContarAsync(
             RolDeBaseDeDatos.Propietario,
-            "SELECT count(*) FROM pg_roles WHERE rolname IN ('mpv_migrador', 'mpv_app', 'mpv_hangfire') " +
+            "SELECT count(*) FROM pg_roles WHERE rolname IN ('mpv_migrador', 'mpv_app', 'mpv_hangfire', 'mpv_cifrado') " +
             "AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreatedb AND NOT rolcreaterole AND NOT rolreplication");
 
-        Assert.Equal(3, atributos);
+        Assert.Equal(4, atributos);
     }
 
     [Fact]
@@ -53,7 +53,7 @@ public sealed class RolesYRlsTests(AccesorioPostgres postgres) : IAsyncLifetime
         await postgres.AplicarRolesAsync(_nombreBase, TestContext.Current.CancellationToken);
         await postgres.AplicarRolesAsync(_nombreBase, TestContext.Current.CancellationToken);
 
-        Assert.Equal(3, await ContarAsync(
+        Assert.Equal(4, await ContarAsync(
             RolDeBaseDeDatos.Propietario, "SELECT count(*) FROM pg_roles WHERE rolname LIKE 'mpv\\_%'"));
     }
 

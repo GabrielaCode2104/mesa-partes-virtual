@@ -26,7 +26,7 @@ public sealed class ClaveInstitucionConfiguracion : IEntityTypeConfiguration<Cla
         builder.HasKey(c => new { c.InstitucionPropietariaId, c.Version });
 
         builder.Property(c => c.InstitucionPropietariaId).HasColumnName("institucion_id");
-        builder.Property(c => c.Version).ValueGeneratedNever();
+        builder.Property(c => c.Version).HasColumnName("version").ValueGeneratedNever();
         builder.Property(c => c.EsActiva).HasColumnName("es_activa").IsRequired();
         builder.Property(c => c.DekEnvuelta).HasColumnName("dek_envuelta").IsRequired();
         builder.Property(c => c.ClaveIndiceEnvuelta).HasColumnName("clave_indice_envuelta").IsRequired();

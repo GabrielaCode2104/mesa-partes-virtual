@@ -19,11 +19,14 @@ public enum RolDeBaseDeDatos
 
     /// <summary>Rol de Hangfire: solo ve su propio esquema.</summary>
     Hangfire,
+
+    /// <summary>Rol del servicio de cifrado: el único con permisos sobre <c>claves_institucion</c> (P022).</summary>
+    Cifrado,
 }
 
 /// <summary>
 /// Accesorio compartido: levanta un PostgreSQL real en un contenedor por colección de pruebas y crea los roles
-/// <c>mpv_migrador</c>, <c>mpv_app</c> y <c>mpv_hangfire</c> con el mismo <c>roles.sql</c> de producción (T031).
+/// <c>mpv_migrador</c>, <c>mpv_app</c>, <c>mpv_hangfire</c> y <c>mpv_cifrado</c> con el mismo <c>roles.sql</c> de producción (T031).
 /// Las contraseñas de los roles se generan al azar en cada ejecución y viven solo en memoria.
 /// Las pruebas de la colección <see cref="ColeccionPostgres.Nombre"/> reciben esta instancia.
 /// </summary>
@@ -43,6 +46,7 @@ public sealed class AccesorioPostgres : IAsyncLifetime
         [RolDeBaseDeDatos.Migrador] = ContrasenaAleatoria(),
         [RolDeBaseDeDatos.Aplicacion] = ContrasenaAleatoria(),
         [RolDeBaseDeDatos.Hangfire] = ContrasenaAleatoria(),
+        [RolDeBaseDeDatos.Cifrado] = ContrasenaAleatoria(),
     };
 
     private static readonly Dictionary<RolDeBaseDeDatos, string> Usuarios = new()
@@ -50,6 +54,7 @@ public sealed class AccesorioPostgres : IAsyncLifetime
         [RolDeBaseDeDatos.Migrador] = "mpv_migrador",
         [RolDeBaseDeDatos.Aplicacion] = "mpv_app",
         [RolDeBaseDeDatos.Hangfire] = "mpv_hangfire",
+        [RolDeBaseDeDatos.Cifrado] = "mpv_cifrado",
     };
 
     /// <summary>Cadena de conexión del contenedor como propietario (superusuario) de la base inicial.</summary>

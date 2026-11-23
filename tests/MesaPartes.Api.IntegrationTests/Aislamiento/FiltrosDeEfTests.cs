@@ -7,8 +7,8 @@ using Microsoft.EntityFrameworkCore;
 namespace MesaPartes.Api.IntegrationTests.Aislamiento;
 
 /// <summary>
-/// T029: los filtros globales de EF Core y RLS como dos capas independientes sobre las entidades reales. Deben fallar
-/// hasta que T038 genere la migración; mientras tanto están marcadas con Skip y T038 retira esa marca.
+/// T029: los filtros globales de EF Core y RLS como dos capas independientes sobre las entidades reales. Se escribieron
+/// antes de la migración; T038 retiró su Skip y ahora pasan.
 /// </summary>
 [Collection(ColeccionPostgres.Nombre)]
 public sealed class FiltrosDeEfTests(AccesorioPostgres postgres) : IAsyncLifetime
@@ -26,7 +26,7 @@ public sealed class FiltrosDeEfTests(AccesorioPostgres postgres) : IAsyncLifetim
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
-    [Fact(Skip = EsquemaInicial.PendienteHastaT038)]
+    [Fact]
     public async Task IgnoreQueryFilters_devuelve_cero_filas_de_otra_institucion_porque_RLS_las_oculta()
     {
         using var contexto = AbrirComoAplicacion(_institucionB);
@@ -45,7 +45,7 @@ public sealed class FiltrosDeEfTests(AccesorioPostgres postgres) : IAsyncLifetim
         }
     }
 
-    [Fact(Skip = EsquemaInicial.PendienteHastaT038)]
+    [Fact]
     public async Task Sin_institucion_fijada_ninguna_entidad_por_institucion_se_consulta()
     {
         using var contexto = AbrirComoAplicacion(institucion: null);
@@ -55,7 +55,9 @@ public sealed class FiltrosDeEfTests(AccesorioPostgres postgres) : IAsyncLifetim
             var excepcion = await Record.ExceptionAsync(() => ContarFiltradasAsync(contexto, tipo));
 
             Assert.NotNull(excepcion);
-            Assert.True(excepcion is InvalidOperationException, $"{tipo.Name}: se esperaba InvalidOperationException (falla cerrado).");
+            Assert.True(
+                excepcion is InvalidOperationException,
+                $"{tipo.Name}: se esperaba InvalidOperationException (falla cerrado) y fue {excepcion.GetType().FullName}: {excepcion.Message}");
         }
     }
 
@@ -92,10 +94,20 @@ public sealed class FiltrosDeEfTests(AccesorioPostgres postgres) : IAsyncLifetim
         => Invocar(nameof(ContarDe), tipo, contexto, institucion);
 
     private static Task<int> Invocar(string metodo, Type tipo, MesaPartesDbContext contexto, Guid institucion)
-        => (Task<int>)typeof(FiltrosDeEfTests)
+    {
+        var generico = typeof(FiltrosDeEfTests)
             .GetMethod(metodo, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
-            .MakeGenericMethod(tipo)
-            .Invoke(null, [contexto, institucion])!;
+            .MakeGenericMethod(tipo);
+        try
+        {
+            return (Task<int>)generico.Invoke(null, [contexto, institucion])!;
+        }
+        catch (System.Reflection.TargetInvocationException ex) when (ex.InnerException is not null)
+        {
+            // Si el método falla de forma síncrona, la reflexión envuelve la excepción real; se devuelve como tarea fallida.
+            return Task.FromException<int>(ex.InnerException);
+        }
+    }
 
     private static Task<int> ContarSinFiltros<T>(MesaPartesDbContext contexto, Guid _)
         where T : class

@@ -4,6 +4,8 @@
 --   mpv_migrador : ejecuta las migraciones; es el dueño de las tablas y de sus políticas RLS.
 --   mpv_app      : lo usa la API; sin BYPASSRLS y sin ser dueño de ninguna tabla; solo lee y escribe datos.
 --   mpv_hangfire : lo usa Hangfire; solo ve su propio esquema `hangfire`, nunca las tablas de la aplicación.
+--   mpv_cifrado  : lo usa solo el servicio de cifrado (P022, T038); es el único rol con permisos sobre
+--                  `claves_institucion` (SELECT e INSERT); sin BYPASSRLS y sin ser dueño de ninguna tabla.
 --
 -- LAS CONTRASEÑAS NO VAN EN ESTE ARCHIVO. Se asignan aparte, una distinta por rol, con
 --   ALTER ROLE mpv_app PASSWORD '...';
@@ -20,9 +22,12 @@ BEGIN
     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'mpv_hangfire') THEN
         CREATE ROLE mpv_hangfire LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
     END IF;
+    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'mpv_cifrado') THEN
+        CREATE ROLE mpv_cifrado LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+    END IF;
 
     EXECUTE format(
-        'GRANT CONNECT ON DATABASE %I TO mpv_migrador, mpv_app, mpv_hangfire', current_database());
+        'GRANT CONNECT ON DATABASE %I TO mpv_migrador, mpv_app, mpv_hangfire, mpv_cifrado', current_database());
 END
 $$;
 
@@ -30,11 +35,13 @@ $$;
 ALTER ROLE mpv_migrador NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 ALTER ROLE mpv_app NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 ALTER ROLE mpv_hangfire NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+ALTER ROLE mpv_cifrado NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 
 -- Esquema de la aplicación: el migrador crea objetos; la API solo los usa.
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE, CREATE ON SCHEMA public TO mpv_migrador;
 GRANT USAGE ON SCHEMA public TO mpv_app;
+GRANT USAGE ON SCHEMA public TO mpv_cifrado;
 
 -- Las tablas y secuencias que cree el migrador quedan disponibles para la API sin darle propiedad ni DDL.
 ALTER DEFAULT PRIVILEGES FOR ROLE mpv_migrador IN SCHEMA public
@@ -45,6 +52,17 @@ ALTER DEFAULT PRIVILEGES FOR ROLE mpv_migrador IN SCHEMA public
 -- Objetos que ya existieran en la base.
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO mpv_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO mpv_app;
+
+-- Las claves de las instituciones (envueltas con la clave maestra) solo las toca el servicio de cifrado (P022). Si la
+-- tabla ya existe, se retira de nuevo cualquier permiso que la concesión de arriba le haya dado a la API o a Hangfire.
+DO $$
+BEGIN
+    IF to_regclass('public.claves_institucion') IS NOT NULL THEN
+        REVOKE ALL ON TABLE public.claves_institucion FROM PUBLIC, mpv_app, mpv_hangfire;
+        GRANT SELECT, INSERT ON TABLE public.claves_institucion TO mpv_cifrado;
+    END IF;
+END
+$$;
 
 -- Hangfire: su propio esquema, sin acceso a las tablas de la aplicación.
 CREATE SCHEMA IF NOT EXISTS hangfire AUTHORIZATION mpv_hangfire;

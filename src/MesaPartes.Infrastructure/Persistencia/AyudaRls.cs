@@ -67,6 +67,82 @@ public static partial class AyudaRls
         return migrationBuilder.Sql(DeshabilitarSql(tabla));
     }
 
+    /// <summary>
+    /// Condición para tablas con <c>institucion_id</c> opcional (usuarios, sesiones, mensajes salientes): en el
+    /// contexto «institucion» solo las filas de esa institución; en el contexto «plataforma» solo las de institución
+    /// nula (superadministradores). Sin contexto o sin variable no pasa ninguna fila (falla cerrada).
+    /// </summary>
+    public static string CondicionInstitucionOpcional(string columna = "institucion_id")
+    {
+        ValidarIdentificador(columna);
+        return $"(current_setting('app.contexto', true) = 'institucion' " +
+               $"AND \"{columna}\" = nullif(current_setting('app.institucion_id', true), '')::uuid) " +
+               $"OR (current_setting('app.contexto', true) = 'plataforma' AND \"{columna}\" IS NULL)";
+    }
+
+    /// <summary>SQL de RLS para una tabla con institución opcional (<see cref="CondicionInstitucionOpcional"/>).</summary>
+    public static string HabilitarInstitucionOpcionalSql(string tabla, string columna = "institucion_id")
+        => HabilitarConCondicionSql(tabla, CondicionInstitucionOpcional(columna), destinatario: null);
+
+    /// <summary>
+    /// SQL de RLS para una tabla sin <c>institucion_id</c> propio que depende de su usuario dueño: una fila es visible
+    /// solo si el usuario al que apunta es visible bajo la política de <c>usuarios</c> (que ya aísla por institución).
+    /// </summary>
+    public static string HabilitarPorUsuarioSql(string tabla, string columnaDeUsuario = "usuario_id")
+    {
+        ValidarIdentificador(columnaDeUsuario);
+        ValidarIdentificador(tabla);
+        var condicion = $"EXISTS (SELECT 1 FROM usuarios u WHERE u.id = \"{tabla}\".\"{columnaDeUsuario}\")";
+        return HabilitarConCondicionSql(tabla, condicion, destinatario: null);
+    }
+
+    /// <summary>
+    /// SQL de RLS para una tabla de plataforma que solo un rol puede tocar (por ejemplo <c>claves_institucion</c> y
+    /// <c>mpv_cifrado</c>): la política se limita a ese rol, así que ningún otro rol ve filas aunque conserve un permiso
+    /// por error. Complementa los permisos <c>GRANT</c>/<c>REVOKE</c> de la migración.
+    /// </summary>
+    public static string HabilitarSoloParaRolSql(string tabla, string rol)
+    {
+        ValidarIdentificador(rol);
+        return HabilitarConCondicionSql(tabla, "true", destinatario: rol);
+    }
+
+    /// <summary>Habilita RLS para una tabla con institución opcional en una migración.</summary>
+    public static OperationBuilder<Microsoft.EntityFrameworkCore.Migrations.Operations.SqlOperation> HabilitarRlsInstitucionOpcional(
+        this MigrationBuilder migrationBuilder, string tabla, string columna = "institucion_id")
+    {
+        ArgumentNullException.ThrowIfNull(migrationBuilder);
+        return migrationBuilder.Sql(HabilitarInstitucionOpcionalSql(tabla, columna));
+    }
+
+    /// <summary>Habilita RLS para una tabla que depende de su usuario dueño en una migración.</summary>
+    public static OperationBuilder<Microsoft.EntityFrameworkCore.Migrations.Operations.SqlOperation> HabilitarRlsPorUsuario(
+        this MigrationBuilder migrationBuilder, string tabla, string columnaDeUsuario = "usuario_id")
+    {
+        ArgumentNullException.ThrowIfNull(migrationBuilder);
+        return migrationBuilder.Sql(HabilitarPorUsuarioSql(tabla, columnaDeUsuario));
+    }
+
+    /// <summary>Habilita RLS limitado a un solo rol de base de datos en una migración.</summary>
+    public static OperationBuilder<Microsoft.EntityFrameworkCore.Migrations.Operations.SqlOperation> HabilitarRlsSoloParaRol(
+        this MigrationBuilder migrationBuilder, string tabla, string rol)
+    {
+        ArgumentNullException.ThrowIfNull(migrationBuilder);
+        return migrationBuilder.Sql(HabilitarSoloParaRolSql(tabla, rol));
+    }
+
+    private static string HabilitarConCondicionSql(string tabla, string condicion, string? destinatario)
+    {
+        ValidarIdentificador(tabla);
+        var para = destinatario is null ? string.Empty : $" TO {destinatario}";
+        return $"""
+            ALTER TABLE "{tabla}" ENABLE ROW LEVEL SECURITY;
+            ALTER TABLE "{tabla}" FORCE ROW LEVEL SECURITY;
+            DROP POLICY IF EXISTS {NombreDeLaPolitica} ON "{tabla}";
+            CREATE POLICY {NombreDeLaPolitica} ON "{tabla}"{para} USING ({condicion}) WITH CHECK ({condicion});
+            """;
+    }
+
     // Los nombres se escriben en el SQL de la migración: solo se aceptan identificadores simples en snake_case.
     private static void ValidarIdentificador(string nombre)
     {

@@ -37,6 +37,8 @@
   <!-- T025: paquetes base del backend (EF Core 10 con Npgsql, Identity, FluentValidation, HybridCache y Redis). Línea 10.x; no pasar a la línea 11. -->
   <ItemGroup>
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.15" />
+    <!-- T038 (aprobado): solo en tiempo de desarrollo, para generar las migraciones con dotnet ef. -->
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
     <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.15" />
     <PackageVersion Include="FluentValidation" Version="12.2.0" />

@@ -2,6 +2,10 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
@@ -12,6 +16,11 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MesaPartes.Application\MesaPartes.Application.csproj" />
+  </ItemGroup>
+
+  <!-- T038: el script que ejecuta el migrador viaja dentro del ensamblado; roles.sql lo ejecuta el propietario aparte. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Persistencia\Scripts\resolver_subdominio.sql" />
   </ItemGroup>
 
 </Project>

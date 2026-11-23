@@ -55,3 +55,7 @@ dotnet_naming_style.guion_bajo_camel.capitalization = camel_case
 # Las pruebas usan nombres descriptivos en español con guiones bajos
 [tests/**/*.cs]
 dotnet_diagnostic.CA1707.severity = none
+
+# Las migraciones de EF Core se generan con dotnet ef (T038): se tratan como código generado y no se analizan
+[src/MesaPartes.Infrastructure/Persistencia/Migraciones/**.cs]
+generated_code = true

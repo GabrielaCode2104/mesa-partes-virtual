@@ -12,10 +12,6 @@ namespace MesaPartes.Api.IntegrationTests.Aislamiento;
 /// </summary>
 internal static class EsquemaInicial
 {
-    /// <summary>Motivo del Skip de las pruebas de T029; T038 lo retira y las pruebas deben pasar.</summary>
-    public const string PendienteHastaT038 =
-        "Pendiente hasta T038 (tasks.md T029): requiere la migración inicial de las entidades de T033 a T037 con sus políticas RLS.";
-
     /// <summary>Crea la base con roles y aplica las migraciones de <see cref="MesaPartesDbContext"/> como migrador.</summary>
     public static async Task PrepararAsync(AccesorioPostgres postgres, string nombreDeBase, CancellationToken cancelacion)
     {
@@ -44,7 +40,7 @@ internal static class EsquemaInicial
                 (id, institucion_id, nombres, correo, correo_idx, rol, token_hash, expira_en, creada_por)
             VALUES
                 (gen_random_uuid(), @institucion, '\x00'::bytea, '\x00'::bytea, 'indice', 'administrador_institucion',
-                 'hash', now() + interval '72 hours', gen_random_uuid());
+                 gen_random_uuid()::text, now() + interval '72 hours', gen_random_uuid());
             """, conexion);
         comando.Parameters.AddWithValue("institucion", institucionId);
         await comando.ExecuteNonQueryAsync(cancelacion);

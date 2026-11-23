@@ -5,8 +5,8 @@ namespace MesaPartes.Api.IntegrationTests.Aislamiento;
 
 /// <summary>
 /// T029: aislamiento a nivel de base de datos (Row-Level Security) sobre el esquema real con el rol de aplicación
-/// <c>mpv_app</c> y SQL directo, sin filtros de EF Core. Deben fallar hasta que T038 genere la migración; mientras
-/// tanto están marcadas con Skip y T038 retira esa marca (R-02, FR-033, RNF-13).
+/// <c>mpv_app</c> y SQL directo, sin filtros de EF Core. Se escribieron antes de la migración; T038 retiró su Skip y
+/// ahora pasan (R-02, FR-033, RNF-13).
 /// </summary>
 [Collection(ColeccionPostgres.Nombre)]
 public sealed class RlsTests(AccesorioPostgres postgres) : IAsyncLifetime
@@ -24,14 +24,16 @@ public sealed class RlsTests(AccesorioPostgres postgres) : IAsyncLifetime
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
-    [Fact(Skip = EsquemaInicial.PendienteHastaT038)]
+    [Fact]
     public async Task Toda_tabla_con_institucion_id_obligatorio_tiene_RLS_habilitado_forzado_y_politica()
     {
         await using var conexion = await AbrirAsync(RolDeBaseDeDatos.Propietario);
         var tablas = await LeerColumnaAsync(
             conexion,
             "SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' " +
-            "AND column_name = 'institucion_id' AND is_nullable = 'NO' ORDER BY table_name");
+            "AND column_name = 'institucion_id' AND is_nullable = 'NO' " +
+            // Tablas de plataforma con institucion_id: no se aíslan por la variable de sesión, llevan su propio rol y política (P021, P022).
+            "AND table_name NOT IN ('claves_institucion') ORDER BY table_name");
         Assert.NotEmpty(tablas); // la regla no puede pasar de forma vacía
 
         foreach (var tabla in tablas)
@@ -46,7 +48,7 @@ public sealed class RlsTests(AccesorioPostgres postgres) : IAsyncLifetime
         }
     }
 
-    [Fact(Skip = EsquemaInicial.PendienteHastaT038)]
+    [Fact]
     public async Task Con_la_variable_de_otra_institucion_no_se_lee_ni_se_escribe_sobre_filas_ajenas()
     {
         await using var comoB = await AbrirComoAplicacionAsync(_institucionB);
@@ -61,7 +63,7 @@ public sealed class RlsTests(AccesorioPostgres postgres) : IAsyncLifetime
         var intento = await Assert.ThrowsAsync<PostgresException>(() => EjecutarAsync(
             comoB,
             "INSERT INTO invitaciones (id, institucion_id, nombres, correo, correo_idx, rol, token_hash, expira_en, creada_por) " +
-            "VALUES (gen_random_uuid(), @a, '\\x00'::bytea, '\\x00'::bytea, 'i', 'administrador_institucion', 'h', now(), gen_random_uuid())",
+            "VALUES (gen_random_uuid(), @a, '\\x00'::bytea, '\\x00'::bytea, 'i', 'administrador_institucion', gen_random_uuid()::text, now(), gen_random_uuid())",
             ("a", _institucionA)));
         Assert.Equal("42501", intento.SqlState);
 
@@ -71,7 +73,7 @@ public sealed class RlsTests(AccesorioPostgres postgres) : IAsyncLifetime
         Assert.Equal("42501", traspaso.SqlState);
     }
 
-    [Fact(Skip = EsquemaInicial.PendienteHastaT038)]
+    [Fact]
     public async Task Sin_variable_de_institucion_la_aplicacion_no_ve_ninguna_fila()
     {
         await using var conexion = await AbrirAsync(RolDeBaseDeDatos.Aplicacion);
@@ -79,7 +81,7 @@ public sealed class RlsTests(AccesorioPostgres postgres) : IAsyncLifetime
         Assert.Equal(0, await EscalarAsync(conexion, "SELECT count(*) FROM invitaciones"));
     }
 
-    [Fact(Skip = EsquemaInicial.PendienteHastaT038)]
+    [Fact]
     public async Task El_contexto_de_plataforma_no_lee_las_tablas_de_institucion()
     {
         await using var conexion = await AbrirAsync(RolDeBaseDeDatos.Aplicacion);
@@ -93,7 +95,7 @@ public sealed class RlsTests(AccesorioPostgres postgres) : IAsyncLifetime
         Assert.Equal(0, await EscalarAsync(conexion, "SELECT count(*) FROM invitaciones"));
     }
 
-    [Fact(Skip = EsquemaInicial.PendienteHastaT038)]
+    [Fact]
     public async Task La_variable_no_sobrevive_entre_solicitudes_del_grupo_de_conexiones()
     {
         // Un grupo de una sola conexión física obliga a que la segunda solicitud reutilice la primera.
