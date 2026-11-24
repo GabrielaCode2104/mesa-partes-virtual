@@ -10,7 +10,8 @@
        La contraseña viaja por la variable de entorno REDISCLI_AUTH del contenedor, nunca en la línea de comandos. La imagen
        redis:8 no trae certificados de autoridades, así que el contenedor instala el paquete ca-certificates antes del PING
        (unos segundos); no se usa --insecure.
-    4. Solo si responde PONG guarda ConnectionStrings:Redis en User Secrets de src/MesaPartes.Api, vacía el portapapeles y
+    4. Solo si responde PONG guarda Upstash:Redis en el almacén de User Secrets propio de las pruebas de la nube y de estos
+       scripts (el del proyecto tests/MesaPartes.Api.IntegrationTests, no el de la API; P041), vacía el portapapeles y
        muestra solo los nombres de las claves. Si falla, no guarda nada y deja el portapapeles como estaba para reintentar.
     Requiere Docker. Al guardar, el valor viaja un instante en la línea de comandos de dotnet (visible solo en esta máquina).
 
@@ -22,9 +23,10 @@ param()
 
 $ErrorActionPreference = 'Stop'
 
-$clave = 'ConnectionStrings:Redis'
+$clave = 'Upstash:Redis'
 $imagen = 'redis:8'
-$proyectoApi = Join-Path (Resolve-Path (Join-Path $PSScriptRoot '..\..')) 'src\MesaPartes.Api'
+$proyectoDeSecretos = Join-Path (Resolve-Path (Join-Path $PSScriptRoot '..\..')) 'tests\MesaPartes.Api.IntegrationTests'
+. (Join-Path $PSScriptRoot '..\comun\NombresDeSecretos.ps1')
 
 # Convierte la URL de Upstash al formato de StackExchange.Redis. No muestra la contraseña, ni siquiera al fallar.
 function ConvertTo-CadenaDeRedis([string]$url) {
@@ -101,7 +103,7 @@ try {
     }
 
     # El resultado se descarta: dotnet user-secrets set imprime el valor guardado.
-    dotnet user-secrets set $clave $conexion.Cadena --project $proyectoApi | Out-Null
+    dotnet user-secrets set $clave $conexion.Cadena --project $proyectoDeSecretos | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "No se pudo guardar el secreto $clave." }
     Set-Clipboard -Value ' '
     Write-Host "PONG recibido. $clave guardada y portapapeles vaciado."
@@ -111,5 +113,5 @@ finally {
 }
 
 Write-Host ''
-Write-Host 'Claves presentes en User Secrets (solo nombres):'
-dotnet user-secrets list --project $proyectoApi | ForEach-Object { '  ' + ($_ -split ' = ')[0] }
+Write-Host 'Claves presentes en el almacén de User Secrets de las pruebas de la nube (solo nombres):'
+Get-NombresDeSecretos $proyectoDeSecretos | ForEach-Object { '  ' + $_ }
