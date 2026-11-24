@@ -7,6 +7,10 @@
 --   mpv_cifrado  : lo usa solo el servicio de cifrado (P022, T038); es el único rol con permisos sobre
 --                  `claves_institucion` (SELECT e INSERT); sin BYPASSRLS y sin ser dueño de ninguna tabla.
 --
+-- Lo puede ejecutar un superusuario (Testcontainers, PostgreSQL local) o el propietario de la base sin ser superusuario
+-- (Neon): en ese caso no puede cambiar atributos como NOSUPERUSER ni fijar privilegios por defecto de un rol del que no es
+-- miembro, así que el script comprueba los atributos al final en lugar de reafirmarlos y se otorga la membresía necesaria.
+--
 -- LAS CONTRASEÑAS NO VAN EN ESTE ARCHIVO. Se asignan aparte, una distinta por rol, con
 --   ALTER ROLE mpv_app PASSWORD '...';
 -- (generadas con un gestor de contraseñas y guardadas en User Secrets o Key Vault; ver T039 y T044).
@@ -31,11 +35,45 @@ BEGIN
 END
 $$;
 
--- Si los roles ya existían, se reafirman los atributos de seguridad.
-ALTER ROLE mpv_migrador NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
-ALTER ROLE mpv_app NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
-ALTER ROLE mpv_hangfire NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
-ALTER ROLE mpv_cifrado NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+-- Si los roles ya existían, un superusuario reafirma sus atributos de seguridad. Quien no lo es (el propietario en Neon) no
+-- puede ejecutar ALTER ROLE ... NOSUPERUSER ni NOBYPASSRLS ni NOREPLICATION, pero tampoco hace falta: un rol creado por un
+-- no superusuario nunca recibe esos atributos.
+DO $$
+BEGIN
+    IF (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) THEN
+        ALTER ROLE mpv_migrador NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+        ALTER ROLE mpv_app NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+        ALTER ROLE mpv_hangfire NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+        ALTER ROLE mpv_cifrado NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+    END IF;
+END
+$$;
+
+-- Falla cerrada: en cualquier caso, ningún rol puede quedar con atributos que lo saltarían RLS o le darían control.
+DO $$
+DECLARE
+    inseguros text;
+BEGIN
+    SELECT string_agg(rolname, ', ' ORDER BY rolname) INTO inseguros
+    FROM pg_roles
+    WHERE rolname IN ('mpv_migrador', 'mpv_app', 'mpv_hangfire', 'mpv_cifrado')
+      AND (rolsuper OR rolbypassrls OR rolreplication OR rolcreaterole OR rolcreatedb);
+    IF inseguros IS NOT NULL THEN
+        RAISE EXCEPTION 'Los roles % tienen atributos no permitidos (SUPERUSER, BYPASSRLS, REPLICATION, CREATEROLE o CREATEDB).', inseguros;
+    END IF;
+END
+$$;
+
+-- Quien ejecuta el script sin ser superusuario necesita ser miembro (con herencia y SET ROLE) de mpv_migrador, para fijar sus
+-- privilegios por defecto, y de mpv_hangfire, para crear el esquema `hangfire` a su nombre. Al crear los roles recibió
+-- ADMIN OPTION sobre ellos, que es lo que permite este GRANT; repetirlo no cambia nada.
+DO $$
+BEGIN
+    IF NOT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) THEN
+        EXECUTE format('GRANT mpv_migrador, mpv_hangfire TO %I WITH INHERIT TRUE, SET TRUE', current_user);
+    END IF;
+END
+$$;
 
 -- Esquema de la aplicación: el migrador crea objetos; la API solo los usa.
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
