@@ -410,3 +410,13 @@ Los derechos de acceso, rectificación, cancelación y oposición no se implemen
 | Plazos de conservación y derechos de la Ley 29733 | R-21 |
 | Acceso de administración propio de la plataforma | R-02 y R-01: contexto plataforma en el subdominio reservado `admin`, con sesión y segundo factor propios |
 | Duración de la redirección y sesiones del subdominio anterior | Resueltas en la especificación (permanente; las sesiones no se trasladan); la implementación está diferida con FR-042 |
+
+---
+
+## R-23 Decisiones de infraestructura en la nube (Neon y Upstash)
+
+Se completa con el resultado de T040 (Neon) y de T058 (Upstash).
+
+- **Región (P031)**: Neon en AWS US East 1 (N. Virginia) y Azure Container Apps en East US 2, por costo y por estar en la misma zona geográfica, de modo que las consultas de la API a la base recorren una distancia corta. Neon corre en AWS y la API en Azure, así que el tráfico entre ambas va por Internet cifrado con TLS (`sslmode=require`). La latencia desde Perú hasta Estados Unidos es mayor que hasta Sudamérica; se acepta por el costo en el entorno de pruebas. Upstash (T057) usa la región más cercana a la de Neon.
+- **Cadenas de conexión (P031)**: las directas que lee el código son `ConnectionStrings:Aplicacion` (rol `mpv_app`), `ConnectionStrings:Cifrado` (rol `mpv_cifrado`), `ConnectionStrings:Hangfire` (rol `mpv_hangfire`) y `ConnectionStrings:Migrador` (rol `mpv_migrador`). Las del pooler van fuera de `ConnectionStrings`, en `Neon:Pooler:*`, y solo las usa T040.
+- **Pooler**: la aplicación y Hangfire usan siempre la conexión directa; el pooler de Neon trabaja en modo de transacción y no conserva las variables de sesión de RLS ni los bloqueos de Hangfire. T040 comprueba esto y registra aquí el resultado y la alternativa (`SET LOCAL` por transacción).
