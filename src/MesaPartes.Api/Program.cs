@@ -1,9 +1,19 @@
 using Hangfire;
 using MesaPartes.Api;
 using MesaPartes.Api.Configuracion;
+using MesaPartes.Infrastructure.Cifrado;
 using MesaPartes.Infrastructure.TareasEnSegundoPlano;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Modo de un solo uso (T047, P039): genera la semilla de plataforma envuelta con la KEK de Key Vault y la imprime. Va antes de
+// registrar los servicios porque en Production la aplicación exige esa misma semilla para arrancar, y no necesita base de datos.
+if (args.Contains(GeneradorDeSemillaDePlataforma.Argumento))
+{
+    return GeneradorDeSemillaDePlataforma.Ejecutar(
+        builder.Configuration, builder.Environment.IsDevelopment(), Console.Out, Console.Error);
+}
+
 builder.AddServiceDefaults();
 builder.AgregarServiciosDeLaAplicacion();
 
