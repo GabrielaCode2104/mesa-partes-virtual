@@ -58,10 +58,12 @@ public class BovedaDeClavesKeyVaultTests
     [Fact]
     public void Se_crea_sin_acceso_a_la_red_desde_la_URI_de_la_KEK()
     {
-        var boveda = BovedaDeClavesKeyVault.Crear(new Uri("https://kv-ejemplo.vault.azure.net/keys/kek-mesapartes"));
+        var uri = new Uri("https://kv-ejemplo.vault.azure.net/keys/kek-mesapartes");
+        var credencial = CredencialDeAzure.Elegir(esDesarrollo: false);
 
-        Assert.NotNull(boveda);
-        Assert.Throws<ArgumentNullException>(() => BovedaDeClavesKeyVault.Crear(null!));
+        Assert.NotNull(BovedaDeClavesKeyVault.Crear(uri, credencial));
+        Assert.Throws<ArgumentNullException>(() => BovedaDeClavesKeyVault.Crear(null!, credencial));
+        Assert.Throws<ArgumentNullException>(() => BovedaDeClavesKeyVault.Crear(uri, null!));
     }
 
     /// <summary>Cliente de claves de Azure con una clave RSA local en lugar del vault (el SDK admite heredarlo para pruebas).</summary>

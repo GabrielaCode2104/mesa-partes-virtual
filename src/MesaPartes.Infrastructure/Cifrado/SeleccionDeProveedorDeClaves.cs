@@ -1,3 +1,4 @@
+using Azure.Core;
 using MesaPartes.Application.Puertos;
 using Microsoft.Extensions.Configuration;
 
@@ -18,6 +19,8 @@ namespace MesaPartes.Infrastructure.Cifrado;
 /// <c>Cifrado:SemillaDePlataformaEnvuelta</c> (base64 del secreto <c>plataforma-semilla-envuelta</c>, que en Azure llega por
 /// una referencia de secreto de Key Vault).</item>
 /// <item><c>Local</c> y <c>KeyVaultFalso</c> usan <c>Cifrado:ClaveMaestraLocal</c> (T044).</item>
+/// <item>La credencial de <c>KeyVault</c> la elige <see cref="CredencialDeAzure"/>: identidad administrada fuera de
+/// desarrollo y <c>DefaultAzureCredential</c> solo en desarrollo.</item>
 /// </list>
 /// </remarks>
 public static class SeleccionDeProveedorDeClaves
@@ -33,11 +36,12 @@ public static class SeleccionDeProveedorDeClaves
     /// <param name="configuracion">Configuración de la aplicación.</param>
     /// <param name="esDesarrollo">Verdadero solo en el entorno <c>Development</c>.</param>
     /// <param name="fabricaDeBoveda">
-    /// Cómo crear la bóveda real a partir de la URI de la KEK; por defecto, <see cref="BovedaDeClavesKeyVault.Crear"/>. Las
-    /// pruebas la reemplazan para no llegar a Azure.
+    /// Cómo crear la bóveda real a partir de la URI de la KEK y de la credencial elegida para el entorno
+    /// (<see cref="CredencialDeAzure.Elegir"/>); por defecto, <see cref="BovedaDeClavesKeyVault.Crear"/>. Las pruebas la
+    /// reemplazan para no llegar a Azure y comprobar qué credencial se eligió.
     /// </param>
     public static IEnvolturaDeClaveMaestra Crear(
-        IConfiguration configuracion, bool esDesarrollo, Func<Uri, IBovedaDeClaves>? fabricaDeBoveda = null)
+        IConfiguration configuracion, bool esDesarrollo, Func<Uri, TokenCredential, IBovedaDeClaves>? fabricaDeBoveda = null)
     {
         ArgumentNullException.ThrowIfNull(configuracion);
 
@@ -75,11 +79,12 @@ public static class SeleccionDeProveedorDeClaves
         var semilla = SemillaConfigurada(configuracion)
             ?? throw new InvalidOperationException($"Falta la configuración {ConfiguracionDeLaSemilla} (secreto plataforma-semilla-envuelta de Key Vault); la aplicación no puede arrancar sin ella.");
         var uri = LeerUriDeLaClave(configuracion);
-        var fabrica = fabricaDeBoveda ?? (identificador => BovedaDeClavesKeyVault.Crear(identificador));
-        return new ProveedorDeClavesKeyVault(fabrica(uri), semilla);
+        var fabrica = fabricaDeBoveda ?? ((identificador, credencial) => BovedaDeClavesKeyVault.Crear(identificador, credencial));
+        return new ProveedorDeClavesKeyVault(fabrica(uri, CredencialDeAzure.Elegir(esDesarrollo)), semilla);
     }
 
-    private static Uri LeerUriDeLaClave(IConfiguration configuracion)
+    /// <summary>URI https de la KEK (<see cref="ConfiguracionDeLaUriDeLaClave"/>); lanza si falta o no es válida.</summary>
+    internal static Uri LeerUriDeLaClave(IConfiguration configuracion)
     {
         var texto = configuracion[ConfiguracionDeLaUriDeLaClave];
         if (string.IsNullOrWhiteSpace(texto))

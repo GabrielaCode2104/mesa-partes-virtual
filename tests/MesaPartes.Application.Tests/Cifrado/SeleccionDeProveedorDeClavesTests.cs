@@ -1,4 +1,6 @@
 using System.Security.Cryptography;
+using Azure.Core;
+using Azure.Identity;
 using MesaPartes.Application.Puertos;
 using MesaPartes.Infrastructure.Cifrado;
 using Microsoft.Extensions.Configuration;
@@ -191,13 +193,13 @@ public class SeleccionDeProveedorDeClavesTests
         var deOtraKek = new BovedaDeClavesFalsa(RandomNumberGenerator.GetBytes(32)).SemillaEnvueltaDeDesarrollo();
 
         Assert.ThrowsAny<CryptographicException>(() => SeleccionDeProveedorDeClaves.Crear(
-            Configuracion(Uri, Semilla(corrupta)), esDesarrollo: false, _ => boveda));
+            Configuracion(Uri, Semilla(corrupta)), esDesarrollo: false, (_, _) => boveda));
         Assert.ThrowsAny<CryptographicException>(() => SeleccionDeProveedorDeClaves.Crear(
-            Configuracion(Uri, Semilla(deOtraKek)), esDesarrollo: false, _ => boveda));
+            Configuracion(Uri, Semilla(deOtraKek)), esDesarrollo: false, (_, _) => boveda));
     }
 
     [Fact]
-    public void En_produccion_con_Key_Vault_configurado_se_crea_la_bovedas_con_la_URI_y_se_desenvuelve_la_semilla()
+    public void En_produccion_con_Key_Vault_configurado_se_crea_la_boveda_con_la_URI_y_se_desenvuelve_la_semilla()
     {
         var boveda = new BovedaDeClavesFalsa(ClaveLocal);
         var semilla = RandomNumberGenerator.GetBytes(32);
@@ -206,7 +208,7 @@ public class SeleccionDeProveedorDeClavesTests
         var envoltura = SeleccionDeProveedorDeClaves.Crear(
             Configuracion(Uri, Semilla(boveda.Envolver(semilla)), Maestra),
             esDesarrollo: false,
-            uri =>
+            (uri, _) =>
             {
                 recibida = uri;
                 return boveda;
@@ -217,6 +219,52 @@ public class SeleccionDeProveedorDeClavesTests
         Assert.Equal(new EnvolturaLocalDeClaveMaestra(semilla).ClaveDePlataforma("datos"), envoltura.ClaveDePlataforma("datos"));
     }
 
-    private static IBovedaDeClaves FabricaQueNoDebeUsarse(Uri uri)
+    // ---------- Credencial de Azure por entorno ----------
+
+    [Fact]
+    public void En_produccion_la_boveda_se_crea_con_la_identidad_administrada_y_nunca_con_DefaultAzureCredential()
+    {
+        var boveda = new BovedaDeClavesFalsa(ClaveLocal);
+        TokenCredential? elegida = null;
+
+        SeleccionDeProveedorDeClaves.Crear(
+            Configuracion(Uri, Semilla(boveda.SemillaEnvueltaDeDesarrollo())),
+            esDesarrollo: false,
+            (_, credencial) =>
+            {
+                elegida = credencial;
+                return boveda;
+            });
+
+        Assert.IsType<ManagedIdentityCredential>(elegida);
+        Assert.IsNotType<DefaultAzureCredential>(elegida);
+    }
+
+    [Fact]
+    public void En_desarrollo_con_Key_Vault_real_la_credencial_es_DefaultAzureCredential()
+    {
+        var boveda = new BovedaDeClavesFalsa(ClaveLocal);
+        TokenCredential? elegida = null;
+
+        SeleccionDeProveedorDeClaves.Crear(
+            Configuracion(Proveedor("KeyVault"), Uri, Semilla(boveda.SemillaEnvueltaDeDesarrollo())),
+            esDesarrollo: true,
+            (_, credencial) =>
+            {
+                elegida = credencial;
+                return boveda;
+            });
+
+        Assert.IsType<DefaultAzureCredential>(elegida);
+    }
+
+    [Fact]
+    public void La_credencial_se_elige_por_entorno()
+    {
+        Assert.IsType<DefaultAzureCredential>(CredencialDeAzure.Elegir(esDesarrollo: true));
+        Assert.IsType<ManagedIdentityCredential>(CredencialDeAzure.Elegir(esDesarrollo: false));
+    }
+
+    private static IBovedaDeClaves FabricaQueNoDebeUsarse(Uri uri, TokenCredential credencial)
         => throw new InvalidOperationException("No se debía llegar a crear la bóveda.");
 }
