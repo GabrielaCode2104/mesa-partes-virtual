@@ -41,7 +41,7 @@ public static class InfraestructuraConfiguracion
     /// <see cref="IFijadorDeContexto"/>, que viven en la capa de solicitudes.
     /// </summary>
     public static IServiceCollection AgregarInfraestructura(
-        this IServiceCollection servicios, IConfiguration configuracion, bool esDesarrollo)
+        this IServiceCollection servicios, IConfiguration configuracion, bool esDesarrollo, string entorno)
     {
         ArgumentNullException.ThrowIfNull(servicios);
         ArgumentNullException.ThrowIfNull(configuracion);
@@ -79,7 +79,7 @@ public static class InfraestructuraConfiguracion
         // Auditoría, caché, sesiones, identidad y códigos de verificación.
         servicios.AddSingleton(new HuellaDeOrigen(claveDeHuella));
         servicios.AddScoped<IRegistroDeAuditoria, RegistroDeAuditoria>();
-        servicios.AgregarCacheDeInstitucion(configuracion.GetConnectionString("Redis"));
+        servicios.AgregarCacheDeInstitucion(configuracion.GetConnectionString("Redis"), entorno);
         servicios.AgregarSesiones(seguridad);
         servicios.AgregarIdentidad(seguridad);
         servicios.AgregarCodigosDeVerificacion(seguridad);

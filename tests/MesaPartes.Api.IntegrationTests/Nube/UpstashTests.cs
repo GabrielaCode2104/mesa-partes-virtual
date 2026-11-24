@@ -20,6 +20,9 @@ public sealed class UpstashTests
 {
     private static readonly TimeSpan Vigencia = TimeSpan.FromSeconds(60);
 
+    /// <summary>Entorno propio de estas pruebas: sus claves en Upstash no se mezclan con las de ningún otro entorno (R-10, P040).</summary>
+    private const string EntornoDeLaPrueba = "nube-pruebas";
+
     // ---------- Funcionamiento ----------
 
     [FactDeUpstash]
@@ -58,7 +61,7 @@ public sealed class UpstashTests
             .Select(parte => parte.StartsWith("password=", StringComparison.OrdinalIgnoreCase) ? "password=incorrecta" : parte);
         var servicios = new ServiceCollection();
         servicios.AddLogging();
-        servicios.AgregarCacheDeInstitucion(string.Join(',', partes));
+        servicios.AgregarCacheDeInstitucion(string.Join(',', partes), EntornoDeLaPrueba);
         await using var proveedor = servicios.BuildServiceProvider();
         var cache = proveedor.GetRequiredService<ICacheDeInstitucion>();
 
@@ -157,7 +160,7 @@ public sealed class UpstashTests
             var escenario = new Escenario();
             var servicios = new ServiceCollection();
             servicios.AddLogging();
-            servicios.AgregarCacheDeInstitucion(ConfiguracionDeNube.Redis);
+            servicios.AgregarCacheDeInstitucion(ConfiguracionDeNube.Redis, EntornoDeLaPrueba);
 
             // Se conserva el multiplexor para leer sus contadores. Los tiempos de espera son holgados porque la prueba se
             // ejecuta desde un equipo lejano (ver la latencia en R-23); en producción rige CacheConfiguracion.

@@ -96,7 +96,7 @@ public sealed partial class AutenticacionBaseTests(AccesorioPostgres postgres) :
             .AddInterceptors(InterceptorDeConexionCompartido, InterceptorDeCifrado, InterceptorDeIndices));
         builder.Services.AddSingleton(new HuellaDeOrigen(_claveDeHuella));
         builder.Services.AddScoped<IRegistroDeAuditoria, RegistroDeAuditoria>();
-        builder.Services.AgregarCacheDeInstitucion(null);
+        builder.Services.AgregarCacheDeInstitucion(null, "pruebas");
         var opciones = new SeguridadOptions();
         builder.Services.AgregarSesiones(opciones);
         builder.Services.AgregarIdentidad(opciones);

@@ -74,7 +74,7 @@ public sealed class SesionesTests(AccesorioPostgres postgres) : IAsyncLifetime
         builder.Services.AddDbContext<MesaPartesDbContext>(opciones => opciones
             .UseNpgsql(postgres.CadenaDeConexionPara(_nombreBase, RolDeBaseDeDatos.Aplicacion))
             .AddInterceptors(InterceptorDeConexionCompartido));
-        builder.Services.AgregarCacheDeInstitucion(null);
+        builder.Services.AgregarCacheDeInstitucion(null, "pruebas");
         builder.Services.AgregarSesiones(new SeguridadOptions());
         builder.Services.AgregarAutenticacionPorSesion();
 

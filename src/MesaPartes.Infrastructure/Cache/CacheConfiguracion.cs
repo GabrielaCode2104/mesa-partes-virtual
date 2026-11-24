@@ -16,19 +16,37 @@ public static class CacheConfiguracion
     /// <summary>Tiempo máximo de conexión y de cada operación contra Redis.</summary>
     public static readonly TimeSpan TiempoDeEsperaDeRedis = TimeSpan.FromMilliseconds(500);
 
-    /// <summary>Prefijo de las claves en Redis.</summary>
-    public const string PrefijoDeInstancia = "mpv:";
+    /// <summary>
+    /// Prefijo de todas las claves en Redis para un entorno (R-10, P040): <c>mpv:{entorno}:</c>. Separa entornos que comparten
+    /// un mismo Redis (la resolución de subdominio guarda identificadores de institución que solo existen en la base de datos
+    /// de su entorno). El nombre del entorno se pasa a minúsculas y todo carácter distinto de letras, dígitos, guion y guion
+    /// bajo se cambia por un guion; si no queda nada, lanza <see cref="ArgumentException"/>.
+    /// </summary>
+    public static string PrefijoDeInstancia(string entorno)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(entorno);
+
+        var nombre = new string(entorno.Trim().ToLowerInvariant()
+            .Select(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-' or '_' ? c : '-')
+            .ToArray());
+        return nombre.Trim('-').Length == 0
+            ? throw new ArgumentException("El nombre del entorno no tiene ningún carácter válido para el prefijo de la caché.", nameof(entorno))
+            : $"mpv:{nombre}:";
+    }
 
     /// <summary>Tamaño máximo de una entrada del caché.</summary>
     public const long TamanoMaximoDeEntrada = 64 * 1024;
 
     /// <summary>
     /// Registra <see cref="ICacheDeInstitucion"/>. <paramref name="cadenaDeRedis"/> viene de
-    /// <c>ConnectionStrings:Redis</c> (User Secrets o Aspire); nunca va en el código.
+    /// <c>ConnectionStrings:Redis</c> (la inyecta Aspire en desarrollo); nunca va en el código. <paramref name="entorno"/> es el
+    /// nombre del entorno de la aplicación y forma parte del prefijo de las claves (<see cref="PrefijoDeInstancia"/>); se
+    /// valida aunque no haya Redis, para que un entorno mal nombrado no se descubra solo al configurarlo.
     /// </summary>
-    public static IServiceCollection AgregarCacheDeInstitucion(this IServiceCollection servicios, string? cadenaDeRedis)
+    public static IServiceCollection AgregarCacheDeInstitucion(this IServiceCollection servicios, string? cadenaDeRedis, string entorno)
     {
         ArgumentNullException.ThrowIfNull(servicios);
+        var prefijo = PrefijoDeInstancia(entorno);
 
         servicios.AddHybridCache(opciones =>
         {
@@ -40,7 +58,7 @@ public static class CacheConfiguracion
         {
             servicios.AddStackExchangeRedisCache(opciones =>
             {
-                opciones.InstanceName = PrefijoDeInstancia;
+                opciones.InstanceName = prefijo;
                 opciones.ConfigurationOptions = ConfigurarRedis(cadenaDeRedis);
             });
         }

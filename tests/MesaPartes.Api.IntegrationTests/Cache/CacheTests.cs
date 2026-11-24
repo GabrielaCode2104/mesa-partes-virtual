@@ -20,6 +20,8 @@ public sealed class CacheTests : IAsyncLifetime
     private static readonly Guid InstitucionA = Guid.CreateVersion7();
     private static readonly Guid InstitucionB = Guid.CreateVersion7();
 
+    private const string EntornoDePrueba = "pruebas";
+
     public async ValueTask InitializeAsync() => await _redis.StartAsync();
 
     public async ValueTask DisposeAsync()
@@ -67,7 +69,54 @@ public sealed class CacheTests : IAsyncLifetime
         Assert.NotEmpty(claves);
         Assert.All(
             claves.Where(c => !c.Contains("__tag", StringComparison.Ordinal) && !c.Contains("tag:", StringComparison.Ordinal)),
-            clave => Assert.Matches($@"^{CacheConfiguracion.PrefijoDeInstancia}(inst:[0-9a-f-]{{36}}:|plat:)", clave));
+            clave => Assert.Matches($@"^{CacheConfiguracion.PrefijoDeInstancia(EntornoDePrueba)}(inst:[0-9a-f-]{{36}}:|plat:)", clave));
+    }
+
+    // ---------- entornos que comparten Redis (P040) ----------
+
+    [Fact]
+    public async Task Todas_las_claves_de_Redis_llevan_el_prefijo_del_entorno_incluidas_las_etiquetas()
+    {
+        var cache = Crear("desarrollo");
+        var usuario = Guid.NewGuid();
+        await cache.ObtenerOCrearAsync(
+            InstitucionA, "k", _ => ValueTask.FromResult("a"), TimeSpan.FromMinutes(1), [ClavesDeCache.EtiquetaDeUsuario(usuario)]);
+        await cache.InvalidarEtiquetaAsync(ClavesDeCache.EtiquetaDeUsuario(usuario));
+        await EsperarClaveEnRedisAsync("inst:");
+
+        var claves = await ClavesEnRedisAsync();
+
+        Assert.NotEmpty(claves);
+        Assert.All(claves, clave => Assert.StartsWith("mpv:desarrollo:", clave, StringComparison.Ordinal));
+        Assert.Contains(claves, clave => clave.Contains("usuario:", StringComparison.Ordinal)); // la etiqueta también va con prefijo
+    }
+
+    [Fact]
+    public async Task Dos_entornos_que_comparten_el_mismo_Redis_no_ven_las_entradas_del_otro()
+    {
+        var desarrollo = Crear("desarrollo");
+        var pruebas = Crear("pruebas");
+        var subdominio = ClavesDeCache.Subdominio("errores");
+
+        await desarrollo.ObtenerOCrearAsync(null, subdominio, _ => ValueTask.FromResult("institución del entorno de desarrollo"), TimeSpan.FromMinutes(1));
+        await EsperarClaveEnRedisAsync(subdominio);
+
+        // El otro entorno, con la memoria vacía y el mismo Redis, no hereda la resolución: ejecuta su propia fábrica.
+        var enPruebas = await pruebas.ObtenerOCrearAsync(null, subdominio, _ => ValueTask.FromResult("institución del entorno de pruebas"), TimeSpan.FromMinutes(1));
+
+        Assert.Equal("institución del entorno de pruebas", enPruebas);
+    }
+
+    [Fact]
+    public async Task Dos_replicas_del_mismo_entorno_si_comparten_las_entradas()
+    {
+        var primera = Crear("produccion");
+        var segunda = Crear("Produccion"); // el nombre del entorno no distingue mayúsculas
+
+        await primera.ObtenerOCrearAsync(null, "sub:x", _ => ValueTask.FromResult("de la primera"), TimeSpan.FromMinutes(1));
+        await EsperarClaveEnRedisAsync("sub:x");
+
+        Assert.Equal("de la primera", await segunda.ObtenerOCrearAsync(null, "sub:x", _ => ValueTask.FromResult("no debe crearse"), TimeSpan.FromMinutes(1)));
     }
 
     // ---------- vigencia y reutilización ----------
@@ -237,7 +286,7 @@ public sealed class CacheTests : IAsyncLifetime
     {
         var servicios = new ServiceCollection();
         servicios.AddLogging();
-        servicios.AgregarCacheDeInstitucion(null);
+        servicios.AgregarCacheDeInstitucion(null, EntornoDePrueba);
         var proveedor = servicios.BuildServiceProvider();
         _proveedores.Add(proveedor);
         var cache = new CacheDePrueba(proveedor.GetRequiredService<ICacheDeInstitucion>());
@@ -275,13 +324,13 @@ public sealed class CacheTests : IAsyncLifetime
             => cache.InvalidarEtiquetaAsync(etiqueta, TestContext.Current.CancellationToken);
     }
 
-    private CacheDePrueba Crear() => new(CrearPuerto());
+    private CacheDePrueba Crear(string entorno = EntornoDePrueba) => new(CrearPuerto(entorno));
 
-    private ICacheDeInstitucion CrearPuerto()
+    private ICacheDeInstitucion CrearPuerto(string entorno = EntornoDePrueba)
     {
         var servicios = new ServiceCollection();
         servicios.AddLogging();
-        servicios.AgregarCacheDeInstitucion(_redis.GetConnectionString());
+        servicios.AgregarCacheDeInstitucion(_redis.GetConnectionString(), entorno);
         var proveedor = servicios.BuildServiceProvider();
         _proveedores.Add(proveedor);
         return proveedor.GetRequiredService<ICacheDeInstitucion>();

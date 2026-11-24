@@ -29,7 +29,7 @@ public static class CifradoConfiguracion
         // Contexto de institución con ámbito de solicitud (T032) y su forma para trabajos en segundo plano.
         servicios.AgregarResolucionDeInstitucion(configuracion);
         servicios.AddScoped<IFijadorDeContexto>(p => p.GetRequiredService<ContextoDeInstitucion>());
-        servicios.AgregarInfraestructura(configuracion, builder.Environment.IsDevelopment());
+        servicios.AgregarInfraestructura(configuracion, builder.Environment.IsDevelopment(), builder.Environment.EnvironmentName);
 
         servicios.AgregarAutenticacionPorSesion();
         servicios.AgregarLimitacion(limites);
