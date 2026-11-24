@@ -285,6 +285,8 @@ Los valores viven en configuración (`SeguridadOptions`) y se cubren con pruebas
 
 **Reglas**: nunca se cachean datos personales; toda clave de datos de institución incluye el `institucion_id`; la caída de Redis degrada al caché L1 y a la base de datos, sin interrumpir el servicio; la invalidación usa etiquetas de HybridCache.
 
+**Prefijo por entorno (P040)**: todas las claves del nivel distribuido (también las etiquetas de invalidación de HybridCache) llevan el prefijo `mpv:{entorno}:`, donde `{entorno}` es el nombre del entorno de la aplicación (`ASPNETCORE_ENVIRONMENT`) en minúsculas y con cualquier carácter distinto de letras, dígitos, guion y guion bajo cambiado por un guion; si queda vacío, la aplicación no arranca. El prefijo anterior, `mpv:` fijo, hacía que dos entornos que compartieran un mismo Redis (por ejemplo, el de Upstash) mezclaran sus entradas: la resolución `sub:{subdominio}` guarda un identificador de institución que solo existe en la base de datos de su propio entorno, y una entrada de otro entorno (o de otra prueba) hacía fallar con claves foráneas inexistentes. El prefijo separa entornos, **no** instancias del mismo entorno: dos instancias con bases de datos distintas no deben compartir Redis (el AppHost de Aspire da uno propio a cada ejecución de desarrollo).
+
 ---
 
 ## R-11 Limitación de solicitudes
