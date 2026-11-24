@@ -5,8 +5,10 @@
 .DESCRIPTION
     Para cada rol (mpv_app, mpv_cifrado, mpv_hangfire, mpv_migrador):
       1. Genera una contraseña aleatoria de 64 caracteres hexadecimales y la copia al portapapeles.
-      2. Espera a que la pegues en psql (\password <rol>, dos veces) y presiones Enter aquí.
-      3. Guarda en User Secrets de src/MesaPartes.Api la cadena directa clave=valor
+      2. Espera a que la asignes en psql con \prompt y ALTER ROLE (Neon rechaza \password, porque exige recibir la
+         contraseña en texto plano) y presiones Enter aquí.
+      3. Comprueba que el rol se autentica con esa contraseña (docker y psql; hasta 3 intentos). Si no, no guarda nada.
+      4. Guarda en User Secrets de src/MesaPartes.Api la cadena directa clave=valor
          (ConnectionStrings:<Nombre>) y la del pooler (Neon:Pooler:<Nombre>, mismo host con -pooler).
     La contraseña no se muestra nunca ni se escribe en archivos; el portapapeles se vacía al terminar cada rol.
     Durante un instante el valor viaja en la línea de comandos del proceso dotnet (visible solo en esta máquina).
@@ -58,6 +60,20 @@ function New-ContrasenaHexadecimal {
     return ([BitConverter]::ToString($bytes) -replace '-', '').ToLowerInvariant()
 }
 
+function Test-Autenticacion([string]$servidor, [string]$rol, [string]$contrasena) {
+    # La contraseña viaja por la variable de entorno PGPASSWORD (docker la toma del proceso actual) y no se muestra.
+    $env:PGPASSWORD = $contrasena
+    try {
+        $salida = docker run --rm -e PGPASSWORD postgres:18 psql "host=$servidor port=5432 dbname=$base user=$rol sslmode=require connect_timeout=30" -t -A -c 'SELECT 1' 2>&1
+        $correcto = ($LASTEXITCODE -eq 0)
+        if (-not $correcto) { Write-Warning ("  psql: " + ($salida | Select-Object -First 1)) }
+        return $correcto
+    }
+    finally {
+        Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue
+    }
+}
+
 function Save-Secreto([string]$clave, [string]$valor) {
     # El resultado se descarta: dotnet user-secrets set imprime el valor guardado.
     dotnet user-secrets set $clave $valor --project $proyectoApi | Out-Null
@@ -71,8 +87,27 @@ try {
 
         Write-Host ''
         Write-Host "Rol $rol : la contraseña está en el portapapeles."
-        Write-Host "  1. En psql ejecuta  \password $rol  y pega la contraseña las dos veces."
-        Read-Host '  2. Cuando psql confirme, presiona Enter aquí' | Out-Null
+        Write-Host '  En psql (conectado como propietario) ejecuta estas líneas, una a la vez. No uses \password: Neon lo rechaza'
+        Write-Host '  porque exige recibir la contraseña en texto plano, y \password la envía ya cifrada.'
+        Write-Host "      \prompt 'Pega la contraseña: ' pw"
+        Write-Host '      (pega la contraseña y presiona Enter; psql la muestra en pantalla)'
+        Write-Host "      ALTER ROLE $rol WITH PASSWORD :'pw';"
+        Write-Host '      \unset pw'
+        Write-Host '      \! clear'
+
+        $intento = 0
+        do {
+            Read-Host '  Cuando psql confirme ALTER ROLE, presiona Enter aquí para verificar la conexión' | Out-Null
+            $intento++
+            $correcto = Test-Autenticacion $HostDirecto $rol $contrasena
+            if (-not $correcto -and $intento -lt 3) {
+                Write-Warning "  $rol no se autentica con la contraseña generada (intento $intento de 3). Sigue en el portapapeles: repite el ALTER ROLE."
+            }
+        } while (-not $correcto -and $intento -lt 3)
+
+        if (-not $correcto) {
+            throw "El rol $rol no se autentica con la contraseña generada; no se guardó nada para él. Repite con -Roles $rol."
+        }
 
         $nombre = $nombres[$rol]
         $parteComun = "Port=5432;Database=$base;Username=$rol;Password=$contrasena;SSL Mode=Require"
