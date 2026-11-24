@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
+using MesaPartes.Api.IntegrationTests.Soporte;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Controllers;
@@ -145,6 +146,7 @@ public sealed partial class ConformidadConContratoTests
         using var fabrica = new WebApplicationFactory<Program>().WithWebHostBuilder(constructor =>
         {
             constructor.UseEnvironment("Development");
+            constructor.Aislar();
             foreach (var (k, v) in new Dictionary<string, string>
                      {
                          ["ConnectionStrings:Aplicacion"] = Conexion,

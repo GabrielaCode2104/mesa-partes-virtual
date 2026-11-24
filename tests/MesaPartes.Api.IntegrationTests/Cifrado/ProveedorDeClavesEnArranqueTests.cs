@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using MesaPartes.Api.IntegrationTests.Soporte;
 using MesaPartes.Application.Puertos;
 using MesaPartes.Infrastructure.Cifrado;
 using Microsoft.AspNetCore.Hosting;
@@ -39,6 +40,7 @@ public sealed class ProveedorDeClavesEnArranqueTests
         return new WebApplicationFactory<Program>().WithWebHostBuilder(constructor =>
         {
             constructor.UseEnvironment(entorno);
+            constructor.Aislar();
             foreach (var (clave, valor) in configuracion)
             {
                 constructor.UseSetting(clave, valor);

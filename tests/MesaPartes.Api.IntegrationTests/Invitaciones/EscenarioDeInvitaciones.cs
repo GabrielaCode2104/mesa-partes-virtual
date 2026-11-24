@@ -52,6 +52,7 @@ internal sealed partial class EscenarioDeInvitaciones : IAsyncDisposable
         _fabrica = new WebApplicationFactory<Program>().WithWebHostBuilder(constructor =>
         {
             constructor.UseEnvironment("Development");
+            constructor.Aislar();
             foreach (var (clave, valor) in configuracion)
             {
                 constructor.UseSetting(clave, valor);

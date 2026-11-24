@@ -320,6 +320,7 @@ public sealed class ErroresYRegistrosTests(AccesorioPostgres postgres) : IAsyncL
         return new WebApplicationFactory<Program>().WithWebHostBuilder(constructor =>
         {
             constructor.UseEnvironment("Development");
+            constructor.Aislar();
             foreach (var (clave, valor) in configuracion)
             {
                 constructor.UseSetting(clave, valor);
