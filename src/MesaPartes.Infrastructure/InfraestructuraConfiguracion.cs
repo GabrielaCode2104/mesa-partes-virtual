@@ -25,7 +25,8 @@ namespace MesaPartes.Infrastructure;
 /// Nombres de configuración (User Secrets, variables de entorno o Key Vault; nunca en el repositorio):
 /// <c>ConnectionStrings:Aplicacion</c> (rol <c>mpv_app</c>; en Aspire, <c>ConnectionStrings:mesapartes</c>),
 /// <c>ConnectionStrings:Cifrado</c> (rol <c>mpv_cifrado</c>), <c>ConnectionStrings:Hangfire</c> (rol <c>mpv_hangfire</c>,
-/// opcional), <c>ConnectionStrings:Redis</c> (opcional), <c>Cifrado:ClaveMaestraLocal</c> y <c>Auditoria:ClaveHuella</c>. La
+/// opcional), <c>ConnectionStrings:Redis</c> (opcional), <c>Auditoria:ClaveHuella</c> y la clave maestra, que elige
+/// <see cref="SeleccionDeProveedorDeClaves"/> (T047): <c>Cifrado:ClaveMaestraLocal</c> en desarrollo y Key Vault fuera de él. La
 /// conexión debe ser directa a PostgreSQL, no al pooler de transacciones (T039). Las secciones <c>Seguridad</c> y
 /// <c>Plataforma</c> ajustan los parámetros de R-06 y los enlaces.
 /// </remarks>
@@ -45,9 +46,11 @@ public static class InfraestructuraConfiguracion
         ArgumentNullException.ThrowIfNull(servicios);
         ArgumentNullException.ThrowIfNull(configuracion);
 
+        // T047: primero la clave maestra, para que fuera de desarrollo la falta de Key Vault detenga el arranque (falla cerrada)
+        // antes de cualquier otra cosa; nunca se recurre a la clave local.
+        var envoltura = SeleccionDeProveedorDeClaves.Crear(configuracion, esDesarrollo);
         var cadenaDeLaAplicacion = Requerida(configuracion.GetConnectionString("Aplicacion") ?? configuracion.GetConnectionString("mesapartes"), "ConnectionStrings:Aplicacion");
         var cadenaDeCifrado = Requerida(configuracion.GetConnectionString("Cifrado"), "ConnectionStrings:Cifrado");
-        var envoltura = EnvolturaLocalDeClaveMaestra.DesdeBase64(configuracion["Cifrado:ClaveMaestraLocal"]);
         var claveDeHuella = LeerClave(configuracion, "Auditoria:ClaveHuella");
         var dominioBase = Requerida(configuracion["Plataforma:DominioBase"], "Plataforma:DominioBase");
         var seguridad = configuracion.GetSection("Seguridad").Get<SeguridadOptions>() ?? new SeguridadOptions();

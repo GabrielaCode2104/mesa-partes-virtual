@@ -65,8 +65,6 @@ public sealed class EnvolturaLocalDeClaveMaestra : IEnvolturaDeClaveMaestra
 
     public byte[] ClaveDePlataforma(string proposito)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(proposito);
-        return HKDF.DeriveKey(
-            HashAlgorithmName.SHA256, _claveMaestra, TamanoDeClave, salt: [], info: Encoding.UTF8.GetBytes($"mesapartes|plataforma|{proposito}"));
+        return DerivacionDeClavesDePlataforma.Derivar(_claveMaestra, proposito);
     }
 }
