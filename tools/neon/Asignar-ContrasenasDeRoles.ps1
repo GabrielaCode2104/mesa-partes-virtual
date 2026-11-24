@@ -12,8 +12,9 @@
          rechaza porque exige recibir la contraseña en texto plano, ni se pega nada en la terminal, donde el pegado puede
          añadir caracteres de control a la contraseña.
       3. Verifica que el rol se autentica con la cadena directa (SELECT current_user). Si falla, se detiene e indica el rol.
-      4. Solo si la verificación pasa, guarda en User Secrets de src/MesaPartes.Api la cadena directa clave=valor
-         (ConnectionStrings:<Nombre>) y la del pooler (Neon:Pooler:<Nombre>, mismo host con -pooler).
+      4. Solo si la verificación pasa, guarda en el almacén de User Secrets propio de las pruebas de la nube y de estos scripts
+         (el del proyecto tests/MesaPartes.Api.IntegrationTests, no el de la API; P041) la cadena directa clave=valor
+         (Neon:Directo:<Nombre>) y la del pooler (Neon:Pooler:<Nombre>, mismo host con -pooler).
     Requiere Docker. Durante la ejecución del contenedor las contraseñas existen solo en su entorno y en la memoria de este
     proceso; al guardar, el valor viaja un instante en la línea de comandos de dotnet (visible solo en esta máquina).
 
@@ -47,7 +48,8 @@ $imagen = 'postgres:18'
 $intentosDeVerificacion = 3
 $esperaEntreIntentos = 3
 $opcionesDeDocker = ''   # Solo para probar el script contra un contenedor local (por ejemplo "--network red").
-$proyectoApi = Join-Path (Resolve-Path (Join-Path $PSScriptRoot '..\..')) 'src\MesaPartes.Api'
+$proyectoDeSecretos = Join-Path (Resolve-Path (Join-Path $PSScriptRoot '..\..')) 'tests\MesaPartes.Api.IntegrationTests'
+. (Join-Path $PSScriptRoot '..\comun\NombresDeSecretos.ps1')
 
 # Nombre de configuración de cada rol (el que lee el código; ver T039, paso 5).
 $nombres = @{
@@ -130,7 +132,7 @@ function Get-MensajeSeguro([string]$texto, [string[]]$secretos) {
 
 function Save-Secreto([string]$clave, [string]$valor) {
     # El resultado se descarta: dotnet user-secrets set imprime el valor guardado.
-    dotnet user-secrets set $clave $valor --project $proyectoApi | Out-Null
+    dotnet user-secrets set $clave $valor --project $proyectoDeSecretos | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "No se pudo guardar el secreto $clave." }
 }
 
@@ -177,11 +179,11 @@ try {
 
         $nombre = $nombres[$rol]
         $parteComun = "Port=5432;Database=$base;Username=$rol;Password=$contrasena;SSL Mode=Require"
-        Save-Secreto "ConnectionStrings:$nombre" "Host=$HostDirecto;$parteComun"
+        Save-Secreto "Neon:Directo:$nombre" "Host=$HostDirecto;$parteComun"
         Save-Secreto "Neon:Pooler:$nombre" "Host=$hostPooler;$parteComun"
         $parteComun = $null
         $contrasena = $null
-        Write-Host "$rol : contraseña asignada y verificada; guardados ConnectionStrings:$nombre y Neon:Pooler:$nombre."
+        Write-Host "$rol : contraseña asignada y verificada; guardados Neon:Directo:$nombre y Neon:Pooler:$nombre."
     }
 }
 finally {
@@ -190,5 +192,5 @@ finally {
 }
 
 Write-Host ''
-Write-Host 'Claves presentes en User Secrets (solo nombres):'
-dotnet user-secrets list --project $proyectoApi | ForEach-Object { '  ' + ($_ -split ' = ')[0] }
+Write-Host 'Claves presentes en el almacén de User Secrets de las pruebas de la nube (solo nombres):'
+Get-NombresDeSecretos $proyectoDeSecretos | ForEach-Object { '  ' + $_ }
