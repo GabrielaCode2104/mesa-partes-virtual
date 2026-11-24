@@ -3,8 +3,8 @@
     Guarda en User Secrets la cadena de conexión de Redis de Upstash, tras comprobarla con un PING (T057, P036).
 
 .DESCRIPTION
-    1. Lee del portapapeles la URL rediss://default:<contraseña>@<host>:<puerto> que se copia de la pestaña TCP de Upstash.
-       No se muestra nunca.
+    1. Lee del portapapeles la URL rediss://default:<contraseña>@<host>:<puerto> que se copia de la pestaña TCP de Upstash,
+       tal cual o como la copia su botón: REDIS_URL="rediss://..." (con o sin espacios, comillas o "export"). No se muestra nunca.
     2. La convierte al formato de StackExchange.Redis: <host>:<puerto>,password=<contraseña>,ssl=True,abortConnect=False.
     3. Verifica la conexión con un PING usando docker (redis:8, redis-cli --tls) con validación del certificado del servidor.
        La contraseña viaja por la variable de entorno REDISCLI_AUTH del contenedor, nunca en la línea de comandos. La imagen
@@ -29,6 +29,16 @@ $proyectoApi = Join-Path (Resolve-Path (Join-Path $PSScriptRoot '..\..')) 'src\M
 # Convierte la URL de Upstash al formato de StackExchange.Redis. No muestra la contraseña, ni siquiera al fallar.
 function ConvertTo-CadenaDeRedis([string]$url) {
     $texto = $url.Trim()
+
+    # El botón de copiar de Upstash copia la línea completa REDIS_URL="rediss://...": se quita el nombre de la variable
+    # (con o sin "export" y con o sin espacios alrededor del "=") y las comillas simples o dobles que rodean la URL.
+    if ($texto -match '^(?:export\s+)?REDIS_URL\s*=\s*(?<valor>.*)$') {
+        $texto = $Matches['valor'].Trim()
+    }
+    if ($texto.Length -ge 2 -and ($texto[0] -eq '"' -or $texto[0] -eq "'") -and $texto[$texto.Length - 1] -eq $texto[0]) {
+        $texto = $texto.Substring(1, $texto.Length - 2).Trim()
+    }
+
     if ($texto -notmatch '^rediss://[^:@/\s]*:[^@/\s]+@[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?:\d{1,5}/?$') {
         throw 'El portapapeles no contiene una URL rediss://default:<contraseña>@<host>:<puerto> (copiada de la pestaña TCP de Upstash).'
     }
