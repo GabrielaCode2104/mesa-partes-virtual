@@ -1,20 +1,27 @@
 ﻿<#
 .SYNOPSIS
-    Genera la contraseña de cada rol de Neon y guarda sus cadenas de conexión en User Secrets (T039, P032).
+    Asigna la contraseña de cada rol de Neon y guarda sus cadenas de conexión en User Secrets (T039, P034).
 
 .DESCRIPTION
-    Para cada rol (mpv_app, mpv_cifrado, mpv_hangfire, mpv_migrador):
-      1. Genera una contraseña aleatoria de 64 caracteres hexadecimales y la copia al portapapeles.
-      2. Espera a que la asignes en psql con \prompt y ALTER ROLE (Neon rechaza \password, porque exige recibir la
-         contraseña en texto plano) y presiones Enter aquí.
-      3. Comprueba que el rol se autentica con esa contraseña (docker y psql; hasta 3 intentos). Si no, no guarda nada.
-      4. Guarda en User Secrets de src/MesaPartes.Api la cadena directa clave=valor
+    Pide una sola vez la contraseña del propietario de la base (sin mostrarla). Para cada rol (mpv_app, mpv_cifrado,
+    mpv_hangfire, mpv_migrador):
+      1. Genera una contraseña aleatoria de 64 caracteres hexadecimales.
+      2. Ejecuta ALTER ROLE <rol> WITH PASSWORD con psql dentro de un contenedor (postgres:18). La contraseña nueva y la del
+         propietario viajan por variables de entorno del contenedor y el script SQL por la entrada estándar: nunca van en la
+         línea de comandos de docker, en un archivo, en el portapapeles ni en pantalla. No se usa \password, que Neon
+         rechaza porque exige recibir la contraseña en texto plano, ni se pega nada en la terminal, donde el pegado puede
+         añadir caracteres de control a la contraseña.
+      3. Verifica que el rol se autentica con la cadena directa (SELECT current_user). Si falla, se detiene e indica el rol.
+      4. Solo si la verificación pasa, guarda en User Secrets de src/MesaPartes.Api la cadena directa clave=valor
          (ConnectionStrings:<Nombre>) y la del pooler (Neon:Pooler:<Nombre>, mismo host con -pooler).
-    La contraseña no se muestra nunca ni se escribe en archivos; el portapapeles se vacía al terminar cada rol.
-    Durante un instante el valor viaja en la línea de comandos del proceso dotnet (visible solo en esta máquina).
+    Requiere Docker. Durante la ejecución del contenedor las contraseñas existen solo en su entorno y en la memoria de este
+    proceso; al guardar, el valor viaja un instante en la línea de comandos de dotnet (visible solo en esta máquina).
 
 .PARAMETER HostDirecto
     Servidor directo de Neon, sin -pooler (por ejemplo ep-nombre-123456.us-east-1.aws.neon.tech).
+
+.PARAMETER Propietario
+    Rol propietario de la base, el que ejecutó roles.sql (por defecto mesapartes_owner).
 
 .PARAMETER Roles
     Roles que se procesan; por defecto los cuatro. Sirve para repetir uno solo (genera una contraseña nueva).
@@ -27,6 +34,8 @@ param(
     [Parameter(Mandatory)]
     [string]$HostDirecto,
 
+    [string]$Propietario = 'mesapartes_owner',
+
     [ValidateSet('mpv_app', 'mpv_cifrado', 'mpv_hangfire', 'mpv_migrador')]
     [string[]]$Roles = @('mpv_app', 'mpv_cifrado', 'mpv_hangfire', 'mpv_migrador')
 )
@@ -34,6 +43,10 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $base = 'mesapartes'
+$imagen = 'postgres:18'
+$intentosDeVerificacion = 3
+$esperaEntreIntentos = 3
+$opcionesDeDocker = ''   # Solo para probar el script contra un contenedor local (por ejemplo "--network red").
 $proyectoApi = Join-Path (Resolve-Path (Join-Path $PSScriptRoot '..\..')) 'src\MesaPartes.Api'
 
 # Nombre de configuración de cada rol (el que lee el código; ver T039, paso 5).
@@ -49,6 +62,10 @@ if ($HostDirecto -notmatch '^[a-z0-9]([a-z0-9.-]*[a-z0-9])?\.[a-z0-9.-]+$' -or $
     throw 'El host debe ser el directo de Neon: un nombre de servidor sin esquema, sin puerto y sin -pooler.'
 }
 
+if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
+    throw 'No se encontró docker. Se necesita para ejecutar psql en un contenedor.'
+}
+
 # El host del pooler es el mismo con -pooler al final de la primera etiqueta.
 $etiquetas = $HostDirecto.Split('.', 2)
 $hostPooler = '{0}-pooler.{1}' -f $etiquetas[0], $etiquetas[1]
@@ -60,18 +77,55 @@ function New-ContrasenaHexadecimal {
     return ([BitConverter]::ToString($bytes) -replace '-', '').ToLowerInvariant()
 }
 
-function Test-Autenticacion([string]$servidor, [string]$rol, [string]$contrasena) {
-    # La contraseña viaja por la variable de entorno PGPASSWORD (docker la toma del proceso actual) y no se muestra.
-    $env:PGPASSWORD = $contrasena
+# Ejecuta psql en un contenedor y le envía el script por la entrada estándar. Las contraseñas van en variables de entorno del
+# proceso hijo (docker las reenvía con "-e NOMBRE", sin valor en la línea de comandos), nunca en los argumentos.
+# No usa 2>&1 sobre el ejecutable: en Windows PowerShell 5.1 convertiría su salida de error en excepciones.
+function Invoke-PsqlEnContenedor {
+    param(
+        [string]$Usuario,
+        [string]$Contrasena,
+        [string]$Entrada,
+        [hashtable]$Entorno = @{}
+    )
+
+    $variables = @('PGPASSWORD') + @($Entorno.Keys)
+    $banderas = ($variables | ForEach-Object { "-e $_" }) -join ' '
+    $conexion = "host=$HostDirecto port=5432 dbname=$base user=$Usuario sslmode=require connect_timeout=30"
+
+    $info = New-Object Diagnostics.ProcessStartInfo
+    $info.FileName = 'docker'
+    $info.Arguments = "run --rm -i $opcionesDeDocker $banderas $imagen psql `"$conexion`" -X -q -t -A -v ON_ERROR_STOP=1"
+    $info.UseShellExecute = $false
+    $info.CreateNoWindow = $true
+    $info.RedirectStandardInput = $true
+    $info.RedirectStandardOutput = $true
+    $info.RedirectStandardError = $true
+    $info.EnvironmentVariables['PGPASSWORD'] = $Contrasena
+    foreach ($nombre in $Entorno.Keys) { $info.EnvironmentVariables[$nombre] = $Entorno[$nombre] }
+
+    $proceso = [Diagnostics.Process]::Start($info)
     try {
-        $salida = docker run --rm -e PGPASSWORD postgres:18 psql "host=$servidor port=5432 dbname=$base user=$rol sslmode=require connect_timeout=30" -t -A -c 'SELECT 1' 2>&1
-        $correcto = ($LASTEXITCODE -eq 0)
-        if (-not $correcto) { Write-Warning ("  psql: " + ($salida | Select-Object -First 1)) }
-        return $correcto
+        # Se escriben bytes ASCII directamente para que no se agregue una marca de orden de bytes al inicio del script.
+        $bytes = [Text.Encoding]::ASCII.GetBytes($Entrada)
+        $proceso.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
+        $proceso.StandardInput.Close()
+        $salida = $proceso.StandardOutput.ReadToEnd()
+        $textoDeError = $proceso.StandardError.ReadToEnd()
+        $proceso.WaitForExit()
+        return [pscustomobject]@{ Codigo = $proceso.ExitCode; Salida = $salida.Trim(); Error = $textoDeError.Trim() }
     }
     finally {
-        Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue
+        $proceso.Dispose()
     }
+}
+
+# Primera línea del error de psql, con cualquier contraseña tapada por si el mensaje la citara.
+function Get-MensajeSeguro([string]$texto, [string[]]$secretos) {
+    $linea = ($texto -split "`r?`n" | Select-Object -First 1)
+    foreach ($secreto in $secretos) {
+        if ($secreto) { $linea = $linea.Replace($secreto, '***') }
+    }
+    return $linea
 }
 
 function Save-Secreto([string]$clave, [string]$valor) {
@@ -80,49 +134,59 @@ function Save-Secreto([string]$clave, [string]$valor) {
     if ($LASTEXITCODE -ne 0) { throw "No se pudo guardar el secreto $clave." }
 }
 
+$contrasenaDelPropietario = $null
+$contrasena = $null
 try {
+    $segura = Read-Host "Contraseña de $Propietario (no se muestra)" -AsSecureString
+    $puntero = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($segura)
+    try { $contrasenaDelPropietario = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($puntero) }
+    finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($puntero) }
+    $segura.Dispose()
+    if ([string]::IsNullOrEmpty($contrasenaDelPropietario)) { throw 'La contraseña del propietario está vacía.' }
+
+    # Antes de cambiar nada, se comprueba que el propietario se conecta.
+    $prueba = Invoke-PsqlEnContenedor -Usuario $Propietario -Contrasena $contrasenaDelPropietario -Entrada "SELECT current_user;`n"
+    if ($prueba.Codigo -ne 0 -or $prueba.Salida -ne $Propietario) {
+        throw ("No se pudo conectar como ${Propietario}: " + (Get-MensajeSeguro $prueba.Error @($contrasenaDelPropietario)))
+    }
+    Write-Host "Conectado como $Propietario."
+
     foreach ($rol in $Roles) {
         $contrasena = New-ContrasenaHexadecimal
-        Set-Clipboard -Value $contrasena
 
-        Write-Host ''
-        Write-Host "Rol $rol : la contraseña está en el portapapeles."
-        Write-Host '  En psql (conectado como propietario) ejecuta estas líneas, una a la vez. No uses \password: Neon lo rechaza'
-        Write-Host '  porque exige recibir la contraseña en texto plano, y \password la envía ya cifrada.'
-        Write-Host "      \prompt 'Pega la contraseña: ' pw"
-        Write-Host '      (pega la contraseña y presiona Enter; psql la muestra en pantalla)'
-        Write-Host "      ALTER ROLE $rol WITH PASSWORD :'pw';"
-        Write-Host '      \unset pw'
-        Write-Host '      \! clear'
+        $asignar = "\getenv pw MPV_CONTRASENA_NUEVA`nALTER ROLE $rol WITH PASSWORD :'pw';`n\unset pw`n"
+        $resultado = Invoke-PsqlEnContenedor -Usuario $Propietario -Contrasena $contrasenaDelPropietario `
+            -Entrada $asignar -Entorno @{ MPV_CONTRASENA_NUEVA = $contrasena }
+        if ($resultado.Codigo -ne 0) {
+            throw ("No se pudo asignar la contraseña de ${rol}: " + (Get-MensajeSeguro $resultado.Error @($contrasena, $contrasenaDelPropietario)))
+        }
 
-        $intento = 0
-        do {
-            Read-Host '  Cuando psql confirme ALTER ROLE, presiona Enter aquí para verificar la conexión' | Out-Null
-            $intento++
-            $correcto = Test-Autenticacion $HostDirecto $rol $contrasena
-            if (-not $correcto -and $intento -lt 3) {
-                Write-Warning "  $rol no se autentica con la contraseña generada (intento $intento de 3). Sigue en el portapapeles: repite el ALTER ROLE."
-            }
-        } while (-not $correcto -and $intento -lt 3)
+        # Verificación con el propio rol y la cadena directa. Neon puede tardar un instante en aplicar el cambio.
+        $verificado = $false
+        for ($intento = 1; $intento -le $intentosDeVerificacion -and -not $verificado; $intento++) {
+            $comprobacion = Invoke-PsqlEnContenedor -Usuario $rol -Contrasena $contrasena -Entrada "SELECT current_user;`n"
+            $verificado = ($comprobacion.Codigo -eq 0 -and $comprobacion.Salida -eq $rol)
+            if (-not $verificado -and $intento -lt $intentosDeVerificacion) { Start-Sleep -Seconds $esperaEntreIntentos }
+        }
 
-        if (-not $correcto) {
-            throw "El rol $rol no se autentica con la contraseña generada; no se guardó nada para él. Repite con -Roles $rol."
+        if (-not $verificado) {
+            throw ("El rol $rol no se autentica con la contraseña recién asignada; no se guardó nada para él ni para los siguientes. " +
+                (Get-MensajeSeguro $comprobacion.Error @($contrasena, $contrasenaDelPropietario)) +
+                " Repite con -Roles $rol.")
         }
 
         $nombre = $nombres[$rol]
         $parteComun = "Port=5432;Database=$base;Username=$rol;Password=$contrasena;SSL Mode=Require"
         Save-Secreto "ConnectionStrings:$nombre" "Host=$HostDirecto;$parteComun"
         Save-Secreto "Neon:Pooler:$nombre" "Host=$hostPooler;$parteComun"
-
-        $contrasena = $null
         $parteComun = $null
-        Set-Clipboard -Value ' '
-        Write-Host "  Guardados ConnectionStrings:$nombre y Neon:Pooler:$nombre."
+        $contrasena = $null
+        Write-Host "$rol : contraseña asignada y verificada; guardados ConnectionStrings:$nombre y Neon:Pooler:$nombre."
     }
 }
 finally {
-    # Si se interrumpe el script, el portapapeles no debe conservar la última contraseña.
-    Set-Clipboard -Value ' '
+    $contrasenaDelPropietario = $null
+    $contrasena = $null
 }
 
 Write-Host ''
