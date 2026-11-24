@@ -13,7 +13,7 @@ public static class ConfiguracionDeNube
     /// <summary>Identificador de User Secrets de <c>MesaPartes.Api</c> (T044); no es un secreto.</summary>
     private const string IdDeSecretos = "54419334-f2ec-4f4d-9931-7ea31971a63b";
 
-    private static readonly string[] Claves =
+    private static readonly string[] ClavesDeNeon =
     [
         "ConnectionStrings:Aplicacion",
         "ConnectionStrings:Cifrado",
@@ -22,10 +22,19 @@ public static class ConfiguracionDeNube
         "Neon:Pooler:Aplicacion",
     ];
 
+    private const string ClaveDeRedis = "ConnectionStrings:Redis";
+
+    private static readonly string[] Claves = [.. ClavesDeNeon, ClaveDeRedis];
+
     private static readonly Lazy<IReadOnlyDictionary<string, string>> Valores = new(Cargar);
 
-    /// <summary>Verdadero si existen las cinco cadenas que usan las pruebas de Nube.</summary>
-    public static bool HayCadenas => Claves.All(clave => Valores.Value.ContainsKey(clave));
+    /// <summary>Verdadero si existen las cinco cadenas de Neon que usan las pruebas de Nube (T040).</summary>
+    public static bool HayCadenas => ClavesDeNeon.All(clave => Valores.Value.ContainsKey(clave));
+
+    /// <summary>Verdadero si existe la cadena de Redis de Upstash (T057) que usan las pruebas de T058.</summary>
+    public static bool HayRedis => Valores.Value.ContainsKey(ClaveDeRedis);
+
+    public static string Redis => Valores.Value[ClaveDeRedis];
 
     public static string Aplicacion => Valores.Value["ConnectionStrings:Aplicacion"];
 
@@ -101,6 +110,22 @@ public sealed class FactDeNubeAttribute : FactAttribute
     {
         Skip = "No hay cadenas de conexión de Neon (ConnectionStrings:Aplicacion, Cifrado, Hangfire, Migrador y Neon:Pooler:Aplicacion).";
         SkipUnless = nameof(ConfiguracionDeNube.HayCadenas);
+        SkipType = typeof(ConfiguracionDeNube);
+    }
+}
+
+/// <summary>
+/// Prueba contra Upstash (T058): se omite sola si no existe <c>ConnectionStrings:Redis</c> (como en el CI). Se ejecuta a mano
+/// con <c>--filter-trait "Categoria=Cloud"</c>.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class FactDeUpstashAttribute : FactAttribute
+{
+    public FactDeUpstashAttribute([CallerFilePath] string? sourceFilePath = null, [CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
+    {
+        Skip = "No hay cadena de conexión de Redis de Upstash (ConnectionStrings:Redis).";
+        SkipUnless = nameof(ConfiguracionDeNube.HayRedis);
         SkipType = typeof(ConfiguracionDeNube);
     }
 }
