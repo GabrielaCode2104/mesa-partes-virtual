@@ -2,6 +2,7 @@ using Hangfire;
 using MesaPartes.Api;
 using MesaPartes.Api.Configuracion;
 using MesaPartes.Infrastructure.Cifrado;
+using MesaPartes.Infrastructure.Persistencia;
 using MesaPartes.Infrastructure.TareasEnSegundoPlano;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -12,6 +13,13 @@ if (args.Contains(GeneradorDeSemillaDePlataforma.Argumento))
 {
     return GeneradorDeSemillaDePlataforma.Ejecutar(
         builder.Configuration, builder.Environment.IsDevelopment(), Console.Out, Console.Error);
+}
+
+// Modo de un solo uso (T142): lo ejecuta el recurso migrador del AppHost. Con la cadena del superusuario de Aspire aplica
+// roles.sql, asigna las contraseñas de los roles y migra con mpv_migrador; la API en sí nunca usa esa cadena.
+if (args.Contains(PreparadorDeBaseDeDatos.Argumento))
+{
+    return await PreparadorDeBaseDeDatos.EjecutarAsync(builder.Configuration, Console.Out, Console.Error, CancellationToken.None);
 }
 
 builder.AddServiceDefaults();

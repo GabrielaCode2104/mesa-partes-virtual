@@ -4,8 +4,9 @@ namespace MesaPartes.Infrastructure.Persistencia;
 
 /// <summary>
 /// Lee los scripts SQL de <c>Persistencia/Scripts</c> que viajan dentro del ensamblado como recursos incrustados, para
-/// que una migración los ejecute sin depender de la ubicación de los archivos en el servidor (T038). Solo se
-/// incrustan los scripts que ejecuta el migrador; <c>roles.sql</c> lo ejecuta el propietario de la base aparte.
+/// que una migración los ejecute sin depender de la ubicación de los archivos en el servidor (T038). También viaja
+/// <c>roles.sql</c> (T142): lo aplica el comando <c>--preparar-base-de-datos</c> en desarrollo, y en Neon lo ejecuta el
+/// propietario de la base (T039).
 /// </summary>
 public static class LectorDeScripts
 {

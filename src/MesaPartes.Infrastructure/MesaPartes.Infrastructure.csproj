@@ -24,8 +24,10 @@
     <ProjectReference Include="..\MesaPartes.Application\MesaPartes.Application.csproj" />
   </ItemGroup>
 
-  <!-- T038: el script que ejecuta el migrador viaja dentro del ensamblado; roles.sql lo ejecuta el propietario aparte. -->
+  <!-- T038: el script que ejecuta el migrador viaja dentro del ensamblado. T142: roles.sql también, para que el comando
+       de preparar la base de datos de la API lo aplique en desarrollo; en Neon lo sigue ejecutando el propietario (T039). -->
   <ItemGroup>
+    <EmbeddedResource Include="Persistencia\Scripts\roles.sql" />
     <EmbeddedResource Include="Persistencia\Scripts\resolver_subdominio.sql" />
     <EmbeddedResource Include="Persistencia\Scripts\minimo_superadministradores.sql" />
   </ItemGroup>

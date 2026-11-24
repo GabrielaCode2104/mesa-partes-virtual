@@ -23,7 +23,7 @@ namespace MesaPartes.Infrastructure;
 /// </summary>
 /// <remarks>
 /// Nombres de configuración (User Secrets, variables de entorno o Key Vault; nunca en el repositorio):
-/// <c>ConnectionStrings:Aplicacion</c> (rol <c>mpv_app</c>; en Aspire, <c>ConnectionStrings:mesapartes</c>),
+/// <c>ConnectionStrings:Aplicacion</c> (rol <c>mpv_app</c>; en desarrollo la inyecta el AppHost, T142; nunca la del superusuario),
 /// <c>ConnectionStrings:Cifrado</c> (rol <c>mpv_cifrado</c>), <c>ConnectionStrings:Hangfire</c> (rol <c>mpv_hangfire</c>,
 /// opcional), <c>ConnectionStrings:Redis</c> (opcional), <c>Auditoria:ClaveHuella</c> y la clave maestra, que elige
 /// <see cref="SeleccionDeProveedorDeClaves"/> (T047): <c>Cifrado:ClaveMaestraLocal</c> en desarrollo y Key Vault fuera de él. La
@@ -49,12 +49,20 @@ public static class InfraestructuraConfiguracion
         // T047: primero la clave maestra, para que fuera de desarrollo la falta de Key Vault detenga el arranque (falla cerrada)
         // antes de cualquier otra cosa; nunca se recurre a la clave local.
         var envoltura = SeleccionDeProveedorDeClaves.Crear(configuracion, esDesarrollo);
-        var cadenaDeLaAplicacion = Requerida(configuracion.GetConnectionString("Aplicacion") ?? configuracion.GetConnectionString("mesapartes"), "ConnectionStrings:Aplicacion");
-        var cadenaDeCifrado = Requerida(configuracion.GetConnectionString("Cifrado"), "ConnectionStrings:Cifrado");
+        // T142: sin respaldo en ConnectionStrings:mesapartes (en Aspire es el superusuario de PostgreSQL, que se salta RLS): la
+        // API solo usa las cadenas de sus roles, y ninguna puede ser la del superusuario.
+        var cadenaDeLaAplicacion = SinSuperusuario(
+            Requerida(configuracion.GetConnectionString("Aplicacion"), "ConnectionStrings:Aplicacion"), "ConnectionStrings:Aplicacion");
+        var cadenaDeCifrado = SinSuperusuario(
+            Requerida(configuracion.GetConnectionString("Cifrado"), "ConnectionStrings:Cifrado"), "ConnectionStrings:Cifrado");
         var claveDeHuella = LeerClave(configuracion, "Auditoria:ClaveHuella");
         var dominioBase = Requerida(configuracion["Plataforma:DominioBase"], "Plataforma:DominioBase");
         var seguridad = configuracion.GetSection("Seguridad").Get<SeguridadOptions>() ?? new SeguridadOptions();
         var cadenaDeHangfire = configuracion.GetConnectionString("Hangfire");
+        if (!string.IsNullOrWhiteSpace(cadenaDeHangfire))
+        {
+            SinSuperusuario(cadenaDeHangfire, "ConnectionStrings:Hangfire");
+        }
 
         // Persistencia y cifrado (T030, T042, T043): los interceptores son singletons por la regla de EF Core.
         servicios.AddSingleton<IReloj, RelojDelSistema>();
@@ -104,6 +112,16 @@ public static class InfraestructuraConfiguracion
 
         return servicios;
     }
+
+    /// <summary>
+    /// Rechaza una cadena que usa el superusuario <c>postgres</c>: un superusuario se salta RLS (R-02) y la API nunca debe
+    /// conectarse así, ni en desarrollo. El mensaje nombra la configuración, no su valor.
+    /// </summary>
+    private static string SinSuperusuario(string cadena, string nombre)
+        => string.Equals(new NpgsqlConnectionStringBuilder(cadena).Username, "postgres", StringComparison.OrdinalIgnoreCase)
+            ? throw new InvalidOperationException(
+                $"La configuración {nombre} usa el superusuario postgres; la aplicación debe conectarse con el rol que le corresponde (mpv_app, mpv_cifrado o mpv_hangfire), porque un superusuario se salta RLS.")
+            : cadena;
 
     private static string Requerida(string? valor, string nombre)
         => string.IsNullOrWhiteSpace(valor)
