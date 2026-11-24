@@ -9,7 +9,7 @@ namespace MesaPartes.Api.IntegrationTests.Nube;
 
 /// <summary>
 /// T058 (R-10, R-23): HybridCache con Redis de Upstash como nivel distribuido (L2), de la categoría <c>Cloud</c>. Se ejecuta a
-/// mano (<c>--filter-trait "Categoria=Cloud"</c>) y se omite sola si no existe <c>ConnectionStrings:Redis</c> (el CI no la
+/// mano (<c>--filter-trait "Categoria=Cloud"</c>) y se omite sola si no existe <c>Upstash:Redis</c> (el CI no la
 /// tiene). Upstash no entrega estadísticas por <c>INFO</c>, así que los comandos se cuentan en el cliente con los contadores
 /// del multiplexor, que incluyen los internos (conexión y mantenimiento). El plan Free permite 500 000 comandos al mes: las
 /// cotas de <see cref="Costo_en_comandos_de_cada_operacion_de_la_cache"/> son el presupuesto de <c>research.md</c> R-23 y

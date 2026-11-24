@@ -3,6 +3,9 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
+    <!-- P041: almacén de User Secrets propio de las pruebas de la categoría Cloud y de los scripts de tools/ (cadenas de Neon y
+         de Upstash). La API no lo lee: nunca ve esas claves. El de la API (T044) guarda solo las claves de desarrollo. -->
+    <UserSecretsId>0445b9ff-8131-44c0-92eb-a72ef92db79a</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>

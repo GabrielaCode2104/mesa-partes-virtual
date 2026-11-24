@@ -4,25 +4,27 @@ using System.Text.Json;
 namespace MesaPartes.Api.IntegrationTests.Nube;
 
 /// <summary>
-/// Cadenas de conexión de Neon para las pruebas de la categoría <c>Cloud</c> (T040). Se leen de variables de entorno
-/// (<c>ConnectionStrings__Aplicacion</c>, <c>Neon__Pooler__Aplicacion</c>…) o, si no existen, de los User Secrets de
-/// <c>MesaPartes.Api</c> (T039). En el CI no existen y las pruebas se omiten solas. Nunca se escribe un valor en pantalla.
+/// Cadenas de la nube para las pruebas de la categoría <c>Cloud</c> (T040 y T058): las de Neon (<c>Neon:Directo:*</c> y
+/// <c>Neon:Pooler:*</c>) y la de Upstash (<c>Upstash:Redis</c>). Se leen de variables de entorno (<c>Neon__Directo__Aplicacion</c>,
+/// <c>Upstash__Redis</c>…) o, si no existen, del almacén de User Secrets propio de este proyecto (P041), el mismo que usan los
+/// scripts de <c>tools/</c>; la API no lo lee, así que nunca ve estas claves. En el CI no existen y las pruebas se omiten solas.
+/// Nunca se escribe un valor en pantalla.
 /// </summary>
 public static class ConfiguracionDeNube
 {
-    /// <summary>Identificador de User Secrets de <c>MesaPartes.Api</c> (T044); no es un secreto.</summary>
-    private const string IdDeSecretos = "54419334-f2ec-4f4d-9931-7ea31971a63b";
+    /// <summary>Identificador de User Secrets de este proyecto de pruebas (<c>UserSecretsId</c> de su <c>.csproj</c>); no es un secreto.</summary>
+    private const string IdDeSecretos = "0445b9ff-8131-44c0-92eb-a72ef92db79a";
 
     private static readonly string[] ClavesDeNeon =
     [
-        "ConnectionStrings:Aplicacion",
-        "ConnectionStrings:Cifrado",
-        "ConnectionStrings:Hangfire",
-        "ConnectionStrings:Migrador",
+        "Neon:Directo:Aplicacion",
+        "Neon:Directo:Cifrado",
+        "Neon:Directo:Hangfire",
+        "Neon:Directo:Migrador",
         "Neon:Pooler:Aplicacion",
     ];
 
-    private const string ClaveDeRedis = "ConnectionStrings:Redis";
+    private const string ClaveDeRedis = "Upstash:Redis";
 
     private static readonly string[] Claves = [.. ClavesDeNeon, ClaveDeRedis];
 
@@ -36,13 +38,13 @@ public static class ConfiguracionDeNube
 
     public static string Redis => Valores.Value[ClaveDeRedis];
 
-    public static string Aplicacion => Valores.Value["ConnectionStrings:Aplicacion"];
+    public static string Aplicacion => Valores.Value["Neon:Directo:Aplicacion"];
 
-    public static string Cifrado => Valores.Value["ConnectionStrings:Cifrado"];
+    public static string Cifrado => Valores.Value["Neon:Directo:Cifrado"];
 
-    public static string Hangfire => Valores.Value["ConnectionStrings:Hangfire"];
+    public static string Hangfire => Valores.Value["Neon:Directo:Hangfire"];
 
-    public static string Migrador => Valores.Value["ConnectionStrings:Migrador"];
+    public static string Migrador => Valores.Value["Neon:Directo:Migrador"];
 
     public static string PoolerAplicacion => Valores.Value["Neon:Pooler:Aplicacion"];
 
@@ -108,14 +110,14 @@ public sealed class FactDeNubeAttribute : FactAttribute
     public FactDeNubeAttribute([CallerFilePath] string? sourceFilePath = null, [CallerLineNumber] int sourceLineNumber = -1)
         : base(sourceFilePath, sourceLineNumber)
     {
-        Skip = "No hay cadenas de conexión de Neon (ConnectionStrings:Aplicacion, Cifrado, Hangfire, Migrador y Neon:Pooler:Aplicacion).";
+        Skip = "No hay cadenas de conexión de Neon (Neon:Directo:Aplicacion, Cifrado, Hangfire, Migrador y Neon:Pooler:Aplicacion).";
         SkipUnless = nameof(ConfiguracionDeNube.HayCadenas);
         SkipType = typeof(ConfiguracionDeNube);
     }
 }
 
 /// <summary>
-/// Prueba contra Upstash (T058): se omite sola si no existe <c>ConnectionStrings:Redis</c> (como en el CI). Se ejecuta a mano
+/// Prueba contra Upstash (T058): se omite sola si no existe <c>Upstash:Redis</c> (como en el CI). Se ejecuta a mano
 /// con <c>--filter-trait "Categoria=Cloud"</c>.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method)]
@@ -124,7 +126,7 @@ public sealed class FactDeUpstashAttribute : FactAttribute
     public FactDeUpstashAttribute([CallerFilePath] string? sourceFilePath = null, [CallerLineNumber] int sourceLineNumber = -1)
         : base(sourceFilePath, sourceLineNumber)
     {
-        Skip = "No hay cadena de conexión de Redis de Upstash (ConnectionStrings:Redis).";
+        Skip = "No hay cadena de conexión de Redis de Upstash (Upstash:Redis).";
         SkipUnless = nameof(ConfiguracionDeNube.HayRedis);
         SkipType = typeof(ConfiguracionDeNube);
     }
