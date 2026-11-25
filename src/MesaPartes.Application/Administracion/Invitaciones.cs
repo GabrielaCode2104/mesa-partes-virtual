@@ -84,6 +84,9 @@ public static partial class ReglasDeInvitaciones
     /// <summary>Un token con otro formato no se busca en la base de datos.</summary>
     public static bool TieneFormatoDeToken(string? token) => token is { Length: >= 16 and <= 512 } && FormatoDeToken().IsMatch(token);
 
+    /// <summary>Un correo con forma válida: sin espacios, con arroba y un dominio con punto.</summary>
+    public static bool EsCorreoValido(string? correo) => correo is not null && FormatoDeCorreo().IsMatch(correo);
+
     /// <summary><c>r*********@ejemplo.pe</c>: primera letra y dominio.</summary>
     public static string EnmascararCorreo(string correo)
     {
@@ -97,6 +100,9 @@ public static partial class ReglasDeInvitaciones
 
     [GeneratedRegex("^[A-Za-z0-9_-]+$")]
     private static partial Regex FormatoDeToken();
+
+    [GeneratedRegex(@"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$")]
+    private static partial Regex FormatoDeCorreo();
 }
 
 /// <summary>Análisis de <c>Plataforma:SuperadministradoresIniciales</c> (R-19).</summary>
