@@ -35,6 +35,13 @@ public sealed class ResolucionPorSubdominioTests(AccesorioPostgres postgres) : I
 
     private static string Codigo(JsonElement problema) => problema.GetProperty("codigo").GetString()!;
 
+    /// <summary>Valida la cookie con el servicio de sesiones y el contexto de la institución, sin pasar por rutas que descifran datos.</summary>
+    private async Task<bool> SesionEsValidaAsync(Guid institucion, string cookie)
+    {
+        await using var ambito = _escenario.Ambito(institucion);
+        return (await ambito.ServiceProvider.GetRequiredService<ISesiones>().ValidarAsync(cookie, TestContext.Current.CancellationToken)).EsExito;
+    }
+
     // ---------- escenario 2: identidad por subdominio ----------
 
     [Fact]
@@ -136,12 +143,13 @@ public sealed class ResolucionPorSubdominioTests(AccesorioPostgres postgres) : I
     public async Task Desactivar_revoca_las_sesiones_de_la_institucion_y_no_las_de_otra()
     {
         var cookieA = await _escenario.IniciarSesionDeInstitucionAsync(_escenario.InstitucionA);
-        Assert.Equal(HttpStatusCode.OK, (await _escenario.PedirAsync(HttpMethod.Get, "/auth/sesion", "invita-a", cookie: cookieA)).StatusCode);
+        Assert.True(await SesionEsValidaAsync(_escenario.InstitucionA, cookieA));
 
         await Plataforma(HttpMethod.Post, $"/plataforma/instituciones/{_escenario.InstitucionA}/desactivar");
         await Plataforma(HttpMethod.Post, $"/plataforma/instituciones/{_escenario.InstitucionA}/reactivar");
 
         // Tras reactivar, la sesión anterior sigue revocada: hay que volver a iniciar sesión.
+        Assert.False(await SesionEsValidaAsync(_escenario.InstitucionA, cookieA));
         Assert.Equal(HttpStatusCode.Unauthorized, (await _escenario.PedirAsync(HttpMethod.Get, "/auth/sesion", "invita-a", cookie: cookieA)).StatusCode);
         Assert.Equal(1, await _escenario.ContarAsync(
             $"SELECT count(*) FROM sesiones WHERE institucion_id = '{_escenario.InstitucionA}' AND estado = 'revocada'"));

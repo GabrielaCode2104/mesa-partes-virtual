@@ -495,6 +495,19 @@ public class ServicioDeInstitucionesTests
     }
 
     [Fact]
+    public async Task El_acceso_de_plataforma_o_sin_contexto_no_tiene_identidad_publica()
+    {
+        _contexto.Plataforma = true;
+        var enPlataforma = await _servicio.ObtenerIdentidadActualAsync(TestContext.Current.CancellationToken);
+        _contexto.Plataforma = false;
+        _contexto.Institucion = null;
+        var sinContexto = await _servicio.ObtenerIdentidadActualAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal("institucion_no_encontrada", enPlataforma.Error!.Codigo);
+        Assert.Equal("institucion_no_encontrada", sinContexto.Error!.Codigo);
+    }
+
+    [Fact]
     public async Task La_identidad_actual_incluye_la_URL_del_logotipo_cuando_lo_hay()
     {
         var institucion = Sembrar();

@@ -243,6 +243,12 @@ public sealed class ServicioDeInstituciones(
 
     public async Task<Resultado<IdentidadPublica>> ObtenerIdentidadActualAsync(CancellationToken cancelacion)
     {
+        // El acceso de plataforma (subdominio admin) no es una institución: no tiene identidad pública.
+        if (!contexto.EstaFijado || contexto.EsPlataforma)
+        {
+            return Resultado.Fallo<IdentidadPublica>(NoEncontrada);
+        }
+
         var institucionId = contexto.InstitucionId;
         try
         {

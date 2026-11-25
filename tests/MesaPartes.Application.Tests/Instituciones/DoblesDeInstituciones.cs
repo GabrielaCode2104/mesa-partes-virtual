@@ -17,9 +17,11 @@ internal sealed class ContextoDePrueba : IContextoDeInstitucion
 {
     public Guid? Institucion { get; set; }
 
-    public bool EstaFijado => Institucion is not null;
+    public bool Plataforma { get; set; }
 
-    public bool EsPlataforma => false;
+    public bool EstaFijado => Plataforma || Institucion is not null;
+
+    public bool EsPlataforma => Plataforma;
 
     public Guid InstitucionId => Institucion ?? throw new InvalidOperationException("Sin institución fijada.");
 }

@@ -1,4 +1,5 @@
 using MesaPartes.Application.Auditoria;
+using MesaPartes.Application.Instituciones;
 using MesaPartes.Application.Compartido;
 using MesaPartes.Application.Mensajeria;
 using MesaPartes.Application.Puertos;
@@ -91,6 +92,11 @@ public static class InfraestructuraConfiguracion
         servicios.AgregarCacheDeInstitucion(configuracion.GetConnectionString("Redis"), entorno);
         servicios.AgregarSesiones(seguridad);
         servicios.AgregarIdentidad(seguridad);
+        // T082: casos de uso de plataforma sobre las instituciones y sus adaptadores.
+        servicios.AddScoped<IRepositorioDeInstituciones, RepositorioDeInstituciones>();
+        servicios.AddScoped<IInvitadorDelPrimerAdministrador, InvitadorDelPrimerAdministrador>();
+        servicios.AddScoped<IRevocadorDeSesionesDeInstitucion, RevocadorDeSesionesDeInstitucion>();
+        servicios.AddScoped<IInstituciones, MesaPartes.Application.Instituciones.ServicioDeInstituciones>();
         servicios.AgregarCodigosDeVerificacion(seguridad);
         servicios.AddSingleton<IConstructorDeEnlaces>(_ => new ConstructorDeEnlaces(
             dominioBase,
