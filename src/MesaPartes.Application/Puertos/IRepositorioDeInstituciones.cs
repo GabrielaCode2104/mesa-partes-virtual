@@ -26,9 +26,6 @@ public interface IRepositorioDeInstituciones
     /// </summary>
     Task<bool> GuardarAsync(CancellationToken cancelacion);
 
-    /// <summary>Borra la institución recién creada (compensación si no se pudo invitar a su primer administrador).</summary>
-    Task EliminarAsync(Guid id, CancellationToken cancelacion);
-
     /// <summary>
     /// Instituciones ordenadas en la base de datos por columnas no cifradas (nombre y subdominio). Con <paramref name="termino"/>
     /// filtra por texto en el nombre o el subdominio sin distinguir mayúsculas y tomando los comodines como texto.
@@ -44,7 +41,9 @@ public interface IRepositorioDeInstituciones
 /// con la clave de la institución, deja la invitación con la función <c>invitar_primer_administrador</c> (la única vía del contexto
 /// de plataforma hacia <c>invitaciones</c>) y encola el correo con el enlace de activación. El superadministrador nunca conoce el
 /// DNI ni el celular: los completa la persona al activar. La institución debe estar ya confirmada en la base de datos, porque las
-/// claves de cifrado se crean con otra conexión y con clave foránea hacia ella.
+/// claves de cifrado se crean con otra conexión y con clave foránea hacia ella. Sirve también para reenviar (T143): invalida las
+/// invitaciones anteriores de administrador sin usar y falla con <c>institucion_con_administrador</c> (409) si la institución ya
+/// tiene un administrador.
 /// </summary>
 public interface IInvitadorDelPrimerAdministrador
 {

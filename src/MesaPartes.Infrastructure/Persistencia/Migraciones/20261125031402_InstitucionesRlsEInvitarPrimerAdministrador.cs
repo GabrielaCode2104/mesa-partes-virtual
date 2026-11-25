@@ -31,6 +31,8 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            // La firma con p_ahora es la de T143; la anterior ya no existe, pero se borran las dos por si una base quedó con la de T080.
+            migrationBuilder.Sql("DROP FUNCTION IF EXISTS invitar_primer_administrador(uuid, uuid, uuid, bytea, bytea, text, text, timestamptz, timestamptz);");
             migrationBuilder.Sql("DROP FUNCTION IF EXISTS invitar_primer_administrador(uuid, uuid, uuid, bytea, bytea, text, text, timestamptz);");
             migrationBuilder.Sql("""
                 DROP POLICY IF EXISTS instituciones_lectura ON instituciones;

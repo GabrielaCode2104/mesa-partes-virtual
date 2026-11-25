@@ -40,6 +40,14 @@ public interface IInstituciones
     /// </summary>
     Task<Resultado<InstitucionDePlataforma>> RegistrarAsync(RegistroDeInstitucion registro, ActorDePlataforma actor, CancellationToken cancelacion);
 
+    /// <summary>
+    /// Reenvía la invitación del primer administrador de una institución que aún no tiene administrador (T143, P042): invalida las
+    /// anteriores sin usar y envía una nueva al correo indicado. Errores: <c>institucion_no_encontrada</c>, <c>institucion_no_disponible</c>
+    /// (desactivada), <c>institucion_con_administrador</c> y <c>validacion</c>.
+    /// </summary>
+    Task<Resultado> ReenviarInvitacionDelAdministradorAsync(
+        Guid id, NuevoAdministrador administrador, ActorDePlataforma actor, CancellationToken cancelacion);
+
     /// <summary>Edita nombre, tipo o color. Error <c>institucion_no_encontrada</c>.</summary>
     Task<Resultado<InstitucionDePlataforma>> EditarAsync(Guid id, EdicionDeInstitucion edicion, ActorDePlataforma actor, CancellationToken cancelacion);
 

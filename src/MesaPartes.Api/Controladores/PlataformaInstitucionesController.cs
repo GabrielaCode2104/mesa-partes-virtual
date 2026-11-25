@@ -92,6 +92,15 @@ public sealed class PlataformaInstitucionesController(IInstituciones institucion
         return resultado.EsFallo ? RespuestasDeError.De(resultado.Error!) : Ok(resultado.Valor);
     }
 
+    [HttpPost("instituciones/{institucionId:guid}/administrador/reenviar-invitacion")]
+    public async Task<IActionResult> ReenviarInvitacionDelAdministrador(
+        Guid institucionId, [FromBody] ReenviarInvitacionAdministradorSolicitud solicitud, CancellationToken cancelacion)
+    {
+        var resultado = await instituciones.ReenviarInvitacionDelAdministradorAsync(
+            institucionId, new NuevoAdministrador(solicitud.Nombres, solicitud.Correo), Actor, cancelacion);
+        return resultado.EsFallo ? RespuestasDeError.De(resultado.Error!) : NoContent();
+    }
+
     [HttpPost("instituciones/{institucionId:guid}/desactivar")]
     public async Task<IActionResult> Desactivar(Guid institucionId, CancellationToken cancelacion)
     {

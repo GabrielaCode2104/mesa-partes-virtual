@@ -13,7 +13,7 @@ namespace MesaPartes.Api.IntegrationTests.Aislamiento;
 public sealed class ContextoPlataformaTests(AccesorioPostgres postgres) : IAsyncLifetime
 {
     private const string LlamadaALaFuncion =
-        "SELECT invitar_primer_administrador(@id, @inst, @creador, '\\x0a0b'::bytea, '\\x0c0d'::bytea, 'indice-correo', @hash, now() + interval '72 hours')";
+        "SELECT invitar_primer_administrador(@id, @inst, @creador, '\\x0a0b'::bytea, '\\x0c0d'::bytea, 'indice-correo', @hash, now() + interval '72 hours', now())";
 
     private readonly string _nombreBase = "t080_" + Guid.NewGuid().ToString("N");
     private readonly Guid _a = Guid.CreateVersion7();
@@ -181,6 +181,43 @@ public sealed class ContextoPlataformaTests(AccesorioPostgres postgres) : IAsync
         Assert.Equal(0, await EscalarAsync(plataforma, "SELECT count(*) FROM invitaciones"));
         await using var institucion = await AbrirComoAplicacionAsync("institucion", _b);
         Assert.Equal(1, await EscalarAsync(institucion, "SELECT count(*) FROM invitaciones WHERE id = @i", ("i", invitacion)));
+    }
+
+    // ---------- reenvío (T143) ----------
+
+    [Fact]
+    public async Task Invitar_otra_vez_invalida_la_invitacion_anterior_sin_usar_de_esa_institucion_y_solo_de_ella()
+    {
+        // Sembradas: una invitación de administrador sin usar en A (la de EsquemaInicial) y una de otro rol y otra de B.
+        await postgres.EjecutarEnBaseAsync(_nombreBase, $"""
+            SET session_replication_role = replica;
+            INSERT INTO invitaciones (id, institucion_id, nombres, correo, correo_idx, rol, token_hash, expira_en, creada_por)
+            VALUES (gen_random_uuid(), '{_a}', '\x00', '\x00', 'i', 'mesa_partes', 'hash-de-personal', now() + interval '72 hours', '{_superadministrador}'),
+                   (gen_random_uuid(), '{_b}', '\x00', '\x00', 'i', 'administrador_institucion', 'hash-de-b', now() + interval '72 hours', '{_superadministrador}');
+            """, TestContext.Current.CancellationToken);
+        await using var plataforma = await AbrirComoAplicacionAsync("plataforma", null);
+
+        await EjecutarAsync(plataforma, LlamadaALaFuncion, ("id", Guid.CreateVersion7()), ("inst", _a), ("creador", _superadministrador), ("hash", "hash-nuevo-de-a"));
+
+        Assert.Equal(1, await ContarComoPropietarioAsync(
+            $"SELECT count(*) FROM invitaciones WHERE institucion_id = '{_a}' AND rol = 'administrador_institucion' AND usada_en IS NULL AND expira_en > now()"));
+        Assert.Equal(1, await ContarComoPropietarioAsync("SELECT count(*) FROM invitaciones WHERE token_hash = 'hash-nuevo-de-a' AND expira_en > now()"));
+        Assert.Equal(1, await ContarComoPropietarioAsync("SELECT count(*) FROM invitaciones WHERE token_hash = 'hash-de-personal' AND expira_en > now()"));
+        Assert.Equal(1, await ContarComoPropietarioAsync("SELECT count(*) FROM invitaciones WHERE token_hash = 'hash-de-b' AND expira_en > now()"));
+    }
+
+    [Fact]
+    public async Task Invitar_a_una_institucion_que_ya_tiene_un_administrador_se_rechaza_y_no_cambia_nada()
+    {
+        await postgres.EjecutarEnBaseAsync(_nombreBase, $"UPDATE invitaciones SET usada_en = now() WHERE institucion_id = '{_a}'", TestContext.Current.CancellationToken);
+        await using var plataforma = await AbrirComoAplicacionAsync("plataforma", null);
+
+        var intento = await Assert.ThrowsAsync<PostgresException>(() => EjecutarAsync(
+            plataforma, LlamadaALaFuncion, ("id", Guid.CreateVersion7()), ("inst", _a), ("creador", _superadministrador), ("hash", "hash-rechazado")));
+
+        Assert.Contains("administrador_existente", intento.MessageText, StringComparison.Ordinal);
+        Assert.Equal(0, await ContarComoPropietarioAsync("SELECT count(*) FROM invitaciones WHERE token_hash = 'hash-rechazado'"));
+        Assert.Equal("plataforma", await TextoAsync(plataforma, "SELECT current_setting('app.contexto', true)"));
     }
 
     [Fact]

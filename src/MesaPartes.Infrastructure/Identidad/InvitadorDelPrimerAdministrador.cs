@@ -8,6 +8,7 @@ using MesaPartes.Infrastructure.Mensajeria;
 using MesaPartes.Infrastructure.Persistencia;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace MesaPartes.Infrastructure.Identidad;
 
@@ -46,14 +47,25 @@ public sealed class InvitadorDelPrimerAdministrador(
             correoIdx = ambito.ServiceProvider.GetRequiredService<CalculadorDeIndiceCiego>().DeCorreo(administrador.Correo);
         }
 
-        var expira = reloj.AhoraUtc + ReglasDeInvitaciones.Vigencia;
+        var ahora = reloj.AhoraUtc;
+        var expira = ahora + ReglasDeInvitaciones.Vigencia;
         var hash = ReglasDeInvitaciones.HashDelToken(token);
         await using var transaccion = await db.Database.BeginTransactionAsync(cancelacion);
-        await db.Database.ExecuteSqlInterpolatedAsync(
-            $"""
-            SELECT invitar_primer_administrador({invitacionId}, {institucionId}, {creadaPor}, {nombresCifrados}, {correoCifrado}, {correoIdx}, {hash}, {expira})
-            """,
-            cancelacion);
+        try
+        {
+            // También invalida las invitaciones anteriores de administrador sin usar (reenvío, T143).
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                SELECT invitar_primer_administrador({invitacionId}, {institucionId}, {creadaPor}, {nombresCifrados}, {correoCifrado}, {correoIdx}, {hash}, {expira}, {ahora})
+                """,
+                cancelacion);
+        }
+        catch (PostgresException excepcion) when (excepcion.MessageText.StartsWith("administrador_existente", StringComparison.Ordinal))
+        {
+            // La transacción se revierte al salir; no queda ninguna invitación ni mensaje.
+            return Resultado.Fallo(ErrorDeDominio.Conflicto("institucion_con_administrador", "La institución ya tiene un administrador."));
+        }
+
         bandeja.Encolar(
             CanalDeMensaje.Correo,
             PlantillasDeMensajes.Invitacion,

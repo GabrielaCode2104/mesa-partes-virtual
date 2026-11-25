@@ -71,29 +71,56 @@ public sealed class ServicioDeInstituciones(
             return Resultado.Fallo<InstitucionDePlataforma>(SubdominioEnUso);
         }
 
-        // La institución ya está confirmada: ahora se puede cifrar con su clave y dejar la invitación. Si esto falla, la institución
-        // no puede quedar sin nadie que la administre, así que se borra para que el superadministrador repita el registro.
-        Resultado invitacion;
-        try
-        {
-            invitacion = await invitador.InvitarAsync(
-                institucion.Id, institucion.Subdominio, institucion.Nombre, administrador.Valor, actor.UsuarioId, cancelacion);
-        }
-        catch
-        {
-            await CompensarAsync(institucion.Id);
-            throw;
-        }
-
+        // La institución ya está confirmada: ahora se puede cifrar con su clave y dejar la invitación. Si esto falla (por una excepción
+        // o por un error devuelto) la institución NO se borra: sus claves de cifrado pueden existir ya y el borrado no es confiable.
+        // Queda registrada y auditada, sin administrador, y el superadministrador recupera el registro con el reenvío de la
+        // invitación (T143).
+        var invitacion = await invitador.InvitarAsync(
+            institucion.Id, institucion.Subdominio, institucion.Nombre, administrador.Valor, actor.UsuarioId, cancelacion);
         if (invitacion.EsFallo)
         {
-            await CompensarAsync(institucion.Id);
             return Resultado.Fallo<InstitucionDePlataforma>(invitacion.Error!);
         }
 
         await InvalidarCachesAsync(institucion, cancelacion);
         await PublicarSinFallarAsync(cancelacion);
         return Resultado.Exito(ADto(institucion));
+    }
+
+    public async Task<Resultado> ReenviarInvitacionDelAdministradorAsync(
+        Guid id, NuevoAdministrador administrador, ActorDePlataforma actor, CancellationToken cancelacion)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+
+        var institucion = await repositorio.ObtenerAsync(id, cancelacion);
+        if (institucion is null)
+        {
+            return Resultado.Fallo(NoEncontrada);
+        }
+
+        if (institucion.Estado != Institucion.EstadoActiva)
+        {
+            // El enlace de una institución desactivada respondería 403: no tiene sentido enviarlo.
+            return Resultado.Fallo(ErrorDeDominio.Conflicto("institucion_no_disponible", "La institución está desactivada."));
+        }
+
+        var validado = ValidarAdministrador(administrador);
+        if (validado.EsFallo)
+        {
+            return Resultado.Fallo(validado.Error!);
+        }
+
+        // El evento se guarda en la misma transacción que la invitación; si la invitación falla, no se guarda ninguno.
+        Auditar(CatalogoDeAcciones.InstitucionEditada, institucion.Id, actor, motivo: "reenvio_invitacion_administrador");
+        var invitacion = await invitador.InvitarAsync(
+            institucion.Id, institucion.Subdominio, institucion.Nombre, validado.Valor, actor.UsuarioId, cancelacion);
+        if (invitacion.EsFallo)
+        {
+            return invitacion;
+        }
+
+        await PublicarSinFallarAsync(cancelacion);
+        return Resultado.Exito();
     }
 
     // ---------- edición ----------
@@ -302,18 +329,6 @@ public sealed class ServicioDeInstituciones(
     {
         await cache.InvalidarAsync(null, ClavesDeCache.Subdominio(institucion.Subdominio), cancelacion);
         await cache.InvalidarAsync(institucion.Id, ClavesDeCache.Identidad(institucion.Id), cancelacion);
-    }
-
-    private async Task CompensarAsync(Guid institucionId)
-    {
-        try
-        {
-            await repositorio.EliminarAsync(institucionId, CancellationToken.None);
-        }
-        catch (Exception)
-        {
-            // Mejor esfuerzo: si la base de datos no deja borrarla (por ejemplo, ya tiene claves de cifrado), el error original es el que importa.
-        }
     }
 
     /// <summary>Publica el correo del administrador; sin servidor de trabajos queda <c>pendiente</c> y el barrido (P025) lo publica.</summary>

@@ -166,25 +166,112 @@ public class ServicioDeInstitucionesTests
     }
 
     [Fact]
-    public async Task Registrar_si_la_invitacion_falla_borra_la_institucion_recien_creada()
+    public async Task Registrar_si_la_invitacion_falla_conserva_la_institucion_y_devuelve_el_error()
     {
         _invitador.Fallo = ErrorDeDominio.Validacion("validacion", "No se pudo invitar.");
 
         var resultado = await _servicio.RegistrarAsync(Solicitud(), ElActor, TestContext.Current.CancellationToken);
 
+        // La institución ya está confirmada y auditada: no se borra; el superadministrador reenvía la invitación (T143).
         Assert.Equal("validacion", resultado.Error!.Codigo);
-        Assert.Empty(_repositorio.Guardadas);
+        Assert.Single(_repositorio.Guardadas);
+        Assert.Equal(CatalogoDeAcciones.InstitucionRegistrada, Assert.Single(_auditoria.Eventos).Accion);
         Assert.Equal(0, _bandeja.Publicaciones);
     }
 
     [Fact]
-    public async Task Registrar_si_la_invitacion_lanza_una_excepcion_borra_la_institucion_y_la_propaga()
+    public async Task Registrar_si_la_invitacion_lanza_una_excepcion_conserva_la_institucion_y_la_propaga()
     {
         _invitador.Excepcion = new InvalidOperationException("La base de datos no responde.");
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => _servicio.RegistrarAsync(Solicitud(), ElActor, TestContext.Current.CancellationToken));
 
-        Assert.Empty(_repositorio.Guardadas);
+        Assert.Single(_repositorio.Guardadas);
+    }
+
+    // ---------- reenviar la invitación del primer administrador (T143) ----------
+
+    private static NuevoAdministrador OtroAdministrador => new("Pedro Salas Ramos", "pedro.salas@ejemplo.pe");
+
+    [Fact]
+    public async Task Reenviar_invita_otra_vez_audita_sin_datos_personales_y_publica_el_correo()
+    {
+        var institucion = Sembrar();
+
+        var resultado = await _servicio.ReenviarInvitacionDelAdministradorAsync(
+            institucion.Id, OtroAdministrador, ElActor, TestContext.Current.CancellationToken);
+
+        Assert.True(resultado.EsExito, resultado.Error?.Codigo);
+        var llamada = Assert.Single(_invitador.Llamadas);
+        Assert.Equal((institucion.Id, "colegio-a", "Colegio A", Actor), (llamada.Institucion, llamada.Subdominio, llamada.Nombre, llamada.CreadaPor));
+        Assert.Equal(OtroAdministrador, llamada.Administrador);
+        var evento = Assert.Single(_auditoria.Eventos);
+        Assert.Equal((CatalogoDeAcciones.InstitucionEditada, "reenvio_invitacion_administrador", institucion.Id), (evento.Accion, evento.Motivo, evento.EntidadId));
+        Assert.Equal(1, _bandeja.Publicaciones);
+    }
+
+    [Fact]
+    public async Task Reenviar_a_una_institucion_inexistente_responde_no_encontrada()
+    {
+        var resultado = await _servicio.ReenviarInvitacionDelAdministradorAsync(
+            Guid.CreateVersion7(), OtroAdministrador, ElActor, TestContext.Current.CancellationToken);
+
+        Assert.Equal("institucion_no_encontrada", resultado.Error!.Codigo);
+        Assert.Empty(_invitador.Llamadas);
+    }
+
+    [Fact]
+    public async Task Reenviar_a_una_institucion_desactivada_responde_conflicto_sin_invitar()
+    {
+        var institucion = Sembrar(estado: Institucion.EstadoDesactivada);
+
+        var resultado = await _servicio.ReenviarInvitacionDelAdministradorAsync(
+            institucion.Id, OtroAdministrador, ElActor, TestContext.Current.CancellationToken);
+
+        Assert.Equal("institucion_no_disponible", resultado.Error!.Codigo);
+        Assert.Equal(TipoDeError.Conflicto, resultado.Error.Tipo);
+        Assert.Empty(_invitador.Llamadas);
+    }
+
+    [Theory]
+    [InlineData("R", "rosa@ejemplo.pe")]
+    [InlineData("Rosa Quispe", "sin-arroba")]
+    [InlineData("", "")]
+    public async Task Reenviar_con_nombres_o_correo_invalidos_falla_sin_invitar(string nombres, string correo)
+    {
+        var institucion = Sembrar();
+
+        var resultado = await _servicio.ReenviarInvitacionDelAdministradorAsync(
+            institucion.Id, new NuevoAdministrador(nombres, correo), ElActor, TestContext.Current.CancellationToken);
+
+        Assert.Equal("validacion", resultado.Error!.Codigo);
+        Assert.Empty(_invitador.Llamadas);
+        Assert.Empty(_auditoria.Eventos);
+    }
+
+    [Fact]
+    public async Task Reenviar_a_una_institucion_que_ya_tiene_administrador_devuelve_el_conflicto_sin_publicar()
+    {
+        var institucion = Sembrar();
+        _invitador.Fallo = ErrorDeDominio.Conflicto("institucion_con_administrador", "La institución ya tiene administrador.");
+
+        var resultado = await _servicio.ReenviarInvitacionDelAdministradorAsync(
+            institucion.Id, OtroAdministrador, ElActor, TestContext.Current.CancellationToken);
+
+        Assert.Equal("institucion_con_administrador", resultado.Error!.Codigo);
+        Assert.Equal(0, _bandeja.Publicaciones);
+    }
+
+    [Fact]
+    public async Task Reenviar_no_falla_si_no_hay_servidor_de_trabajos()
+    {
+        var institucion = Sembrar();
+        _bandeja.FallarAlPublicar = true;
+
+        var resultado = await _servicio.ReenviarInvitacionDelAdministradorAsync(
+            institucion.Id, OtroAdministrador, ElActor, TestContext.Current.CancellationToken);
+
+        Assert.True(resultado.EsExito);
     }
 
     [Fact]

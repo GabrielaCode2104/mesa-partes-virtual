@@ -66,12 +66,6 @@ internal sealed class RepositorioEnMemoria : IRepositorioDeInstituciones
         return Task.FromResult(true);
     }
 
-    public Task EliminarAsync(Guid id, CancellationToken cancelacion)
-    {
-        _guardadas.RemoveAll(i => i.Id == id);
-        return Task.CompletedTask;
-    }
-
     public Task<IReadOnlyList<Institucion>> ListarAsync(string? termino, int pagina, int tamano, CancellationToken cancelacion)
     {
         UltimaBusqueda = (termino, pagina, tamano);

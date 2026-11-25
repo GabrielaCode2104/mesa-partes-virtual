@@ -16,6 +16,11 @@ public sealed record RegistrarInstitucionSolicitud(
     [Required, StringLength(20)] string ColorInstitucional,
     [Required] PrimerAdministradorSolicitud PrimerAdministrador);
 
+/// <summary>Cuerpo de <c>POST /plataforma/instituciones/{institucionId}/administrador/reenviar-invitacion</c> (T143): solo nombres y correo.</summary>
+public sealed record ReenviarInvitacionAdministradorSolicitud(
+    [Required, StringLength(150)] string Nombres,
+    [Required, StringLength(254)] string Correo);
+
 /// <summary>Cuerpo de <c>PUT /plataforma/instituciones/{institucionId}</c> (esquema <c>EditarInstitucion</c>).</summary>
 public sealed record EditarInstitucionSolicitud(
     [StringLength(150)] string? Nombre,

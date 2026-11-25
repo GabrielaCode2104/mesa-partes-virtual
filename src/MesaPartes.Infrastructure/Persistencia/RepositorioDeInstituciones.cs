@@ -39,9 +39,6 @@ public sealed class RepositorioDeInstituciones(MesaPartesDbContext db) : IReposi
         }
     }
 
-    public Task EliminarAsync(Guid id, CancellationToken cancelacion)
-        => db.Set<Institucion>().Where(i => i.Id == id).ExecuteDeleteAsync(cancelacion);
-
     public async Task<IReadOnlyList<Institucion>> ListarAsync(string? termino, int pagina, int tamano, CancellationToken cancelacion)
     {
         IQueryable<Institucion> consulta = db.Set<Institucion>().AsNoTracking();
