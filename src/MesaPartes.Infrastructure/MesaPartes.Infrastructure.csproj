@@ -30,6 +30,7 @@
     <EmbeddedResource Include="Persistencia\Scripts\roles.sql" />
     <EmbeddedResource Include="Persistencia\Scripts\resolver_subdominio.sql" />
     <EmbeddedResource Include="Persistencia\Scripts\minimo_superadministradores.sql" />
+    <EmbeddedResource Include="Persistencia\Scripts\invitar_primer_administrador.sql" />
   </ItemGroup>
 
 </Project>
