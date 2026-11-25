@@ -1,0 +1,71 @@
+using MesaPartes.Application.Puertos;
+using MesaPartes.Infrastructure.Almacenamiento.Falso;
+using MesaPartes.Infrastructure.TareasEnSegundoPlano;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace MesaPartes.Infrastructure.Almacenamiento;
+
+/// <summary>
+/// Registro del almacén de logotipos (T081, R-09). Con <c>Logotipos:R2:Endpoint</c> configurado usa Cloudflare R2; sin él, en
+/// desarrollo usa el adaptador falso en memoria (no hay cuenta de Cloudflare), y fuera de desarrollo la API no arranca: nunca se
+/// cae en silencio al adaptador falso en producción.
+/// </summary>
+/// <remarks>
+/// Configuración (User Secrets o Key Vault; nunca en el repositorio): <c>Logotipos:R2:Endpoint</c> (por ejemplo
+/// <c>https://{cuenta}.r2.cloudflarestorage.com</c>), <c>Logotipos:R2:Bucket</c> (por defecto <c>mpv-logotipos</c>),
+/// <c>Logotipos:R2:ClaveDeAcceso</c> y <c>Logotipos:R2:ClaveSecreta</c>.
+/// </remarks>
+public static class AlmacenamientoConfiguracion
+{
+    public const string BucketPorDefecto = "mpv-logotipos";
+
+    public static IServiceCollection AgregarAlmacenDeLogotipos(
+        this IServiceCollection servicios, IConfiguration configuracion, string dominioBase, bool esDesarrollo, bool hayServidorDeTrabajos)
+    {
+        ArgumentNullException.ThrowIfNull(servicios);
+        ArgumentNullException.ThrowIfNull(configuracion);
+        ArgumentException.ThrowIfNullOrWhiteSpace(dominioBase);
+
+        if (hayServidorDeTrabajos)
+        {
+            servicios.AddSingleton<IProgramadorDeLimpiezaDeLogotipos, ProgramadorDeLimpiezaDeLogotipos>();
+        }
+        else
+        {
+            servicios.AddSingleton<IProgramadorDeLimpiezaDeLogotipos, ProgramadorDeLimpiezaInactivo>();
+        }
+
+        servicios.AddScoped<LimpiezaDeLogotiposJob>();
+
+        var endpoint = configuracion["Logotipos:R2:Endpoint"];
+        if (!string.IsNullOrWhiteSpace(endpoint))
+        {
+            var bucket = configuracion["Logotipos:R2:Bucket"];
+            var claveDeAcceso = Requerida(configuracion["Logotipos:R2:ClaveDeAcceso"], "Logotipos:R2:ClaveDeAcceso");
+            var claveSecreta = Requerida(configuracion["Logotipos:R2:ClaveSecreta"], "Logotipos:R2:ClaveSecreta");
+            servicios.AddSingleton<IAlmacenDeLogotipos>(proveedor => new AlmacenDeLogotipos(
+                AlmacenDeLogotipos.CrearClienteS3(endpoint, claveDeAcceso, claveSecreta),
+                string.IsNullOrWhiteSpace(bucket) ? BucketPorDefecto : bucket,
+                dominioBase,
+                proveedor.GetRequiredService<IProgramadorDeLimpiezaDeLogotipos>()));
+        }
+        else if (esDesarrollo)
+        {
+            servicios.AddSingleton(new AlmacenDeLogotiposFalso(dominioBase));
+            servicios.AddSingleton<IAlmacenDeLogotipos>(proveedor => proveedor.GetRequiredService<AlmacenDeLogotiposFalso>());
+        }
+        else
+        {
+            throw new InvalidOperationException(
+                "Falta la configuración Logotipos:R2:Endpoint; fuera de desarrollo la API no arranca sin el almacén de logotipos de Cloudflare R2.");
+        }
+
+        return servicios;
+    }
+
+    private static string Requerida(string? valor, string nombre)
+        => string.IsNullOrWhiteSpace(valor)
+            ? throw new InvalidOperationException($"Falta la configuración {nombre}; la API no puede arrancar sin ella.")
+            : valor;
+}

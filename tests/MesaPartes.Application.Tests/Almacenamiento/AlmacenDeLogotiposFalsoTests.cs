@@ -1,0 +1,39 @@
+using MesaPartes.Infrastructure.Almacenamiento.Falso;
+
+namespace MesaPartes.Application.Tests.Almacenamiento;
+
+/// <summary>T081: el adaptador falso (en memoria) cumple el mismo contrato que el de R2; lo usan las pruebas y el desarrollo local.</summary>
+public sealed class AlmacenDeLogotiposFalsoTests : ContratoDeAlmacenDeLogotipos
+{
+    protected override IEscenarioDeAlmacen Crear() => new EscenarioFalso();
+
+    [Fact]
+    public async Task El_adaptador_falso_guarda_en_memoria_y_permite_inspeccionar_lo_guardado()
+    {
+        var almacen = new AlmacenDeLogotiposFalso(Dominio);
+        var guardado = await almacen.GuardarAsync(Guid.CreateVersion7(), Imagenes.Png(100, 100), TestContext.Current.CancellationToken);
+
+        Assert.Single(almacen.Objetos);
+        Assert.True(almacen.Objetos.ContainsKey(guardado.Valor.Clave));
+    }
+
+    private sealed class EscenarioFalso : IEscenarioDeAlmacen
+    {
+        private readonly AlmacenDeLogotiposFalso _almacen = new(Dominio);
+
+        public Infrastructure.Almacenamiento.Falso.AlmacenDeLogotiposFalso Falso => _almacen;
+
+        public Application.Puertos.IAlmacenDeLogotipos Almacen => _almacen;
+
+        public int ObjetosGuardados => _almacen.Objetos.Count;
+
+        public IReadOnlyList<(string Clave, TimeSpan Espera)> EliminacionesProgramadas => _almacen.EliminacionesProgramadas;
+
+        public Task<ObjetoGuardado?> LeerAsync(string clave)
+            => Task.FromResult(_almacen.Objetos.TryGetValue(clave, out var objeto)
+                ? new ObjetoGuardado(objeto.Contenido, objeto.TipoDeContenido, objeto.ControlDeCache)
+                : null);
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+}

@@ -26,7 +26,15 @@ public static class ConfiguracionDeNube
 
     private const string ClaveDeRedis = "Upstash:Redis";
 
-    private static readonly string[] Claves = [.. ClavesDeNeon, ClaveDeRedis];
+    private static readonly string[] ClavesDeR2 =
+    [
+        "R2:Endpoint",
+        "R2:Bucket",
+        "R2:ClaveDeAcceso",
+        "R2:ClaveSecreta",
+    ];
+
+    private static readonly string[] Claves = [.. ClavesDeNeon, ClaveDeRedis, .. ClavesDeR2];
 
     private static readonly Lazy<IReadOnlyDictionary<string, string>> Valores = new(Cargar);
 
@@ -35,6 +43,17 @@ public static class ConfiguracionDeNube
 
     /// <summary>Verdadero si existe la cadena de Redis de Upstash (T057) que usan las pruebas de T058.</summary>
     public static bool HayRedis => Valores.Value.ContainsKey(ClaveDeRedis);
+
+    /// <summary>Verdadero si existen las cuatro claves de Cloudflare R2 que usan las pruebas de T081.</summary>
+    public static bool HayR2 => ClavesDeR2.All(clave => Valores.Value.ContainsKey(clave));
+
+    public static string R2Endpoint => Valores.Value["R2:Endpoint"];
+
+    public static string R2Bucket => Valores.Value["R2:Bucket"];
+
+    public static string R2ClaveDeAcceso => Valores.Value["R2:ClaveDeAcceso"];
+
+    public static string R2ClaveSecreta => Valores.Value["R2:ClaveSecreta"];
 
     public static string Redis => Valores.Value[ClaveDeRedis];
 
@@ -128,6 +147,22 @@ public sealed class FactDeUpstashAttribute : FactAttribute
     {
         Skip = "No hay cadena de conexión de Redis de Upstash (Upstash:Redis).";
         SkipUnless = nameof(ConfiguracionDeNube.HayRedis);
+        SkipType = typeof(ConfiguracionDeNube);
+    }
+}
+
+/// <summary>
+/// Prueba contra Cloudflare R2 (T081): se omite sola si no existen las cuatro claves <c>R2:*</c> (como en el CI y mientras no haya
+/// cuenta, T088). Se ejecuta a mano con <c>--filter-trait "Categoria=Cloud"</c>.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class FactDeR2Attribute : FactAttribute
+{
+    public FactDeR2Attribute([CallerFilePath] string? sourceFilePath = null, [CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
+    {
+        Skip = "No hay credenciales de Cloudflare R2 (R2:Endpoint, R2:Bucket, R2:ClaveDeAcceso y R2:ClaveSecreta).";
+        SkipUnless = nameof(ConfiguracionDeNube.HayR2);
         SkipType = typeof(ConfiguracionDeNube);
     }
 }

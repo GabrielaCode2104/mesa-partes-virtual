@@ -3,6 +3,7 @@ using MesaPartes.Application.Compartido;
 using MesaPartes.Application.Mensajeria;
 using MesaPartes.Application.Puertos;
 using MesaPartes.Domain.Compartido;
+using MesaPartes.Infrastructure.Almacenamiento;
 using MesaPartes.Infrastructure.Cache;
 using MesaPartes.Infrastructure.Cifrado;
 using MesaPartes.Infrastructure.Identidad;
@@ -98,6 +99,7 @@ public static class InfraestructuraConfiguracion
 
         // Mensajería y trabajos en segundo plano.
         var hayServidorDeTrabajos = !string.IsNullOrWhiteSpace(cadenaDeHangfire);
+        servicios.AgregarAlmacenDeLogotipos(configuracion, dominioBase, esDesarrollo, hayServidorDeTrabajos);
         servicios.AgregarMensajeria(
             usarAdaptadoresFalsos: esDesarrollo || configuracion.GetValue<bool>("Mensajeria:UsarAdaptadoresFalsos"),
             registrarPublicadorDeHangfire: hayServidorDeTrabajos);
