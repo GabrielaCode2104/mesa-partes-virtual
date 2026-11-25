@@ -1299,6 +1299,42 @@ paths:
       responses:
         '204':
           description: Segundo factor restablecido
+  /plataforma/instituciones/{institucionId}/administrador/reenviar-invitacion:
+    post:
+      tags: [Plataforma]
+      summary: Reenviar la invitación del primer administrador de una institución que aún no tiene administrador
+      description: |
+        FR-001 (P042). Sirve cuando la invitación del primer administrador no llegó, venció o se envió a un correo equivocado,
+        o cuando el registro de la institución quedó incompleto. El superadministrador vuelve a indicar solo nombres y correo
+        (nunca DNI ni celular). La invitación anterior sin usar queda invalidada y se envía una nueva, con vigencia de 72 horas.
+        No se puede usar si la institución ya tiene un administrador (`institucion_con_administrador`) ni si está desactivada
+        (`institucion_no_disponible`). Queda en la auditoría.
+      operationId: reenviarInvitacionPrimerAdministrador
+      parameters:
+        - $ref: '#/components/parameters/InstitucionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReenviarInvitacionAdministrador'
+      responses:
+        '204':
+          description: Invitación enviada
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          description: La institución ya tiene administrador o está desactivada (`institucion_con_administrador`, `institucion_no_disponible`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '422':
+          description: Nombres o correo inválidos (`validacion`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
 components:
   securitySchemes:
     sesion:
@@ -1833,6 +1869,18 @@ components:
             correo:
               type: string
               format: email
+    ReenviarInvitacionAdministrador:
+      type: object
+      required: [nombres, correo]
+      description: Solo nombres y correo; el DNI y el celular los completa la persona al activar
+      properties:
+        nombres:
+          type: string
+          minLength: 2
+          maxLength: 150
+        correo:
+          type: string
+          format: email
     EditarInstitucion:
       type: object
       properties:
