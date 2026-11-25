@@ -64,6 +64,7 @@ public sealed partial class EnvioDeMensajesJob(
             await EnviarPorSuCanalAsync(mensaje, cancelacion);
             mensaje.Estado = MensajeSaliente.EstadoEnviado;
             mensaje.EnviadoEn = reloj.AhoraUtc;
+            BorrarParametros(mensaje);
             await db.SaveChangesAsync(cancelacion);
             await transaccion.CommitAsync(cancelacion);
         }
@@ -75,6 +76,7 @@ public sealed partial class EnvioDeMensajesJob(
             if (mensaje.Intentos >= MaximoDeIntentos)
             {
                 mensaje.Estado = MensajeSaliente.EstadoFallido;
+                BorrarParametros(mensaje);
                 await db.SaveChangesAsync(CancellationToken.None);
                 await transaccion.CommitAsync(CancellationToken.None);
                 return;
@@ -85,6 +87,17 @@ public sealed partial class EnvioDeMensajesJob(
             throw new InvalidOperationException(
                 $"Falló el envío del mensaje {mensajeId} (intento {mensaje.Intentos}, {ex.GetType().Name}).");
         }
+    }
+
+    /// <summary>
+    /// Borra los parámetros del mensaje (el código de verificación o el enlace con el token de una invitación) en cuanto ya no se van a
+    /// usar: al enviarse o al agotar los intentos. Hasta entonces quedan cifrados en la cola. Se anulan las dos columnas porque el
+    /// interceptor de cifrado conserva el sobre cuando el texto en claro es nulo (R-08, R-21, FR-035).
+    /// </summary>
+    private static void BorrarParametros(MensajeSaliente mensaje)
+    {
+        mensaje.ParametrosEnClaro = null;
+        mensaje.Parametros = null;
     }
 
     private async Task EnviarPorSuCanalAsync(MensajeSaliente mensaje, CancellationToken cancelacion)

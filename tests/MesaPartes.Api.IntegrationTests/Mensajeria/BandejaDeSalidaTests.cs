@@ -163,6 +163,52 @@ public sealed class BandejaDeSalidaTests(AccesorioPostgres postgres) : IAsyncLif
         Assert.Equal(1, await ContarAsync($"SELECT intentos FROM mensajes_salientes WHERE id = '{id}'"));
     }
 
+    // ---------- los parámetros (código, enlace con token) no sobreviven al envío ----------
+
+    [Fact]
+    public async Task Tras_enviar_con_exito_los_parametros_se_borran_y_el_destinatario_sigue_cifrado()
+    {
+        var id = await EncolarYGuardarAsync();
+        Assert.Equal(1, await ContarAsync($"SELECT count(*) FROM mensajes_salientes WHERE id = '{id}' AND parametros IS NOT NULL"));
+
+        await EjecutarTrabajoAsync(id);
+
+        Assert.Equal(1, await ContarAsync($"SELECT count(*) FROM mensajes_salientes WHERE id = '{id}' AND estado = 'enviado' AND parametros IS NULL"));
+        await using var conexion = await AbrirComoPropietarioAsync();
+        await using var comando = new NpgsqlCommand($"SELECT destinatario FROM mensajes_salientes WHERE id = '{id}'", conexion);
+        var destinatario = (byte[])(await comando.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
+        Assert.False(Contiene(destinatario, Correo));
+    }
+
+    [Fact]
+    public async Task Mientras_el_mensaje_se_reintenta_conserva_sus_parametros_cifrados_para_poder_enviarlo()
+    {
+        var id = await EncolarYGuardarAsync();
+        var fallos = new EnviadorDeCorreoQueFalla(fallosAntesDeExito: 1);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => EjecutarTrabajoAsync(id, fallos));
+
+        Assert.Equal(1, await ContarAsync($"SELECT count(*) FROM mensajes_salientes WHERE id = '{id}' AND estado = 'pendiente' AND parametros IS NOT NULL"));
+        await EjecutarTrabajoAsync(id, fallos);
+        Assert.Equal(1, fallos.Enviados);
+        Assert.Equal(1, await ContarAsync($"SELECT count(*) FROM mensajes_salientes WHERE id = '{id}' AND estado = 'enviado' AND parametros IS NULL"));
+    }
+
+    [Fact]
+    public async Task Al_quedar_fallido_el_mensaje_tambien_se_borran_los_parametros()
+    {
+        var id = await EncolarYGuardarAsync();
+        var fallos = new EnviadorDeCorreoQueFalla(fallosAntesDeExito: int.MaxValue);
+        for (var intento = 1; intento < EnvioDeMensajesJob.MaximoDeIntentos; intento++)
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() => EjecutarTrabajoAsync(id, fallos));
+        }
+
+        await EjecutarTrabajoAsync(id, fallos);
+
+        Assert.Equal(1, await ContarAsync($"SELECT count(*) FROM mensajes_salientes WHERE id = '{id}' AND estado = 'fallido' AND parametros IS NULL"));
+    }
+
     [Fact]
     public async Task Si_el_envio_falla_el_trabajo_lanza_excepcion_para_que_Hangfire_reintente_y_cuenta_los_intentos()
     {
