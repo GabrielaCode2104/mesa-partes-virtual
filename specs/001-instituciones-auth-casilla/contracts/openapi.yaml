@@ -1133,7 +1133,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ListaInstituciones'
-        '400':
+        '422':
           description: Término ausente, demasiado corto o propiedades no permitidas (`validacion`)
           content:
             application/problem+json:
