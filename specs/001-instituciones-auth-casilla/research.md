@@ -396,7 +396,7 @@ La especificación dejó los plazos de conservación y los derechos de la Ley 29
 | Registros pendientes de verificación | 1 hora |
 | Códigos y tokens vencidos | 24 horas después del vencimiento |
 | Sesiones revocadas o vencidas | 30 días |
-| Mensajes salientes entregados | 90 días (destinatario y parámetros se eliminan a los 30 días) |
+| Mensajes salientes entregados | 90 días (el destinatario se elimina a los 30 días; los parámetros, con el código o el token, se borran al enviar el mensaje o al agotar los intentos, P044) |
 | Auditoría | 5 años |
 | Aceptaciones de términos y declaraciones | Mientras exista la casilla y 5 años después |
 

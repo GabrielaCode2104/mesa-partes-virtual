@@ -334,7 +334,7 @@ La tabla del proceso de recuperación del segundo factor del administrado con es
 
 ### mensajes_salientes *(Institución)*
 
-Bandeja de salida de correo y SMS (R-08). `publicado_en` (nulo hasta que se publica el trabajo de envío) permite que un barrido recurrente (R-13) vuelva a publicar los mensajes pendientes sin trabajo (P025). Destinatario y parámetros cifrados; sin contenido de códigos en claro después del envío (se eliminan los parámetros a los 30 días, R-21).
+Bandeja de salida de correo y SMS (R-08). `publicado_en` (nulo hasta que se publica el trabajo de envío) permite que un barrido recurrente (R-13) vuelva a publicar los mensajes pendientes sin trabajo (P025). Destinatario y parámetros cifrados mientras el mensaje espera en la cola. Los parámetros (el código de verificación o el enlace con el token de una invitación) se borran (`parametros` nulo) en cuanto el mensaje se envía o agota sus intentos y queda `fallido` (P044), sin esperar a la purga; mientras se reintenta siguen cifrados. El destinatario se elimina a los 30 días (R-21).
 
 ### auditoria *(Institución o plataforma)*
 
