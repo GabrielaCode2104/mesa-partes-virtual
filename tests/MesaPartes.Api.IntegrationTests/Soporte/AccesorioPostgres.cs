@@ -36,9 +36,8 @@ public sealed class AccesorioPostgres : IAsyncLifetime
 
     private readonly PostgreSqlContainer _contenedor = new PostgreSqlBuilder("postgres:18")
         .WithDatabase(BaseInicial)
-        // Cada clase de prueba usa su propia base y roles, y Npgsql deja un grupo de conexiones por cadena: el límite
-        // por defecto (100) se agota con decenas de clases.
-        .WithCommand("-c", "max_connections=1000")
+        // Margen adicional: la corrección real es limitar y liberar los grupos de Npgsql (ver LimitarGrupo).
+        .WithCommand("-c", "max_connections=300")
         .Build();
 
     private readonly Dictionary<RolDeBaseDeDatos, string> _contrasenas = new()
@@ -58,12 +57,50 @@ public sealed class AccesorioPostgres : IAsyncLifetime
     };
 
     /// <summary>Cadena de conexión del contenedor como propietario (superusuario) de la base inicial.</summary>
-    public string CadenaDeConexion => _contenedor.GetConnectionString();
+    public string CadenaDeConexion => LimitarGrupo(new NpgsqlConnectionStringBuilder(_contenedor.GetConnectionString())).ConnectionString;
+
+    /// <summary>Tamaño máximo del grupo de conexiones de cada cadena de prueba.</summary>
+    public const int TamanoMaximoDelGrupo = 3;
+
+    /// <summary>
+    /// Limita el grupo de Npgsql de una cadena de prueba: pocas conexiones y cierre rápido de las inactivas, para que las
+    /// decenas de bases y roles de la suite no agoten <c>max_connections</c> del contenedor.
+    /// </summary>
+    private static NpgsqlConnectionStringBuilder LimitarGrupo(NpgsqlConnectionStringBuilder cadena)
+    {
+        cadena.MaxPoolSize = TamanoMaximoDelGrupo;
+        cadena.MinPoolSize = 0;
+        cadena.ConnectionIdleLifetime = 2;
+        cadena.ConnectionPruningInterval = 1;
+        return cadena;
+    }
+
+    /// <summary>Cierra los grupos de conexiones abiertos contra bases de pruebas anteriores.</summary>
+    public static void LiberarGruposDeConexiones() => NpgsqlConnection.ClearAllPools();
+
+    /// <summary>
+    /// Cuenta las conexiones de clientes abiertas contra las bases de pruebas (todas menos la inicial y la de esta consulta).
+    /// Sirve para detectar recursos que una clase de prueba no liberó.
+    /// </summary>
+    public async Task<int> ContarConexionesAbiertasAsync(CancellationToken cancelacion = default)
+    {
+        var cadena = new NpgsqlConnectionStringBuilder(_contenedor.GetConnectionString()) { Pooling = false };
+        await using var conexion = new NpgsqlConnection(cadena.ConnectionString);
+        await conexion.OpenAsync(cancelacion);
+        await using var comando = new NpgsqlCommand(
+            """
+            SELECT count(*) FROM pg_stat_activity
+            WHERE backend_type = 'client backend' AND datname IS NOT NULL
+              AND datname <> @inicial AND pid <> pg_backend_pid();
+            """, conexion);
+        comando.Parameters.AddWithValue("inicial", BaseInicial);
+        return (int)(long)(await comando.ExecuteScalarAsync(cancelacion))!;
+    }
 
     /// <summary>Cadena de conexión a una base con el rol indicado.</summary>
     public string CadenaDeConexionPara(string baseDeDatos, RolDeBaseDeDatos rol)
     {
-        var cadena = new NpgsqlConnectionStringBuilder(_contenedor.GetConnectionString()) { Database = baseDeDatos };
+        var cadena = LimitarGrupo(new NpgsqlConnectionStringBuilder(_contenedor.GetConnectionString()) { Database = baseDeDatos });
         if (rol != RolDeBaseDeDatos.Propietario)
         {
             cadena.Username = Usuarios[rol];
@@ -80,6 +117,8 @@ public sealed class AccesorioPostgres : IAsyncLifetime
     /// <summary>Crea una base nueva y le aplica <c>roles.sql</c> (los privilegios por defecto son de cada base).</summary>
     public async Task CrearBaseConRolesAsync(string nombre, CancellationToken cancelacion = default)
     {
+        // Las clases de la colección corren una tras otra: los grupos de las anteriores ya no se usan.
+        LiberarGruposDeConexiones();
         await EjecutarEnBaseAsync(BaseInicial, $"CREATE DATABASE {nombre};", cancelacion);
         await EjecutarEnBaseAsync(nombre, LeerRolesSql(), cancelacion);
     }
