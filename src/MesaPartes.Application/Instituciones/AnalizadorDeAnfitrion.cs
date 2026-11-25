@@ -34,11 +34,8 @@ public sealed partial class AnalizadorDeAnfitrion
     /// <summary>Código del error para un anfitrión ajeno al dominio o mal formado.</summary>
     public const string CodigoAnfitrionInvalido = "anfitrion_invalido";
 
-    /// <summary>Nombres reservados que no pueden ser el subdominio de una institución (FR-002).</summary>
-    public static readonly IReadOnlySet<string> NombresReservados = new HashSet<string>(StringComparer.Ordinal)
-    {
-        "www", "api", "admin", "app", "mail", "static", "status",
-    };
+    /// <summary>Nombres reservados que no pueden ser el subdominio de una institución (FR-002); la fuente es el dominio (T077).</summary>
+    public static readonly IReadOnlySet<string> NombresReservados = Domain.Instituciones.Subdominio.NombresReservados;
 
     private readonly string _dominioBase;
 

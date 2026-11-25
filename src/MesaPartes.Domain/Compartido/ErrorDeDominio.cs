@@ -23,6 +23,9 @@ public enum TipoDeError
 
     /// <summary>La cuenta está bloqueada temporalmente (423).</summary>
     Bloqueado,
+
+    /// <summary>El contenido enviado supera el tamaño permitido, por ejemplo un logotipo de más de 1 MB (413).</summary>
+    ContenidoDemasiadoGrande,
 }
 
 /// <summary>
@@ -58,6 +61,9 @@ public sealed record ErrorDeDominio
         => Crear(codigo, mensaje, TipoDeError.DemasiadasSolicitudes);
 
     public static ErrorDeDominio Bloqueado(string codigo, string mensaje) => Crear(codigo, mensaje, TipoDeError.Bloqueado);
+
+    public static ErrorDeDominio ContenidoDemasiadoGrande(string codigo, string mensaje)
+        => Crear(codigo, mensaje, TipoDeError.ContenidoDemasiadoGrande);
 
     private static ErrorDeDominio Crear(string codigo, string mensaje, TipoDeError tipo)
     {

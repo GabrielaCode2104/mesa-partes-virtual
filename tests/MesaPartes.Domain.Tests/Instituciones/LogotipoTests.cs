@@ -15,11 +15,11 @@ public class LogotipoTests
     [Fact]
     public void Reconoce_un_PNG_por_su_firma_y_lee_las_dimensiones_de_IHDR()
     {
-        var resultado = Logotipo.Validar(Imagen.Png(300, 200));
+        var resultado = Logotipo.Validar(Imagen.Png(240, 200));
 
         Assert.True(resultado.EsExito);
         Assert.Equal(FormatoDeLogotipo.Png, resultado.Valor.Formato);
-        Assert.Equal(300, resultado.Valor.Ancho);
+        Assert.Equal(240, resultado.Valor.Ancho);
         Assert.Equal(200, resultado.Valor.Alto);
         Assert.Equal("image/png", resultado.Valor.TipoDeContenido);
         Assert.Equal("png", resultado.Valor.Extension);
