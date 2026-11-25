@@ -111,6 +111,23 @@ public sealed partial class ConformidadConContratoTests
     }
 
     [Fact]
+    public void Los_errores_de_validacion_del_contrato_son_siempre_422_y_nunca_400()
+    {
+        // P043: la API responde 422 con codigo `validacion` a todo cuerpo o parámetro inválido (incluida la búsqueda sin término).
+        var raiz = new DirectoryInfo(AppContext.BaseDirectory);
+        while (raiz is not null && !File.Exists(Path.Combine(raiz.FullName, "MesaPartes.slnx")))
+        {
+            raiz = raiz.Parent;
+        }
+
+        var lineas = File.ReadAllLines(Path.Combine(
+            raiz!.FullName, "specs", "001-instituciones-auth-casilla", "contracts", "openapi.yaml"));
+
+        Assert.DoesNotContain(lineas, linea => Regex.IsMatch(linea, @"^\s+'400':"));
+        Assert.Contains(lineas, linea => Regex.IsMatch(linea, @"^\s+'422':"));
+    }
+
+    [Fact]
     public void Las_rutas_de_apoyo_de_desarrollo_no_se_documentan_en_el_contrato()
     {
         Assert.DoesNotContain(ContratoLeido.Value.Operaciones, o => o.Ruta.StartsWith("/dev", StringComparison.Ordinal));
