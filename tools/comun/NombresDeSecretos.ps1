@@ -15,11 +15,15 @@ function Get-RaizDeSecretos {
 
 # Nombres de las claves guardadas para el proyecto, ordenados. Sin secrets.json devuelve una lista vacía.
 function Get-NombresDeSecretos([string]$proyecto, [string]$raiz = (Get-RaizDeSecretos)) {
-    $csproj = Get-ChildItem -Path $proyecto -Filter '*.csproj' -File | Select-Object -First 1
+    $csproj = Get-ChildItem -LiteralPath $proyecto -Filter '*.csproj' -File | Select-Object -First 1
     if (-not $csproj) { throw "No se encontró un .csproj en $proyecto." }
 
-    $identificador = ([xml](Get-Content -LiteralPath $csproj.FullName -Raw)).Project.PropertyGroup |
-        ForEach-Object { $_.UserSecretsId } | Where-Object { $_ } | Select-Object -First 1
+    # XPath en vez de la navegación por propiedades de [xml]: no depende de cuántos PropertyGroup, comentarios o atributos Sdk
+    # (el AppHost usa Sdk="Aspire.AppHost.Sdk/13.6.5") tenga el proyecto.
+    $xml = New-Object System.Xml.XmlDocument
+    $xml.Load($csproj.FullName)
+    $nodo = $xml.SelectSingleNode('//*[local-name()="UserSecretsId"]')
+    $identificador = if ($nodo) { $nodo.InnerText.Trim() } else { '' }
     if (-not $identificador) { throw "El proyecto $($csproj.Name) no tiene UserSecretsId." }
 
     $archivo = Join-Path (Join-Path $raiz $identificador) 'secrets.json'
@@ -27,5 +31,8 @@ function Get-NombresDeSecretos([string]$proyecto, [string]$raiz = (Get-RaizDeSec
 
     $texto = ([IO.File]::ReadAllText($archivo)).TrimStart([char]0xFEFF)
     if ([string]::IsNullOrWhiteSpace($texto)) { return @() }
-    return @(($texto | ConvertFrom-Json).PSObject.Properties.Name | Sort-Object)
+
+    # Solo se toman los nombres de las propiedades (ConvertFrom-Json existe igual en Windows PowerShell 5.1 y en PowerShell 7).
+    $propiedades = @(($texto | ConvertFrom-Json).PSObject.Properties)
+    return @($propiedades | ForEach-Object { $_.Name } | Sort-Object)
 }

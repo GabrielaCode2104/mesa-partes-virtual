@@ -59,6 +59,13 @@ try {
     [IO.File]::WriteAllText($archivo, $json, (New-Object Text.UTF8Encoding($true)))
     Assert-Igual 'acepta un secrets.json con BOM (como lo escribe dotnet user-secrets)' 3 (Get-NombresDeSecretos $conId $raiz).Count
 
+    # Forma del AppHost real: Sdk con versión, varios PropertyGroup, comentario dentro del grupo, claves con ':' y una fecha.
+    $apphost = Nuevo-Proyecto 'apphost' ("<Project Sdk=`"Aspire.AppHost.Sdk/13.6.5`"><PropertyGroup><OutputType>Exe</OutputType><!-- comentario --><UserSecretsId>$id</UserSecretsId></PropertyGroup><ItemGroup><PackageReference Include=`"X`" /></ItemGroup></Project>")
+    [IO.File]::WriteAllText($archivo, '{ "Parameters:mpv-app-password": "VALOR-SECRETO-4", "Aspire:VersionCheck:LastCheckDate": "2026-11-25T02:19:14.1234567+00:00", "Parameters:postgres-password": "VALOR-SECRETO-5" }')
+    $nombresApphost = Get-NombresDeSecretos $apphost $raiz
+    Assert-Igual 'AppHost con Sdk versionado, comentario y fecha: devuelve los tres nombres' @('Aspire:VersionCheck:LastCheckDate', 'Parameters:mpv-app-password', 'Parameters:postgres-password') $nombresApphost
+    Assert-Igual 'AppHost: no devuelve ningún valor' $false (($nombresApphost -join ' ') -match 'VALOR-SECRETO')
+
     Write-Host 'Errores:'
     Assert-Lanza 'un proyecto sin UserSecretsId lanza' { Get-NombresDeSecretos $sinId $raiz }
     Assert-Lanza 'una carpeta sin .csproj lanza' { Get-NombresDeSecretos $vacio $raiz }
