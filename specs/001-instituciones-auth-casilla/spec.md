@@ -8,7 +8,7 @@
 
 **Entrada**: Módulo 1: Instituciones, autenticación y casilla electrónica. Plataforma multiinstitucional donde cada institución educativa opera en su propio subdominio (`institucion.mesadepartesvirtual.win`) con sus propios datos aislados.
 
-**Requerimientos cubiertos**: RF-01, RF-02, RF-03, RF-06, RF-28, RF-29, RF-34, RF-35 (parcial), RF-37, RF-38, RNF-04, RNF-12, RNF-13, RNF-14.
+**Requerimientos cubiertos**: RF-01, RF-02, RF-03, RF-06, RF-28, RF-29, RF-34, RF-35 (parcial), RF-37, RF-38, RNF-04, RNF-12, RNF-13, RNF-14, RNF-15.
 
 **Fuera de este módulo**: catálogo TUPA o tarifario (módulo 2), expedientes, pagos, envío de notificaciones, derivación, asistente virtual y reportes.
 
@@ -266,6 +266,12 @@ El administrador de la institución define las áreas de la institución, da de 
   - **Estados y separadores**: los estados se representan como sellos y los separadores como filetes; no se usan texturas de imagen pesadas.
   - **Diseño y accesibilidad**: diseño pensado primero para celular, con contraste WCAG 2.1 AA verificado para toda combinación de texto y fondo y para los elementos de interfaz esenciales. El dorado es solo decorativo: NO DEBE usarse para texto ni para información esencial, porque sobre el pergamino su contraste (aprox. 3:1) no alcanza el mínimo de 4,5:1 para texto.
   - **Identidad de cada institución**: el logotipo y el color de cada institución se integran como acentos sin reemplazar la paleta base (relacionado con FR-006).
+- **RNF-15 (Campos de contraseña)**: todo campo de contraseña de la interfaz de este módulo (inicio de sesión, activación de una invitación, registro, restablecimiento y cambio de contraseña) DEBE tener un botón para mostrar u ocultar lo escrito, con estas condiciones:
+  - **Independiente por campo**: cada campo tiene su propio botón; mostrar la contraseña nueva no muestra su confirmación ni la contraseña actual.
+  - **Accesible**: el botón se opera con teclado, muestra un foco visible, tiene un nombre accesible que cambia entre «Mostrar contraseña» y «Ocultar contraseña», e indica su estado a los lectores de pantalla.
+  - **Oculto por defecto**: el campo inicia siempre con la contraseña oculta, incluso después de un error de validación o de volver a la pantalla.
+  - **Sin fugas**: mostrar la contraseña es solo un cambio de presentación en la pantalla de la persona; el valor no se guarda, no se escribe en la dirección ni en el almacenamiento del navegador, y el campo conserva el atributo de autocompletado adecuado (contraseña nueva o contraseña actual).
+  - **Obligatorio en las pantallas futuras**: ninguna pantalla puede declarar un campo de contraseña por su cuenta; todas usan el mismo componente compartido (T145).
 
 ### Entidades clave
 
