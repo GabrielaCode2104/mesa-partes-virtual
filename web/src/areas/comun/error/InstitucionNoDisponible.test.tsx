@@ -17,6 +17,16 @@ describe('InstitucionNoDisponible', () => {
     expect(screen.getByText(/Revise que la dirección esté bien escrita/)).toBeInTheDocument()
   })
 
+  it('si la institución no existe, aclara qué verá quien acceda a una institución desactivada (pantalla 12 del prototipo)', () => {
+    render(<InstitucionNoDisponible error={new ErrorDeApi(404, 'institucion_no_encontrada')} />)
+
+    expect(
+      screen.getByText(
+        'Si la institución existe pero no está disponible, verá un aviso similar y no podrá ingresar ni registrarse hasta que se reactive.',
+      ),
+    ).toBeInTheDocument()
+  })
+
   it('si la institución está desactivada, explica que no se puede ingresar ni registrarse hasta que se reactive', () => {
     render(<InstitucionNoDisponible error={new ErrorDeApi(403, 'institucion_no_disponible')} />)
 

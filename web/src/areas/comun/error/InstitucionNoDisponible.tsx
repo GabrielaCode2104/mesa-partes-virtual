@@ -4,6 +4,7 @@
  */
 import { Boton, Filete } from '../../../componentes'
 import { ErrorDeApi } from '../../../api/errores'
+import { DOMINIO_BASE } from '../../../configuracion'
 
 export interface PropiedadesDeInstitucionNoDisponible {
   error: ErrorDeApi
@@ -13,12 +14,17 @@ export interface PropiedadesDeInstitucionNoDisponible {
 
 type Variante = { sello: string; titulo: string; texto: string; extra?: string }
 
+/** Aclaración de la pantalla 12 del prototipo: qué verá quien acceda a una institución desactivada. */
+const AVISO_DE_INSTITUCION_DESACTIVADA =
+  'Si la institución existe pero no está disponible, verá un aviso similar y no podrá ingresar ni registrarse hasta que se reactive.'
+
 function varianteDe(error: ErrorDeApi): Variante {
   if (error.codigo === 'institucion_no_encontrada') {
     return {
       sello: 'NO REGISTRADA',
       titulo: 'No encontramos esta institución',
       texto: 'Revise que la dirección esté bien escrita. Si la institución le dio un enlace, use ese enlace exacto.',
+      extra: AVISO_DE_INSTITUCION_DESACTIVADA,
     }
   }
   if (error.codigo === 'institucion_no_disponible') {
@@ -54,8 +60,8 @@ export function InstitucionNoDisponible({ error, alReintentar }: PropiedadesDeIn
           Reintentar
         </Boton>
       ) : null}
-      <a href="https://mesadepartesvirtual.win" className="min-h-11 py-2 text-base text-lacre underline">
-        Ir a mesadepartesvirtual.win
+      <a href={`https://${DOMINIO_BASE}`} className="min-h-11 py-2 text-base text-lacre underline">
+        Ir a {DOMINIO_BASE}
       </a>
     </main>
   )

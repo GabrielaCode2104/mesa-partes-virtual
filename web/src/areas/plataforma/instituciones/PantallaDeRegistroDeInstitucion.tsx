@@ -13,12 +13,12 @@ import { z } from 'zod'
 import { clienteDeApi, resolver } from '../../../api/cliente'
 import { ErrorDeApi, mensajeParaCodigo } from '../../../api/errores'
 import { Aviso, Boton, CampoDeFormulario, Filete } from '../../../componentes'
+import { DOMINIO_BASE } from '../../../configuracion'
 import { RUTAS } from '../../../rutas/areas'
 import { iniciales } from '../../comun/portada/PantallaDePortada'
 import { CamposDeIdentidad, esquemaDeIdentidad } from './CamposDeIdentidad'
 import { errorDelLogotipo, subirLogotipo } from './logotipo'
 
-const DOMINIO_BASE = 'mesadepartesvirtual.win'
 const FORMATO_DE_SUBDOMINIO = /^[a-z0-9]([a-z0-9-]{1,28}[a-z0-9])$/
 const MENSAJE_DE_FORMATO =
   'Use de 3 a 30 caracteres: letras minúsculas, números y guiones, sin guion al inicio ni al final.'
