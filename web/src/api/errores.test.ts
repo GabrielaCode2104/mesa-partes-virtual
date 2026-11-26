@@ -36,6 +36,7 @@ const CODIGOS_DEL_CONTRATO = [
   'invitacion_no_corresponde',
   'logotipo_demasiado_grande',
   'logotipo_invalido',
+  'origen_no_disponible',
   'no_autenticado',
   'no_encontrado',
   'prohibido',
@@ -45,6 +46,7 @@ const CODIGOS_DEL_CONTRATO = [
   'subdominio_reservado',
   'token_invalido',
   'validacion',
+  'worker_no_configurado',
 ]
 
 function respuesta(estado: number, encabezados: Record<string, string> = {}): Response {
@@ -56,6 +58,11 @@ describe('mensajes por código', () => {
     const mensaje = mensajeParaCodigo(codigo)
     expect(mensaje).not.toBe(MENSAJE_GENERICO)
     expect(mensaje.length).toBeGreaterThan(10)
+  })
+
+  it('los códigos del Worker llevan los mensajes que fija el contrato (P056)', () => {
+    expect(mensajeParaCodigo('worker_no_configurado')).toBe('El servicio no está disponible por ahora. Inténtelo de nuevo en unos minutos.')
+    expect(mensajeParaCodigo('origen_no_disponible')).toBe('No pudimos comunicarnos con el servicio. Inténtelo de nuevo en unos minutos.')
   })
 
   it('un código desconocido o ausente usa el mensaje genérico', () => {

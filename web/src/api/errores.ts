@@ -30,6 +30,10 @@ export const MENSAJES_POR_CODIGO: Readonly<Record<string, string>> = {
   no_encontrado: 'No encontramos lo que busca.',
   demasiadas_solicitudes: 'Hizo demasiados intentos. Espere un momento e inténtelo de nuevo.',
 
+  // Los emite el Worker de Cloudflare, no la API (contrato, esquema Problema).
+  worker_no_configurado: 'El servicio no está disponible por ahora. Inténtelo de nuevo en unos minutos.',
+  origen_no_disponible: 'No pudimos comunicarnos con el servicio. Inténtelo de nuevo en unos minutos.',
+
   // Institución (FR-004, FR-005).
   institucion_no_encontrada: 'No encontramos esta institución. Verifique la dirección que le entregaron.',
   institucion_no_disponible: 'Esta institución no está disponible por ahora.',
