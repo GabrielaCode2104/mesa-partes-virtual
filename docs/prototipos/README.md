@@ -4,7 +4,7 @@ Prototipos aprobados de la interfaz del módulo 1 (instituciones, autenticación
 
 **Enlace**: <https://claude.ai/artifact/6cquTRuH3FTfAtpZ2z4EbC>
 
-**Título del lienzo**: Prototipos módulo 1 · Mesa de Partes Virtual. Las pantallas 1 a 14 son las aprobadas. Las pantallas 15 a 28 son las propuestas de T072 y están **pendientes de aprobación** (ver la sección siguiente).
+**Título del lienzo**: Prototipos módulo 1 · Mesa de Partes Virtual. Las pantallas 1 a 14 son las aprobadas. Las pantallas 15 a 31 son las de T072: ya fueron revisadas y llevan las decisiones de la sección siguiente, pero T072 sigue sin marcarse hasta que se confirme la versión final.
 
 ## Pantallas
 
@@ -27,14 +27,14 @@ Las pantallas 1 a 6 y 9 a 12 están pensadas para el celular (390 × 844) y son 
 | 13 | Identidad visual de la institución | Administrador de la institución | Escritorio | **DIFERIDO** (FR-047, enmienda 3) |
 | 14 | Superadministrador: lista de instituciones | Superadministrador | Escritorio | FR-003, FR-040 (acción DIFERIDA: corrección de subdominio con redirección, FR-042) |
 
-## Pantallas nuevas de T072 (pendientes de aprobación)
+## Pantallas nuevas de T072 (revisadas, con decisiones)
 
-Se agregaron al mismo lienzo, en dos filas nuevas (celular y computadora), sin modificar las pantallas 1 a 14. Usan el mismo estilo (RNF-14), los nombres de campos, los códigos de error y las reglas del contrato `specs/001-instituciones-auth-casilla/contracts/openapi.yaml`. Cada pantalla trae un selector de estado en el panel de ajustes (*Tweaks*) para ver los estados vacío, cargando, error y éxito. Los campos tienen etiqueta, el foco es visible y los colores cumplen WCAG AA. Hasta que la persona responsable las apruebe en T072, no se implementan T073, T087, T115, T116 ni T126.
+Se agregaron al mismo lienzo, en filas nuevas (celular, computadora y laptop del administrado), sin modificar las pantallas 1 a 14. Usan el mismo estilo (RNF-14), los nombres de campos, los códigos de error y las reglas del contrato `specs/001-instituciones-auth-casilla/contracts/openapi.yaml`. Cada pantalla trae un selector de estado en el panel de ajustes (*Tweaks*) para ver los estados vacío, cargando, error y éxito. Los campos tienen etiqueta, el foco es visible y los colores cumplen WCAG AA. Hasta que la persona responsable las apruebe en T072, no se implementan T073, T087, T115, T116 ni T126.
 
 | N.º | Pantalla | Lista de T072 | Actor | Formato | Contrato | Habilita |
 |-----|----------|---------------|-------|---------|----------|----------|
 | 15 | Segundo factor: escanear y confirmar (código QR, clave manual y código de 6 dígitos) | (a) | Administrado y personal | Celular | `POST /cuenta/segundo-factor`, `POST /cuenta/segundo-factor/confirmar` (`codigo_invalido`) | T073 |
-| 16 | Segundo factor: los 10 códigos de recuperación, con el aviso de que se muestran una sola vez | (a) | Administrado y personal | Celular | `POST /cuenta/segundo-factor/confirmar` | T073 |
+| 16 | Segundo factor: los 10 códigos de recuperación (base32 de 16 caracteres, en 4 grupos de 4 separados por guiones, por ejemplo `K7QM-2XPA-H5TD-3WVN`), con el aviso de que se muestran una sola vez | (a) | Administrado y personal | Celular | `POST /cuenta/segundo-factor/confirmar` | T073 |
 | 17 | Activar invitación: datos de la invitación, DNI y celular (persona sin cuenta; estado de invitación no válida) | (b) | Personal | Celular | `POST /invitaciones/consultar`, `POST /invitaciones/codigos` (`invitacion_invalida`, `dni_ya_registrado`, `validacion`) | T087 |
 | 18 | Activar invitación: códigos de correo y celular, y contraseña | (b) | Personal | Celular | `POST /invitaciones/activar` (`codigo_invalido`, `contrasena_insegura`) | T087 |
 | 19 | Activar invitación: persona con cuenta existente (inicio de sesión, activación del perfil, invitación que no corresponde) | (b) | Personal | Celular | `POST /invitaciones/activar` (`no_autenticado`, `invitacion_no_corresponde`) | T087 |
@@ -42,17 +42,28 @@ Se agregaron al mismo lienzo, en dos filas nuevas (celular y computadora), sin m
 | 21 | Cambiar la contraseña desde *Mi cuenta* (contraseña actual, código del segundo factor si está activo y aviso de cierre de las demás sesiones) | (d) | Todos los usuarios | Celular | `PUT /cuenta/contrasena` (`credenciales_invalidas`, `codigo_invalido`, `contrasena_insegura`) | T115 |
 | 22 | Superadministrador: restablecer el segundo factor del administrador (referencia obligatoria, confirmación explícita y aviso de auditoría) | (e) | Superadministrador | Escritorio | `POST /plataforma/instituciones/{institucionId}/administrador/restablecer-segundo-factor` | T116 |
 | 23 | Áreas: lista y formulario de nueva área | (f) | Administrador de la institución | Escritorio | `/admin/areas` | T126 |
-| 24 | Invitar personal | (f) | Administrador de la institución | Escritorio | `POST /admin/personal` | T126 |
+| 24 | Invitar personal (incluye el rol *Administrador de la institución*, con confirmación adicional explícita y aviso de auditoría) | (f) | Administrador de la institución | Escritorio | `POST /admin/personal` | T126 |
 | 25 | Personal: restablecer el segundo factor (diálogo con confirmación explícita y aviso de auditoría) | (f) | Administrador de la institución | Escritorio | `POST /admin/personal/{usuarioId}/restablecer-segundo-factor` (`accion_no_permitida`) | T126 |
 | 26 | Horario de atención | (f) | Administrador de la institución | Escritorio | `PUT /admin/horario` (`horario_invalido`) | T126 |
 | 27 | Días inhábiles | (f) | Administrador de la institución | Escritorio | `/admin/dias-inhabiles` (`fecha_pasada`, `dia_inhabil_duplicado`) | T126 |
 | 28 | Auditoría (filtros por acción y fechas, paginación) | (f) | Administrador de la institución | Escritorio | `GET /admin/auditoria` | T126 |
+| 29 | Administrador de la institución: buscar a un administrado por DNI y restablecerle el segundo factor (estados: sin resultados, error, límite de búsquedas, sin segundo factor activo; referencia obligatoria, confirmación explícita y aviso de auditoría) | FR-023 | Administrador de la institución | Escritorio | `POST /admin/administrados/buscar` (el DNI va en el cuerpo, nunca en la dirección; `404`, `429`), `POST /admin/personal/{usuarioId}/restablecer-segundo-factor` | T126 |
+| 30 | Inicio de sesión en laptop (variante de la 5: columna centrada, ancho máximo de 480 px) | RNF-14 | Administrado y personal | Laptop | Igual que la pantalla 5 | Referencia visual de la pantalla 5 (T073) |
+| 31 | Casilla en laptop (variante de la 4: columna centrada, ancho máximo de 640 px; sin los elementos de módulos posteriores) | RNF-14 | Administrado | Laptop | Igual que la pantalla 4 | Referencia visual de la pantalla 4 |
 
-Puntos que la persona responsable debe decidir al aprobar:
+### Decisiones de la revisión
 
-- Los textos de error de los códigos `contrasena_insegura`, `codigo_invalido` y similares son propuestas; el contrato fija el código y no el mensaje.
-- En la pantalla 24, el rol *Administrador de la institución* no aparece entre las opciones de invitación, aunque el contrato lo admite en `RolPersonal`.
-- Las pantallas nuevas no incluyen la búsqueda de un administrado por DNI para restablecerle el segundo factor (`POST /admin/administrados/buscar`, FR-023), porque no figura en la lista (a) a (f) de T072.
+1. **Textos de error**: quedan aprobados como propuesta y pueden ajustarse al implementar. El contrato fija el código del error y no el mensaje.
+2. **Pantalla 24**: el rol *Administrador de la institución* está entre las opciones de invitación. Al elegirlo aparece el aviso de que esa persona tendrá acceso a toda la administración, una casilla de confirmación adicional y el aviso de que la invitación queda en la auditoría; el botón se habilita solo con la casilla marcada.
+3. **Pantalla 29**: cubre FR-023. El DNI viaja en el cuerpo de `POST /admin/administrados/buscar` y no en la dirección. La referencia de la solicitud es obligatoria para un administrado. Si la persona no tiene segundo factor activo no se ofrece el restablecimiento.
+4. **Pantalla 16**: los códigos de recuperación siguen el diseño de seguridad (10 códigos base32 de 16 caracteres, alfabeto A-Z y 2-7). Se muestran en una columna, en 4 grupos de 4 separados por guiones, con 17 px y sin saltos de línea. Se midió en Chrome con el ancho de celular de 390 px: un código típico ocupa 231 px y el peor caso teórico (`WWWW-MMMM-WWWW-MMMM`) ocupa 302 px, dentro de los 308 px disponibles. La pantalla se desplaza dentro del marco y el botón *Continuar* queda fijo abajo.
+5. **Pantallas 30 y 31**: variantes de laptop de las pantallas 5 y 4 del administrado. Ver la sección siguiente.
+
+## Pantallas del administrado adaptables
+
+Todas las pantallas del administrado (las del celular) son **adaptables**: se diseñaron a 390 px de ancho y, en una pantalla más ancha, el contenido se muestra en una **columna centrada con ancho máximo** (480 px en formularios y 640 px en la casilla) sobre un fondo de papel viejo, sin estirarse. Las pantallas 30 y 31 muestran cómo queda en una laptop; el resto sigue la misma regla. Las pantallas del personal y de la plataforma son de escritorio y se adaptan hasta el ancho del celular (los menús se apilan y las tablas se desplazan dentro de su caja).
+
+Las pruebas E2E deben cubrir **los dos tamaños**: celular (390 × 844) y escritorio (1280 × 860 como mínimo), para cada flujo del administrado, y comprobar que no hay desplazamiento horizontal de la página, que el foco es visible y que los textos largos (por ejemplo los códigos de recuperación) no se cortan.
 
 ## Elementos de los prototipos que no pertenecen al módulo 1
 
