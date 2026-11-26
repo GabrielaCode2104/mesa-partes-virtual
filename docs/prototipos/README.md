@@ -73,6 +73,20 @@ Decisiones:
 
 Habilita T145 (componente `CampoDeContrasena`). Requisito: RNF-15 de `spec.md`.
 
+## Versión 22 del lienzo: texto del logotipo, cierre de sesión y reenvío de invitación
+
+La versión 22 del lienzo (identificador `1795735987-acdb`) cambia solo tres cosas y no toca el resto:
+
+1. **Pantalla 8**: el botón del logotipo dice «PNG, JPEG o WebP, máximo 1 MB» (antes decía «PNG o SVG»; los SVG no se aceptan, FR-006 y P024).
+2. **Pantallas 8, 14 y 22**: el encabezado de la plataforma lleva el botón «Cerrar sesión» (FR-018, T146). En la pantalla 11 (*Mi cuenta*) el botón ya estaba en el pie.
+3. **Pantalla 14**: la institución que aún no tiene administrador ofrece «Reenviar invitación» (T147, sobre el reenvío de T143). El lienzo lo muestra en una fila a modo de ejemplo; la lista de la API no informa si la institución tiene administrador, así que la interfaz ofrece la acción en las instituciones activas y la respuesta `409` (`institucion_con_administrador`) decide.
+
+### Decisiones sobre diferencias entre el lienzo y lo implementado
+
+- **Pantalla 9 (portada)**: no muestra la línea «Atención: lunes a viernes, de 7:30 a 13:30…» del prototipo porque el horario de atención todavía no existe en el módulo (se configura con T126, FR-030); se mostrará entonces. La frase de presentación propia («Cree su casilla electrónica para recibir las respuestas de la institución, con su constancia y un aviso a su correo y a su celular.») reemplaza a «Presente sus trámites, pague en línea…», que pertenece a un módulo posterior.
+- **Pantalla 12**: además de las variantes «no registrada» y «no disponible» del lienzo, la implementación tiene una tercera para un fallo de conexión o del servidor, que no afirma que la institución no exista y ofrece «Reintentar» (FR-005, P055).
+- **Pantalla 22**: se implementa como un diálogo sobre la pantalla 14 (con el mismo contenido, la referencia obligatoria, la confirmación explícita y el aviso de auditoría) y no como una página con ruta de navegación. Es la decisión de T086; el lienzo conserva la página como referencia de contenido.
+
 ## Pantallas del administrado adaptables
 
 Todas las pantallas del administrado (las del celular) son **adaptables**: se diseñaron a 390 px de ancho y, en una pantalla más ancha, el contenido se muestra en una **columna centrada con ancho máximo** (480 px en formularios y 640 px en la casilla) sobre un fondo de papel viejo, sin estirarse. Las pantallas 30 y 31 muestran cómo queda en una laptop; el resto sigue la misma regla. Las pantallas del personal y de la plataforma son de escritorio y se adaptan hasta el ancho del celular (los menús se apilan y las tablas se desplazan dentro de su caja).
