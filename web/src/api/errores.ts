@@ -33,6 +33,7 @@ export const MENSAJES_POR_CODIGO: Readonly<Record<string, string>> = {
   // Institución (FR-004, FR-005).
   institucion_no_encontrada: 'No encontramos esta institución. Verifique la dirección que le entregaron.',
   institucion_no_disponible: 'Esta institución no está disponible por ahora.',
+  institucion_con_administrador: 'Esta institución ya tiene un administrador. No hace falta reenviar la invitación.',
   subdominio_en_uso: 'Esa dirección ya está en uso. Elija otra.',
   subdominio_reservado: 'Esa dirección está reservada. Elija otra.',
   logotipo_invalido: 'El logotipo debe ser una imagen PNG, JPEG o WebP válida.',

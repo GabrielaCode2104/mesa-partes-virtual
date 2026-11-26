@@ -7,6 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
+import { z } from 'zod'
 import { clienteDeApi, resolver } from '../../../api/cliente'
 import { ErrorDeApi, mensajeParaCodigo } from '../../../api/errores'
 import type { components } from '../../../api/esquema'
@@ -125,6 +126,60 @@ export function DialogoDeRestablecimiento({ institucion, cliente, alTerminar, al
           </Boton>
         </div>
       </div>
+    </Dialogo>
+  )
+}
+
+const esquemaDelReenvio = z.object({
+  nombres: z.string().trim().min(1, 'Escriba los nombres y apellidos.'),
+  correo: z.string().trim().pipe(z.email('Escriba un correo electrónico válido.')),
+})
+type DatosDelReenvio = z.infer<typeof esquemaDelReenvio>
+
+/**
+ * Reenvía la invitación del primer administrador (T147, T143, FR-001): sirve cuando la invitación no llegó, venció o se envió a
+ * un correo equivocado. Pide solo nombres y correo, nunca el DNI ni el celular; si la institución ya tiene administrador o
+ * está desactivada, la API responde con su código y el mensaje se muestra dentro del diálogo.
+ */
+export function DialogoDeReenvioDeInvitacion({ institucion, cliente, alTerminar, alCerrar }: PropiedadesDeLaInstitucion) {
+  const { register, handleSubmit, formState } = useForm<DatosDelReenvio>({ resolver: zodResolver(esquemaDelReenvio) })
+  const reenviar = useMutation({
+    mutationFn: (datos: DatosDelReenvio) =>
+      resolver(
+        cliente.POST('/plataforma/instituciones/{institucionId}/administrador/reenviar-invitacion', {
+          params: { path: { institucionId: institucion.id } },
+          body: { nombres: datos.nombres, correo: datos.correo },
+        }),
+      ),
+    onSuccess: () => alTerminar('Invitación enviada. La persona recibirá un correo para activar su cuenta de administrador.'),
+  })
+
+  return (
+    <Dialogo titulo="Reenviar la invitación del primer administrador" alCerrar={alCerrar}>
+      <form noValidate onSubmit={handleSubmit((datos) => reenviar.mutate(datos))} className="flex flex-col gap-4">
+        <p className="font-titulo text-lg">{institucion.nombre}</p>
+        <p className="text-base leading-relaxed text-tinta-suave">
+          Use esta acción si la invitación no llegó, venció o se envió a un correo equivocado. Las invitaciones anteriores dejan de
+          servir. Solo se piden nombres y correo: la persona completa su DNI y su celular al aceptar la invitación.
+        </p>
+        <MensajeDeError error={reenviar.error} />
+        <CampoDeFormulario etiqueta="Nombres y apellidos" autoComplete="off" error={formState.errors.nombres?.message} {...register('nombres')} />
+        <CampoDeFormulario
+          etiqueta="Correo electrónico"
+          type="email"
+          autoComplete="off"
+          error={formState.errors.correo?.message}
+          {...register('correo')}
+        />
+        <div className="flex flex-wrap justify-end gap-3">
+          <Boton variante="secundario" onClick={alCerrar}>
+            Cancelar
+          </Boton>
+          <Boton type="submit" cargando={reenviar.isPending}>
+            Enviar invitación
+          </Boton>
+        </div>
+      </form>
     </Dialogo>
   )
 }

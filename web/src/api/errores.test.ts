@@ -28,6 +28,7 @@ const CODIGOS_DEL_CONTRATO = [
   'dni_ya_registrado',
   'fecha_pasada',
   'horario_invalido',
+  'institucion_con_administrador',
   'institucion_no_disponible',
   'institucion_no_encontrada',
   'intentos_agotados',

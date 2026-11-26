@@ -14,6 +14,7 @@ import { RUTAS } from '../../../rutas/areas'
 import {
   DialogoDeConfirmacion,
   DialogoDeEdicion,
+  DialogoDeReenvioDeInvitacion,
   DialogoDeRestablecimiento,
   type InstitucionDePlataforma,
 } from './DialogosDeInstitucion'
@@ -21,9 +22,9 @@ import {
 const CLAVE_DE_LAS_INSTITUCIONES = ['plataforma', 'instituciones'] as const
 const MINIMO_DE_LA_BUSQUEDA = 2
 
-type Accion =
-  | { tipo: 'editar' | 'desactivar' | 'reactivar' | 'restablecer'; institucion: InstitucionDePlataforma }
-  | null
+type TipoDeAccion = 'editar' | 'desactivar' | 'reactivar' | 'restablecer' | 'reenviar'
+
+type Accion = { tipo: TipoDeAccion; institucion: InstitucionDePlataforma } | null
 
 function plural(cantidad: number, singular: string, pluralDe: string): string {
   return `${cantidad} ${cantidad === 1 ? singular : pluralDe}`
@@ -186,6 +187,9 @@ export function PantallaDeListaDeInstituciones({ cliente = clienteDeApi }: Propi
       {accion?.tipo === 'restablecer' ? (
         <DialogoDeRestablecimiento institucion={accion.institucion} cliente={cliente} alTerminar={terminarAccion} alCerrar={() => setAccion(null)} />
       ) : null}
+      {accion?.tipo === 'reenviar' ? (
+        <DialogoDeReenvioDeInvitacion institucion={accion.institucion} cliente={cliente} alTerminar={terminarAccion} alCerrar={() => setAccion(null)} />
+      ) : null}
       {accion?.tipo === 'editar' ? (
         <DialogoDeEdicion institucion={accion.institucion} cliente={cliente} alTerminar={terminarAccion} alCerrar={() => setAccion(null)} />
       ) : null}
@@ -198,7 +202,7 @@ function FilaDeInstitucion({
   alElegir,
 }: {
   institucion: InstitucionDePlataforma
-  alElegir: (tipo: 'editar' | 'desactivar' | 'reactivar' | 'restablecer') => void
+  alElegir: (tipo: TipoDeAccion) => void
 }) {
   const activa = institucion.estado === 'activa'
   const clase = 'min-h-11 px-3 py-1.5 text-base'
@@ -233,6 +237,16 @@ function FilaDeInstitucion({
           >
             Restablecer el segundo factor
           </Boton>
+          {activa ? (
+            <Boton
+              variante="secundario"
+              className={clase}
+              aria-label={`Reenviar la invitación del primer administrador de ${institucion.nombre}`}
+              onClick={() => alElegir('reenviar')}
+            >
+              Reenviar invitación
+            </Boton>
+          ) : null}
         </div>
       </td>
     </tr>

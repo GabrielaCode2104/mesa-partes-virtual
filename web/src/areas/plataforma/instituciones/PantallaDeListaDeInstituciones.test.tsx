@@ -316,3 +316,76 @@ describe('PantallaDeListaDeInstituciones: editar', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 })
+
+describe('PantallaDeListaDeInstituciones: reenviar la invitación del primer administrador (T147)', () => {
+  const REENVIAR = `POST /plataforma/instituciones/${ID1}/administrador/reenviar-invitacion`
+  const ETIQUETA = 'Reenviar la invitación del primer administrador de I.E. Demo Los Andes'
+  const abrir = async (usuario: ReturnType<typeof userEvent.setup>) => {
+    await screen.findByRole('table')
+    await usuario.click(screen.getByRole('button', { name: ETIQUETA }))
+    return screen.getByRole('dialog', { name: 'Reenviar la invitación del primer administrador' })
+  }
+  const llenar = async (usuario: ReturnType<typeof userEvent.setup>, dialogo: HTMLElement) => {
+    await usuario.type(within(dialogo).getByLabelText('Nombres y apellidos'), 'Rosa Quispe Mamani')
+    await usuario.type(within(dialogo).getByLabelText('Correo electrónico'), 'rosa.quispe@ejemplo.pe')
+  }
+
+  it('se ofrece en las instituciones activas y no en las desactivadas', async () => {
+    mostrar()
+    await screen.findByRole('table')
+
+    expect(screen.getByRole('button', { name: ETIQUETA })).toHaveTextContent('Reenviar invitación')
+    expect(screen.getByRole('button', { name: 'Reenviar la invitación del primer administrador de Instituto Demo Wari' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Reenviar la invitación del primer administrador de Colegio Demo Huamanga/ })).toBeNull()
+  })
+
+  it('pide solo nombres y correo, nunca el DNI ni el celular', async () => {
+    mostrar()
+    const dialogo = await abrir(userEvent.setup())
+
+    expect(within(dialogo).getByLabelText('Nombres y apellidos')).toBeInTheDocument()
+    expect(within(dialogo).getByLabelText('Correo electrónico')).toBeInTheDocument()
+    expect(within(dialogo).queryByLabelText(/DNI|Celular/)).toBeNull()
+    expect(dialogo).toHaveTextContent('I.E. Demo Los Andes')
+  })
+
+  it('valida los campos antes de enviar', async () => {
+    const api = mostrar()
+    const usuario = userEvent.setup()
+    const dialogo = await abrir(usuario)
+
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Enviar invitación' }))
+    expect(await within(dialogo).findByText('Escriba los nombres y apellidos.')).toBeInTheDocument()
+    expect(within(dialogo).getByText('Escriba un correo electrónico válido.')).toBeInTheDocument()
+    expect(api.veces(REENVIAR)).toBe(0)
+  })
+
+  it('envía nombres y correo, informa el éxito y cierra el diálogo', async () => {
+    const api = mostrar({ [REENVIAR]: () => new Response(null, { status: 204 }) })
+    const usuario = userEvent.setup()
+    const dialogo = await abrir(usuario)
+
+    await llenar(usuario, dialogo)
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Enviar invitación' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Invitación enviada')
+    expect(await api.cuerpoDe(REENVIAR)).toEqual({ nombres: 'Rosa Quispe Mamani', correo: 'rosa.quispe@ejemplo.pe' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    [409, 'institucion_con_administrador', 'Esta institución ya tiene un administrador. No hace falta reenviar la invitación.'],
+    [403, 'institucion_no_disponible', 'Esta institución no está disponible por ahora.'],
+    [404, 'no_encontrado', 'No encontramos lo que busca.'],
+  ])('un error %i (%s) se muestra en el diálogo, que sigue abierto', async (estado, codigo, mensaje) => {
+    mostrar({ [REENVIAR]: () => problema(estado, codigo) })
+    const usuario = userEvent.setup()
+    const dialogo = await abrir(usuario)
+
+    await llenar(usuario, dialogo)
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Enviar invitación' }))
+
+    expect(await within(dialogo).findByRole('alert')).toHaveTextContent(mensaje)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+})
