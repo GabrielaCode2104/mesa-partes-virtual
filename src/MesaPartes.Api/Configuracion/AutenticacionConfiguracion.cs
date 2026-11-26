@@ -20,6 +20,29 @@ public static class CookieDeSesion
         respuesta.Cookies.Append(Nombre, valor, Opciones(expiraAbsoluta));
     }
 
+    /// <summary>
+    /// Vuelve a emitir la cookie de la solicitud con el vencimiento actual de su sesión. La cookie de una sesión pendiente vive
+    /// solo <c>DuracionDeSesionPendiente</c>; al completar el segundo factor la sesión pasa a activa en el servidor, y sin esta
+    /// reemisión el navegador descartaría la cookie a los pocos minutos y la siguiente solicitud llegaría sin sesión.
+    /// El valor no cambia (el secreto solo existe en la cookie): solo se actualiza su vencimiento.
+    /// </summary>
+    public static async Task RenovarVencimientoAsync(HttpContext contexto, ISesiones sesiones, CancellationToken cancelacion)
+    {
+        ArgumentNullException.ThrowIfNull(contexto);
+        ArgumentNullException.ThrowIfNull(sesiones);
+
+        if (!contexto.Request.Cookies.TryGetValue(Nombre, out var valor))
+        {
+            return;
+        }
+
+        var resultado = await sesiones.ValidarAsync(valor, cancelacion);
+        if (!resultado.EsFallo)
+        {
+            Escribir(contexto.Response, valor, resultado.Valor.ExpiraAbsoluta);
+        }
+    }
+
     public static void Borrar(HttpResponse respuesta)
     {
         ArgumentNullException.ThrowIfNull(respuesta);

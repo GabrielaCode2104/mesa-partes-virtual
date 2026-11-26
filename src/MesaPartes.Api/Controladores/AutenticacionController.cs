@@ -12,7 +12,7 @@ namespace MesaPartes.Api.Controladores;
 /// <summary>Inicio y cierre de sesión y segundo factor (T063, FR-018, FR-020 a FR-023, FR-043).</summary>
 [ApiController]
 [Route("auth")]
-public sealed class AutenticacionController(IAutenticacion autenticacion) : ControllerBase
+public sealed class AutenticacionController(IAutenticacion autenticacion, ISesiones sesiones) : ControllerBase
 {
     [HttpPost("iniciar-sesion")]
     [AllowAnonymous]
@@ -36,7 +36,14 @@ public sealed class AutenticacionController(IAutenticacion autenticacion) : Cont
     public async Task<IActionResult> VerificarSegundoFactor([FromBody] CodigoSolicitud solicitud, CancellationToken cancelacion)
     {
         var resultado = await autenticacion.VerificarSegundoFactorAsync(SesionId, UsuarioId, solicitud.Codigo, Ip, cancelacion);
-        return resultado.EsFallo ? RespuestasDeError.De(resultado.Error!) : Ok(await DescribirAsync(EstadosDeSesion.Activa, cancelacion));
+        if (resultado.EsFallo)
+        {
+            return RespuestasDeError.De(resultado.Error!);
+        }
+
+        // La sesión ya es activa: la cookie deja de vencer con la vigencia corta de la sesión pendiente.
+        await CookieDeSesion.RenovarVencimientoAsync(HttpContext, sesiones, cancelacion);
+        return Ok(await DescribirAsync(EstadosDeSesion.Activa, cancelacion));
     }
 
     [HttpPost("segundo-factor/recuperacion")]
