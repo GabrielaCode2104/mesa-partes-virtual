@@ -68,13 +68,12 @@ describe('rutas de una institución', () => {
     expect(document.documentElement.style.getPropertyValue(VARIABLE_DEL_ACENTO)).toBe('#1F4E79')
   })
 
-  it('el administrado con sesión tiene navegación inferior sin la pestaña de trámites', async () => {
+  it('el administrado con sesión no tiene navegación inferior mientras la casilla y mi cuenta no existan (nunca con trámites)', async () => {
     mostrar('institucion', '/casilla')
 
-    const navegacion = await screen.findByRole('navigation', { name: 'Navegación principal' })
-    expect(navegacion).toHaveTextContent('Casilla')
-    expect(navegacion).toHaveTextContent('Mi cuenta')
-    expect(navegacion).not.toHaveTextContent(/trámites/i)
+    expect(await screen.findByText('Casilla electrónica')).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Navegación principal' })).toBeNull()
+    expect(screen.queryByText(/trámites/i)).toBeNull()
   })
 
   it.each(['/', '/ingresar', '/ingresar/verificacion', '/seguridad/segundo-factor', '/invitacion'])(

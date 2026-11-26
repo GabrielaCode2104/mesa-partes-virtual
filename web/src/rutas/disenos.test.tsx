@@ -31,4 +31,24 @@ describe('DisenoDeCelular', () => {
     const columna = fondo?.firstElementChild
     expect(columna).toHaveClass('mx-auto', 'w-full', 'max-w-lg', 'bg-pergamino')
   })
+
+  it('no muestra la navegación inferior mientras sus pantallas (casilla y mi cuenta) no existan', async () => {
+    const api = simularApi({ 'GET /institucion/actual': () => Response.json(INSTITUCION) })
+    const consultas = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const enrutador = createMemoryRouter(
+      [{ element: <DisenoDeCelular />, children: [{ path: '/', element: <p>Contenido</p> }] }],
+      { initialEntries: ['/'] },
+    )
+
+    render(
+      <QueryClientProvider client={consultas}>
+        <ProveedorDeInstitucion cliente={api.cliente}>
+          <RouterProvider router={enrutador} />
+        </ProveedorDeInstitucion>
+      </QueryClientProvider>,
+    )
+    await screen.findByText('Contenido')
+
+    expect(screen.queryByRole('navigation', { name: 'Navegación principal' })).toBeNull()
+  })
 })

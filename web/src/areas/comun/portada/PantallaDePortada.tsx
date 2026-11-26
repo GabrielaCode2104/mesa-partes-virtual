@@ -5,7 +5,7 @@
  */
 import { Link } from 'react-router'
 import { Boton, Filete } from '../../../componentes'
-import { RUTAS } from '../../../rutas/areas'
+import { enlaceDisponible, RUTAS } from '../../../rutas/areas'
 import { useInstitucion } from '../ContextoDeInstitucion'
 
 /** Letras iniciales de las dos primeras palabras con significado (se omiten siglas como «I.E.»). */
@@ -47,10 +47,12 @@ export function PantallaDePortada() {
         </p>
       </div>
       <Filete />
-      <Boton asChild anchoCompleto>
-        <Link to={RUTAS.administrado.registro}>Crear mi casilla</Link>
-      </Boton>
-      <Boton asChild anchoCompleto variante="secundario">
+      {enlaceDisponible(RUTAS.administrado.registro) ? (
+        <Boton asChild anchoCompleto>
+          <Link to={RUTAS.administrado.registro}>Crear mi casilla</Link>
+        </Boton>
+      ) : null}
+      <Boton asChild anchoCompleto variante={enlaceDisponible(RUTAS.administrado.registro) ? 'secundario' : 'principal'}>
         <Link to={RUTAS.administrado.ingresar}>Ingresar</Link>
       </Boton>
     </div>

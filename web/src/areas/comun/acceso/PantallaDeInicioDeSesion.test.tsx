@@ -23,14 +23,20 @@ function mostrar(respuestas: Parameters<typeof simularApi>[0]) {
 }
 
 describe('PantallaDeInicioDeSesion', () => {
-  it('tiene un encabezado, campos con etiqueta y los enlaces del prototipo', () => {
+  it('tiene un encabezado y campos con etiqueta', () => {
     mostrar({})
 
     expect(screen.getByRole('heading', { name: 'Ingrese a su casilla' })).toBeInTheDocument()
     expect(screen.getByLabelText('DNI')).toHaveAttribute('inputmode', 'numeric')
     expect(screen.getByLabelText('Contraseña')).toHaveAttribute('type', 'password')
-    expect(screen.getByRole('link', { name: 'Olvidé mi contraseña' })).toHaveAttribute('href', '/olvide-contrasena')
-    expect(screen.getByRole('link', { name: 'Crear mi casilla' })).toHaveAttribute('href', '/registro')
+  })
+
+  it('no muestra los enlaces a pantallas que todavía no existen (olvidé mi contraseña y crear mi casilla)', () => {
+    mostrar({})
+
+    expect(screen.queryByRole('link', { name: 'Olvidé mi contraseña' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Crear mi casilla' })).toBeNull()
+    expect(screen.queryByText('¿Aún no tiene casilla?')).toBeNull()
   })
 
   it('valida el DNI y la contraseña antes de llamar a la API', async () => {

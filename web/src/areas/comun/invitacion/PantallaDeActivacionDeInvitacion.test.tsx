@@ -238,7 +238,7 @@ describe('PantallaDeActivacionDeInvitacion: paso 1, DNI y celular', () => {
     const aviso = await screen.findByRole('alert')
     expect(aviso).toHaveTextContent('No fue posible completar el registro con los datos ingresados.')
     expect(screen.getByRole('link', { name: 'Iniciar sesión' })).toHaveAttribute('href', '/ingresar')
-    expect(screen.getByRole('link', { name: 'Recuperar mi contraseña' })).toHaveAttribute('href', '/olvide-contrasena')
+    expect(screen.queryByRole('link', { name: 'Recuperar mi contraseña' })).toBeNull()
   })
 
   it('mientras envía los códigos el botón queda ocupado', async () => {

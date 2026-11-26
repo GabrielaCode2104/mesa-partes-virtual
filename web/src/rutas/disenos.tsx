@@ -7,12 +7,15 @@ import { Outlet } from 'react-router'
 import { EncabezadoInstitucional, NavegacionInferior, type ElementoDeNavegacion } from '../componentes'
 import { useInstitucion } from '../areas/comun/ContextoDeInstitucion'
 import { InstitucionNoDisponible } from '../areas/comun/error/InstitucionNoDisponible'
-import { RUTAS } from './areas'
+import { enlaceDisponible, RUTAS } from './areas'
 
-const NAVEGACION_DEL_ADMINISTRADO: readonly ElementoDeNavegacion[] = [
-  { etiqueta: 'Casilla', ruta: RUTAS.administrado.casilla },
-  { etiqueta: 'Mi cuenta', ruta: RUTAS.administrado.cuenta },
-]
+/** Solo las pestañas cuya pantalla ya existe: mientras no haya ninguna, la navegación inferior no se muestra. */
+const NAVEGACION_DEL_ADMINISTRADO: readonly ElementoDeNavegacion[] = (
+  [
+    { etiqueta: 'Casilla', ruta: RUTAS.administrado.casilla },
+    { etiqueta: 'Mi cuenta', ruta: RUTAS.administrado.cuenta },
+  ] satisfies ElementoDeNavegacion[]
+).filter((elemento) => enlaceDisponible(elemento.ruta))
 
 /** Raíz de las rutas de una institución: espera su identidad y muestra el error si el subdominio no sirve (FR-005). */
 export function RaizDeInstitucion() {
@@ -46,7 +49,7 @@ function ColumnaDelAdministrado({ conNavegacion }: { conNavegacion: boolean }) {
         <main className="flex-1 p-4 md:p-8">
           <Outlet />
         </main>
-        {conNavegacion ? <NavegacionInferior elementos={NAVEGACION_DEL_ADMINISTRADO} /> : null}
+        {conNavegacion && NAVEGACION_DEL_ADMINISTRADO.length > 0 ? <NavegacionInferior elementos={NAVEGACION_DEL_ADMINISTRADO} /> : null}
       </div>
     </div>
   )

@@ -37,3 +37,20 @@ export const RUTAS = {
     nuevaInstitucion: '/plataforma/instituciones/nueva',
   },
 } as const
+
+/**
+ * Rutas cuya pantalla todavía no existe, con la tarea que la implementa. Los enlaces a estas rutas no se muestran (llevarían a
+ * «No encontramos esta página» o a un marcador). Al implementar la pantalla se quita la ruta de aquí; la prueba
+ * `rutasPendientes.test.tsx` falla si una ruta ya tiene pantalla y sigue anotada, y con ello los enlaces vuelven a mostrarse.
+ */
+export const RUTAS_PENDIENTES: Readonly<Record<string, string>> = {
+  [RUTAS.administrado.registro]: 'T098',
+  [RUTAS.administrado.casilla]: 'T098',
+  [RUTAS.administrado.olvideContrasena]: 'T115',
+  [RUTAS.administrado.cuenta]: 'T115',
+}
+
+/** Indica si una ruta ya tiene su pantalla y, por tanto, puede mostrarse un enlace hacia ella. */
+export function enlaceDisponible(ruta: string): boolean {
+  return !Object.hasOwn(RUTAS_PENDIENTES, ruta)
+}

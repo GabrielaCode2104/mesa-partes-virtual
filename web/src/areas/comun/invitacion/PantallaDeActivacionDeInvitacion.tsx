@@ -19,7 +19,7 @@ import type { components } from '../../../api/esquema'
 import { destinoTrasSesion } from '../../../api/sesion'
 import { useTokenDelFragmento } from '../../../api/tokenEnFragmento'
 import { Aviso, Boton, CampoDeContrasena, CampoDeFormulario } from '../../../componentes'
-import { RUTAS } from '../../../rutas/areas'
+import { enlaceDisponible, RUTAS } from '../../../rutas/areas'
 
 type Invitacion = components['schemas']['Invitacion']
 type CodigosEnviados = components['schemas']['CodigosDeInvitacionEnviados']
@@ -292,9 +292,11 @@ function PasoDeDatos({
               <Link to={RUTAS.administrado.ingresar} className="min-h-11 py-2 underline">
                 Iniciar sesión
               </Link>
-              <Link to={RUTAS.administrado.olvideContrasena} className="min-h-11 py-2 underline">
-                Recuperar mi contraseña
-              </Link>
+              {enlaceDisponible(RUTAS.administrado.olvideContrasena) ? (
+                <Link to={RUTAS.administrado.olvideContrasena} className="min-h-11 py-2 underline">
+                  Recuperar mi contraseña
+                </Link>
+              ) : null}
             </p>
           ) : null}
         </Aviso>

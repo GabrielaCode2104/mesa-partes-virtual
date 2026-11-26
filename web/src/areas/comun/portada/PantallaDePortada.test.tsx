@@ -34,11 +34,11 @@ describe('PantallaDePortada', () => {
     expect(screen.getByText('MESA DE PARTES VIRTUAL')).toBeInTheDocument()
   })
 
-  it('ofrece crear la casilla e ingresar', async () => {
+  it('ofrece ingresar y no ofrece crear la casilla mientras su pantalla no exista', async () => {
     mostrar()
 
-    expect(await screen.findByRole('link', { name: 'Crear mi casilla' })).toHaveAttribute('href', '/registro')
-    expect(screen.getByRole('link', { name: 'Ingresar' })).toHaveAttribute('href', '/ingresar')
+    expect(await screen.findByRole('link', { name: 'Ingresar' })).toHaveAttribute('href', '/ingresar')
+    expect(screen.queryByRole('link', { name: 'Crear mi casilla' })).toBeNull()
   })
 
   it('oculta lo que no pertenece al módulo 1: trámites, expedientes y asistente virtual', async () => {

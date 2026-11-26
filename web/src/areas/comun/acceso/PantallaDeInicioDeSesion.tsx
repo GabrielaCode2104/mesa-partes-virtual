@@ -11,7 +11,7 @@ import { clienteDeApi, resolver } from '../../../api/cliente'
 import { ErrorDeApi } from '../../../api/errores'
 import { destinoTrasSesion } from '../../../api/sesion'
 import { Aviso, Boton, CampoDeContrasena, CampoDeFormulario, Filete } from '../../../componentes'
-import { RUTAS } from '../../../rutas/areas'
+import { enlaceDisponible, RUTAS } from '../../../rutas/areas'
 
 const esquema = z.object({
   dni: z.string().regex(/^[0-9]{8}$/, 'El DNI debe tener 8 dígitos.'),
@@ -62,15 +62,17 @@ export function PantallaDeInicioDeSesion({
             error={formState.errors.contrasena?.message}
             {...register('contrasena')}
           />
-          <Link to={RUTAS.administrado.olvideContrasena} className="self-end text-base text-lacre underline">
-            Olvidé mi contraseña
-          </Link>
+          {enlaceDisponible(RUTAS.administrado.olvideContrasena) ? (
+            <Link to={RUTAS.administrado.olvideContrasena} className="self-end text-base text-lacre underline">
+              Olvidé mi contraseña
+            </Link>
+          ) : null}
         </div>
         <Boton type="submit" anchoCompleto cargando={iniciar.isPending}>
           Ingresar
         </Boton>
       </form>
-      {conRegistro ? (
+      {conRegistro && enlaceDisponible(RUTAS.administrado.registro) ? (
         <p className="text-center text-base text-tinta-suave">
           ¿Aún no tiene casilla?{' '}
           <Link to={RUTAS.administrado.registro} className="text-lacre underline">
