@@ -39,8 +39,29 @@ Con la API configurada (secretos y cadenas de conexión), se crean una sola vez 
 
 1. Abrir `MesaPartes.slnx` en Visual Studio 2026 y establecer `MesaPartes.AppHost` como proyecto de inicio, o ejecutar `dotnet run --project src/MesaPartes.AppHost`.
 2. El panel de Aspire muestra PostgreSQL, Redis, la API y el frontend. Esperar a que la API aplique las migraciones. Los dos superadministradores no se crean con un endpoint: se crean una sola vez con el comando de configuración inicial de la API (tarea T065), que lee sus correos de `Plataforma:SuperadministradoresIniciales`, genera una invitación de activación para cada uno (visible en `GET /dev/mensajes`) y falla si ya existen. Cada superadministrador activa su cuenta y configura su segundo factor.
-3. Los subdominios locales usan `*.mpv.localhost`: `admin.mpv.localhost` para la plataforma y, por ejemplo, `losandes.mpv.localhost` y `wari.mpv.localhost` para instituciones.
+3. Los subdominios locales usan `*.mpv.localhost` en el puerto fijo 5173: `http://admin.mpv.localhost:5173` para la plataforma y, por ejemplo, `http://losandes.mpv.localhost:5173` y `http://wari.mpv.localhost:5173` para instituciones. Chrome resuelve `*.localhost` a la máquina local sin configurar nada.
 4. Los mensajes de correo y SMS falsos se leen en `GET /dev/mensajes` (solo en `Development`) o en el panel de desarrollo del frontend.
+
+### Proxy de desarrollo (T144)
+
+En desarrollo la interfaz no llama a la API directamente: la API exige `X-Origin-Secret` y `X-Forwarded-Host`, que en producción agrega el Worker de Cloudflare. El AppHost levanta ese mismo Worker con `wrangler dev` (recurso `worker`, puerto 8787, configuración `web/worker/wrangler.dev.toml`) y el servidor de Vite le reenvía `/api`:
+
+```
+navegador → http://{subdominio}.mpv.localhost:5173 (Vite) → /api → Worker (127.0.0.1:8787) → API (sin el prefijo /api)
+```
+
+Configuración única (los valores nunca van a archivos versionados):
+
+1. Secreto de origen compartido entre el Worker y la API, generado al azar sin mostrarlo (el AppHost lo entrega a ambos): `dotnet user-secrets set "Parameters:mpv-secreto-origen" "$(openssl rand -base64 32)" --project src/MesaPartes.AppHost`.
+2. Puerto de los enlaces de invitación: `dotnet user-secrets set "Plataforma:Puerto" "5173" --project src/MesaPartes.Api` (con `Plataforma:Esquema` = `http` y `Plataforma:DominioBase` = `mpv.localhost`, que el AppHost también fija).
+3. Levantar todo con `dotnet run --project src/MesaPartes.AppHost --launch-profile http` (o `aspire run`). El panel de Aspire muestra el estado de `web`, `worker` y `api`.
+
+Notas de uso:
+
+- Una solicitud directa a la API (puerto de `api` en el panel) sin pasar por el Worker responde `403 origen_no_autorizado`.
+- Con el AppHost en ejecución no se pueden compilar la API ni sus pruebas (los archivos están en uso): detenerlo antes con `aspire stop`.
+- Para empezar con datos vacíos: `aspire stop`, `docker volume rm mesapartes-postgres-datos` y volver a levantar.
+- Con el AppHost levantado, el comando de configuración inicial necesita las variables de la API (`ConnectionStrings__*`, `Worker__*` y `Plataforma__*`, que se leen del recurso `api` con `aspire describe --format json`; contienen contraseñas locales: no compartirlas) y se ejecuta desde `src/MesaPartes.Api` con `dotnet bin/Debug/net10.0/MesaPartes.Api.dll --configuracion-inicial`. Los enlaces salen en `GET http://admin.mpv.localhost:5173/api/dev/mensajes`.
 
 ## 3. Escenarios de validación
 
@@ -56,7 +77,16 @@ Cada escenario enlaza el requerimiento que prueba. Los resultados esperados son 
 4. Intentar registrar otra institución con `losandes`, o con `admin`, `www`, `api`, `app`, `mail`, `static` o `status`. **Esperado**: rechazo por subdominio en uso o reservado.
 5. Intentar un color con contraste insuficiente. **Esperado**: rechazo con `contraste_insuficiente`.
 
-**Verificación de la historia 1 (T089, 26 de noviembre de 2026)**: los pasos 2 a 5 y sus resultados esperados se comprueban con `RegistroDeInstitucionTests`, `PrimerAdministradorTests` y `ConformidadConContratoTests` (API con PostgreSQL real) y, en la interfaz, con las pruebas de `PantallaDeRegistroDeInstitucion` (vista previa, disponibilidad del subdominio, contraste del color, logotipo y errores `subdominio_en_uso`, `subdominio_reservado` y `contraste_insuficiente`). El recorrido manual en un navegador con `admin.mpv.localhost` **todavía no es posible**: la API exige `X-Origin-Secret` y `X-Forwarded-Host`, y el proxy de desarrollo que los inyecta no está construido (el proxy de Vite solo reenvía `/api`).
+**Verificación de la historia 1 (T089, 26 de noviembre de 2026)**: los pasos 2 a 5 y sus resultados esperados se comprueban con `RegistroDeInstitucionTests`, `PrimerAdministradorTests` y `ConformidadConContratoTests` (API con PostgreSQL real) y, en la interfaz, con las pruebas de `PantallaDeRegistroDeInstitucion` (vista previa, disponibilidad del subdominio, contraste del color, logotipo y errores `subdominio_en_uso`, `subdominio_reservado` y `contraste_insuficiente`). Recorrido completo (T144 y T089, 26 de noviembre de 2026) a través de Vite, el Worker y la API sin superadministradores ni instituciones previas: activación del primer superadministrador y su segundo factor, registro de `losandes` (`201`, activa), identidad en `losandes` (`200`), la invitación del primer administrador en los mensajes falsos, la lista de la plataforma sin DNI, celular ni correos, `losandes` repetido (`409 subdominio_en_uso`), `admin`, `www`, `api`, `app`, `mail`, `static` y `status` (`422 subdominio_reservado`) y `#FFFFFF` (`422 contraste_insuficiente`): todo como se esperaba. Además, Chrome sin ventana mostró en `http://losandes.mpv.localhost:5173` el nombre y el acento de la institución.
+
+**Pasos para recorrerlo en el navegador** (con el AppHost levantado y la base vacía, ver «Proxy de desarrollo»):
+
+1. Abrir `http://admin.mpv.localhost:5173/api/dev/mensajes` y copiar el enlace `.../invitacion#token=...` del primer superadministrador (si la lista está vacía, ejecutar el comando de configuración inicial). Cambiar en la barra de direcciones el puerto por `5173` si no lo tiene y abrirlo.
+2. Escribir un DNI y un celular de prueba (por ejemplo `70000001` y `987000001`) y una contraseña de 12 caracteres o más. La plataforma no pide códigos en esta activación.
+3. En la configuración del segundo factor, escanear el código QR o escribir la clave en una aplicación autenticadora, confirmar con su código de 6 dígitos y guardar los 10 códigos de recuperación (pantallas 15 y 16).
+4. En la lista de instituciones pulsar «Registrar institución»: nombre «I.E. Demo Los Andes», tipo pública, subdominio `losandes` (al salir del campo debe decir «Disponible.»), color `#1F4E79`, y como primer administrador solo nombres y correo. Pulsar «Registrar e invitar». **Esperado**: «Institución registrada. Enviamos la invitación al primer administrador.»
+5. Volver a «Registrar institución» y probar: `losandes` (debe decir que está en uso), `admin` o `www` (reservado) y el color `#ffffff` (aviso de contraste insuficiente y el formulario no se envía).
+6. Abrir `http://losandes.mpv.localhost:5173`: debe mostrar el nombre y el color de la institución. Abrir `http://noexiste.mpv.localhost:5173`: «No encontramos esta institución» (E5, paso 1).
 
 ### E2. Registro del administrado hasta ver su casilla (FR-007 a FR-017, FR-039)
 
@@ -85,7 +115,9 @@ Cada escenario enlaza el requerimiento que prueba. Los resultados esperados son 
 2. Desactivar `wari` desde la plataforma. **Esperado**: `wari.mpv.localhost` muestra aviso de institución no disponible; no permite iniciar sesión ni registrarse; las sesiones abiertas dejan de ser válidas.
 3. Reactivar `wari`. **Esperado**: vuelve a estar accesible con sus datos intactos.
 
-**Verificación de la historia 1 (T089)**: los tres pasos se comprueban con `ResolucionPorSubdominioTests` y `RegistroDeInstitucionTests` (subdominio inexistente `404`, institución desactivada `403` sin iniciar sesión ni registrarse, revocación de sesiones y reactivación con datos intactos) y, en la interfaz, con las pruebas de `InstitucionNoDisponible` (pantalla 12 para `institucion_no_encontrada`, `institucion_no_disponible` y fallo de conexión) y de `PantallaDeListaDeInstituciones` (desactivar y reactivar con confirmación). Igual que en E1, falta el recorrido manual en el navegador.
+**Verificación de la historia 1 (T089)**: los tres pasos se comprueban con `ResolucionPorSubdominioTests` y `RegistroDeInstitucionTests` (subdominio inexistente `404`, institución desactivada `403` sin iniciar sesión ni registrarse, revocación de sesiones y reactivación con datos intactos) y, en la interfaz, con las pruebas de `InstitucionNoDisponible` (pantalla 12 para `institucion_no_encontrada`, `institucion_no_disponible` y fallo de conexión) y de `PantallaDeListaDeInstituciones` (desactivar y reactivar con confirmación). Recorrido completo por Vite, el Worker y la API (T144, T089): `noexiste` responde `404 institucion_no_encontrada`; al desactivar `wari` desde la plataforma (`204`) responde `403 institucion_no_disponible`, no permite iniciar sesión ni registrarse y `losandes` no se ve afectada; al reactivarla (`204`) vuelve a responder `200` con sus datos. La pantalla 12 de `noexiste` se vio en Chrome sin ventana.
+
+**Pasos en el navegador** (continúan los de E1): (1) abrir `http://noexiste.mpv.localhost:5173` y comprobar la pantalla «No encontramos esta institución»; (2) en `http://admin.mpv.localhost:5173/plataforma`, registrar `wari` (tipo privada), pulsar «Desactivar» en su fila y confirmar («Institución desactivada.»); abrir `http://wari.mpv.localhost:5173`: «Esta institución no está disponible por ahora» y `http://wari.mpv.localhost:5173/ingresar` tampoco debe dejar ingresar; (3) pulsar «Reactivar» en su fila y confirmar: `wari` vuelve a mostrar su portada.
 
 ### E6. Corrección de subdominio (FR-042) — DIFERIDO
 
@@ -140,7 +172,8 @@ Ejecutados desde la raíz del repositorio; todos en verde el 26 de noviembre de 
 | `npm --prefix web run typecheck` y `npm --prefix web run build` | Sin errores |
 | `npm --prefix web run api:generar` | Regenera `web/src/api/esquema.d.ts` desde el contrato; ejecutarlo cada vez que cambie `openapi.yaml` |
 | `npm --prefix web/worker test` y `npm --prefix web/worker run typecheck` (T084) | 15 pruebas correctas y sin errores |
-| `npm --prefix web/worker exec -- wrangler dev --var BACKEND_URL:<dirección de la API> --var ORIGIN_SECRET:<Worker:SecretoOrigen>` | Sirve `web/dist` en el puerto 8787 con los encabezados de seguridad (verificado) y devuelve 502 si no hay backend (verificado); antes hay que compilar con `npm --prefix web run build`. El enrutamiento de `/api` hacia la API con subdominios `*.mpv.localhost` no se ha probado de extremo a extremo |
+| `npm --prefix web/worker exec -- wrangler dev --var BACKEND_URL:<dirección de la API> --var ORIGIN_SECRET:<Worker:SecretoOrigen>` | Sirve `web/dist` en el puerto 8787 con los encabezados de seguridad (verificado) y devuelve 502 si no hay backend (verificado); antes hay que compilar con `npm --prefix web run build`. El enrutamiento de `/api` hacia la API con subdominios `*.mpv.localhost` se verificó de extremo a extremo con el AppHost (T144) |
+| `dotnet run --project src/MesaPartes.AppHost --launch-profile http` (T144) | Levanta PostgreSQL, Redis, la API, el Worker (8787) y Vite (5173); `http://{subdominio}.mpv.localhost:5173` llega a la API solo a través del Worker |
 
 Antes de entregar el módulo: compilación sin errores, todas las pruebas en verde, cobertura de líneas ≥ 90 % en cada grupo, y los flujos críticos de Playwright en verde (flujo de calidad de la constitución).
 
