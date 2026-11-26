@@ -27,12 +27,13 @@ export function RaizDeInstitucion() {
   return <Outlet />
 }
 
-/** Diseño de celular del administrado: encabezado institucional, contenido y navegación inferior. */
-export function DisenoDeCelular() {
+/**
+ * Columna adaptable del administrado (RNF-14): en el celular ocupa todo el ancho; en una pantalla ancha es una columna
+ * centrada de ancho máximo sobre papel viejo, como las variantes de laptop de los prototipos (pantallas 30 y 31).
+ */
+function ColumnaDelAdministrado({ conNavegacion }: { conNavegacion: boolean }) {
   const institucion = useInstitucion()
 
-  // Adaptable (RNF-14): en el celular ocupa todo el ancho; en una pantalla ancha es una columna centrada de ancho máximo
-  // sobre papel viejo, como las variantes de laptop de los prototipos (pantallas 30 y 31).
   return (
     <div className="min-h-dvh bg-papel-viejo">
       <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col bg-pergamino md:border-x md:border-filete">
@@ -45,10 +46,23 @@ export function DisenoDeCelular() {
         <main className="flex-1 p-4 md:p-8">
           <Outlet />
         </main>
-        <NavegacionInferior elementos={NAVEGACION_DEL_ADMINISTRADO} />
+        {conNavegacion ? <NavegacionInferior elementos={NAVEGACION_DEL_ADMINISTRADO} /> : null}
       </div>
     </div>
   )
+}
+
+/** Diseño del administrado con sesión (casilla y cuenta): encabezado institucional, contenido y navegación inferior. */
+export function DisenoDeCelular() {
+  return <ColumnaDelAdministrado conNavegacion />
+}
+
+/**
+ * Diseño de las pantallas de acceso (portada, inicio de sesión, segundo factor e invitación): sin navegación inferior,
+ * porque la persona todavía no tiene sesión, como en los prototipos 5, 6 y 9.
+ */
+export function DisenoDeAcceso() {
+  return <ColumnaDelAdministrado conNavegacion={false} />
 }
 
 /** Diseño de escritorio del personal de la institución. */

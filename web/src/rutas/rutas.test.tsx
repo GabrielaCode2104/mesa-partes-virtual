@@ -68,14 +68,25 @@ describe('rutas de una institución', () => {
     expect(document.documentElement.style.getPropertyValue(VARIABLE_DEL_ACENTO)).toBe('#1F4E79')
   })
 
-  it('el administrado tiene navegación inferior sin la pestaña de trámites', async () => {
-    mostrar('institucion', '/')
+  it('el administrado con sesión tiene navegación inferior sin la pestaña de trámites', async () => {
+    mostrar('institucion', '/casilla')
 
     const navegacion = await screen.findByRole('navigation', { name: 'Navegación principal' })
     expect(navegacion).toHaveTextContent('Casilla')
     expect(navegacion).toHaveTextContent('Mi cuenta')
     expect(navegacion).not.toHaveTextContent(/trámites/i)
   })
+
+  it.each(['/', '/ingresar', '/ingresar/verificacion', '/seguridad/segundo-factor', '/invitacion'])(
+    'la pantalla de acceso %s no muestra la navegación inferior (prototipos 5, 6, 9 y 15 a 18)',
+    async (ruta) => {
+      mostrar('institucion', ruta)
+
+      // En la portada el nombre aparece en el encabezado y en el título: basta con que la institución haya cargado.
+      expect((await screen.findAllByText('Colegio Los Andes')).length).toBeGreaterThan(0)
+      expect(screen.queryByRole('navigation', { name: 'Navegación principal' })).not.toBeInTheDocument()
+    },
+  )
 
   it('el personal usa el diseño de escritorio, sin navegación inferior', async () => {
     mostrar('institucion', '/institucion')

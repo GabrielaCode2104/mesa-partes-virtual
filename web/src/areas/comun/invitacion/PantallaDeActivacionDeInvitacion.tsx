@@ -1,0 +1,385 @@
+/*
+ * Activación de una invitación de personal para una persona sin cuenta (T087, FR-001, FR-009, FR-013, FR-028; pantallas
+ * 17 y 18 de T072). El token llega en el fragmento de la dirección (`/invitacion#token=...`): se lee una sola vez, se
+ * borra de la barra de direcciones y solo viaja en el cuerpo de las solicitudes; nunca se guarda ni va en la dirección.
+ *
+ * Paso 1: DNI y celular, con el envío de un código al correo de la invitación y otro por SMS. Paso 2: ambos códigos y la
+ * contraseña. Después la persona configura su segundo factor (obligatorio para el personal). La persona que ya tiene
+ * cuenta (pantalla 19) inicia sesión y activa el perfil; esa pantalla no forma parte de esta tarea.
+ */
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { Link, useNavigate } from 'react-router'
+import { z } from 'zod'
+import { clienteDeApi, resolver } from '../../../api/cliente'
+import { ErrorDeApi, mensajeParaCodigo } from '../../../api/errores'
+import type { components } from '../../../api/esquema'
+import { destinoTrasSesion } from '../../../api/sesion'
+import { useTokenDelFragmento } from '../../../api/tokenEnFragmento'
+import { Aviso, Boton, CampoDeFormulario } from '../../../componentes'
+import { RUTAS } from '../../../rutas/areas'
+
+type Invitacion = components['schemas']['Invitacion']
+type CodigosEnviados = components['schemas']['CodigosDeInvitacionEnviados']
+
+const ROLES: Record<Invitacion['rol'], string> = {
+  mesa_partes: 'Mesa de partes',
+  responsable_area: 'Responsable de área',
+  director: 'Director',
+  administrador_institucion: 'Administrador de la institución',
+}
+
+const esquemaDeDatos = z.object({
+  dni: z.string().regex(/^[0-9]{8}$/, 'El DNI debe tener 8 dígitos.'),
+  celular: z.string().regex(/^9[0-9]{8}$/, 'El celular debe tener 9 dígitos y empezar con 9.'),
+})
+type DatosPersonales = z.infer<typeof esquemaDeDatos>
+
+const seisDigitos = z
+  .string()
+  .transform((texto) => texto.replaceAll(' ', ''))
+  .pipe(z.string().regex(/^[0-9]{6}$/, 'El código debe tener 6 dígitos.'))
+
+const esquemaDeCodigos = z
+  .object({
+    codigoCorreo: seisDigitos,
+    codigoCelular: seisDigitos,
+    contrasena: z
+      .string()
+      .min(12, 'La contraseña debe tener al menos 12 caracteres.')
+      .max(128, 'La contraseña puede tener hasta 128 caracteres.'),
+    repetir: z.string(),
+  })
+  .refine((datos) => datos.contrasena === datos.repetir, { path: ['repetir'], message: 'Las contraseñas no coinciden.' })
+
+export interface PropiedadesDeLaActivacion {
+  cliente?: typeof clienteDeApi
+}
+
+export function PantallaDeActivacionDeInvitacion({ cliente = clienteDeApi }: PropiedadesDeLaActivacion) {
+  const token = useTokenDelFragmento()
+  const [datos, setDatos] = useState<DatosPersonales | null>(null)
+  const [envio, setEnvio] = useState<CodigosEnviados | null>(null)
+  const [invalidaPorAccion, setInvalidaPorAccion] = useState<ErrorDeApi | null>(null)
+
+  // El token no entra en la clave de la consulta: así no queda en la caché ni en las herramientas de desarrollo.
+  const consulta = useQuery({
+    queryKey: ['invitacion', 'actual'],
+    queryFn: () => resolver(cliente.POST('/invitaciones/consultar', { body: { token: token ?? '' } })),
+    enabled: token !== null,
+    staleTime: Infinity,
+    refetchOnMount: false,
+    retry: false,
+  })
+
+  if (token === null) {
+    return <InvitacionNoValida mensaje={mensajeParaCodigo('invitacion_invalida')} />
+  }
+  if (invalidaPorAccion !== null) {
+    return <InvitacionNoValida mensaje={invalidaPorAccion.message} />
+  }
+  if (consulta.isPending) {
+    return (
+      <p role="status" aria-busy="true" className="py-8 text-center text-base">
+        Cargando su invitación…
+      </p>
+    )
+  }
+  if (consulta.isError) {
+    const error = consulta.error
+    return error instanceof ErrorDeApi && error.codigo === 'invitacion_invalida' ? (
+      <InvitacionNoValida mensaje={error.message} />
+    ) : (
+      <Aviso tono="error">{error instanceof ErrorDeApi ? error.message : mensajeParaCodigo(undefined)}</Aviso>
+    )
+  }
+
+  const invitacion = consulta.data
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-xs font-semibold tracking-[0.15em] text-tinta-tenue">
+        {envio === null ? 'PASO 1 DE 2 · SUS DATOS' : 'PASO 2 DE 2 · CÓDIGOS Y CONTRASEÑA'}
+      </p>
+      <h1 className="font-titulo text-2xl leading-snug">
+        {envio === null ? 'Active su cuenta de personal' : 'Verifique sus datos y cree su contraseña'}
+      </h1>
+      <ResumenDeLaInvitacion invitacion={invitacion} />
+      {invitacion.requiereSesion === true ? (
+        <>
+          <Aviso tono="nota">
+            <p>
+              Este correo ya tiene una cuenta en la institución. Para activar el perfil de personal, inicie sesión con esa cuenta
+              y vuelva a abrir el enlace de su invitación.
+            </p>
+          </Aviso>
+          <Boton asChild anchoCompleto>
+            <Link to={RUTAS.administrado.ingresar}>Iniciar sesión</Link>
+          </Boton>
+        </>
+      ) : envio === null ? (
+        <PasoDeDatos
+          cliente={cliente}
+          token={token}
+          datosIniciales={datos}
+          alEnviar={(personales, enviados) => {
+            setDatos(personales)
+            setEnvio(enviados)
+          }}
+          alInvalidarse={setInvalidaPorAccion}
+        />
+      ) : (
+        datos !== null && (
+          <PasoDeCodigos
+            cliente={cliente}
+            token={token}
+            datos={datos}
+            envio={envio}
+            alReenviar={setEnvio}
+            alCambiarDatos={() => setEnvio(null)}
+            alInvalidarse={setInvalidaPorAccion}
+          />
+        )
+      )}
+    </div>
+  )
+}
+
+function InvitacionNoValida({ mensaje }: { mensaje: string }) {
+  return (
+    <div className="flex flex-col items-center gap-4 py-6 text-center">
+      <h1 className="font-titulo text-2xl leading-snug">Esta invitación ya no es válida</h1>
+      <p role="alert" className="text-base leading-relaxed text-tinta-suave">
+        {mensaje}
+      </p>
+      <Link to={RUTAS.administrado.portada} className="min-h-11 py-2 text-base text-lacre underline">
+        Ir a la portada de la institución
+      </Link>
+    </div>
+  )
+}
+
+function ResumenDeLaInvitacion({ invitacion }: { invitacion: Invitacion }) {
+  return (
+    <section aria-label="Datos de la invitación" className="flex flex-col gap-0.5 rounded-tarjeta bg-papel-viejo px-4 py-3 text-base">
+      <p className="font-titulo text-base font-bold">{invitacion.institucion.nombre}</p>
+      <p>Rol: {ROLES[invitacion.rol]}</p>
+      <p>Para: {invitacion.nombres}</p>
+      <p className="text-tinta-suave">Correo: {invitacion.correoEnmascarado}</p>
+    </section>
+  )
+}
+
+interface PropiedadesDePaso {
+  cliente: typeof clienteDeApi
+  token: string
+  alInvalidarse: (error: ErrorDeApi) => void
+}
+
+function PasoDeDatos({
+  cliente,
+  token,
+  datosIniciales,
+  alEnviar,
+  alInvalidarse,
+}: PropiedadesDePaso & { datosIniciales: DatosPersonales | null; alEnviar: (datos: DatosPersonales, envio: CodigosEnviados) => void }) {
+  const { register, handleSubmit, formState } = useForm<DatosPersonales>({
+    resolver: zodResolver(esquemaDeDatos),
+    ...(datosIniciales === null ? {} : { defaultValues: datosIniciales }),
+  })
+  const enviar = useMutation({
+    mutationFn: (datos: DatosPersonales) =>
+      resolver(cliente.POST('/invitaciones/codigos', { body: { token, dni: datos.dni, celular: datos.celular } })),
+    onSuccess: (envio, datos) => alEnviar(datos, envio),
+    onError: (error) => {
+      if (error instanceof ErrorDeApi && error.codigo === 'invitacion_invalida') {
+        alInvalidarse(error)
+      }
+    },
+  })
+
+  return (
+    <form noValidate onSubmit={handleSubmit((datos) => enviar.mutate(datos))} className="flex flex-col gap-4">
+      {enviar.error instanceof ErrorDeApi ? (
+        <Aviso tono="error">
+          <p>{enviar.error.message}</p>
+          {enviar.error.codigo === 'dni_ya_registrado' ? (
+            <p className="mt-2 flex flex-wrap gap-x-4">
+              <Link to={RUTAS.administrado.ingresar} className="min-h-11 py-2 underline">
+                Iniciar sesión
+              </Link>
+              <Link to={RUTAS.administrado.olvideContrasena} className="min-h-11 py-2 underline">
+                Recuperar mi contraseña
+              </Link>
+            </p>
+          ) : null}
+        </Aviso>
+      ) : null}
+      <CampoDeFormulario
+        etiqueta="DNI"
+        ayuda="8 dígitos."
+        inputMode="numeric"
+        autoComplete="off"
+        maxLength={8}
+        error={formState.errors.dni?.message}
+        {...register('dni')}
+      />
+      <CampoDeFormulario
+        etiqueta="Celular"
+        ayuda="9 dígitos, empieza con 9."
+        inputMode="numeric"
+        autoComplete="tel-national"
+        maxLength={9}
+        error={formState.errors.celular?.message}
+        {...register('celular')}
+      />
+      <p className="text-base leading-relaxed text-tinta-suave">
+        Enviaremos un código a su correo y otro por SMS a su celular. Su DNI y su celular solo los conoce la institución.
+      </p>
+      <Boton type="submit" anchoCompleto cargando={enviar.isPending}>
+        Enviar códigos de verificación
+      </Boton>
+    </form>
+  )
+}
+
+function textoDeEspera(segundos: number): string {
+  return `Podrá reenviar los códigos en ${segundos} ${segundos === 1 ? 'segundo' : 'segundos'}.`
+}
+
+function PasoDeCodigos({
+  cliente,
+  token,
+  datos,
+  envio,
+  alReenviar,
+  alCambiarDatos,
+  alInvalidarse,
+}: PropiedadesDePaso & {
+  datos: DatosPersonales
+  envio: CodigosEnviados
+  alReenviar: (envio: CodigosEnviados) => void
+  alCambiarDatos: () => void
+}) {
+  const navegar = useNavigate()
+  const { register, handleSubmit, formState } = useForm({ resolver: zodResolver(esquemaDeCodigos) })
+  const [habilitaEn, setHabilitaEn] = useState(() => Date.now() + envio.reenviarEnSegundos * 1000)
+  const [ahora, setAhora] = useState(() => Date.now())
+
+  // La espera mínima entre envíos la fija la API; se cuenta hacia atrás con una marca de tiempo fija.
+  useEffect(() => {
+    if (habilitaEn <= Date.now()) {
+      return undefined
+    }
+    const reloj = window.setInterval(() => {
+      const actual = Date.now()
+      setAhora(actual)
+      if (actual >= habilitaEn) {
+        window.clearInterval(reloj)
+      }
+    }, 1000)
+    return () => window.clearInterval(reloj)
+  }, [habilitaEn])
+
+  const restante = Math.max(0, Math.ceil((habilitaEn - ahora) / 1000))
+  const alFallar = (error: unknown) => {
+    if (error instanceof ErrorDeApi && error.codigo === 'invitacion_invalida') {
+      alInvalidarse(error)
+    }
+  }
+
+  const reenviar = useMutation({
+    mutationFn: () => resolver(cliente.POST('/invitaciones/codigos', { body: { token, dni: datos.dni, celular: datos.celular } })),
+    onSuccess: (nuevo) => {
+      const ahoraMismo = Date.now()
+      setAhora(ahoraMismo)
+      setHabilitaEn(ahoraMismo + nuevo.reenviarEnSegundos * 1000)
+      alReenviar(nuevo)
+    },
+    onError: alFallar,
+  })
+  const activar = useMutation({
+    mutationFn: (valores: z.output<typeof esquemaDeCodigos>) =>
+      resolver(
+        cliente.POST('/invitaciones/activar', {
+          body: {
+            token,
+            dni: datos.dni,
+            celular: datos.celular,
+            contrasena: valores.contrasena,
+            codigoCorreo: valores.codigoCorreo,
+            codigoCelular: valores.codigoCelular,
+          },
+        }),
+      ),
+    onSuccess: (sesion) => {
+      void navegar(destinoTrasSesion(sesion))
+    },
+    onError: alFallar,
+  })
+  const error = activar.error ?? reenviar.error
+
+  return (
+    <form noValidate onSubmit={handleSubmit((valores) => activar.mutate(valores))} className="flex flex-col gap-4">
+      <p className="text-base leading-relaxed text-tinta-suave">
+        Enviamos un código a {envio.correoEnmascarado} y otro por SMS al {envio.celularEnmascarado}.
+      </p>
+      {error instanceof ErrorDeApi ? <Aviso tono="error">{error.message}</Aviso> : null}
+      <div className="grid grid-cols-2 gap-3">
+        <CampoDeFormulario
+          etiqueta="Código del correo"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={7}
+          error={formState.errors.codigoCorreo?.message}
+          className="text-center text-xl tracking-[0.3em]"
+          {...register('codigoCorreo')}
+        />
+        <CampoDeFormulario
+          etiqueta="Código del celular"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={7}
+          error={formState.errors.codigoCelular?.message}
+          className="text-center text-xl tracking-[0.3em]"
+          {...register('codigoCelular')}
+        />
+      </div>
+      <div className="flex flex-col items-start gap-1">
+        <p className="text-sm text-tinta-tenue">{restante > 0 ? textoDeEspera(restante) : 'Ya puede pedir los códigos de nuevo.'}</p>
+        <Boton type="button" variante="secundario" disabled={restante > 0} cargando={reenviar.isPending} onClick={() => reenviar.mutate()}>
+          Reenviar códigos
+        </Boton>
+      </div>
+      <CampoDeFormulario
+        etiqueta="Cree una contraseña"
+        ayuda="Entre 12 y 128 caracteres. Puede usar una frase fácil de recordar."
+        type="password"
+        autoComplete="new-password"
+        error={formState.errors.contrasena?.message}
+        {...register('contrasena')}
+      />
+      <CampoDeFormulario
+        etiqueta="Repita la contraseña"
+        type="password"
+        autoComplete="new-password"
+        error={formState.errors.repetir?.message}
+        {...register('repetir')}
+      />
+      <p className="text-center text-sm text-tinta-tenue">
+        Después deberá configurar la verificación en dos pasos, obligatoria para el personal.
+      </p>
+      <Boton type="submit" anchoCompleto cargando={activar.isPending}>
+        Activar mi cuenta
+      </Boton>
+      <button
+        type="button"
+        onClick={alCambiarDatos}
+        className="min-h-11 text-base text-lacre underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta-sepia"
+      >
+        Cambiar DNI o celular
+      </button>
+    </form>
+  )
+}
