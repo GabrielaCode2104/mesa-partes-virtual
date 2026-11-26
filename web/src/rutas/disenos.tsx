@@ -4,8 +4,9 @@
  * «Trámites» pertenece a un módulo posterior y no se muestra.
  */
 import { Outlet } from 'react-router'
-import { EncabezadoInstitucional, EstadoVacio, NavegacionInferior, type ElementoDeNavegacion } from '../componentes'
+import { EncabezadoInstitucional, NavegacionInferior, type ElementoDeNavegacion } from '../componentes'
 import { useInstitucion } from '../areas/comun/ContextoDeInstitucion'
+import { InstitucionNoDisponible } from '../areas/comun/error/InstitucionNoDisponible'
 import { RUTAS } from './areas'
 
 const NAVEGACION_DEL_ADMINISTRADO: readonly ElementoDeNavegacion[] = [
@@ -21,7 +22,7 @@ export function RaizDeInstitucion() {
     return <p role="status" className="p-4 text-tinta-sepia">Cargando…</p>
   }
   if (institucion.estado === 'error') {
-    return <EstadoVacio titulo="No pudimos abrir esta institución" descripcion={institucion.error.message} />
+    return <InstitucionNoDisponible error={institucion.error} alReintentar={institucion.reintentar} />
   }
   return <Outlet />
 }

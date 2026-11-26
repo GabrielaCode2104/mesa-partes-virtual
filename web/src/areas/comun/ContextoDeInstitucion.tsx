@@ -15,7 +15,7 @@ export type InstitucionPublica = components['schemas']['InstitucionPublica']
 export type EstadoDeLaInstitucion =
   | { estado: 'cargando' }
   | { estado: 'lista'; institucion: InstitucionPublica }
-  | { estado: 'error'; error: ErrorDeApi }
+  | { estado: 'error'; error: ErrorDeApi; reintentar: () => void }
 
 /** Variable CSS del acento institucional (definida en tokens.css). */
 export const VARIABLE_DEL_ACENTO = '--color-institucion'
@@ -62,6 +62,7 @@ export function ProveedorDeInstitucion({ cliente = clienteDeApi, children }: Pro
     valor = {
       estado: 'error',
       error: consulta.error instanceof ErrorDeApi ? consulta.error : new ErrorDeApi(0, 'sin_conexion'),
+      reintentar: () => void consulta.refetch(),
     }
   } else {
     valor = { estado: 'cargando' }

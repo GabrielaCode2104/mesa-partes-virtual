@@ -11,6 +11,7 @@ import { PantallaDeConfiguracionDelSegundoFactor } from '../areas/comun/acceso/P
 import { PantallaDeInicioDeSesion } from '../areas/comun/acceso/PantallaDeInicioDeSesion'
 import { PantallaDeVerificacion } from '../areas/comun/acceso/PantallaDeVerificacion'
 import { ProveedorDeInstitucion } from '../areas/comun/ContextoDeInstitucion'
+import { PantallaDePortada } from '../areas/comun/portada/PantallaDePortada'
 import { EstadoVacio } from '../componentes'
 import { accesoDelAnfitrion, RUTAS, type Acceso } from './areas'
 import {
@@ -43,7 +44,7 @@ function rutasDeInstitucion(cliente?: ClienteDeApi): RouteObject[] {
         {
           element: <DisenoDeCelular />,
           children: [
-            { path: RUTAS.administrado.portada, element: <PantallaPendiente nombre="Portada de la institución" /> },
+            { path: RUTAS.administrado.portada, element: <PantallaDePortada /> },
             { path: RUTAS.administrado.ingresar, element: <PantallaDeInicioDeSesion {...(cliente === undefined ? {} : { cliente })} /> },
             { path: RUTAS.administrado.verificacion, element: <PantallaDeVerificacion {...(cliente === undefined ? {} : { cliente })} /> },
             {

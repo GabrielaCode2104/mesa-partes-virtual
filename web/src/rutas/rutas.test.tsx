@@ -83,7 +83,7 @@ describe('rutas de una institución', () => {
     expect(screen.queryByRole('navigation', { name: 'Navegación principal' })).toBeNull()
   })
 
-  it('un subdominio desconocido muestra el mensaje en español del error de la API', async () => {
+  it('un subdominio desconocido muestra la pantalla 12 con el mensaje en español (T085)', async () => {
     const cliente = clienteQueResponde(
       () =>
         new Response(
@@ -93,8 +93,8 @@ describe('rutas de una institución', () => {
     )
     mostrar('institucion', '/', cliente)
 
-    expect(await screen.findByText('No pudimos abrir esta institución')).toBeInTheDocument()
-    expect(screen.getByText(/No encontramos esta institución/)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'No encontramos esta institución' })).toBeInTheDocument()
+    expect(screen.getByText(/Revise que la dirección esté bien escrita/)).toBeInTheDocument()
   })
 
   it('una institución desactivada muestra que no está disponible', async () => {
