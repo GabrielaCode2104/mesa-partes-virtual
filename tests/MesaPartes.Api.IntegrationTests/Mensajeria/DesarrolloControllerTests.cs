@@ -1,7 +1,10 @@
 using MesaPartes.Api.Controladores;
 using MesaPartes.Application.Mensajeria;
+using MesaPartes.Application.Puertos;
+using MesaPartes.Infrastructure.Mensajeria;
 using MesaPartes.Infrastructure.Mensajeria.Falsos;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 
@@ -59,6 +62,31 @@ public sealed class DesarrolloControllerTests
         var atributo = typeof(DesarrolloController).GetCustomAttributes(typeof(ApiExplorerSettingsAttribute), false);
 
         Assert.True(((ApiExplorerSettingsAttribute)Assert.Single(atributo)).IgnoreApi);
+    }
+
+    [Fact]
+    public void Con_adaptadores_falsos_el_buzon_de_desarrollo_esta_registrado_y_es_el_que_recibe_los_envios()
+    {
+        // Corrección de T053 (T144): el controlador depende de IBuzonDeDesarrollo, que no estaba registrado y hacía
+        // responder 500 a GET /dev/mensajes en el host real, aunque la prueba unitaria con `new` pasaba.
+        var servicios = new ServiceCollection();
+        servicios.AgregarMensajeria(usarAdaptadoresFalsos: true, registrarPublicadorDeHangfire: false);
+        using var proveedor = servicios.BuildServiceProvider();
+
+        var buzon = proveedor.GetService<IBuzonDeDesarrollo>();
+
+        Assert.NotNull(buzon);
+        Assert.Same(proveedor.GetRequiredService<BuzonDeMensajesFalsos>(), buzon);
+    }
+
+    [Fact]
+    public void Sin_adaptadores_falsos_no_hay_buzon_de_desarrollo()
+    {
+        var servicios = new ServiceCollection();
+        servicios.AgregarMensajeria(usarAdaptadoresFalsos: false, registrarPublicadorDeHangfire: false);
+        using var proveedor = servicios.BuildServiceProvider();
+
+        Assert.Null(proveedor.GetService<IBuzonDeDesarrollo>());
     }
 
     [Fact]

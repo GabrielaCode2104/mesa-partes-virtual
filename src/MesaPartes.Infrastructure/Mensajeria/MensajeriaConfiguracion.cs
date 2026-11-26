@@ -30,6 +30,8 @@ public static class MensajeriaConfiguracion
         if (usarAdaptadoresFalsos)
         {
             servicios.TryAddSingleton<BuzonDeMensajesFalsos>();
+            // GET /dev/mensajes depende del puerto: es el mismo buzón en el que escriben los adaptadores falsos.
+            servicios.TryAddSingleton<IBuzonDeDesarrollo>(proveedor => proveedor.GetRequiredService<BuzonDeMensajesFalsos>());
             servicios.TryAddScoped<IEnviadorDeCorreo, EnviadorDeCorreoFalso>();
             servicios.TryAddScoped<IEnviadorDeSms, EnviadorDeSmsFalso>();
         }
