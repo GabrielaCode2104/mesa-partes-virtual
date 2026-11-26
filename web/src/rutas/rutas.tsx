@@ -12,6 +12,8 @@ import { PantallaDeInicioDeSesion } from '../areas/comun/acceso/PantallaDeInicio
 import { PantallaDeVerificacion } from '../areas/comun/acceso/PantallaDeVerificacion'
 import { ProveedorDeInstitucion } from '../areas/comun/ContextoDeInstitucion'
 import { PantallaDePortada } from '../areas/comun/portada/PantallaDePortada'
+import { PantallaDeListaDeInstituciones } from '../areas/plataforma/instituciones/PantallaDeListaDeInstituciones'
+import { PantallaDeRegistroDeInstitucion } from '../areas/plataforma/instituciones/PantallaDeRegistroDeInstitucion'
 import { EstadoVacio } from '../componentes'
 import { accesoDelAnfitrion, RUTAS, type Acceso } from './areas'
 import {
@@ -77,7 +79,8 @@ function rutasDePlataforma(cliente?: ClienteDeApi): RouteObject[] {
     {
       element: <DisenoDeEscritorioDePlataforma />,
       children: [
-        { path: RUTAS.plataforma.inicio, element: <PantallaPendiente nombre="Panel de la plataforma" /> },
+        { path: RUTAS.plataforma.inicio, element: <PantallaDeListaDeInstituciones {...conCliente} /> },
+        { path: RUTAS.plataforma.nuevaInstitucion, element: <PantallaDeRegistroDeInstitucion {...conCliente} /> },
         {
           path: RUTAS.administrado.ingresar,
           element: (

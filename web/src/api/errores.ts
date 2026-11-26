@@ -35,7 +35,7 @@ export const MENSAJES_POR_CODIGO: Readonly<Record<string, string>> = {
   institucion_no_disponible: 'Esta institución no está disponible por ahora.',
   subdominio_en_uso: 'Esa dirección ya está en uso. Elija otra.',
   subdominio_reservado: 'Esa dirección está reservada. Elija otra.',
-  logotipo_invalido: 'El logotipo debe ser una imagen PNG o SVG válida.',
+  logotipo_invalido: 'El logotipo debe ser una imagen PNG, JPEG o WebP válida.',
   logotipo_demasiado_grande: 'El logotipo supera el tamaño permitido de 1 MB.',
   contraste_insuficiente: 'El color elegido tiene poco contraste con el fondo. Elija uno más oscuro.',
 

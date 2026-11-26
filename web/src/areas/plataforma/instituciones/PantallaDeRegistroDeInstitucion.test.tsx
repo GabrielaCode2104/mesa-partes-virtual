@@ -1,0 +1,232 @@
+import { fireEvent, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import { problema, renderizar, simularApi } from '../../../pruebas/ayudas'
+import { PantallaDeRegistroDeInstitucion } from './PantallaDeRegistroDeInstitucion'
+
+const ID = '3fa85f64-5717-4562-b3fc-2c963f66afa6'
+const REGISTRAR = 'POST /plataforma/instituciones'
+const DISPONIBILIDAD = 'GET /plataforma/subdominios/disponibilidad'
+const LOGOTIPO = `PUT /plataforma/instituciones/${ID}/logotipo`
+
+const REGISTRADA = {
+  id: ID,
+  nombre: 'I.E. Demo Los Andes',
+  tipo: 'publica',
+  subdominio: 'losandes',
+  estado: 'activa',
+  colorInstitucional: '#1f4e79',
+}
+
+function mostrar(respuestas: Parameters<typeof simularApi>[0] = {}) {
+  const api = simularApi({ [REGISTRAR]: () => Response.json(REGISTRADA, { status: 201 }), ...respuestas })
+  renderizar(<PantallaDeRegistroDeInstitucion cliente={api.cliente} />)
+  return api
+}
+
+async function completar(usuario: ReturnType<typeof userEvent.setup>) {
+  await usuario.type(screen.getByLabelText('Nombre de la institución'), 'I.E. Demo Los Andes')
+  await usuario.type(screen.getByLabelText('Subdominio'), 'losandes')
+  await usuario.type(screen.getByLabelText('Nombres y apellidos'), 'Rosa Mendoza Tito')
+  await usuario.type(screen.getByLabelText('Correo electrónico'), 'direccion@losandes.edu.pe')
+}
+
+const registrar = () => screen.getByRole('button', { name: 'Registrar e invitar' })
+
+describe('PantallaDeRegistroDeInstitucion: el formulario', () => {
+  it('todos los campos tienen etiqueta; el tipo es un grupo de opciones', () => {
+    mostrar()
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Registrar institución' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Nombre de la institución')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Tipo' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Pública (usa TUPA)')).toBeChecked()
+    expect(screen.getByLabelText('Privada (usa tarifario)')).not.toBeChecked()
+    expect(screen.getByLabelText('Subdominio')).toBeInTheDocument()
+    expect(screen.getByLabelText('Logotipo')).toHaveAttribute('accept', 'image/png,image/jpeg,image/webp')
+    expect(screen.getByLabelText('Color institucional')).toHaveValue('#1f4e79')
+    expect(screen.getByLabelText('Nombres y apellidos')).toBeInTheDocument()
+    expect(screen.getByLabelText('Correo electrónico')).toBeInTheDocument()
+  })
+
+  it('solo pide nombres y correo del primer administrador, nunca DNI ni celular', () => {
+    mostrar()
+
+    expect(screen.queryByLabelText(/DNI/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/celular/i)).not.toBeInTheDocument()
+    expect(screen.getByText(/completa su DNI y su celular al aceptar la invitación/)).toBeInTheDocument()
+  })
+
+  it('no envía un formulario incompleto y señala los campos', async () => {
+    const api = mostrar()
+
+    await userEvent.click(registrar())
+
+    expect(await screen.findByText('Escriba el nombre de la institución (al menos 3 caracteres).')).toBeInTheDocument()
+    expect(screen.getByText('Escriba el subdominio.')).toBeInTheDocument()
+    expect(screen.getByText('Escriba los nombres y apellidos.')).toBeInTheDocument()
+    expect(screen.getByText('Escriba un correo electrónico válido.')).toBeInTheDocument()
+    expect(api.veces(REGISTRAR)).toBe(0)
+  })
+
+  it('la vista previa muestra el nombre y la dirección que se están escribiendo', async () => {
+    mostrar()
+    const usuario = userEvent.setup()
+
+    await usuario.type(screen.getByLabelText('Nombre de la institución'), 'I.E. Demo Los Andes')
+    await usuario.type(screen.getByLabelText('Subdominio'), 'losandes')
+
+    const vista = screen.getByRole('complementary', { name: 'Vista previa del encabezado' })
+    expect(vista).toHaveTextContent('I.E. Demo Los Andes')
+    expect(vista).toHaveTextContent('losandes.mesadepartesvirtual.win')
+  })
+})
+
+describe('PantallaDeRegistroDeInstitucion: subdominio y color', () => {
+  it('al salir del campo comprueba la disponibilidad y la informa', async () => {
+    const api = mostrar({ [DISPONIBILIDAD]: () => Response.json({ disponible: true }) })
+    const usuario = userEvent.setup()
+
+    await usuario.type(screen.getByLabelText('Subdominio'), 'losandes')
+    await usuario.tab()
+
+    expect(await screen.findByText('Disponible.')).toBeInTheDocument()
+    expect(new URL(api.solicitudDe(DISPONIBILIDAD).url).searchParams.get('valor')).toBe('losandes')
+  })
+
+  it.each([
+    ['en_uso', 'Esa dirección ya está en uso. Elija otra.'],
+    ['reservado', 'Esa dirección está reservada. Elija otra.'],
+  ])('si el subdominio está %s lo explica', async (motivo, mensaje) => {
+    mostrar({ [DISPONIBILIDAD]: () => Response.json({ disponible: false, motivo }) })
+    const usuario = userEvent.setup()
+
+    await usuario.type(screen.getByLabelText('Subdominio'), 'admin')
+    await usuario.tab()
+
+    expect(await screen.findByText(mensaje)).toBeInTheDocument()
+  })
+
+  it('un formato inválido se avisa sin llamar a la API', async () => {
+    const api = mostrar()
+    const usuario = userEvent.setup()
+
+    await usuario.type(screen.getByLabelText('Subdominio'), 'Los_Andes')
+    await usuario.tab()
+
+    expect(await screen.findByText(/Use de 3 a 30 caracteres/)).toBeInTheDocument()
+    expect(api.veces(DISPONIBILIDAD)).toBe(0)
+  })
+
+  it('informa si el color tiene contraste suficiente con el pergamino y bloquea el que no', async () => {
+    const api = mostrar()
+    expect(screen.getByText('Contraste con el pergamino: suficiente para texto (WCAG AA).')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Color institucional'), { target: { value: '#ffffff' } })
+    expect(screen.getByText('Contraste con el pergamino: insuficiente. Elija un color más oscuro.')).toBeInTheDocument()
+
+    const usuario = userEvent.setup()
+    await completar(usuario)
+    await usuario.click(registrar())
+    expect(await screen.findByText('Elija un color más oscuro: debe cumplir el contraste AA.')).toBeInTheDocument()
+    expect(api.veces(REGISTRAR)).toBe(0)
+  })
+})
+
+describe('PantallaDeRegistroDeInstitucion: registrar', () => {
+  it('registra la institución con su primer administrador y confirma el envío de la invitación', async () => {
+    const api = mostrar()
+    const usuario = userEvent.setup()
+
+    await completar(usuario)
+    await usuario.click(registrar())
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Institución registrada. Enviamos la invitación al primer administrador.')
+    expect(await api.cuerpoDe(REGISTRAR)).toEqual({
+      nombre: 'I.E. Demo Los Andes',
+      tipo: 'publica',
+      subdominio: 'losandes',
+      colorInstitucional: '#1f4e79',
+      primerAdministrador: { nombres: 'Rosa Mendoza Tito', correo: 'direccion@losandes.edu.pe' },
+    })
+    expect(screen.getByRole('link', { name: 'Ver instituciones' })).toHaveAttribute('href', '/plataforma')
+  })
+
+  it('envía el tipo privada cuando se elige', async () => {
+    const api = mostrar()
+    const usuario = userEvent.setup()
+
+    await completar(usuario)
+    await usuario.click(screen.getByLabelText('Privada (usa tarifario)'))
+    await usuario.click(registrar())
+
+    await screen.findByRole('status')
+    expect(await api.cuerpoDe(REGISTRAR)).toMatchObject({ tipo: 'privada' })
+  })
+
+  it('después de registrar sube el logotipo como archivo, en un cuerpo multipart', async () => {
+    const api = mostrar({ [LOGOTIPO]: () => Response.json(REGISTRADA) })
+    const usuario = userEvent.setup()
+    const logotipo = new File([new Uint8Array([137, 80, 78, 71])], 'logo.png', { type: 'image/png' })
+    // En jsdom el `File` no se puede releer dentro de una solicitud de Node: se observa el campo que se adjunta.
+    const adjuntar = vi.spyOn(FormData.prototype, 'append')
+
+    await completar(usuario)
+    await usuario.upload(screen.getByLabelText('Logotipo'), logotipo)
+    await usuario.click(registrar())
+
+    await screen.findByRole('status')
+    expect(api.solicitudDe(LOGOTIPO).headers.get('content-type')).toMatch(/^multipart\/form-data; boundary=/)
+    expect(adjuntar).toHaveBeenCalledWith('archivo', logotipo)
+    adjuntar.mockRestore()
+  })
+
+  it('un logotipo mayor de 1 MB o de otro formato se rechaza antes de enviarlo', async () => {
+    mostrar()
+    const usuario = userEvent.setup({ applyAccept: false })
+
+    await usuario.upload(screen.getByLabelText('Logotipo'), new File([new Uint8Array(1_048_577)], 'grande.png', { type: 'image/png' }))
+    expect(await screen.findByText('El logotipo supera el tamaño permitido de 1 MB.')).toBeInTheDocument()
+
+    await usuario.upload(screen.getByLabelText('Logotipo'), new File(['<svg></svg>'], 'logo.svg', { type: 'image/svg+xml' }))
+    expect(await screen.findByText('El logotipo debe ser una imagen PNG, JPEG o WebP.')).toBeInTheDocument()
+  })
+
+  it('si el logotipo falla, la institución ya quedó registrada y se avisa sin duplicarla', async () => {
+    const api = mostrar({ [LOGOTIPO]: () => problema(422, 'logotipo_invalido') })
+    const usuario = userEvent.setup()
+
+    await completar(usuario)
+    await usuario.upload(screen.getByLabelText('Logotipo'), new File([new Uint8Array([1, 2, 3])], 'logo.png', { type: 'image/png' }))
+    await usuario.click(registrar())
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Institución registrada')
+    expect(screen.getByRole('alert')).toHaveTextContent('no se pudo subir el logotipo')
+    expect(api.veces(REGISTRAR)).toBe(1)
+  })
+
+  it.each([
+    [409, 'subdominio_en_uso', 'Esa dirección ya está en uso. Elija otra.'],
+    [422, 'subdominio_reservado', 'Esa dirección está reservada. Elija otra.'],
+    [422, 'contraste_insuficiente', 'El color elegido tiene poco contraste con el fondo. Elija uno más oscuro.'],
+  ])('con el error %i (%s) muestra el mensaje y permite corregir', async (estado, codigo, mensaje) => {
+    mostrar({ [REGISTRAR]: () => problema(estado, codigo) })
+    const usuario = userEvent.setup()
+
+    await completar(usuario)
+    await usuario.click(registrar())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(mensaje)
+    expect(registrar()).toBeEnabled()
+  })
+
+  it('mientras registra, el botón queda ocupado', async () => {
+    mostrar({ [REGISTRAR]: () => new Promise<Response>(() => undefined) })
+    const usuario = userEvent.setup()
+
+    await completar(usuario)
+    await usuario.click(registrar())
+
+    expect(await screen.findByRole('button', { name: 'Registrar e invitar' })).toHaveAttribute('aria-busy', 'true')
+  })
+})

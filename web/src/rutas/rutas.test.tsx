@@ -4,6 +4,7 @@ import { RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { crearClienteDeApi } from '../api/cliente'
 import { aplicarAcentoInstitucional, VARIABLE_DEL_ACENTO } from '../areas/comun/ContextoDeInstitucion'
+import { simularApi } from '../pruebas/ayudas'
 import { accesoDelAnfitrion } from './areas'
 import { crearEnrutadorEnMemoria } from './rutas'
 
@@ -124,12 +125,14 @@ describe('rutas de una institución', () => {
 })
 
 describe('rutas de la plataforma', () => {
-  it('la raíz lleva al panel de la plataforma sin cargar ninguna institución', async () => {
-    const respuesta = vi.fn<() => Response>(() => Response.json(INSTITUCION))
-    mostrar('plataforma', '/', clienteQueResponde(respuesta))
+  it('la raíz lleva a la lista de instituciones sin cargar ninguna institución actual (T086)', async () => {
+    const api = simularApi({
+      'GET /plataforma/instituciones': () => Response.json({ superadministradoresActivos: 2, instituciones: [] }),
+    })
+    mostrar('plataforma', '/', api.cliente)
 
-    expect(await screen.findByText('Panel de la plataforma')).toBeInTheDocument()
-    expect(respuesta).not.toHaveBeenCalled()
+    expect(await screen.findByRole('heading', { name: 'Instituciones' })).toBeInTheDocument()
+    expect(api.veces('GET /institucion/actual')).toBe(0)
   })
 
   it('no existen las rutas del administrado ni del personal', async () => {

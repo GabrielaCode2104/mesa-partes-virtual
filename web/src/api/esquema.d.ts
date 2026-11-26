@@ -772,8 +772,9 @@ export interface paths {
         /**
          * Subir o reemplazar el logotipo de una institución
          * @description FR-001 y FR-003. Se usa después de registrar la institución (pantalla 8 del prototipo) y para
-         *     reemplazarlo luego (en esta entrega solo lo hace el superadministrador; FR-047 diferido). PNG o SVG, máximo 1 MB; el
-         *     SVG se sanea en el servidor (FR-006).
+         *     reemplazarlo luego (en esta entrega solo lo hace el superadministrador; FR-047 diferido). PNG, JPEG o WebP, máximo 1 MB. El
+         *     formato se identifica por la firma de bytes del archivo, no por su extensión ni por el `Content-Type`; no se
+         *     aceptan SVG (FR-006).
          */
         put: operations["reemplazarLogotipoInstitucion"];
         post?: never;
@@ -835,6 +836,30 @@ export interface paths {
          *     referencia de la solicitud formal y queda en la auditoría.
          */
         post: operations["restablecerSegundoFactorAdministrador"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plataforma/instituciones/{institucionId}/administrador/reenviar-invitacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reenviar la invitación del primer administrador de una institución que aún no tiene administrador
+         * @description FR-001 (P042). Sirve cuando la invitación del primer administrador no llegó, venció o se envió a un correo equivocado,
+         *     o cuando el registro de la institución quedó incompleto. El superadministrador vuelve a indicar solo nombres y correo
+         *     (nunca DNI ni celular). La invitación anterior sin usar queda invalidada y se envía una nueva, con vigencia de 72 horas.
+         *     No se puede usar si la institución ya tiene un administrador (`institucion_con_administrador`) ni si está desactivada
+         *     (`institucion_no_disponible`). Queda en la auditoría.
+         */
+        post: operations["reenviarInvitacionPrimerAdministrador"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1087,6 +1112,12 @@ export interface components {
                 /** Format: email */
                 correo: string;
             };
+        };
+        /** @description Solo nombres y correo; el DNI y el celular los completa la persona al activar */
+        ReenviarInvitacionAdministrador: {
+            nombres: string;
+            /** Format: email */
+            correo: string;
         };
         EditarInstitucion: {
             nombre?: string;
@@ -2455,15 +2486,6 @@ export interface operations {
                     "application/json": components["schemas"]["ListaInstituciones"];
                 };
             };
-            /** @description Término ausente, demasiado corto o propiedades no permitidas (`validacion`) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problema"];
-                };
-            };
             /** @description Sin sesión (`no_autenticado`) */
             401: {
                 headers: {
@@ -2475,6 +2497,15 @@ export interface operations {
             };
             /** @description Solo el superadministrador puede buscar instituciones (`prohibido`) */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Término ausente, demasiado corto o propiedades no permitidas (`validacion`) */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2669,6 +2700,49 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    reenviarInvitacionPrimerAdministrador: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                institucionId: components["parameters"]["InstitucionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReenviarInvitacionAdministrador"];
+            };
+        };
+        responses: {
+            /** @description Invitación enviada */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NoEncontrado"];
+            /** @description La institución ya tiene administrador o está desactivada (`institucion_con_administrador`, `institucion_no_disponible`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Nombres o correo inválidos (`validacion`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
             };
         };
     };

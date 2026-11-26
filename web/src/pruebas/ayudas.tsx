@@ -26,6 +26,8 @@ export interface ApiSimulada {
   veces: (clave: string) => number
   /** Cuerpo JSON de la llamada indicada (la primera por defecto). */
   cuerpoDe: (clave: string, indice?: number) => Promise<unknown>
+  /** Copia de la solicitud indicada (para revisar un cuerpo multipart, por ejemplo). */
+  solicitudDe: (clave: string, indice?: number) => Request
   /** Total de llamadas de red. */
   total: () => number
 }
@@ -59,6 +61,13 @@ export function simularApi(respuestas: RespuestasSimuladas): ApiSimulada {
         throw new Error(`No hubo una llamada ${indice + 1} a ${clave}.`)
       }
       return llamada.solicitud.clone().json()
+    },
+    solicitudDe: (clave, indice = 0) => {
+      const llamada = llamadas.filter((l) => l.clave === clave)[indice]
+      if (llamada === undefined) {
+        throw new Error(`No hubo una llamada ${indice + 1} a ${clave}.`)
+      }
+      return llamada.solicitud.clone()
     },
     total: () => llamadas.length,
   }
