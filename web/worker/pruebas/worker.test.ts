@@ -25,15 +25,25 @@ afterEach(() => {
 })
 
 describe('enrutamiento de /api hacia el backend', () => {
-  it('reenvía la ruta, la consulta y el método al backend', async () => {
+  it('reenvía la ruta sin el prefijo /api, la consulta y el método al backend', async () => {
     const red = simularBackend()
     const { env } = entorno()
 
     await worker.fetch(new Request('https://losandes.mesadepartesvirtual.win/api/institucion/actual?x=1'), env)
 
+    // El contrato publica la API bajo /api, pero los controladores no llevan ese prefijo: lo quita el Worker.
     const solicitud = enviada(red)
-    expect(solicitud.url).toBe(`${ORIGEN}/api/institucion/actual?x=1`)
+    expect(solicitud.url).toBe(`${ORIGEN}/institucion/actual?x=1`)
     expect(solicitud.method).toBe('GET')
+  })
+
+  it('/api sin más ruta llega a la raíz del backend', async () => {
+    const red = simularBackend()
+    const { env } = entorno()
+
+    await worker.fetch(new Request('https://losandes.mesadepartesvirtual.win/api'), env)
+
+    expect(enviada(red).url).toBe(`${ORIGEN}/`)
   })
 
   it('reenvía el cuerpo de una solicitud que modifica datos', async () => {
@@ -159,6 +169,26 @@ describe('aplicación y activos', () => {
     expect(await respuesta.text()).toContain('<title>app</title>')
   })
 
+  it('sin activos (modo de desarrollo, T144) responde 404 a lo que no es /api, con los encabezados de seguridad', async () => {
+    const { env } = entorno()
+    const sinActivos: Env = { BACKEND_URL: env.BACKEND_URL, ORIGIN_SECRET: env.ORIGIN_SECRET }
+
+    const respuesta = await worker.fetch(new Request('https://losandes.mpv.localhost:5173/ingresar'), sinActivos)
+
+    expect(respuesta.status).toBe(404)
+    expect(await respuesta.text()).toContain('no_encontrado')
+    expect(respuesta.headers.get('Referrer-Policy')).toBe('no-referrer')
+  })
+
+  it('con un subdominio local y puerto reenvía el anfitrión completo (T144)', async () => {
+    const red = simularBackend()
+    const { env } = entorno()
+
+    await worker.fetch(new Request('http://losandes.mpv.localhost:5173/api/institucion/actual'), env)
+
+    expect(enviada(red).headers.get('X-Forwarded-Host')).toBe('losandes.mpv.localhost:5173')
+  })
+
   it('solo admite GET y HEAD en la aplicación', async () => {
     const { env, activos } = entorno()
 
@@ -188,10 +218,13 @@ describe('encabezados de seguridad', () => {
     }
   })
 
-  it('la política de contenido limita las imágenes al propio origen y a static.mesadepartesvirtual.win', async () => {
+  it('la política de contenido limita las imágenes al propio origen, a blob: (vista previa del logotipo) y a static.mesadepartesvirtual.win', async () => {
     for (const respuesta of await respuestas()) {
       const politica = respuesta.headers.get('Content-Security-Policy') ?? ''
-      expect(politica).toContain("img-src 'self' https://static.mesadepartesvirtual.win;")
+      expect(politica).toContain("img-src 'self' blob: https://static.mesadepartesvirtual.win;")
+      // P051: blob: solo en img-src; ninguna otra directiva lo admite ni tampoco data:.
+      expect(politica.match(/blob:/g)).toHaveLength(1)
+      expect(politica).not.toContain('data:')
       expect(politica).toContain("default-src 'self'")
       expect(politica).toContain("frame-ancestors 'none'")
       expect(politica).toContain("object-src 'none'")

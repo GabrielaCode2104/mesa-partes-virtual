@@ -1,0 +1,14 @@
+# Worker en desarrollo (T144): lo arranca el AppHost de Aspire delante de la API, igual que en producción pero sin activos
+# (la aplicación la sirve Vite y reenvía /api a este Worker). BACKEND_URL y ORIGIN_SECRET los entrega el AppHost como
+# variables de entorno (CLOUDFLARE_INCLUDE_PROCESS_ENV=true); el secreto nunca se escribe en un archivo versionado.
+name = "mesa-partes-virtual-dev"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+[dev]
+# El AppHost declara este mismo puerto como el punto de acceso del recurso `worker`.
+ip = "127.0.0.1"
+port = 8787
+
+[vars]
+BACKEND_URL = ""

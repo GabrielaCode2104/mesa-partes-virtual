@@ -1,7 +1,7 @@
 /*
  * Worker de Cloudflare (T084, research.md R-01). Atiende todos los subdominios de la plataforma:
  *  - sirve la aplicación y sus activos;
- *  - enruta /api/* al backend, inyectando el anfitrión original (X-Forwarded-Host), el secreto de origen
+ *  - enruta /api/* al backend (sin el prefijo /api, que los controladores no llevan), inyectando el anfitrión original (X-Forwarded-Host), el secreto de origen
  *    (X-Origin-Secret, nombre fijado en T032) y la IP del visitante (CF-Connecting-IP);
  *  - agrega Referrer-Policy y la política de seguridad de contenido a toda respuesta.
  *
@@ -10,8 +10,8 @@
  */
 
 export interface Env {
-  /** Activos de la aplicación (`[assets]` de wrangler.toml). */
-  ASSETS: Fetcher
+  /** Activos de la aplicación (`[assets]` de wrangler.toml). En desarrollo (T144) no existen: sirve Vite. */
+  ASSETS?: Fetcher
   /** Dirección del backend; se completa al desplegarlo (T138). */
   BACKEND_URL: string
   /** Secreto compartido con el backend (`Worker:SecretoOrigen`); se registra con `wrangler secret put`. */
@@ -23,12 +23,13 @@ const ENCABEZADO_DEL_SECRETO = 'X-Origin-Secret'
 const ENCABEZADO_DEL_ANFITRION = 'X-Forwarded-Host'
 const ENCABEZADO_DE_LA_IP = 'CF-Connecting-IP'
 
-/** Imágenes solo del propio origen y de los logotipos (R-01, condición 5); sin scripts ni estilos en línea. */
+/** Imágenes solo del propio origen, de los logotipos (R-01, condición 5) y de blob:; sin scripts ni estilos en línea. */
 const POLITICA_DE_CONTENIDO = [
   "default-src 'self'",
   "script-src 'self'",
   "style-src 'self'",
-  "img-src 'self' https://static.mesadepartesvirtual.win",
+  // blob: solo aquí (P051): la vista previa del logotipo que la persona acaba de elegir.
+  "img-src 'self' blob: https://static.mesadepartesvirtual.win",
   "font-src 'self'",
   "connect-src 'self'",
   "object-src 'none'",
@@ -63,7 +64,9 @@ async function reenviarALaApi(solicitud: Request, url: URL, env: Env): Promise<R
     return problema(503, 'worker_no_configurado', 'El servicio no está configurado.')
   }
 
-  const destino = new URL(url.pathname + url.search, env.BACKEND_URL)
+  // El contrato publica la API bajo /api, pero los controladores no llevan ese prefijo: el Worker lo quita.
+  const ruta = url.pathname.slice('/api'.length) || '/'
+  const destino = new URL(ruta + url.search, env.BACKEND_URL)
   const saliente = new Request(destino, solicitud)
   // Los encabezados de confianza los fija el Worker: lo que envíe el visitante se descarta.
   saliente.headers.delete(ENCABEZADO_DEL_ANFITRION)
@@ -92,6 +95,9 @@ export default {
     if (solicitud.method !== 'GET' && solicitud.method !== 'HEAD') {
       const rechazo = new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } })
       return conSeguridad(rechazo)
+    }
+    if (env.ASSETS === undefined) {
+      return conSeguridad(problema(404, 'no_encontrado', 'No encontramos lo que busca.'))
     }
     return conSeguridad(await env.ASSETS.fetch(solicitud))
   },
