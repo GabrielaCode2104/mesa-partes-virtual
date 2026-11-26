@@ -988,8 +988,10 @@ export interface components {
             elementos: Record<string, never>[];
         };
         Invitacion: {
-            institucion: components["schemas"]["InstitucionPublica"];
-            rol: components["schemas"]["RolPersonal"];
+            /** @description Nulo en la invitación de un superadministrador, que se activa en el acceso de plataforma (`admin`) y no pertenece a una institución (P052) */
+            institucion: components["schemas"]["InstitucionPublica"] | null;
+            /** @description Rol de personal de la institución, o `superadministrador` en el acceso de plataforma (P052) */
+            rol: components["schemas"]["Rol"];
             nombres: string;
             correoEnmascarado: string;
             /** @description Verdadero si la persona aún no tiene cuenta y debe informar DNI y celular */

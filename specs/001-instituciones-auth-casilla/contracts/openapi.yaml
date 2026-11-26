@@ -1632,9 +1632,13 @@ components:
       required: [institucion, rol, nombres, correoEnmascarado, requiereDatosPersonales]
       properties:
         institucion:
-          $ref: '#/components/schemas/InstitucionPublica'
+          description: Nulo en la invitación de un superadministrador, que se activa en el acceso de plataforma (`admin`) y no pertenece a una institución (P052)
+          oneOf:
+            - $ref: '#/components/schemas/InstitucionPublica'
+            - type: 'null'
         rol:
-          $ref: '#/components/schemas/RolPersonal'
+          description: Rol de personal de la institución, o `superadministrador` en el acceso de plataforma (P052)
+          $ref: '#/components/schemas/Rol'
         nombres:
           type: string
         correoEnmascarado:
