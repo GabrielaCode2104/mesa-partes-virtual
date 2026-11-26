@@ -82,6 +82,46 @@ describe('PantallaDeRegistroDeInstitucion: el formulario', () => {
   })
 })
 
+describe('PantallaDeRegistroDeInstitucion: la ayuda del subdominio', () => {
+  const campo = () => screen.getByLabelText('Subdominio')
+
+  it('sin subdominio o con uno no válido no muestra ninguna dirección, solo el formato y los nombres reservados', async () => {
+    mostrar()
+    const usuario = userEvent.setup()
+
+    expect(campo()).toHaveAccessibleDescription(/No se puede usar www, api, admin, app, mail, static ni status\./)
+    expect(campo()).not.toHaveAccessibleDescription(/Se usará como/)
+
+    await usuario.type(campo(), 'Ab')
+    expect(campo()).not.toHaveAccessibleDescription(/Se usará como/)
+    expect(campo()).not.toHaveAccessibleDescription(/\.mesadepartesvirtual\.win/)
+
+    await usuario.clear(campo())
+    await usuario.type(campo(), '-mala-')
+    expect(campo()).not.toHaveAccessibleDescription(/Se usará como/)
+  })
+
+  it('con un subdominio válido muestra la dirección que se usará', async () => {
+    mostrar()
+    const usuario = userEvent.setup()
+
+    await usuario.type(campo(), 'losandes')
+
+    expect(campo()).toHaveAccessibleDescription(/Se usará como losandes\.mesadepartesvirtual\.win\./)
+  })
+
+  it('la vista previa tampoco arma una dirección con un subdominio no válido', async () => {
+    mostrar()
+    const usuario = userEvent.setup()
+
+    await usuario.type(campo(), 'Ab')
+
+    const vista = screen.getByRole('complementary', { name: 'Vista previa del encabezado' })
+    expect(vista).not.toHaveTextContent('Ab.mesadepartesvirtual.win')
+    expect(vista).toHaveTextContent('subdominio.mesadepartesvirtual.win')
+  })
+})
+
 describe('PantallaDeRegistroDeInstitucion: subdominio y color', () => {
   it('al salir del campo comprueba la disponibilidad y la informa', async () => {
     const api = mostrar({ [DISPONIBILIDAD]: () => Response.json({ disponible: true }) })

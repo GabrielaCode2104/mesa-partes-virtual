@@ -60,9 +60,24 @@ describe('PantallaDeConfiguracionDelSegundoFactor: escanear y confirmar', () => 
     mostrar({})
 
     expect(await screen.findByRole('img', { name: 'Código QR para la aplicación autenticadora' })).toBeInTheDocument()
-    expect(screen.getByText('JBSW Y3DP EHPK 3PXP')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Clave manual' })).toHaveTextContent('JBSW Y3DP EHPK 3PXP')
     expect(screen.getByLabelText('Código de 6 dígitos de la aplicación')).toBeInTheDocument()
     expect(screen.getByText(/obligatorio para el personal/)).toBeInTheDocument()
+  })
+
+  it('la clave manual se muestra en grupos parejos de 4 que nunca se parten, aunque haya que bajar de renglón', async () => {
+    const clave32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+    mostrar({ [INICIAR]: () => Response.json({ claveManual: clave32, uriOtpauth: `otpauth://totp/Mesa:45879123?secret=${clave32}` }) })
+
+    const clave = await screen.findByRole('group', { name: 'Clave manual' })
+    const grupos = within(clave).getAllByText(/^[A-Z2-7]{4}$/)
+
+    expect(grupos.map((grupo) => grupo.textContent)).toEqual(['ABCD', 'EFGH', 'IJKL', 'MNOP', 'QRST', 'UVWX', 'YZ23', '4567'])
+    for (const grupo of grupos) {
+      expect(grupo).toHaveClass('whitespace-nowrap')
+    }
+    expect(clave).toHaveTextContent('ABCD EFGH IJKL MNOP QRST UVWX YZ23 4567')
+    expect(clave).not.toHaveClass('break-words')
   })
 
   it('mientras genera la clave muestra el estado de espera', () => {
@@ -75,7 +90,7 @@ describe('PantallaDeConfiguracionDelSegundoFactor: escanear y confirmar', () => 
   it('pide la clave una sola vez aunque React monte la pantalla dos veces', async () => {
     const api = mostrar({}, true)
 
-    await screen.findByText('JBSW Y3DP EHPK 3PXP')
+    await screen.findByRole('group', { name: 'Clave manual' })
     expect(api.veces(INICIAR)).toBe(1)
   })
 

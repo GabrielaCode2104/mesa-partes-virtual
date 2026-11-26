@@ -9,7 +9,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { QRCodeSVG } from 'qrcode.react'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useNavigate } from 'react-router'
 import { z } from 'zod'
@@ -39,8 +39,9 @@ export function PantallaDeConfiguracionDelSegundoFactor({ cliente = clienteDeApi
   )
 }
 
-function agruparClave(clave: string): string {
-  return clave.match(/.{1,4}/g)?.join(' ') ?? clave
+/** Parte la clave en grupos de 4 caracteres (el último puede ser más corto si la clave no es múltiplo de 4). */
+function agruparClave(clave: string): string[] {
+  return clave.match(/.{1,4}/g) ?? [clave]
 }
 
 function PasoDeEscanear({ cliente, alConfirmar }: { cliente: typeof clienteDeApi; alConfirmar: (codigos: readonly string[]) => void }) {
@@ -92,7 +93,15 @@ function PasoDeEscanear({ cliente, alConfirmar }: { cliente: typeof clienteDeApi
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-2">
             <p className="text-sm">¿No puede escanearlo? Escriba esta clave en la aplicación:</p>
-            <p className="font-semibold tracking-wider break-words">{agruparClave(datos.claveManual)}</p>
+            {/* Cada grupo de 4 es indivisible: si la clave no cabe en un renglón, baja de renglón entre grupos y nunca en medio de uno. */}
+            <p role="group" aria-label="Clave manual" className="font-semibold tracking-wider">
+              {agruparClave(datos.claveManual).map((grupo, indice) => (
+                <Fragment key={indice}>
+                  {indice > 0 ? ' ' : null}
+                  <span className="whitespace-nowrap">{grupo}</span>
+                </Fragment>
+              ))}
+            </p>
             <Boton
               type="button"
               variante="secundario"

@@ -56,6 +56,8 @@ export function PantallaDeRegistroDeInstitucion({ cliente = clienteDeApi }: Prop
   const nombre = watch('nombre')
   const subdominio = watch('subdominio')
   const color = watch('colorInstitucional')
+  // La dirección solo se muestra cuando el subdominio escrito es válido: con uno a medias o malo no se arma ninguna.
+  const subdominioValido = FORMATO_DE_SUBDOMINIO.test(subdominio ?? '')
 
   useEffect(() => {
     if (archivo === null || typeof URL.createObjectURL !== 'function') {
@@ -177,7 +179,7 @@ export function PantallaDeRegistroDeInstitucion({ cliente = clienteDeApi }: Prop
             autoCapitalize="none"
             spellCheck={false}
             error={formState.errors.subdominio?.message}
-            ayuda={`Se usará como ${subdominio === '' || subdominio === undefined ? 'subdominio' : subdominio}.${DOMINIO_BASE}. No se puede usar www, api, admin, app, mail, static ni status.`}
+            ayuda={`${subdominioValido ? `Se usará como ${subdominio}.${DOMINIO_BASE}. ` : ''}No se puede usar www, api, admin, app, mail, static ni status.`}
             {...campoDeSubdominio}
             onBlur={(evento) => {
               void campoDeSubdominio.onBlur(evento)
@@ -229,7 +231,7 @@ export function PantallaDeRegistroDeInstitucion({ cliente = clienteDeApi }: Prop
           )}
           <p className="font-titulo text-lg">{nombre === undefined || nombre === '' ? 'Nombre de la institución' : nombre}</p>
           <p className="text-sm text-tinta-suave">
-            {subdominio === undefined || subdominio === '' ? 'subdominio' : subdominio}.{DOMINIO_BASE}
+            {subdominioValido ? subdominio : 'subdominio'}.{DOMINIO_BASE}
           </p>
         </div>
         <p className="text-sm leading-relaxed text-tinta-suave">
