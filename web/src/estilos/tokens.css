@@ -41,6 +41,9 @@
   --color-filete: #c9b793; /* bordes y separadores */
   --color-borde-campo: #b9a57f; /* borde de campos */
   --color-lacre-oscuro: #5a1f16; /* hover de acciones principales */
+  --color-aviso-error: #f8e9e3; /* fondo de avisos de error (T073) */
+  --color-aviso-exito: #e4ebdf; /* fondo de avisos de éxito (T073) */
+  --color-exito-oscuro: #1f3327; /* texto de avisos de éxito (T073) */
 
   /* Acento institucional: lo reemplaza la institución en tiempo de ejecución */
   --color-institucion: #1f4e79;

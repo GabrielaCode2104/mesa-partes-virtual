@@ -21,6 +21,11 @@ export const RUTAS = {
   administrado: {
     portada: '/',
     ingresar: '/ingresar',
+    verificacion: '/ingresar/verificacion',
+    configurarSegundoFactor: '/seguridad/segundo-factor',
+    registro: '/registro',
+    olvideContrasena: '/olvide-contrasena',
+    invitacion: '/invitacion',
     casilla: '/casilla',
     cuenta: '/cuenta',
   },
@@ -29,5 +34,6 @@ export const RUTAS = {
   },
   plataforma: {
     inicio: '/plataforma',
+    nuevaInstitucion: '/plataforma/instituciones/nueva',
   },
 } as const

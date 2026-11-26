@@ -30,18 +30,22 @@ export function RaizDeInstitucion() {
 export function DisenoDeCelular() {
   const institucion = useInstitucion()
 
+  // Adaptable (RNF-14): en el celular ocupa todo el ancho; en una pantalla ancha es una columna centrada de ancho máximo
+  // sobre papel viejo, como las variantes de laptop de los prototipos (pantallas 30 y 31).
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col bg-pergamino">
-      {institucion.estado === 'lista' ? (
-        <EncabezadoInstitucional
-          nombre={institucion.institucion.nombre}
-          logotipoUrl={institucion.institucion.logotipoUrl}
-        />
-      ) : null}
-      <main className="flex-1 p-4">
-        <Outlet />
-      </main>
-      <NavegacionInferior elementos={NAVEGACION_DEL_ADMINISTRADO} />
+    <div className="min-h-dvh bg-papel-viejo">
+      <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col bg-pergamino md:border-x md:border-filete">
+        {institucion.estado === 'lista' ? (
+          <EncabezadoInstitucional
+            nombre={institucion.institucion.nombre}
+            logotipoUrl={institucion.institucion.logotipoUrl}
+          />
+        ) : null}
+        <main className="flex-1 p-4 md:p-8">
+          <Outlet />
+        </main>
+        <NavegacionInferior elementos={NAVEGACION_DEL_ADMINISTRADO} />
+      </div>
     </div>
   )
 }

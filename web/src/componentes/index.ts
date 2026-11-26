@@ -1,3 +1,4 @@
+export { Aviso, type PropiedadesDelAviso } from './Aviso'
 export { Boton, type PropiedadesDelBoton } from './Boton'
 export { CampoDeFormulario, type PropiedadesDelCampo } from './CampoDeFormulario'
 export { cn } from './cn'

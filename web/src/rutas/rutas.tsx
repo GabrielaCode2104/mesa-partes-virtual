@@ -4,8 +4,12 @@
  * pantallas de cada ruta llegan con las tareas de las historias (T073, T087, T115...): por ahora cada ruta muestra un
  * marcador para que el router, los diseños y el contexto de institución ya funcionen de punta a punta.
  */
+import type { ReactNode } from 'react'
 import { createBrowserRouter, createMemoryRouter, Navigate, type RouteObject } from 'react-router'
 import type { crearClienteDeApi } from '../api/cliente'
+import { PantallaDeConfiguracionDelSegundoFactor } from '../areas/comun/acceso/PantallaDeConfiguracionDelSegundoFactor'
+import { PantallaDeInicioDeSesion } from '../areas/comun/acceso/PantallaDeInicioDeSesion'
+import { PantallaDeVerificacion } from '../areas/comun/acceso/PantallaDeVerificacion'
 import { ProveedorDeInstitucion } from '../areas/comun/ContextoDeInstitucion'
 import { EstadoVacio } from '../componentes'
 import { accesoDelAnfitrion, RUTAS, type Acceso } from './areas'
@@ -40,7 +44,12 @@ function rutasDeInstitucion(cliente?: ClienteDeApi): RouteObject[] {
           element: <DisenoDeCelular />,
           children: [
             { path: RUTAS.administrado.portada, element: <PantallaPendiente nombre="Portada de la institución" /> },
-            { path: RUTAS.administrado.ingresar, element: <PantallaPendiente nombre="Iniciar sesión" /> },
+            { path: RUTAS.administrado.ingresar, element: <PantallaDeInicioDeSesion {...(cliente === undefined ? {} : { cliente })} /> },
+            { path: RUTAS.administrado.verificacion, element: <PantallaDeVerificacion {...(cliente === undefined ? {} : { cliente })} /> },
+            {
+              path: RUTAS.administrado.configurarSegundoFactor,
+              element: <PantallaDeConfiguracionDelSegundoFactor {...(cliente === undefined ? {} : { cliente })} />,
+            },
             { path: RUTAS.administrado.casilla, element: <PantallaPendiente nombre="Casilla electrónica" /> },
             { path: RUTAS.administrado.cuenta, element: <PantallaPendiente nombre="Mi cuenta" /> },
           ],
@@ -55,12 +64,44 @@ function rutasDeInstitucion(cliente?: ClienteDeApi): RouteObject[] {
   ]
 }
 
-function rutasDePlataforma(): RouteObject[] {
+/** Columna centrada de ancho máximo para las pantallas de acceso en el escritorio de la plataforma. */
+function ColumnaDeAcceso({ children }: { children: ReactNode }) {
+  return <div className="mx-auto w-full max-w-md py-6">{children}</div>
+}
+
+function rutasDePlataforma(cliente?: ClienteDeApi): RouteObject[] {
+  const conCliente = cliente === undefined ? {} : { cliente }
   return [
     { path: '/', element: <Navigate to={RUTAS.plataforma.inicio} replace /> },
     {
       element: <DisenoDeEscritorioDePlataforma />,
-      children: [{ path: RUTAS.plataforma.inicio, element: <PantallaPendiente nombre="Panel de la plataforma" /> }],
+      children: [
+        { path: RUTAS.plataforma.inicio, element: <PantallaPendiente nombre="Panel de la plataforma" /> },
+        {
+          path: RUTAS.administrado.ingresar,
+          element: (
+            <ColumnaDeAcceso>
+              <PantallaDeInicioDeSesion {...conCliente} titulo="Ingrese a la plataforma" conRegistro={false} />
+            </ColumnaDeAcceso>
+          ),
+        },
+        {
+          path: RUTAS.administrado.verificacion,
+          element: (
+            <ColumnaDeAcceso>
+              <PantallaDeVerificacion {...conCliente} />
+            </ColumnaDeAcceso>
+          ),
+        },
+        {
+          path: RUTAS.administrado.configurarSegundoFactor,
+          element: (
+            <ColumnaDeAcceso>
+              <PantallaDeConfiguracionDelSegundoFactor {...conCliente} />
+            </ColumnaDeAcceso>
+          ),
+        },
+      ],
     },
     { path: '*', element: <NoEncontrada /> },
   ]
@@ -68,7 +109,7 @@ function rutasDePlataforma(): RouteObject[] {
 
 /** Tabla de rutas del acceso indicado. */
 export function crearRutas(acceso: Acceso, cliente?: ClienteDeApi): RouteObject[] {
-  return acceso === 'plataforma' ? rutasDePlataforma() : rutasDeInstitucion(cliente)
+  return acceso === 'plataforma' ? rutasDePlataforma(cliente) : rutasDeInstitucion(cliente)
 }
 
 /** Router del navegador para el anfitrión actual. */
