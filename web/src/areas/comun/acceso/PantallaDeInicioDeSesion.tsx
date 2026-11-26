@@ -10,7 +10,7 @@ import { z } from 'zod'
 import { clienteDeApi, resolver } from '../../../api/cliente'
 import { ErrorDeApi } from '../../../api/errores'
 import { destinoTrasSesion } from '../../../api/sesion'
-import { Aviso, Boton, CampoDeFormulario, Filete } from '../../../componentes'
+import { Aviso, Boton, CampoDeContrasena, CampoDeFormulario, Filete } from '../../../componentes'
 import { RUTAS } from '../../../rutas/areas'
 
 const esquema = z.object({
@@ -56,9 +56,8 @@ export function PantallaDeInicioDeSesion({
           {...register('dni')}
         />
         <div className="flex flex-col gap-2">
-          <CampoDeFormulario
+          <CampoDeContrasena
             etiqueta="Contraseña"
-            type="password"
             autoComplete="current-password"
             error={formState.errors.contrasena?.message}
             {...register('contrasena')}

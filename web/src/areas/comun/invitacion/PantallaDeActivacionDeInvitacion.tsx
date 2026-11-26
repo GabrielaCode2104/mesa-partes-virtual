@@ -18,7 +18,7 @@ import { ErrorDeApi, mensajeParaCodigo } from '../../../api/errores'
 import type { components } from '../../../api/esquema'
 import { destinoTrasSesion } from '../../../api/sesion'
 import { useTokenDelFragmento } from '../../../api/tokenEnFragmento'
-import { Aviso, Boton, CampoDeFormulario } from '../../../componentes'
+import { Aviso, Boton, CampoDeContrasena, CampoDeFormulario } from '../../../componentes'
 import { RUTAS } from '../../../rutas/areas'
 
 type Invitacion = components['schemas']['Invitacion']
@@ -231,17 +231,15 @@ function ActivacionDePlataforma({ cliente, token, alInvalidarse }: { cliente: ty
         error={formState.errors.celular?.message}
         {...register('celular')}
       />
-      <CampoDeFormulario
+      <CampoDeContrasena
         etiqueta="Cree una contraseña"
         ayuda="Entre 12 y 128 caracteres. Puede usar una frase fácil de recordar."
-        type="password"
         autoComplete="new-password"
         error={formState.errors.contrasena?.message}
         {...register('contrasena')}
       />
-      <CampoDeFormulario
+      <CampoDeContrasena
         etiqueta="Repita la contraseña"
-        type="password"
         autoComplete="new-password"
         error={formState.errors.repetir?.message}
         {...register('repetir')}
@@ -437,17 +435,15 @@ function PasoDeCodigos({
           Reenviar códigos
         </Boton>
       </div>
-      <CampoDeFormulario
+      <CampoDeContrasena
         etiqueta="Cree una contraseña"
         ayuda="Entre 12 y 128 caracteres. Puede usar una frase fácil de recordar."
-        type="password"
         autoComplete="new-password"
         error={formState.errors.contrasena?.message}
         {...register('contrasena')}
       />
-      <CampoDeFormulario
+      <CampoDeContrasena
         etiqueta="Repita la contraseña"
-        type="password"
         autoComplete="new-password"
         error={formState.errors.repetir?.message}
         {...register('repetir')}

@@ -1,4 +1,4 @@
-import { useId, type ComponentProps } from 'react'
+import { useId, type ComponentProps, type ReactNode } from 'react'
 import { cn } from './cn'
 
 export interface PropiedadesDelCampo extends Omit<ComponentProps<'input'>, 'id'> {
@@ -9,6 +9,8 @@ export interface PropiedadesDelCampo extends Omit<ComponentProps<'input'>, 'id'>
   /** Ayuda breve bajo la etiqueta (por ejemplo, el formato esperado). */
   ayuda?: string
   id?: string
+  /** Control que se superpone al borde derecho del campo (por ejemplo, el botón de mostrar la contraseña, RNF-15). */
+  accion?: ReactNode
 }
 
 /**
@@ -16,7 +18,7 @@ export interface PropiedadesDelCampo extends Omit<ComponentProps<'input'>, 'id'>
  * `aria-describedby`, `aria-invalid` cuando hay error y el error anunciado con `role="alert"`. Compatible con
  * `react-hook-form` (`{...register('campo')}`) porque reenvía `ref`, `name` y los eventos al `input`.
  */
-export function CampoDeFormulario({ etiqueta, error, ayuda, id, className, ...resto }: PropiedadesDelCampo) {
+export function CampoDeFormulario({ etiqueta, error, ayuda, id, className, accion, ...resto }: PropiedadesDelCampo) {
   const idGenerado = useId()
   const idDelCampo = id ?? idGenerado
   const idDeAyuda = `${idDelCampo}-ayuda`
@@ -33,18 +35,21 @@ export function CampoDeFormulario({ etiqueta, error, ayuda, id, className, ...re
           {ayuda}
         </p>
       ) : null}
-      <input
-        {...resto}
-        id={idDelCampo}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={descripcion || undefined}
-        className={cn(
-          'min-h-11 rounded-control border-2 bg-papel-claro px-3 py-2 font-texto text-campo text-tinta-sepia',
-          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta-sepia',
-          error ? 'border-lacre' : 'border-borde-campo',
-          className,
-        )}
-      />
+      <div className="relative flex flex-col">
+        <input
+          {...resto}
+          id={idDelCampo}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={descripcion || undefined}
+          className={cn(
+            'min-h-11 rounded-control border-2 bg-papel-claro px-3 py-2 font-texto text-campo text-tinta-sepia',
+            'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta-sepia',
+            error ? 'border-lacre' : 'border-borde-campo',
+            className,
+          )}
+        />
+        {accion}
+      </div>
       {error ? (
         <p id={idDelError} role="alert" className="text-sm font-semibold text-lacre">
           {error}

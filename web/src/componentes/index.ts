@@ -1,5 +1,6 @@
 export { Aviso, type PropiedadesDelAviso } from './Aviso'
 export { Boton, type PropiedadesDelBoton } from './Boton'
+export { CampoDeContrasena, type PropiedadesDelCampoDeContrasena } from './CampoDeContrasena'
 export { CampoDeFormulario, type PropiedadesDelCampo } from './CampoDeFormulario'
 export { cn } from './cn'
 export { Dialogo, type PropiedadesDelDialogo } from './Dialogo'
