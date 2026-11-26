@@ -490,6 +490,9 @@ appsettings.Development.json
 # Frontend
 node_modules/
 dist/
+# Estado local de Wrangler (web/worker)
+.wrangler/
+.dev.vars
 
 # Compilación y .NET
 bin/

@@ -1,0 +1,18 @@
+# Worker de Cloudflare de Mesa de Partes Virtual (T084, research.md R-01).
+# Atiende *.mesadepartesvirtual.win: sirve la aplicación (web/dist) y enruta /api/* al backend.
+name = "mesa-partes-virtual"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+[assets]
+directory = "../dist"
+binding = "ASSETS"
+# Rutas de la aplicación de una sola página: cualquier ruta desconocida devuelve index.html.
+not_found_handling = "single-page-application"
+# El Worker atiende primero toda solicitud para agregar los encabezados de seguridad.
+run_worker_first = true
+
+[vars]
+# Dirección del backend; se completa cuando exista (T138). En local: wrangler dev --var BACKEND_URL:<dirección>.
+BACKEND_URL = ""
+# ORIGIN_SECRET no va aquí: se registra con `wrangler secret put ORIGIN_SECRET` (mismo valor que Worker:SecretoOrigen).
