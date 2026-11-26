@@ -6,6 +6,7 @@
 import { Outlet } from 'react-router'
 import { EncabezadoInstitucional, NavegacionInferior, type ElementoDeNavegacion } from '../componentes'
 import { useInstitucion } from '../areas/comun/ContextoDeInstitucion'
+import { BotonDeCerrarSesion } from '../areas/comun/acceso/BotonDeCerrarSesion'
 import { InstitucionNoDisponible } from '../areas/comun/error/InstitucionNoDisponible'
 import { enlaceDisponible, RUTAS } from './areas'
 
@@ -87,12 +88,18 @@ export function DisenoDeEscritorioDeInstitucion() {
   )
 }
 
-/** Diseño de escritorio de la plataforma (superadministradores); no carga ninguna institución. */
-export function DisenoDeEscritorioDePlataforma() {
+/**
+ * Diseño de escritorio de la plataforma (superadministradores); no carga ninguna institución. El encabezado muestra la
+ * dirección de la plataforma y, con sesión (`conSesion`), el botón «Cerrar sesión» (T146, FR-018); las pantallas de acceso
+ * (ingresar, segundo factor e invitación) no lo ofrecen porque todavía no hay sesión.
+ */
+export function DisenoDeEscritorioDePlataforma({ conSesion = false }: { conSesion?: boolean }) {
   return (
     <div className="flex min-h-dvh flex-col bg-pergamino">
-      <header className="border-b-4 border-lacre bg-pergamino px-4 py-3">
-        <p className="font-titulo text-lg font-bold text-tinta-sepia">Mesa de Partes Virtual · Plataforma</p>
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b-4 border-lacre bg-pergamino px-4 py-3">
+        <p className="min-w-56 flex-1 font-titulo text-lg font-bold text-tinta-sepia">Mesa de Partes Virtual · Plataforma</p>
+        <p className="text-sm text-tinta-suave">{window.location.hostname}</p>
+        {conSesion ? <BotonDeCerrarSesion /> : null}
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 p-6">
         <Outlet />

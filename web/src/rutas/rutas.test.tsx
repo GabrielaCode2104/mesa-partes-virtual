@@ -68,6 +68,12 @@ describe('rutas de una institución', () => {
     expect(document.documentElement.style.getPropertyValue(VARIABLE_DEL_ACENTO)).toBe('#1F4E79')
   })
 
+  it('Mi cuenta ofrece cerrar sesión (T146)', async () => {
+    mostrar('institucion', '/cuenta')
+
+    expect(await screen.findByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument()
+  })
+
   it('el administrado con sesión no tiene navegación inferior mientras la casilla y mi cuenta no existan (nunca con trámites)', async () => {
     mostrar('institucion', '/casilla')
 

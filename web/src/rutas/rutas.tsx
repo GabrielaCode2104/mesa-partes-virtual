@@ -7,6 +7,7 @@
 import type { ReactNode } from 'react'
 import { createBrowserRouter, createMemoryRouter, Navigate, type RouteObject } from 'react-router'
 import type { crearClienteDeApi } from '../api/cliente'
+import { BotonDeCerrarSesion } from '../areas/comun/acceso/BotonDeCerrarSesion'
 import { PantallaDeConfiguracionDelSegundoFactor } from '../areas/comun/acceso/PantallaDeConfiguracionDelSegundoFactor'
 import { PantallaDeInicioDeSesion } from '../areas/comun/acceso/PantallaDeInicioDeSesion'
 import { PantallaDeVerificacion } from '../areas/comun/acceso/PantallaDeVerificacion'
@@ -62,7 +63,16 @@ function rutasDeInstitucion(cliente?: ClienteDeApi): RouteObject[] {
           element: <DisenoDeCelular />,
           children: [
             { path: RUTAS.administrado.casilla, element: <PantallaPendiente nombre="Casilla electrónica" /> },
-            { path: RUTAS.administrado.cuenta, element: <PantallaPendiente nombre="Mi cuenta" /> },
+            {
+              path: RUTAS.administrado.cuenta,
+              element: (
+                <>
+                  <PantallaPendiente nombre="Mi cuenta" />
+                  {/* T146: el botón de la pantalla 11; T115 lo conserva al implementarla. */}
+                  <BotonDeCerrarSesion {...(cliente === undefined ? {} : { cliente })} anchoCompleto />
+                </>
+              ),
+            },
           ],
         },
         {
@@ -85,10 +95,15 @@ function rutasDePlataforma(cliente?: ClienteDeApi): RouteObject[] {
   return [
     { path: '/', element: <Navigate to={RUTAS.plataforma.inicio} replace /> },
     {
-      element: <DisenoDeEscritorioDePlataforma />,
+      element: <DisenoDeEscritorioDePlataforma conSesion />,
       children: [
         { path: RUTAS.plataforma.inicio, element: <PantallaDeListaDeInstituciones {...conCliente} /> },
         { path: RUTAS.plataforma.nuevaInstitucion, element: <PantallaDeRegistroDeInstitucion {...conCliente} /> },
+      ],
+    },
+    {
+      element: <DisenoDeEscritorioDePlataforma />,
+      children: [
         {
           path: RUTAS.administrado.ingresar,
           element: (

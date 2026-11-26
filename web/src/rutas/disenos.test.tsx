@@ -3,8 +3,8 @@ import { render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { ProveedorDeInstitucion } from '../areas/comun/ContextoDeInstitucion'
-import { simularApi } from '../pruebas/ayudas'
-import { DisenoDeCelular } from './disenos'
+import { renderizar, simularApi } from '../pruebas/ayudas'
+import { DisenoDeCelular, DisenoDeEscritorioDePlataforma } from './disenos'
 
 const INSTITUCION = { nombre: 'Colegio Los Andes', tipo: 'privada', subdominio: 'losandes', colorInstitucional: '#1F4E79' }
 
@@ -50,5 +50,23 @@ describe('DisenoDeCelular', () => {
     await screen.findByText('Contenido')
 
     expect(screen.queryByRole('navigation', { name: 'Navegación principal' })).toBeNull()
+  })
+})
+
+describe('DisenoDeEscritorioDePlataforma', () => {
+  it('con sesión, el encabezado lleva el botón «Cerrar sesión» y la dirección de la plataforma (T146)', () => {
+    renderizar(<DisenoDeEscritorioDePlataforma conSesion />)
+
+    const encabezado = screen.getByRole('banner')
+    expect(encabezado).toHaveTextContent('Mesa de Partes Virtual · Plataforma')
+    expect(encabezado).toHaveTextContent(window.location.hostname)
+    expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument()
+  })
+
+  it('en las pantallas de acceso (sin sesión) el encabezado no ofrece cerrar sesión', () => {
+    renderizar(<DisenoDeEscritorioDePlataforma />)
+
+    expect(screen.getByRole('banner')).toHaveTextContent('Mesa de Partes Virtual · Plataforma')
+    expect(screen.queryByRole('button', { name: 'Cerrar sesión' })).toBeNull()
   })
 })
