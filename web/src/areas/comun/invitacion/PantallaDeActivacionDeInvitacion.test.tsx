@@ -112,6 +112,98 @@ describe('PantallaDeActivacionDeInvitacion: la invitación', () => {
   })
 })
 
+describe('PantallaDeActivacionDeInvitacion: superadministrador en el acceso de plataforma', () => {
+  const DE_PLATAFORMA: Invitacion = {
+    institucion: null,
+    rol: 'superadministrador',
+    nombres: 'Superadministrador',
+    correoEnmascarado: 'a********@gmail.com',
+    requiereDatosPersonales: true,
+    requiereSesion: false,
+  }
+
+  function mostrarDePlataforma(respuestas: Parameters<typeof simularApi>[0] = {}) {
+    return mostrar({ [CONSULTAR]: () => Response.json(DE_PLATAFORMA), ...respuestas })
+  }
+
+  async function completarFormulario(usuario: ReturnType<typeof userEvent.setup>, contrasena = 'cuaderno verde 2026') {
+    await usuario.type(await screen.findByLabelText('DNI'), '70000001')
+    await usuario.type(screen.getByLabelText('Celular'), '987000001')
+    await usuario.type(screen.getByLabelText('Cree una contraseña'), contrasena)
+    await usuario.type(screen.getByLabelText('Repita la contraseña'), contrasena)
+  }
+
+  it('presenta la plataforma y el rol, sin institución', async () => {
+    mostrarDePlataforma()
+
+    expect(await screen.findByRole('heading', { name: 'Active su cuenta de superadministrador' })).toBeInTheDocument()
+    const datos = screen.getByRole('region', { name: 'Datos de la invitación' })
+    expect(datos).toHaveTextContent('Plataforma Mesa de Partes Virtual')
+    expect(datos).toHaveTextContent('Superadministrador')
+    expect(datos).toHaveTextContent('a********@gmail.com')
+  })
+
+  it('pide DNI, celular y contraseña en un solo paso, sin códigos de verificación', async () => {
+    const api = mostrarDePlataforma()
+
+    await screen.findByLabelText('DNI')
+    expect(screen.getByLabelText('Celular')).toBeInTheDocument()
+    expect(screen.getByLabelText('Cree una contraseña')).toHaveAttribute('type', 'password')
+    expect(screen.getByLabelText('Repita la contraseña')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Código del correo')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Código del celular')).not.toBeInTheDocument()
+    expect(api.veces(CODIGOS)).toBe(0)
+  })
+
+  it('avisa que el segundo factor es obligatorio y se configura a continuación', async () => {
+    mostrarDePlataforma()
+
+    expect(await screen.findByText(/verificación en dos pasos, obligatoria/)).toBeInTheDocument()
+  })
+
+  it('valida el DNI, el celular y la contraseña antes de llamar a la API', async () => {
+    const api = mostrarDePlataforma()
+    const usuario = userEvent.setup()
+
+    await usuario.type(await screen.findByLabelText('DNI'), '123')
+    await usuario.type(screen.getByLabelText('Celular'), '812345')
+    await usuario.type(screen.getByLabelText('Cree una contraseña'), 'corta')
+    await usuario.type(screen.getByLabelText('Repita la contraseña'), 'otra')
+    await usuario.click(screen.getByRole('button', { name: 'Activar mi cuenta' }))
+
+    expect(await screen.findByText('El DNI debe tener 8 dígitos.')).toBeInTheDocument()
+    expect(screen.getByText('El celular debe tener 9 dígitos y empezar con 9.')).toBeInTheDocument()
+    expect(screen.getByText('La contraseña debe tener al menos 12 caracteres.')).toBeInTheDocument()
+    expect(screen.getByText('Las contraseñas no coinciden.')).toBeInTheDocument()
+    expect(api.veces(ACTIVAR)).toBe(0)
+  })
+
+  it('activa con el token, el DNI, el celular y la contraseña y lleva a configurar el segundo factor', async () => {
+    const api = mostrarDePlataforma({
+      [ACTIVAR]: () => Response.json({ estado: 'pendiente_configurar_segundo_factor', roles: ['superadministrador'] }, { status: 201 }),
+    })
+    const usuario = userEvent.setup()
+
+    await completarFormulario(usuario)
+    await usuario.click(screen.getByRole('button', { name: 'Activar mi cuenta' }))
+
+    expect(await screen.findByText('/seguridad/segundo-factor')).toBeInTheDocument()
+    expect(await api.cuerpoDe(ACTIVAR)).toEqual({ token: 'abc123', dni: '70000001', celular: '987000001', contrasena: 'cuaderno verde 2026' })
+    expect(api.veces(CODIGOS)).toBe(0)
+  })
+
+  it('muestra el error de la API y permite corregir', async () => {
+    mostrarDePlataforma({ [ACTIVAR]: () => problema(422, 'contrasena_insegura') })
+    const usuario = userEvent.setup()
+
+    await completarFormulario(usuario)
+    await usuario.click(screen.getByRole('button', { name: 'Activar mi cuenta' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('La contraseña es muy común o débil.')
+    expect(screen.getByRole('button', { name: 'Activar mi cuenta' })).toBeEnabled()
+  })
+})
+
 describe('PantallaDeActivacionDeInvitacion: paso 1, DNI y celular', () => {
   it('valida el DNI y el celular antes de llamar a la API', async () => {
     const api = mostrar()

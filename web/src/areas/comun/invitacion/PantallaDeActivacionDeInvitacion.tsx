@@ -25,10 +25,12 @@ type Invitacion = components['schemas']['Invitacion']
 type CodigosEnviados = components['schemas']['CodigosDeInvitacionEnviados']
 
 const ROLES: Record<Invitacion['rol'], string> = {
+  administrado: 'Administrado',
   mesa_partes: 'Mesa de partes',
   responsable_area: 'Responsable de área',
   director: 'Director',
   administrador_institucion: 'Administrador de la institución',
+  superadministrador: 'Superadministrador',
 }
 
 const esquemaDeDatos = z.object({
@@ -42,17 +44,20 @@ const seisDigitos = z
   .transform((texto) => texto.replaceAll(' ', ''))
   .pipe(z.string().regex(/^[0-9]{6}$/, 'El código debe tener 6 dígitos.'))
 
+const contrasenaValida = z
+  .string()
+  .min(12, 'La contraseña debe tener al menos 12 caracteres.')
+  .max(128, 'La contraseña puede tener hasta 128 caracteres.')
+
+const coincide = (datos: { contrasena: string; repetir: string }) => datos.contrasena === datos.repetir
+const noCoincide = { path: ['repetir'], message: 'Las contraseñas no coinciden.' }
+
 const esquemaDeCodigos = z
-  .object({
-    codigoCorreo: seisDigitos,
-    codigoCelular: seisDigitos,
-    contrasena: z
-      .string()
-      .min(12, 'La contraseña debe tener al menos 12 caracteres.')
-      .max(128, 'La contraseña puede tener hasta 128 caracteres.'),
-    repetir: z.string(),
-  })
-  .refine((datos) => datos.contrasena === datos.repetir, { path: ['repetir'], message: 'Las contraseñas no coinciden.' })
+  .object({ codigoCorreo: seisDigitos, codigoCelular: seisDigitos, contrasena: contrasenaValida, repetir: z.string() })
+  .refine(coincide, noCoincide)
+
+/** Superadministrador (acceso de plataforma): DNI, celular y contraseña en un solo paso, sin códigos de verificación. */
+const esquemaDePlataforma = esquemaDeDatos.extend({ contrasena: contrasenaValida, repetir: z.string() }).refine(coincide, noCoincide)
 
 export interface PropiedadesDeLaActivacion {
   cliente?: typeof clienteDeApi
@@ -97,13 +102,19 @@ export function PantallaDeActivacionDeInvitacion({ cliente = clienteDeApi }: Pro
   }
 
   const invitacion = consulta.data
+  // La invitación de un superadministrador no pertenece a una institución: se activa en el acceso de plataforma (P052).
+  const dePlataforma = invitacion.institucion === null
   return (
     <div className="flex flex-col gap-4">
       <p className="text-xs font-semibold tracking-[0.15em] text-tinta-tenue">
-        {envio === null ? 'PASO 1 DE 2 · SUS DATOS' : 'PASO 2 DE 2 · CÓDIGOS Y CONTRASEÑA'}
+        {dePlataforma ? 'ACTIVACIÓN DE LA PLATAFORMA' : envio === null ? 'PASO 1 DE 2 · SUS DATOS' : 'PASO 2 DE 2 · CÓDIGOS Y CONTRASEÑA'}
       </p>
       <h1 className="font-titulo text-2xl leading-snug">
-        {envio === null ? 'Active su cuenta de personal' : 'Verifique sus datos y cree su contraseña'}
+        {dePlataforma
+          ? 'Active su cuenta de superadministrador'
+          : envio === null
+            ? 'Active su cuenta de personal'
+            : 'Verifique sus datos y cree su contraseña'}
       </h1>
       <ResumenDeLaInvitacion invitacion={invitacion} />
       {invitacion.requiereSesion === true ? (
@@ -118,6 +129,8 @@ export function PantallaDeActivacionDeInvitacion({ cliente = clienteDeApi }: Pro
             <Link to={RUTAS.administrado.ingresar}>Iniciar sesión</Link>
           </Boton>
         </>
+      ) : dePlataforma ? (
+        <ActivacionDePlataforma cliente={cliente} token={token} alInvalidarse={setInvalidaPorAccion} />
       ) : envio === null ? (
         <PasoDeDatos
           cliente={cliente}
@@ -163,11 +176,83 @@ function InvitacionNoValida({ mensaje }: { mensaje: string }) {
 function ResumenDeLaInvitacion({ invitacion }: { invitacion: Invitacion }) {
   return (
     <section aria-label="Datos de la invitación" className="flex flex-col gap-0.5 rounded-tarjeta bg-papel-viejo px-4 py-3 text-base">
-      <p className="font-titulo text-base font-bold">{invitacion.institucion.nombre}</p>
+      <p className="font-titulo text-base font-bold">
+        {invitacion.institucion === null ? 'Plataforma Mesa de Partes Virtual' : invitacion.institucion.nombre}
+      </p>
       <p>Rol: {ROLES[invitacion.rol]}</p>
       <p>Para: {invitacion.nombres}</p>
       <p className="text-tinta-suave">Correo: {invitacion.correoEnmascarado}</p>
     </section>
+  )
+}
+
+/**
+ * Activación de un superadministrador (FR-043): DNI, celular y contraseña, sin códigos de verificación; después debe
+ * configurar su segundo factor, obligatorio, antes de acceder a cualquier función.
+ */
+function ActivacionDePlataforma({ cliente, token, alInvalidarse }: { cliente: typeof clienteDeApi; token: string; alInvalidarse: (error: ErrorDeApi) => void }) {
+  const navegar = useNavigate()
+  const { register, handleSubmit, formState } = useForm({ resolver: zodResolver(esquemaDePlataforma) })
+  const activar = useMutation({
+    mutationFn: (valores: z.output<typeof esquemaDePlataforma>) =>
+      resolver(
+        cliente.POST('/invitaciones/activar', {
+          body: { token, dni: valores.dni, celular: valores.celular, contrasena: valores.contrasena },
+        }),
+      ),
+    onSuccess: (sesion) => {
+      void navegar(destinoTrasSesion(sesion))
+    },
+    onError: (error) => {
+      if (error instanceof ErrorDeApi && error.codigo === 'invitacion_invalida') {
+        alInvalidarse(error)
+      }
+    },
+  })
+
+  return (
+    <form noValidate onSubmit={handleSubmit((valores) => activar.mutate(valores))} className="flex flex-col gap-4">
+      {activar.error instanceof ErrorDeApi ? <Aviso tono="error">{activar.error.message}</Aviso> : null}
+      <CampoDeFormulario
+        etiqueta="DNI"
+        ayuda="8 dígitos."
+        inputMode="numeric"
+        autoComplete="off"
+        maxLength={8}
+        error={formState.errors.dni?.message}
+        {...register('dni')}
+      />
+      <CampoDeFormulario
+        etiqueta="Celular"
+        ayuda="9 dígitos, empieza con 9."
+        inputMode="numeric"
+        autoComplete="tel-national"
+        maxLength={9}
+        error={formState.errors.celular?.message}
+        {...register('celular')}
+      />
+      <CampoDeFormulario
+        etiqueta="Cree una contraseña"
+        ayuda="Entre 12 y 128 caracteres. Puede usar una frase fácil de recordar."
+        type="password"
+        autoComplete="new-password"
+        error={formState.errors.contrasena?.message}
+        {...register('contrasena')}
+      />
+      <CampoDeFormulario
+        etiqueta="Repita la contraseña"
+        type="password"
+        autoComplete="new-password"
+        error={formState.errors.repetir?.message}
+        {...register('repetir')}
+      />
+      <Aviso tono="nota">
+        <p>Después deberá configurar la verificación en dos pasos, obligatoria para el superadministrador.</p>
+      </Aviso>
+      <Boton type="submit" anchoCompleto cargando={activar.isPending}>
+        Activar mi cuenta
+      </Boton>
+    </form>
   )
 }
 

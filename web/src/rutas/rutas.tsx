@@ -113,6 +113,15 @@ function rutasDePlataforma(cliente?: ClienteDeApi): RouteObject[] {
             </ColumnaDeAcceso>
           ),
         },
+        // El enlace de invitación de un superadministrador apunta a admin.<dominio>/invitacion (ConstructorDeEnlaces).
+        {
+          path: RUTAS.administrado.invitacion,
+          element: (
+            <ColumnaDeAcceso>
+              <PantallaDeActivacionDeInvitacion {...conCliente} />
+            </ColumnaDeAcceso>
+          ),
+        },
       ],
     },
     { path: '*', element: <NoEncontrada /> },
