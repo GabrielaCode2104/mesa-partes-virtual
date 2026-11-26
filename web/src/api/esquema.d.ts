@@ -875,7 +875,16 @@ export interface components {
             title: string;
             status: number;
             detail?: string;
-            /** @description Código estable que la interfaz traduce a un mensaje en español */
+            /**
+             * @description Código estable que la interfaz traduce a un mensaje en español.
+             *
+             *     Dos códigos no los emite la API sino el Worker de Cloudflare (research.md R-01), en este mismo formato, cuando no
+             *     puede reenviar la solicitud:
+             *     - `worker_no_configurado` (503): el Worker no tiene configurados la dirección del backend o el secreto de origen.
+             *       Mensaje: «El servicio no está disponible por ahora. Inténtelo de nuevo en unos minutos.»
+             *     - `origen_no_disponible` (502): el Worker no logró comunicarse con la API.
+             *       Mensaje: «No pudimos comunicarnos con el servicio. Inténtelo de nuevo en unos minutos.»
+             */
             codigo: string;
             errores?: {
                 campo?: string;
