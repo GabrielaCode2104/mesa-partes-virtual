@@ -56,6 +56,8 @@ Cada escenario enlaza el requerimiento que prueba. Los resultados esperados son 
 4. Intentar registrar otra institución con `losandes`, o con `admin`, `www`, `api`, `app`, `mail`, `static` o `status`. **Esperado**: rechazo por subdominio en uso o reservado.
 5. Intentar un color con contraste insuficiente. **Esperado**: rechazo con `contraste_insuficiente`.
 
+**Verificación de la historia 1 (T089, 26 de noviembre de 2026)**: los pasos 2 a 5 y sus resultados esperados se comprueban con `RegistroDeInstitucionTests`, `PrimerAdministradorTests` y `ConformidadConContratoTests` (API con PostgreSQL real) y, en la interfaz, con las pruebas de `PantallaDeRegistroDeInstitucion` (vista previa, disponibilidad del subdominio, contraste del color, logotipo y errores `subdominio_en_uso`, `subdominio_reservado` y `contraste_insuficiente`). El recorrido manual en un navegador con `admin.mpv.localhost` **todavía no es posible**: la API exige `X-Origin-Secret` y `X-Forwarded-Host`, y el proxy de desarrollo que los inyecta no está construido (el proxy de Vite solo reenvía `/api`).
+
 ### E2. Registro del administrado hasta ver su casilla (FR-007 a FR-017, FR-039)
 
 1. En `losandes.mpv.localhost`, completar los tres pasos del registro: datos, aceptaciones y contraseña, y verificación.
@@ -82,6 +84,8 @@ Cada escenario enlaza el requerimiento que prueba. Los resultados esperados son 
 1. Abrir `noexiste.mpv.localhost`. **Esperado**: mensaje de institución no encontrada, sin datos.
 2. Desactivar `wari` desde la plataforma. **Esperado**: `wari.mpv.localhost` muestra aviso de institución no disponible; no permite iniciar sesión ni registrarse; las sesiones abiertas dejan de ser válidas.
 3. Reactivar `wari`. **Esperado**: vuelve a estar accesible con sus datos intactos.
+
+**Verificación de la historia 1 (T089)**: los tres pasos se comprueban con `ResolucionPorSubdominioTests` y `RegistroDeInstitucionTests` (subdominio inexistente `404`, institución desactivada `403` sin iniciar sesión ni registrarse, revocación de sesiones y reactivación con datos intactos) y, en la interfaz, con las pruebas de `InstitucionNoDisponible` (pantalla 12 para `institucion_no_encontrada`, `institucion_no_disponible` y fallo de conexión) y de `PantallaDeListaDeInstituciones` (desactivar y reactivar con confirmación). Igual que en E1, falta el recorrido manual en el navegador.
 
 ### E6. Corrección de subdominio (FR-042) — DIFERIDO
 
@@ -124,11 +128,25 @@ Diferido por la enmienda 3. En esta entrega el subdominio queda fijo tras el reg
 | `npx playwright test` (carpeta `e2e/`) | Flujos críticos de extremo a extremo y accesibilidad con axe |
 | `k6 run load/humo.js` | Prueba de humo de rendimiento (inicio de sesión y registro); obligatoria en esta entrega (P019) |
 
+### Comandos verificados de la historia 1 (T089)
+
+Ejecutados desde la raíz del repositorio; todos en verde el 26 de noviembre de 2026:
+
+| Comando | Resultado |
+|---------|-----------|
+| `dotnet test tests/MesaPartes.Domain.Tests --filter "FullyQualifiedName~Instituciones"` (T074) | 109 pruebas correctas |
+| `dotnet test tests/MesaPartes.Api.IntegrationTests --filter "FullyQualifiedName~Instituciones\|FullyQualifiedName~ConformidadConContrato"` (T075, T076 y contrato; requiere Docker) | 101 pruebas correctas, unos 2 minutos |
+| `npm --prefix web test` (pantallas de acceso, portada, institución no disponible, plataforma e invitación) | 19 archivos y 255 pruebas correctas |
+| `npm --prefix web run typecheck` y `npm --prefix web run build` | Sin errores |
+| `npm --prefix web run api:generar` | Regenera `web/src/api/esquema.d.ts` desde el contrato; ejecutarlo cada vez que cambie `openapi.yaml` |
+| `npm --prefix web/worker test` y `npm --prefix web/worker run typecheck` (T084) | 15 pruebas correctas y sin errores |
+| `npm --prefix web/worker exec -- wrangler dev --var BACKEND_URL:<dirección de la API> --var ORIGIN_SECRET:<Worker:SecretoOrigen>` | Sirve `web/dist` en el puerto 8787 con los encabezados de seguridad (verificado) y devuelve 502 si no hay backend (verificado); antes hay que compilar con `npm --prefix web run build`. El enrutamiento de `/api` hacia la API con subdominios `*.mpv.localhost` no se ha probado de extremo a extremo |
+
 Antes de entregar el módulo: compilación sin errores, todas las pruebas en verde, cobertura de líneas ≥ 90 % en cada grupo, y los flujos críticos de Playwright en verde (flujo de calidad de la constitución).
 
 ## 5. Comprobaciones transversales
 
 - **Sin datos personales en registros** (SC-007): revisar los registros y las trazas generados durante los escenarios; no debe aparecer ningún DNI, nombre, correo ni celular de prueba.
 - **Cifrado** (FR-034): comprobar en la base de datos que las columnas de datos personales no contienen valores legibles.
-- **Accesibilidad** (RNF-14): ejecutar axe sobre las 14 pantallas de [docs/prototipos/README.md](../../docs/prototipos/README.md) y verificar contraste WCAG 2.1 AA.
+- **Accesibilidad** (RNF-14): ejecutar axe sobre las 31 pantallas de [docs/prototipos/README.md](../../docs/prototipos/README.md) y verificar contraste WCAG 2.1 AA.
 - **Cookies**: la cookie `__Host-mpv_sesion` es `HttpOnly`, `Secure`, `SameSite=Strict` y no tiene atributo `Domain`.

@@ -282,6 +282,7 @@ description: "Lista de tareas del módulo 1: instituciones, autenticación y cas
   7. Con Wrangler (T083), iniciar sesión con `wrangler login`, desplegar el Worker de T084, crear la ruta `*.mesadepartesvirtual.win/*` y registrar el secreto `ORIGIN_SECRET` con `wrangler secret put` (el mismo valor que `Worker:SecretoOrigen`). La variable `BACKEND_URL` se completa cuando exista el backend (T138).
   8. Avisar cuando esté hecho.
 - [ ] T089 [US1] Verificar la historia 1: ejecutar las pruebas de T074 a T076 y de conformidad con el contrato, recorrer los escenarios E1 y E5 de `quickstart.md` y actualizar sus comandos reales. Cubre: FR-001 a FR-006. Archivos: `specs/001-instituciones-auth-casilla/quickstart.md`. Depende de T082, T084 a T087.
+  - **Verificación parcial (sin marcar)**: las pruebas de T074 (109), T075 y T076 y de conformidad con el contrato (101, con PostgreSQL real) y las del frontend (255) y del Worker (15) pasan, y `quickstart.md` lleva los comandos reales y la correspondencia de E1 y E5 con las pruebas. Falta el recorrido manual de E1 y E5 en un navegador: la API exige `X-Origin-Secret` y `X-Forwarded-Host` y el proxy de desarrollo que los inyecta (research.md, R-17) no está construido; el proxy de Vite solo reenvía `/api`. Queda pendiente decidir en qué tarea se construye ese proxy (por ejemplo `wrangler dev` delante de la API en el AppHost) antes de marcar T089.
 
 **Punto de control**: la historia 1 es funcional y probada de forma independiente.
 
