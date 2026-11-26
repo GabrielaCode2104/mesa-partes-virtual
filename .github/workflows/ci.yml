@@ -106,6 +106,38 @@ jobs:
       - name: Compilar el frontend (tipos y empaquetado de Vite)
         run: npm run build
 
+  worker:
+    name: Worker de Cloudflare
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web/worker
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: web/worker/package-lock.json
+
+      # web/worker/.npmrc fija ignore-scripts=true: no se ejecuta el postinstall de workerd.
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Auditar dependencias (alta o crítica)
+        run: npm audit --audit-level=high
+
+      - name: Verificar tipos
+        run: npm run typecheck
+
+      - name: Pruebas del Worker
+        run: npm test
+
   backend:
     name: Backend y cobertura
     runs-on: ubuntu-latest
