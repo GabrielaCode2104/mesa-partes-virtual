@@ -59,6 +59,20 @@ Se agregaron al mismo lienzo, en filas nuevas (celular, computadora y laptop del
 4. **Pantalla 16**: los códigos de recuperación siguen el diseño de seguridad (10 códigos base32 de 16 caracteres, alfabeto A-Z y 2-7). Se muestran en una columna, en 4 grupos de 4 separados por guiones, con 17 px y sin saltos de línea. Se midió en Chrome con el ancho de celular de 390 px: un código típico ocupa 231 px y el peor caso teórico (`WWWW-MMMM-WWWW-MMMM`) ocupa 302 px, dentro de los 308 px disponibles. La pantalla se desplaza dentro del marco y el botón *Continuar* queda fijo abajo.
 5. **Pantallas 30 y 31**: variantes de laptop de las pantallas 5 y 4 del administrado. Ver la sección siguiente.
 
+## Versión 21 del lienzo: botón de mostrar u ocultar la contraseña (RNF-15)
+
+La versión 21 del lienzo (identificador `1795733851-bb55`) agrega, sin cambiar nada más, el botón de mostrar u ocultar lo escrito a **todos los campos de contraseña** de las pantallas: 2 (registro: aceptaciones y contraseña, 2 campos), 5 (inicio de sesión, 1 campo), 18 (activar invitación: códigos y contraseña, 2 campos), 20 (crear la contraseña nueva con el enlace, 2 campos), 21 (cambiar la contraseña desde *Mi cuenta*, 3 campos) y 30 (inicio de sesión en laptop, 1 campo). Son 11 campos en 6 pantallas; las demás pantallas no tienen campos de contraseña.
+
+Decisiones:
+
+1. **Un botón por campo**, independiente: mostrar la contraseña nueva no muestra su confirmación ni la contraseña actual.
+2. **Posición y tamaño**: dentro del campo, al borde derecho, con un icono de ojo y un área táctil de 48 px de ancho y de la altura del campo (mínimo 44 px); el texto del campo deja 56 px libres a la derecha para que no quede debajo del botón.
+3. **Accesibilidad**: es un `<button type="button">` con `aria-label` «Mostrar contraseña» (al implementarse cambia a «Ocultar contraseña»), `aria-pressed` y foco visible de 3 px; el icono es decorativo (`aria-hidden`). Los campos conservan su etiqueta visible.
+4. **Estado inicial**: contraseña oculta. El lienzo muestra solo ese estado; la alternancia se implementa y se prueba en T145.
+5. **Autocompletado**: los prototipos declaran `autocomplete` `current-password` (inicio de sesión y contraseña actual) y `new-password` (contraseñas nuevas y su repetición).
+
+Habilita T145 (componente `CampoDeContrasena`). Requisito: RNF-15 de `spec.md`.
+
 ## Pantallas del administrado adaptables
 
 Todas las pantallas del administrado (las del celular) son **adaptables**: se diseñaron a 390 px de ancho y, en una pantalla más ancha, el contenido se muestra en una **columna centrada con ancho máximo** (480 px en formularios y 640 px en la casilla) sobre un fondo de papel viejo, sin estirarse. Las pantallas 30 y 31 muestran cómo queda en una laptop; el resto sigue la misma regla. Las pantallas del personal y de la plataforma son de escritorio y se adaptan hasta el ancho del celular (los menús se apilan y las tablas se desplazan dentro de su caja).
