@@ -58,7 +58,7 @@ Este documento resuelve las incógnitas técnicas del plan. Cada decisión indic
 2. El backend no es accesible desde Internet sin pasar por el Worker (restricción de ingreso en Container Apps al rango de Cloudflare más el secreto).
 3. El Worker envía la IP original en `CF-Connecting-IP`; el backend solo la confía si el secreto es válido.
 4. *(Diferido, FR-042)* El Worker resolverá las redirecciones permanentes del subdominio anterior con la respuesta del backend (`/api/institucion/actual` devolvería `redirigirA`) usando `308`. En esta entrega el Worker no redirige.
-5. Los logotipos se sirven desde `static.mesadepartesvirtual.win` (subdominio reservado, dominio personalizado del bucket de R2). Las páginas declaran `img-src 'self' https://static.mesadepartesvirtual.win`.
+5. Los logotipos se sirven desde `static.mesadepartesvirtual.win` (subdominio reservado, dominio personalizado del bucket de R2). Las páginas declaran `img-src 'self' blob: https://static.mesadepartesvirtual.win`. El esquema `blob:` se permite solo en `img-src` (P051) y únicamente para la vista previa del logotipo que la persona acaba de elegir en la pantalla 8 y en la edición de la institución: son direcciones creadas por la propia página con `URL.createObjectURL` y no cargan nada de otro origen. No se permite en ninguna otra directiva (`script-src`, `connect-src`, etc.) ni `data:`.
 
 **Alternativa descartada**: A con cookie compartida entre subdominios. Rompe la clarificación 3 y haría que una vulnerabilidad en una institución afecte a todas.
 
