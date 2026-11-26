@@ -31,7 +31,7 @@ El procedimiento exacto para generarlos se documenta en la tarea de configuraci�
 Con la API configurada (secretos y cadenas de conexión), se crean una sola vez las invitaciones de los dos primeros superadministradores:
 
 1. Guardar `Plataforma:SuperadministradoresIniciales` con exactamente dos correos distintos separados por coma (cada uno puede escribirse `Nombres Apellidos <correo>`) y `Plataforma:DominioBase`.
-2. Ejecutar `dotnet run --project src/MesaPartes.Api -- --configuracion-inicial`. El comando crea las invitaciones, envía los enlaces `https://admin.{dominio}/invitacion#token=...` y termina sin levantar la API. En desarrollo, los enlaces se leen en `GET /dev/mensajes`.
+2. Ejecutar `dotnet run --project src/MesaPartes.Api -- --configuracion-inicial` (con el AppHost de desarrollo levantado, usar en su lugar `tools/dev/Configuracion-Inicial.ps1`, ver «Proxy de desarrollo»). El comando crea las invitaciones, envía los enlaces `https://admin.{dominio}/invitacion#token=...` y termina sin levantar la API. En desarrollo, los enlaces se leen en `GET /dev/mensajes`.
 3. Falla sin crear nada si ya existe algún superadministrador o si la configuración no tiene dos correos válidos. Repetirlo antes de activar invalida las invitaciones anteriores.
 4. Cada persona abre su enlace, informa DNI y celular, crea su contraseña y configura obligatoriamente la verificación en dos pasos (sin códigos por SMS en esta entrega).
 
@@ -61,7 +61,7 @@ Notas de uso:
 - Una solicitud directa a la API (puerto de `api` en el panel) sin pasar por el Worker responde `403 origen_no_autorizado`.
 - Con el AppHost en ejecución no se pueden compilar la API ni sus pruebas (los archivos están en uso): detenerlo antes con `aspire stop`.
 - Para empezar con datos vacíos: `aspire stop`, `docker volume rm mesapartes-postgres-datos` y volver a levantar.
-- Con el AppHost levantado, el comando de configuración inicial necesita las variables de la API (`ConnectionStrings__*`, `Worker__*` y `Plataforma__*`, que se leen del recurso `api` con `aspire describe --format json`; contienen contraseñas locales: no compartirlas) y se ejecuta desde `src/MesaPartes.Api` con `dotnet bin/Debug/net10.0/MesaPartes.Api.dll --configuracion-inicial`. Los enlaces salen en `GET http://admin.mpv.localhost:5173/api/dev/mensajes`.
+- Con el AppHost levantado, la configuración inicial de los superadministradores se ejecuta con `powershell -ExecutionPolicy Bypass -File .\tools\dev\Configuracion-Inicial.ps1`. El script lee las variables del recurso `api` con `aspire describe --format json`, las fija solo dentro de su proceso y sin mostrarlas, usa la compilación de la API (o compila a una carpeta temporal si el código cambió, sin chocar con la API en ejecución) y muestra solo el resultado y la dirección `http://admin.mpv.localhost:5173/api/dev/mensajes`, donde se leen los enlaces. Repetirlo antes de activar invalida las invitaciones anteriores. Su prueba: `powershell -ExecutionPolicy Bypass -File .\tools\dev\Probar-Configuracion-Inicial.ps1`.
 
 ## 3. Escenarios de validación
 
@@ -81,7 +81,7 @@ Cada escenario enlaza el requerimiento que prueba. Los resultados esperados son 
 
 **Pasos para recorrerlo en el navegador** (con el AppHost levantado y la base vacía, ver «Proxy de desarrollo»):
 
-1. Abrir `http://admin.mpv.localhost:5173/api/dev/mensajes` y copiar el enlace `.../invitacion#token=...` del primer superadministrador (si la lista está vacía, ejecutar el comando de configuración inicial). Cambiar en la barra de direcciones el puerto por `5173` si no lo tiene y abrirlo.
+1. Abrir `http://admin.mpv.localhost:5173/api/dev/mensajes` y copiar el enlace `.../invitacion#token=...` del primer superadministrador (si la lista está vacía, ejecutar `tools/dev/Configuracion-Inicial.ps1`). Si el enlace no lleva el puerto `5173` (porque `Plataforma:Puerto` no estaba definido al generarlo), corregirlo en la barra de direcciones y abrirlo.
 2. Escribir un DNI y un celular de prueba (por ejemplo `70000001` y `987000001`) y una contraseña de 12 caracteres o más. La plataforma no pide códigos en esta activación.
 3. En la configuración del segundo factor, escanear el código QR o escribir la clave en una aplicación autenticadora, confirmar con su código de 6 dígitos y guardar los 10 códigos de recuperación (pantallas 15 y 16).
 4. En la lista de instituciones pulsar «Registrar institución»: nombre «I.E. Demo Los Andes», tipo pública, subdominio `losandes` (al salir del campo debe decir «Disponible.»), color `#1F4E79`, y como primer administrador solo nombres y correo. Pulsar «Registrar e invitar». **Esperado**: «Institución registrada. Enviamos la invitación al primer administrador.»
