@@ -1151,6 +1151,13 @@ export interface components {
             /** @enum {string} */
             estado: "activa" | "desactivada";
             /**
+             * @description `true` si la invitación del primer administrador ya fue activada (P064). Es el mismo criterio con el que
+             *     `POST /plataforma/instituciones/{institucionId}/administrador/reenviar-invitacion` responde `409`
+             *     (`institucion_con_administrador`): la interfaz solo ofrece reenviar la invitación cuando es `false`. No revela ningún
+             *     dato de la persona (FR-026).
+             */
+            tieneAdministrador: boolean;
+            /**
              * Format: uri-reference
              * @description Dirección del logotipo. En producción es absoluta, en el dominio estático de la plataforma
              *     (`https://static.{dominio base}/instituciones/{institucion_id}/logotipo/{hash}.{ext}`, research.md R-09). En

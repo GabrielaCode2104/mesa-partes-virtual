@@ -1919,7 +1919,7 @@ components:
           $ref: '#/components/schemas/ColorHex'
     InstitucionPlataforma:
       type: object
-      required: [id, nombre, tipo, subdominio, estado, colorInstitucional]
+      required: [id, nombre, tipo, subdominio, estado, tieneAdministrador, colorInstitucional]
       properties:
         id:
           type: string
@@ -1933,6 +1933,13 @@ components:
         estado:
           type: string
           enum: [activa, desactivada]
+        tieneAdministrador:
+          type: boolean
+          description: |
+            `true` si la invitación del primer administrador ya fue activada (P064). Es el mismo criterio con el que
+            `POST /plataforma/instituciones/{institucionId}/administrador/reenviar-invitacion` responde `409`
+            (`institucion_con_administrador`): la interfaz solo ofrece reenviar la invitación cuando es `false`. No revela ningún
+            dato de la persona (FR-026).
         logotipoUrl:
           type: string
           format: uri-reference
