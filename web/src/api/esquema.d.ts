@@ -929,7 +929,14 @@ export interface components {
             nombre: string;
             tipo: components["schemas"]["TipoInstitucion"];
             subdominio: string;
-            /** Format: uri */
+            /**
+             * Format: uri-reference
+             * @description Dirección del logotipo. En producción es absoluta, en el dominio estático de la plataforma
+             *     (`https://static.{dominio base}/instituciones/{institucion_id}/logotipo/{hash}.{ext}`, research.md R-09). En
+             *     desarrollo, con el almacén falso, es relativa al mismo origen de la interfaz y pasa por el Worker, igual que
+             *     `/api` (`/api/dev/logotipos/{clave}`): el dominio estático no existe en local y la política de contenido solo
+             *     permite imágenes del propio origen y de ese dominio.
+             */
             logotipoUrl?: string;
             colorInstitucional: components["schemas"]["ColorHex"];
         };
@@ -1143,7 +1150,14 @@ export interface components {
             subdominio: string;
             /** @enum {string} */
             estado: "activa" | "desactivada";
-            /** Format: uri */
+            /**
+             * Format: uri-reference
+             * @description Dirección del logotipo. En producción es absoluta, en el dominio estático de la plataforma
+             *     (`https://static.{dominio base}/instituciones/{institucion_id}/logotipo/{hash}.{ext}`, research.md R-09). En
+             *     desarrollo, con el almacén falso, es relativa al mismo origen de la interfaz y pasa por el Worker, igual que
+             *     `/api` (`/api/dev/logotipos/{clave}`): el dominio estático no existe en local y la política de contenido solo
+             *     permite imágenes del propio origen y de ese dominio.
+             */
             logotipoUrl?: string;
             colorInstitucional: components["schemas"]["ColorHex"];
         };
