@@ -67,6 +67,15 @@ function mostrarConInstitucion(diseno: ReactElement) {
   )
 }
 
+describe('DisenoDeCelular (T098, versión 24 del lienzo, FR-018)', () => {
+  it('el encabezado de la casilla lleva «Cerrar sesión» y las pantallas de acceso no', async () => {
+    mostrarConInstitucion(<DisenoDeCelular />)
+    const encabezado = await screen.findByRole('banner')
+
+    expect(within(encabezado).getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument()
+  })
+})
+
 describe('DisenoDeEscritorioDeInstitucion (T146, FR-018)', () => {
   it('el encabezado del personal con sesión lleva el botón «Cerrar sesión» junto al nombre de la institución', async () => {
     mostrarConInstitucion(<DisenoDeEscritorioDeInstitucion />)

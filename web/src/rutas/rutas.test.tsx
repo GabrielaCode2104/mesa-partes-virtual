@@ -61,23 +61,24 @@ describe('aplicarAcentoInstitucional', () => {
 
 describe('rutas de una institución', () => {
   it('cargan la institución, muestran su encabezado y aplican su acento', async () => {
-    mostrar('institucion', '/casilla')
+    mostrar('institucion', '/cuenta')
 
     expect(await screen.findByText('Colegio Los Andes')).toBeInTheDocument()
-    expect(screen.getByText('Casilla electrónica')).toBeInTheDocument()
+    expect(screen.getByText('Mi cuenta')).toBeInTheDocument()
     expect(document.documentElement.style.getPropertyValue(VARIABLE_DEL_ACENTO)).toBe('#1F4E79')
   })
 
-  it('Mi cuenta ofrece cerrar sesión (T146)', async () => {
+  it('Mi cuenta ofrece cerrar sesión, una sola vez, desde el encabezado del diseño con sesión (T146, T098)', async () => {
     mostrar('institucion', '/cuenta')
 
     expect(await screen.findByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Cerrar sesión' })).toHaveLength(1)
   })
 
   it('el administrado con sesión no tiene navegación inferior mientras la casilla y mi cuenta no existan (nunca con trámites)', async () => {
-    mostrar('institucion', '/casilla')
+    mostrar('institucion', '/cuenta')
 
-    expect(await screen.findByText('Casilla electrónica')).toBeInTheDocument()
+    expect(await screen.findByText('Mi cuenta')).toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: 'Navegación principal' })).toBeNull()
     expect(screen.queryByText(/trámites/i)).toBeNull()
   })

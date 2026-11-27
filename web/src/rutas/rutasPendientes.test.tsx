@@ -30,21 +30,27 @@ function mostrar(ruta: string) {
 
 describe('rutas pendientes', () => {
   it('anotan la tarea que implementa cada pantalla', () => {
+    // T098 implementó el registro y la casilla: ya no están pendientes y sus enlaces se muestran.
     expect(RUTAS_PENDIENTES).toEqual({
-      [RUTAS.administrado.registro]: 'T098',
-      [RUTAS.administrado.casilla]: 'T098',
       [RUTAS.administrado.olvideContrasena]: 'T115',
       [RUTAS.administrado.cuenta]: 'T115',
     })
   })
 
   it('un enlace solo se muestra si su pantalla existe', () => {
-    expect(enlaceDisponible(RUTAS.administrado.registro)).toBe(false)
     expect(enlaceDisponible(RUTAS.administrado.olvideContrasena)).toBe(false)
-    expect(enlaceDisponible(RUTAS.administrado.casilla)).toBe(false)
     expect(enlaceDisponible(RUTAS.administrado.cuenta)).toBe(false)
+    expect(enlaceDisponible(RUTAS.administrado.registro)).toBe(true)
+    expect(enlaceDisponible(RUTAS.administrado.casilla)).toBe(true)
     expect(enlaceDisponible(RUTAS.administrado.ingresar)).toBe(true)
     expect(enlaceDisponible(RUTAS.administrado.invitacion)).toBe(true)
+  })
+
+  it('las pantallas del registro y de la casilla ya existen: no muestran el marcador ni «No encontramos esta página»', async () => {
+    mostrar(RUTAS.administrado.registro)
+
+    expect(await screen.findByRole('heading', { name: 'Abra su casilla electrónica' })).toBeInTheDocument()
+    expect(screen.queryByText('No encontramos esta página')).toBeNull()
   })
 
   it.each(Object.entries(RUTAS_PENDIENTES))(

@@ -31,12 +31,11 @@ describe('PantallaDeInicioDeSesion', () => {
     expect(screen.getByLabelText('Contraseña')).toHaveAttribute('type', 'password')
   })
 
-  it('no muestra los enlaces a pantallas que todavía no existen (olvidé mi contraseña y crear mi casilla)', () => {
+  it('ofrece crear la casilla y no muestra «Olvidé mi contraseña» hasta que su pantalla exista (T115)', () => {
     mostrar({})
 
     expect(screen.queryByRole('link', { name: 'Olvidé mi contraseña' })).toBeNull()
-    expect(screen.queryByRole('link', { name: 'Crear mi casilla' })).toBeNull()
-    expect(screen.queryByText('¿Aún no tiene casilla?')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Crear mi casilla' })).toHaveAttribute('href', '/registro')
   })
 
   it('valida el DNI y la contraseña antes de llamar a la API', async () => {

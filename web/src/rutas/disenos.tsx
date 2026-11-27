@@ -10,13 +10,15 @@ import { BotonDeCerrarSesion } from '../areas/comun/acceso/BotonDeCerrarSesion'
 import { InstitucionNoDisponible } from '../areas/comun/error/InstitucionNoDisponible'
 import { enlaceDisponible, RUTAS } from './areas'
 
-/** Solo las pestañas cuya pantalla ya existe: mientras no haya ninguna, la navegación inferior no se muestra. */
-const NAVEGACION_DEL_ADMINISTRADO: readonly ElementoDeNavegacion[] = (
-  [
-    { etiqueta: 'Casilla', ruta: RUTAS.administrado.casilla },
-    { etiqueta: 'Mi cuenta', ruta: RUTAS.administrado.cuenta },
-  ] satisfies ElementoDeNavegacion[]
-).filter((elemento) => enlaceDisponible(elemento.ruta))
+/**
+ * Pestañas del administrado (la de «Trámites» es de un módulo posterior). La navegación inferior se muestra solo cuando existen
+ * todas: una navegación con una sola pestaña no sirve y llevaría a pantallas que todavía no están (T070, T098).
+ */
+const NAVEGACION_DEL_ADMINISTRADO: readonly ElementoDeNavegacion[] = [
+  { etiqueta: 'Casilla', ruta: RUTAS.administrado.casilla },
+  { etiqueta: 'Mi cuenta', ruta: RUTAS.administrado.cuenta },
+]
+const HAY_NAVEGACION = NAVEGACION_DEL_ADMINISTRADO.every((elemento) => enlaceDisponible(elemento.ruta))
 
 /** Raíz de las rutas de una institución: espera su identidad y muestra el error si el subdominio no sirve (FR-005). */
 export function RaizDeInstitucion() {
@@ -35,7 +37,7 @@ export function RaizDeInstitucion() {
  * Columna adaptable del administrado (RNF-14): en el celular ocupa todo el ancho; en una pantalla ancha es una columna
  * centrada de ancho máximo sobre papel viejo, como las variantes de laptop de los prototipos (pantallas 30 y 31).
  */
-function ColumnaDelAdministrado({ conNavegacion }: { conNavegacion: boolean }) {
+function ColumnaDelAdministrado({ conSesion }: { conSesion: boolean }) {
   const institucion = useInstitucion()
 
   return (
@@ -45,12 +47,13 @@ function ColumnaDelAdministrado({ conNavegacion }: { conNavegacion: boolean }) {
           <EncabezadoInstitucional
             nombre={institucion.institucion.nombre}
             logotipoUrl={institucion.institucion.logotipoUrl}
+            {...(conSesion ? { acciones: <BotonDeCerrarSesion /> } : {})}
           />
         ) : null}
         <main className="flex-1 p-4 md:p-8">
           <Outlet />
         </main>
-        {conNavegacion && NAVEGACION_DEL_ADMINISTRADO.length > 0 ? <NavegacionInferior elementos={NAVEGACION_DEL_ADMINISTRADO} /> : null}
+        {conSesion && HAY_NAVEGACION ? <NavegacionInferior elementos={NAVEGACION_DEL_ADMINISTRADO} /> : null}
       </div>
     </div>
   )
@@ -58,7 +61,7 @@ function ColumnaDelAdministrado({ conNavegacion }: { conNavegacion: boolean }) {
 
 /** Diseño del administrado con sesión (casilla y cuenta): encabezado institucional, contenido y navegación inferior. */
 export function DisenoDeCelular() {
-  return <ColumnaDelAdministrado conNavegacion />
+  return <ColumnaDelAdministrado conSesion />
 }
 
 /**
@@ -66,7 +69,7 @@ export function DisenoDeCelular() {
  * porque la persona todavía no tiene sesión, como en los prototipos 5, 6 y 9.
  */
 export function DisenoDeAcceso() {
-  return <ColumnaDelAdministrado conNavegacion={false} />
+  return <ColumnaDelAdministrado conSesion={false} />
 }
 
 /** Diseño de escritorio del personal de la institución (con sesión): su encabezado lleva «Cerrar sesión» (T146, FR-018, pantallas 7 y 23 a 29). */

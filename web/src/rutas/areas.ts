@@ -44,8 +44,6 @@ export const RUTAS = {
  * `rutasPendientes.test.tsx` falla si una ruta ya tiene pantalla y sigue anotada, y con ello los enlaces vuelven a mostrarse.
  */
 export const RUTAS_PENDIENTES: Readonly<Record<string, string>> = {
-  [RUTAS.administrado.registro]: 'T098',
-  [RUTAS.administrado.casilla]: 'T098',
   [RUTAS.administrado.olvideContrasena]: 'T115',
   [RUTAS.administrado.cuenta]: 'T115',
 }

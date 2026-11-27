@@ -7,7 +7,8 @@
 import type { ReactNode } from 'react'
 import { createBrowserRouter, createMemoryRouter, Navigate, type RouteObject } from 'react-router'
 import type { crearClienteDeApi } from '../api/cliente'
-import { BotonDeCerrarSesion } from '../areas/comun/acceso/BotonDeCerrarSesion'
+import { PantallaDeCasilla } from '../areas/administrado/casilla/PantallaDeCasilla'
+import { PantallaDeRegistro } from '../areas/administrado/registro/PantallaDeRegistro'
 import { PantallaDeConfiguracionDelSegundoFactor } from '../areas/comun/acceso/PantallaDeConfiguracionDelSegundoFactor'
 import { PantallaDeInicioDeSesion } from '../areas/comun/acceso/PantallaDeInicioDeSesion'
 import { PantallaDeVerificacion } from '../areas/comun/acceso/PantallaDeVerificacion'
@@ -57,22 +58,15 @@ function rutasDeInstitucion(cliente?: ClienteDeApi): RouteObject[] {
               element: <PantallaDeConfiguracionDelSegundoFactor {...(cliente === undefined ? {} : { cliente })} />,
             },
             { path: RUTAS.administrado.invitacion, element: <PantallaDeActivacionDeInvitacion {...(cliente === undefined ? {} : { cliente })} /> },
+            { path: RUTAS.administrado.registro, element: <PantallaDeRegistro {...(cliente === undefined ? {} : { cliente })} /> },
           ],
         },
         {
           element: <DisenoDeCelular />,
           children: [
-            { path: RUTAS.administrado.casilla, element: <PantallaPendiente nombre="Casilla electrónica" /> },
-            {
-              path: RUTAS.administrado.cuenta,
-              element: (
-                <>
-                  <PantallaPendiente nombre="Mi cuenta" />
-                  {/* T146: el botón de la pantalla 11; T115 lo conserva al implementarla. */}
-                  <BotonDeCerrarSesion {...(cliente === undefined ? {} : { cliente })} anchoCompleto />
-                </>
-              ),
-            },
+            { path: RUTAS.administrado.casilla, element: <PantallaDeCasilla {...(cliente === undefined ? {} : { cliente })} /> },
+            // «Cerrar sesión» ya está en el encabezado del diseño con sesión (T146, T098): el marcador no lo repite.
+            { path: RUTAS.administrado.cuenta, element: <PantallaPendiente nombre="Mi cuenta" /> },
           ],
         },
         {
