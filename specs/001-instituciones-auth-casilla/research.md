@@ -245,10 +245,12 @@ Los valores viven en configuración (`SeguridadOptions`) y se cubren con pruebas
 
 | Canal | Propuesta | Alternativas |
 |-------|-----------|--------------|
-| SMS | **Twilio**. Su guía de Perú documenta cobertura del código +51 y uso de remitente alfanumérico; no hay SMS bidireccional en Perú, lo que no se necesita porque los códigos y alertas son de una sola vía | Plivo (cobertura móvil en Perú), Infobip |
-| Correo transaccional | **Azure Communication Services Email**, por coherencia con el despliegue en Azure (identidad administrada, Key Vault, un solo proveedor de nube para el backend) | Amazon SES, Resend |
+| SMS | **Twilio**, en **cuenta de prueba** mientras dure el desarrollo (**P069**): solo envía a números verificados en la cuenta, lo que basta para probar y demostrar. Su guía de Perú documenta cobertura del código +51 y uso de remitente alfanumérico; no hay SMS bidireccional en Perú, lo que no se necesita porque los códigos y alertas son de una sola vía. Pasar a una cuenta de pago (cualquier destinatario) es una decisión previa a producción | Plivo (cobertura móvil en Perú), Infobip |
+| Correo transaccional | **Resend** (**P069**, reemplaza a Azure Communication Services Email): plan gratuito, API HTTP sencilla y dominio propio `mesadepartesvirtual.win` verificado con registros DNS (SPF y DKIM) en Cloudflare. Se descarta Azure Communication Services Email porque exige crear dos recursos en Azure y su dominio administrado limita las pruebas; el resto del backend sigue en Azure, pero el correo no depende de ello porque está detrás del puerto `IEnviadorDeCorreo` | Amazon SES, Azure Communication Services Email |
 
-**Verificaciones pendientes antes de contratar** (la búsqueda realizada no dio cifras oficiales confiables): tarifas por SMS a Perú y condiciones de remitente alfanumérico en Twilio; precio de Azure Communication Services Email; si Azure Communication Services ofrece SMS directo a Perú. Como el proveedor está detrás de un puerto, cambiarlo solo implica un adaptador nuevo; el riesgo se limita a una tarea.
+**Diferido (P069)**: la contratación e implementación de los proveedores reales (T099 a T102) pasa a la fase de despliegue. Mientras tanto, el desarrollo y las pruebas usan el buzón de desarrollo (adaptadores falsos); los SMS reales siguen siendo requisito de validez de la notificación (Ley 31736) antes de publicar.
+
+**Verificaciones pendientes antes de contratar** (la búsqueda realizada no dio cifras oficiales confiables): tarifas por SMS a Perú y condiciones de remitente alfanumérico en Twilio; límites del plan gratuito de Resend (envíos diarios y mensuales) frente al volumen esperado. Como el proveedor está detrás de un puerto, cambiarlo solo implica un adaptador nuevo; el riesgo se limita a una tarea.
 
 **Fuentes consultadas**: [guía de SMS para Perú de Twilio](https://www.twilio.com/en-us/guidelines/pe/sms), [cobertura de Plivo en Perú](https://www.plivo.com/sms/coverage/pe/), [Infobip con Azure Communication Services](https://www.infobip.com/news/infobip-microsoft-azure), [comparación de correo transaccional](https://www.courier.com/integrations/compare/amazon-ses-vs-resend).
 
