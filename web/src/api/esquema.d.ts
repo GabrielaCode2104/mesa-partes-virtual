@@ -1665,6 +1665,11 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /**
+                         * @description Clave en base32 para teclearla en la aplicación autenticadora, ya agrupada de a 4 caracteres separados por
+                         *     un espacio (por ejemplo `VNGO RMLP C4QX RLMN CDB7 GQGP SA5Z O6Y6`). La interfaz NO debe volver a agruparla
+                         *     tal cual: quita los espacios y la presenta en una cuadrícula de grupos de 4.
+                         */
                         claveManual: string;
                         uriOtpauth: string;
                     };
