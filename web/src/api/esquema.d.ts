@@ -1671,6 +1671,12 @@ export interface operations {
                          *     tal cual: quita los espacios y la presenta en una cuadrícula de grupos de 4.
                          */
                         claveManual: string;
+                        /**
+                         * @description URI `otpauth://totp/{emisor}:{correo}?secret=…&issuer={emisor}&…` que codifica el código QR (FR-023, P063).
+                         *     El emisor es `Mesa de Partes Virtual · {subdominio de la institución}` (`Mesa de Partes Virtual · Plataforma`
+                         *     para el superadministrador) y el nombre de la cuenta es el correo de la persona; nunca lleva el DNI. Así la
+                         *     aplicación autenticadora muestra cuentas distintas para la plataforma y para cada institución.
+                         */
                         uriOtpauth: string;
                     };
                 };
