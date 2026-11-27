@@ -12,8 +12,26 @@ namespace MesaPartes.Api.Controladores;
 [ApiController]
 [Route("dev")]
 [ApiExplorerSettings(IgnoreApi = true)]
-public sealed class DesarrolloController(IHostEnvironment entorno, IBuzonDeDesarrollo buzon) : ControllerBase
+public sealed class DesarrolloController(
+    IHostEnvironment entorno, IBuzonDeDesarrollo buzon, ILectorDeLogotiposDeDesarrollo? logotipos = null) : ControllerBase
 {
+    /// <summary>
+    /// <c>GET /dev/logotipos/{clave}</c>: el logotipo guardado en el almacén falso (P060). El Worker lo reenvía desde
+    /// <c>/api/dev/logotipos/{clave}</c>, así la imagen sale del mismo origen que la interfaz, como en producción. Solo sirve claves
+    /// de logotipo (nunca una ruta arbitraria) y responde 404 si no existe o fuera de <c>Development</c>.
+    /// </summary>
+    [HttpGet("logotipos/{**clave}")]
+    public IActionResult ObtenerLogotipo(string clave)
+    {
+        if (!entorno.IsDevelopment() || logotipos?.Leer(clave) is not { } logotipo)
+        {
+            return NotFound();
+        }
+
+        Response.Headers.CacheControl = logotipo.ControlDeCache;
+        return File(logotipo.Contenido, logotipo.TipoDeContenido);
+    }
+
     /// <summary><c>GET /dev/mensajes</c>: los mensajes capturados, del más reciente al más antiguo.</summary>
     [HttpGet("mensajes")]
     public ActionResult<IReadOnlyList<MensajeCapturado>> ObtenerMensajes()

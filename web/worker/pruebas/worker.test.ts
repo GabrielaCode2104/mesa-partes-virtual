@@ -37,6 +37,21 @@ describe('enrutamiento de /api hacia el backend', () => {
     expect(solicitud.method).toBe('GET')
   })
 
+  it('el logotipo de desarrollo (/api/dev/logotipos/…) llega a la API y su política de contenido lo admite como imagen del propio origen (P060)', async () => {
+    const red = simularBackend(() => new Response(new Uint8Array([0x89, 0x50]), { headers: { 'Content-Type': 'image/png' } }))
+    const { env } = entorno()
+
+    const respuesta = await worker.fetch(
+      new Request('http://josequinones.mpv.localhost:5173/api/dev/logotipos/instituciones/x/logotipo/y.png'),
+      env,
+    )
+
+    expect(enviada(red).url).toBe(`${ORIGEN}/dev/logotipos/instituciones/x/logotipo/y.png`)
+    expect(respuesta.headers.get('Content-Type')).toBe('image/png')
+    const imagenes = (respuesta.headers.get('Content-Security-Policy') ?? '').split(';').find((d) => d.trim().startsWith('img-src'))
+    expect(imagenes).toContain("'self'")
+  })
+
   it('/api sin más ruta llega a la raíz del backend', async () => {
     const red = simularBackend()
     const { env } = entorno()

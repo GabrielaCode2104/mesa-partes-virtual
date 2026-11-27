@@ -52,8 +52,12 @@ public static class AlmacenamientoConfiguracion
         }
         else if (esDesarrollo)
         {
-            servicios.AddSingleton(new AlmacenDeLogotiposFalso(dominioBase));
+            // `Plataforma:Puerto` es el ajuste del proxy de desarrollo (T144, User Secrets): con el Worker delante, el logotipo se
+            // sirve por /api/dev/logotipos en el mismo origen (P060); sin él (las pruebas) conserva la URL del dominio estático.
+            var urlsDeDesarrollo = !string.IsNullOrWhiteSpace(configuracion["Plataforma:Puerto"]);
+            servicios.AddSingleton(new AlmacenDeLogotiposFalso(dominioBase, urlsDeDesarrollo));
             servicios.AddSingleton<IAlmacenDeLogotipos>(proveedor => proveedor.GetRequiredService<AlmacenDeLogotiposFalso>());
+            servicios.AddSingleton<ILectorDeLogotiposDeDesarrollo>(proveedor => proveedor.GetRequiredService<AlmacenDeLogotiposFalso>());
         }
         else
         {

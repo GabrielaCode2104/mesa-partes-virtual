@@ -12,7 +12,7 @@ public sealed record ObjetoDeLogotipoFalso(byte[] Contenido, string TipoDeConten
 /// por firma de bytes, clave por hash, tipo de contenido fijado por el servidor). Lo usan las pruebas y el desarrollo local sin
 /// cuenta de Cloudflare. La limpieza diferida solo se anota: no hay servidor de trabajos.
 /// </summary>
-public sealed class AlmacenDeLogotiposFalso(string dominioBase) : IAlmacenDeLogotipos
+public sealed class AlmacenDeLogotiposFalso(string dominioBase, bool urlsDeDesarrollo = false) : IAlmacenDeLogotipos, ILectorDeLogotiposDeDesarrollo
 {
     private readonly ConcurrentDictionary<string, ObjetoDeLogotipoFalso> _objetos = new(StringComparer.Ordinal);
     private readonly ConcurrentQueue<(string Clave, TimeSpan Espera)> _eliminaciones = new();
@@ -50,5 +50,15 @@ public sealed class AlmacenDeLogotiposFalso(string dominioBase) : IAlmacenDeLogo
         _eliminaciones.Enqueue((clave, espera));
     }
 
-    public string UrlPublica(string clave) => ClavesDeLogotipo.UrlPublica(dominioBase, clave);
+    /// <summary>
+    /// Con <c>urlsDeDesarrollo</c> (el proxy de desarrollo está delante de la API, T144) la URL es relativa al origen y pasa por
+    /// el Worker; sin él, la del dominio estático, igual que el adaptador de R2.
+    /// </summary>
+    public string UrlPublica(string clave)
+        => urlsDeDesarrollo ? ClavesDeLogotipo.UrlDeDesarrollo(clave) : ClavesDeLogotipo.UrlPublica(dominioBase, clave);
+
+    public LogotipoLeido? Leer(string clave)
+        => ClavesDeLogotipo.EsValida(clave) && _objetos.TryGetValue(clave, out var objeto)
+            ? new LogotipoLeido(objeto.Contenido, objeto.TipoDeContenido, objeto.ControlDeCache)
+            : null;
 }

@@ -83,6 +83,20 @@ public static partial class ClavesDeLogotipo
         return $"https://static.{dominioBase.Trim().ToLowerInvariant()}/{clave}";
     }
 
+    /// <summary>
+    /// URL de desarrollo con el almacén falso: <c>/api/dev/logotipos/{clave}</c>, relativa al origen de la interfaz y servida por
+    /// la API a través del Worker (P060). El dominio estático no existe en local y la política de contenido no lo admite.
+    /// </summary>
+    public static string UrlDeDesarrollo(string clave)
+    {
+        if (!EsValida(clave))
+        {
+            throw new ArgumentException("La clave no es la de un logotipo.", nameof(clave));
+        }
+
+        return $"/api/dev/logotipos/{clave}";
+    }
+
     [GeneratedRegex("^[0-9a-f]{64}$")]
     private static partial Regex HashValido();
 

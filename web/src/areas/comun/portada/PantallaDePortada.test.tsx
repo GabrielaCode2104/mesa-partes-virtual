@@ -58,6 +58,14 @@ describe('PantallaDePortada', () => {
     expect(logotipo).toHaveAttribute('src', 'https://static.mesadepartesvirtual.win/logo.png')
   })
 
+  it('en desarrollo el logotipo es una URL del mismo origen que pasa por el Worker (P060)', async () => {
+    const url = '/api/dev/logotipos/instituciones/01a21a49-0679-7828-8f53-ee77685f1242/logotipo/ff67e280bb66391762cb0d8a61e386d1c8d2ef2a48a2f955e3ea2f10948906d8.png'
+    mostrar({ ...INSTITUCION, logotipoUrl: url })
+
+    const logotipo = await screen.findByRole('img', { name: 'Logotipo de Colegio Los Andes' })
+    expect(logotipo).toHaveAttribute('src', url)
+  })
+
   it('sin logotipo muestra las iniciales como adorno, sin que las lea el lector de pantalla', async () => {
     mostrar()
 
