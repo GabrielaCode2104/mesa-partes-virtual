@@ -55,6 +55,8 @@ Configuración única (los valores nunca van a archivos versionados):
 1. Secreto de origen compartido entre el Worker y la API, generado al azar sin mostrarlo (el AppHost lo entrega a ambos): `dotnet user-secrets set "Parameters:mpv-secreto-origen" "$(openssl rand -base64 32)" --project src/MesaPartes.AppHost`.
 2. Puerto de los enlaces de invitación: `dotnet user-secrets set "Plataforma:Puerto" "5173" --project src/MesaPartes.Api` (con `Plataforma:Esquema` = `http` y `Plataforma:DominioBase` = `mpv.localhost`, que el AppHost también fija).
 3. Levantar todo con `dotnet run --project src/MesaPartes.AppHost --launch-profile http` (o `aspire run`). El panel de Aspire muestra el estado de `web`, `worker` y `api`.
+4. **Después de cambiar código de la API, reiniciar el AppHost completo** (detenerlo con Ctrl+C y volver a ejecutar el comando del paso 3). El botón «Reiniciar» del recurso `api` en el panel de Aspire ejecuta `dotnet run --no-build`: vuelve a lanzar el binario ya compilado y **no carga los cambios de código**. El AppHost, en cambio, compila la API al arrancar. Las compilaciones que se hacen por separado (por ejemplo `dotnet test --artifacts-path artifacts`, para no chocar con los archivos que usa el AppHost en ejecución) tampoco actualizan el binario del AppHost. Los cambios del frontend (Vite) y del Worker no lo necesitan: Vite recarga solo.
+5. El almacén de logotipos de desarrollo es falso y vive en la memoria de la API (P060): al reiniciar el AppHost se pierden los logotipos subidos y hay que volver a subirlos con «Editar» en la lista de instituciones.
 
 Notas de uso:
 
