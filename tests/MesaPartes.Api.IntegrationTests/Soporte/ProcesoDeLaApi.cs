@@ -49,7 +49,8 @@ internal static class ProcesoDeLaApi
 
     /// <summary>
     /// <c>MesaPartes.Api.dll</c> con su <c>runtimeconfig.json</c>, en la misma configuración (Debug o Release) que las
-    /// pruebas. La solución compilada lo deja en <c>src/MesaPartes.Api/bin/&lt;configuración&gt;/net10.0</c>.
+    /// pruebas. La solución compilada lo deja en <c>src/MesaPartes.Api/bin/&lt;configuración&gt;/net10.0</c> o, con
+    /// <c>--artifacts-path artifacts</c>, en <c>artifacts/bin/MesaPartes.Api/&lt;configuración&gt;</c>.
     /// </summary>
     private static string RutaDelEnsambladoDeLaApi()
     {
@@ -63,9 +64,18 @@ internal static class ProcesoDeLaApi
             carpeta = carpeta.Parent;
         }
 
-        var ruta = Path.Combine(
-            carpeta?.FullName ?? throw new InvalidOperationException("No se encontró MesaPartes.slnx desde " + AppContext.BaseDirectory),
-            "src", "MesaPartes.Api", "bin", configuracion, marco, "MesaPartes.Api.dll");
-        return File.Exists(ruta) ? ruta : throw new FileNotFoundException("Compile la solución antes de ejecutar esta prueba.", ruta);
+        var raiz = carpeta?.FullName ?? throw new InvalidOperationException("No se encontró MesaPartes.slnx desde " + AppContext.BaseDirectory);
+
+        // Dos disposiciones de salida: la clásica (src/MesaPartes.Api/bin/<Configuración>/<marco>), que usa el CI con `dotnet build`, y la
+        // de `--artifacts-path artifacts` (artifacts/bin/MesaPartes.Api/<configuración en minúsculas>), donde las pruebas no tienen
+        // carpeta de marco: ahí el nombre de la carpeta de las pruebas es la configuración.
+        string[] candidatas =
+        [
+            Path.Combine(raiz, "src", "MesaPartes.Api", "bin", configuracion, marco, "MesaPartes.Api.dll"),
+            Path.Combine(raiz, "artifacts", "bin", "MesaPartes.Api", marco.ToLowerInvariant(), "MesaPartes.Api.dll"),
+            Path.Combine(raiz, "artifacts", "bin", "MesaPartes.Api", configuracion.ToLowerInvariant(), "MesaPartes.Api.dll"),
+        ];
+        return candidatas.FirstOrDefault(File.Exists)
+            ?? throw new FileNotFoundException("Compile la solución antes de ejecutar esta prueba. Se buscó en: " + string.Join("; ", candidatas), candidatas[0]);
     }
 }
