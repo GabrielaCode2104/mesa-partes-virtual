@@ -69,7 +69,7 @@ export function DisenoDeAcceso() {
   return <ColumnaDelAdministrado conNavegacion={false} />
 }
 
-/** Diseño de escritorio del personal de la institución. */
+/** Diseño de escritorio del personal de la institución (con sesión): su encabezado lleva «Cerrar sesión» (T146, FR-018, pantallas 7 y 23 a 29). */
 export function DisenoDeEscritorioDeInstitucion() {
   const institucion = useInstitucion()
 
@@ -79,6 +79,7 @@ export function DisenoDeEscritorioDeInstitucion() {
         <EncabezadoInstitucional
           nombre={institucion.institucion.nombre}
           logotipoUrl={institucion.institucion.logotipoUrl}
+          acciones={<BotonDeCerrarSesion />}
         />
       ) : null}
       <main className="mx-auto w-full max-w-6xl flex-1 p-6">

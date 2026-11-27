@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
+import type { ReactElement } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { ProveedorDeInstitucion } from '../areas/comun/ContextoDeInstitucion'
 import { renderizar, simularApi } from '../pruebas/ayudas'
-import { DisenoDeCelular, DisenoDeEscritorioDePlataforma } from './disenos'
+import { DisenoDeAcceso, DisenoDeCelular, DisenoDeEscritorioDeInstitucion, DisenoDeEscritorioDePlataforma } from './disenos'
 
 const INSTITUCION = { nombre: 'Colegio Los Andes', tipo: 'privada', subdominio: 'losandes', colorInstitucional: '#1F4E79' }
 
@@ -50,6 +51,37 @@ describe('DisenoDeCelular', () => {
     await screen.findByText('Contenido')
 
     expect(screen.queryByRole('navigation', { name: 'Navegación principal' })).toBeNull()
+  })
+})
+
+function mostrarConInstitucion(diseno: ReactElement) {
+  const api = simularApi({ 'GET /institucion/actual': () => Response.json(INSTITUCION) })
+  const consultas = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const enrutador = createMemoryRouter([{ element: diseno, children: [{ path: '/', element: <p>Contenido</p> }] }], { initialEntries: ['/'] })
+  return render(
+    <QueryClientProvider client={consultas}>
+      <ProveedorDeInstitucion cliente={api.cliente}>
+        <RouterProvider router={enrutador} />
+      </ProveedorDeInstitucion>
+    </QueryClientProvider>,
+  )
+}
+
+describe('DisenoDeEscritorioDeInstitucion (T146, FR-018)', () => {
+  it('el encabezado del personal con sesión lleva el botón «Cerrar sesión» junto al nombre de la institución', async () => {
+    mostrarConInstitucion(<DisenoDeEscritorioDeInstitucion />)
+    await screen.findByText('Contenido')
+
+    const encabezado = await screen.findByRole('banner')
+    expect(encabezado).toHaveTextContent('Colegio Los Andes')
+    expect(within(encabezado).getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument()
+  })
+
+  it('las pantallas de acceso (sin sesión) no ofrecen cerrar sesión', async () => {
+    mostrarConInstitucion(<DisenoDeAcceso />)
+    await screen.findByText('Contenido')
+
+    expect(screen.queryByRole('button', { name: 'Cerrar sesión' })).toBeNull()
   })
 })
 
