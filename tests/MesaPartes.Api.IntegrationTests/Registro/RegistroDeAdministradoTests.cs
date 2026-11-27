@@ -60,7 +60,8 @@ public sealed class RegistroDeAdministradoTests(AccesorioPostgres postgres) : IA
         Assert.Contains(_escenario.Buzon.Mensajes, m => m.Canal == CanalDeMensaje.Correo && m.Destinatario == "maria.quispe@gmail.com");
         Assert.Contains(_escenario.Buzon.Mensajes, m => m.Canal == CanalDeMensaje.Sms && m.Destinatario == "987654321");
         Assert.Equal(1, await _escenario.ContarAsync("SELECT count(*) FROM registros_pendientes"));
-        Assert.Equal(0, await _escenario.ContarAsync("SELECT count(*) FROM usuarios WHERE institucion_id IS NOT NULL AND es_superadministrador = false AND correo_verificado AND celular_verificado AND dni_idx IS NOT NULL AND id NOT IN (SELECT creada_por FROM invitaciones)"));
+        // La cuenta no existe todavía: el único usuario de la institución es el que siembra el escenario (sin contraseña).
+        Assert.Equal(0, await _escenario.ContarAsync("SELECT count(*) FROM usuarios WHERE institucion_id IS NOT NULL AND hash_contrasena IS NOT NULL"));
         Assert.Equal(0, await _escenario.ContarAsync("SELECT count(*) FROM casillas"));
     }
 
@@ -125,7 +126,7 @@ public sealed class RegistroDeAdministradoTests(AccesorioPostgres postgres) : IA
         Assert.Equal(HttpStatusCode.UnprocessableEntity, respuesta.StatusCode);
         var problema = await EscenarioDeInvitaciones.JsonAsync(respuesta);
         Assert.Equal("aceptacion_requerida", problema.GetProperty("codigo").GetString());
-        Assert.Contains("declaración jurada", problema.GetProperty("detail").GetString() ?? problema.GetProperty("title").GetString() ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("declaración jurada", problema.GetProperty("title").GetString() ?? string.Empty, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(0, await _escenario.ContarAsync("SELECT count(*) FROM registros_pendientes"));
         Assert.DoesNotContain(_escenario.Buzon.Mensajes, m => m.Destinatario == "maria.quispe@gmail.com");
     }

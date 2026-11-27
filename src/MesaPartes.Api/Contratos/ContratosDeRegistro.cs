@@ -1,0 +1,29 @@
+namespace MesaPartes.Api.Contratos;
+
+/// <summary>Versiones aceptadas de los tres textos legales (esquema <c>Aceptaciones</c>); un valor ausente es una aceptación no dada.</summary>
+public sealed record AceptacionesSolicitud(Guid? TerminosNotificacionId, Guid? DatosPersonalesId, Guid? DeclaracionJuradaId);
+
+/// <summary>
+/// Cuerpo de <c>POST /registro</c> (esquema <c>IniciarRegistro</c>). Los campos no llevan validación por atributos: el servicio responde
+/// con el código del contrato (<c>validacion</c>, <c>aceptacion_requerida</c>, <c>contrasena_insegura</c>…) y no revela nada más.
+/// </summary>
+public sealed record IniciarRegistroSolicitud(
+    string? Dni, string? Nombres, string? Correo, string? Celular, string? Contrasena, AceptacionesSolicitud? Aceptaciones);
+
+/// <summary>Cuerpo de <c>POST /registro/{registroId}/verificar</c>: ambos códigos en una sola solicitud.</summary>
+public sealed record VerificarRegistroSolicitud(string? CodigoCorreo, string? CodigoCelular);
+
+/// <summary>Cuerpo de <c>POST /registro/{registroId}/reenviar</c>.</summary>
+public sealed record ReenviarCodigoSolicitud(string? Canal);
+
+/// <summary>Respuesta de <c>GET /textos-legales</c> (esquema <c>TextoLegal</c>).</summary>
+public sealed record TextoLegalRespuesta(Guid Id, string Tipo, int Version, string Titulo, string Contenido);
+
+/// <summary>Respuesta de <c>POST /registro/{registroId}/reenviar</c> (esquema <c>EsperaReenvio</c>).</summary>
+public sealed record EsperaReenvioRespuesta(int ReenviarEnSegundos);
+
+/// <summary>Contadores de la casilla; en el módulo 1 siempre son cero (FR-016).</summary>
+public sealed record ContadoresDeCasillaRespuesta(int Notificaciones, int Solicitudes, int Documentos);
+
+/// <summary>Respuesta de <c>GET /casilla</c> (esquema <c>Casilla</c>): la bandeja vacía.</summary>
+public sealed record CasillaRespuesta(string Estado, DateTimeOffset ActivadaEn, ContadoresDeCasillaRespuesta Contadores, IReadOnlyList<object> Elementos);

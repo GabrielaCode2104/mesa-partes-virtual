@@ -45,8 +45,11 @@ app.MapControllers();
 // El barrido de mensajes pendientes (P025) se registra cuando hay servidor de trabajos.
 if (!string.IsNullOrWhiteSpace(app.Configuration.GetConnectionString("Hangfire")))
 {
-    app.Lifetime.ApplicationStarted.Register(
-        () => BarridoDeMensajesJob.Registrar(app.Services.GetRequiredService<IRecurringJobManager>()));
+    app.Lifetime.ApplicationStarted.Register(() =>
+    {
+        BarridoDeMensajesJob.Registrar(app.Services.GetRequiredService<IRecurringJobManager>());
+        LimpiezaDeRegistrosJob.Registrar(app.Services.GetRequiredService<IRecurringJobManager>());
+    });
 }
 
 app.Run();

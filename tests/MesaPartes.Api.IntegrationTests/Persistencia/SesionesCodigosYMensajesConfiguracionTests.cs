@@ -121,7 +121,9 @@ public sealed class SesionesCodigosYMensajesConfiguracionTests(AccesorioPostgres
     public async Task Un_codigo_de_registro_se_guarda_y_la_base_rechaza_canal_proposito_e_intentos_invalidos()
     {
         var institucion = await CrearInstitucionAsync("codigos-uno");
-        await GuardarAsync(NuevoCodigo(institucion, CodigoVerificacion.PropositoRegistro));
+        var valido = NuevoCodigo(institucion, CodigoVerificacion.PropositoRegistro);
+        valido.RegistroPendienteId = await CrearRegistroPendienteAsync(institucion);
+        await GuardarAsync(valido);
 
         var canal = NuevoCodigo(institucion, CodigoVerificacion.PropositoRegistro);
         canal.Canal = "paloma";
@@ -156,6 +158,7 @@ public sealed class SesionesCodigosYMensajesConfiguracionTests(AccesorioPostgres
         var primera = await CrearInstitucionAsync("codigos-tres");
         var segunda = await CrearInstitucionAsync("codigos-cuatro");
         var codigo = NuevoCodigo(primera, CodigoVerificacion.PropositoRegistro);
+        codigo.RegistroPendienteId = await CrearRegistroPendienteAsync(primera);
         await GuardarAsync(codigo);
 
         using var deLaSegunda = Abrir(DeInstitucion(segunda));
@@ -363,6 +366,21 @@ public sealed class SesionesCodigosYMensajesConfiguracionTests(AccesorioPostgres
             .UseNpgsql(new NpgsqlConnectionStringBuilder(postgres.CadenaDeConexion) { Database = _nombreBase }.ConnectionString)
             .Options;
         return new MesaPartesDbContext(opciones, contexto, _reloj);
+    }
+
+    /// <summary>Un registro pendiente real (T094): el código de registro ya tiene clave foránea hacia <c>registros_pendientes</c>.</summary>
+    private async Task<Guid> CrearRegistroPendienteAsync(Guid institucion)
+    {
+        var id = Guid.CreateVersion7();
+        var texto = Guid.CreateVersion7();
+        await postgres.EjecutarEnBaseAsync(
+            _nombreBase,
+            "INSERT INTO textos_legales (id, tipo, version, titulo, contenido, contenido_hash, vigente_desde) " +
+            $"VALUES ('{texto}', 'datos_personales', {Random.Shared.Next(10, int.MaxValue)}, 't', 'c', 'h', now());" +
+            "INSERT INTO registros_pendientes (id, institucion_id, dni_idx, correo_idx, datos, contrasena_hash, terminos_notificacion_id, datos_personales_id, declaracion_jurada_id, creado_en, expira_en) " +
+            $"VALUES ('{id}', '{institucion}', 'dni-{id:N}', 'correo-{id:N}', '\\x01', 'hash', '{texto}', '{texto}', '{texto}', now(), now() + interval '1 hour');",
+            TestContext.Current.CancellationToken);
+        return id;
     }
 
     private async Task<long> ContarAsync(string sql)

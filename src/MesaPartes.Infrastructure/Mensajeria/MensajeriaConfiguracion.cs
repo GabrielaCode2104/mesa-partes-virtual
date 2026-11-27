@@ -22,6 +22,7 @@ public static class MensajeriaConfiguracion
         servicios.AddScoped<IBandejaDeSalida, BandejaDeSalida>();
         servicios.AddScoped<EnvioDeMensajesJob>();
         servicios.AddScoped<BarridoDeMensajesJob>();
+        servicios.AddScoped<LimpiezaDeRegistrosJob>();
         if (registrarPublicadorDeHangfire)
         {
             servicios.AddSingleton<IPublicadorDeEnvios, PublicadorDeEnvios>();

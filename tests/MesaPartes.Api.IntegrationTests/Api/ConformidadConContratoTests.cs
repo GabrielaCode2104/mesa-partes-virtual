@@ -271,8 +271,10 @@ public sealed partial class ConformidadConContratoTests
                 }
                 else if (enRequestBody && metodo is not null && ruta is not null && !cuerpos.ContainsKey((metodo, ruta)))
                 {
+                    // Solo cuenta la referencia directa del cuerpo (bajo `schema:`, 14 espacios): un cuerpo con esquema en línea,
+                    // como el de reenviar, referencia esquemas de sus propiedades que no son el cuerpo.
                     var referencia = ReferenciaAEsquema().Match(linea);
-                    if (referencia.Success)
+                    if (referencia.Success && linea.StartsWith("              $ref", StringComparison.Ordinal))
                     {
                         cuerpos[(metodo, ruta)] = referencia.Groups[1].Value;
                     }

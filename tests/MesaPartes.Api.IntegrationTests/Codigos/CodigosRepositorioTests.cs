@@ -55,10 +55,26 @@ public sealed class CodigosRepositorioTests(AccesorioPostgres postgres) : IAsync
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
+    /// <summary>
+    /// Un registro pendiente real de la institución (T094): <c>codigos_verificacion.registro_pendiente_id</c> ya tiene clave foránea
+    /// hacia <c>registros_pendientes</c>, así que un código de registro necesita su registro. Usa los textos legales sembrados.
+    /// </summary>
+    private PropietarioDeCodigo RegistroDe(Guid institucion)
+    {
+        var id = Guid.CreateVersion7();
+        const string texto = "0197b000-0000-7000-8000-000000000001";
+        postgres.EjecutarEnBaseAsync(
+            _nombreBase,
+            "INSERT INTO registros_pendientes (id, institucion_id, dni_idx, correo_idx, datos, contrasena_hash, terminos_notificacion_id, datos_personales_id, declaracion_jurada_id, creado_en, expira_en) " +
+            $"VALUES ('{id}', '{institucion}', 'dni-{id:N}', 'correo-{id:N}', '\\x01', 'hash', '{texto}', '{texto}', '{texto}', now(), now() + interval '1 hour');",
+            TestContext.Current.CancellationToken).GetAwaiter().GetResult();
+        return new PropietarioDeCodigo(null, id, null);
+    }
+
     [Fact]
     public async Task Emitir_y_verificar_un_codigo_de_punta_a_punta_lo_consume_y_solo_guarda_el_hash()
     {
-        var propietario = new PropietarioDeCodigo(null, Guid.CreateVersion7(), null);
+        var propietario = RegistroDe(_institucionA);
         string codigo;
         await using (var ambito = Abrir(_institucionA))
         {
@@ -87,7 +103,7 @@ public sealed class CodigosRepositorioTests(AccesorioPostgres postgres) : IAsync
     [Fact]
     public async Task Cinco_intentos_fallidos_agotan_el_codigo_en_la_base_de_datos()
     {
-        var propietario = new PropietarioDeCodigo(null, Guid.CreateVersion7(), null);
+        var propietario = RegistroDe(_institucionA);
         await using var ambito = Abrir(_institucionA);
         var servicio = ambito.ServiceProvider.GetRequiredService<ICodigosDeVerificacion>();
         var emitido = (await servicio.EmitirAsync(new SolicitudDeCodigo(propietario, "correo", "registro", Correo), TestContext.Current.CancellationToken)).Valor;
@@ -110,7 +126,7 @@ public sealed class CodigosRepositorioTests(AccesorioPostgres postgres) : IAsync
         {
             await using var ambito = Abrir(_institucionA);
             var servicio = ambito.ServiceProvider.GetRequiredService<ICodigosDeVerificacion>();
-            var propietario = new PropietarioDeCodigo(null, Guid.CreateVersion7(), null);
+            var propietario = RegistroDe(_institucionA);
             Assert.True((await servicio.EmitirAsync(new SolicitudDeCodigo(propietario, "correo", "registro", Correo), TestContext.Current.CancellationToken)).EsExito);
             _reloj.Avanzar(TimeSpan.FromSeconds(45));
         }
@@ -119,7 +135,7 @@ public sealed class CodigosRepositorioTests(AccesorioPostgres postgres) : IAsync
         {
             var servicio = ambito.ServiceProvider.GetRequiredService<ICodigosDeVerificacion>();
             var sexto = await servicio.EmitirAsync(
-                new SolicitudDeCodigo(new PropietarioDeCodigo(null, Guid.CreateVersion7(), null), "correo", "registro", Correo),
+                new SolicitudDeCodigo(RegistroDe(_institucionA), "correo", "registro", Correo),
                 TestContext.Current.CancellationToken);
             Assert.Equal("demasiadas_solicitudes", sexto.Error!.Codigo);
         }
@@ -129,7 +145,7 @@ public sealed class CodigosRepositorioTests(AccesorioPostgres postgres) : IAsync
         {
             var servicio = ambito.ServiceProvider.GetRequiredService<ICodigosDeVerificacion>();
             var deB = await servicio.EmitirAsync(
-                new SolicitudDeCodigo(new PropietarioDeCodigo(null, Guid.CreateVersion7(), null), "correo", "registro", Correo),
+                new SolicitudDeCodigo(RegistroDe(_institucionB), "correo", "registro", Correo),
                 TestContext.Current.CancellationToken);
             Assert.True(deB.EsExito);
         }
@@ -141,7 +157,7 @@ public sealed class CodigosRepositorioTests(AccesorioPostgres postgres) : IAsync
         await using (var ambito = Abrir(_institucionA))
         {
             var servicio = ambito.ServiceProvider.GetRequiredService<ICodigosDeVerificacion>();
-            var propietario = new PropietarioDeCodigo(null, Guid.CreateVersion7(), null);
+            var propietario = RegistroDe(_institucionA);
             Assert.True((await servicio.EmitirAsync(new SolicitudDeCodigo(propietario, "correo", "registro", Correo), TestContext.Current.CancellationToken)).EsExito);
         }
 
@@ -149,7 +165,7 @@ public sealed class CodigosRepositorioTests(AccesorioPostgres postgres) : IAsync
         await using (var ambito = Abrir(_institucionA))
         {
             var servicio = ambito.ServiceProvider.GetRequiredService<ICodigosDeVerificacion>();
-            var otro = new PropietarioDeCodigo(null, Guid.CreateVersion7(), null);
+            var otro = RegistroDe(_institucionA);
             var resultado = await servicio.EmitirAsync(new SolicitudDeCodigo(otro, "correo", "registro", Correo), TestContext.Current.CancellationToken);
             Assert.Equal("demasiadas_solicitudes", resultado.Error!.Codigo);
         }
@@ -158,7 +174,7 @@ public sealed class CodigosRepositorioTests(AccesorioPostgres postgres) : IAsync
     [Fact]
     public async Task Una_institucion_no_verifica_los_codigos_de_otra()
     {
-        var propietario = new PropietarioDeCodigo(null, Guid.CreateVersion7(), null);
+        var propietario = RegistroDe(_institucionA);
         string codigo;
         await using (var ambito = Abrir(_institucionA))
         {

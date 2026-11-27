@@ -115,7 +115,7 @@ public sealed class UnicidadYCasillaTests(AccesorioPostgres postgres) : IAsyncLi
         Assert.Equal(1, respuestas.Count(r => r.StatusCode == HttpStatusCode.Created));
         Assert.Equal(1, await _escenario.ContarAsync("SELECT count(*) FROM casillas"));
         Assert.Equal(3, await _escenario.ContarAsync("SELECT count(*) FROM aceptaciones"));
-        Assert.Equal(1, await _escenario.ContarAsync("SELECT count(*) FROM usuarios WHERE id NOT IN (SELECT creada_por FROM invitaciones) AND NOT es_superadministrador AND institucion_id IS NOT NULL"));
+        Assert.Equal(1, await _escenario.ContarAsync("SELECT count(*) FROM usuarios WHERE hash_contrasena IS NOT NULL AND NOT es_superadministrador AND institucion_id IS NOT NULL"));
     }
 
     [Fact]

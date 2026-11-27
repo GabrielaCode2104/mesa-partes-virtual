@@ -39,7 +39,7 @@ public sealed class PermisosDeClavesTests(AccesorioPostgres postgres) : IAsyncLi
             INSERT INTO tokens_usuario (usuario_id, proveedor, nombre, valor)
             VALUES ('{_usuarioDeA}', 'p', 'a', 'x'), ('{_usuarioDeB}', 'p', 'b', 'y');
             INSERT INTO textos_legales (id, tipo, version, titulo, contenido, contenido_hash, vigente_desde)
-            VALUES (gen_random_uuid(), 'datos_personales', 1, 't', 'c', 'h', now());
+            VALUES (gen_random_uuid(), 'datos_personales', 5, 't', 'c', 'h', now());
             """,
             cancelacion);
     }
@@ -176,7 +176,8 @@ public sealed class PermisosDeClavesTests(AccesorioPostgres postgres) : IAsyncLi
     {
         await using var conexion = await AbrirAsync(RolDeBaseDeDatos.Aplicacion);
 
-        Assert.Equal(1, await EscalarAsync(conexion, "SELECT count(*) FROM textos_legales"));
+        // Los tres textos provisionales de la versión 1 (T095) más el que siembra esta prueba.
+        Assert.Equal(4, await EscalarAsync(conexion, "SELECT count(*) FROM textos_legales"));
         await AfirmarPermisoDenegadoAsync(
             conexion,
             "INSERT INTO textos_legales (id, tipo, version, titulo, contenido, contenido_hash, vigente_desde) " +
