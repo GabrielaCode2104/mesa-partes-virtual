@@ -87,6 +87,17 @@ La versión 22 del lienzo (identificador `1795735987-acdb`) cambia solo tres cos
 - **Pantalla 12**: además de las variantes «no registrada» y «no disponible» del lienzo, la implementación tiene una tercera para un fallo de conexión o del servidor, que no afirma que la institución no exista y ofrece «Reintentar» (FR-005, P055).
 - **Pantalla 22**: se implementa como un diálogo sobre la pantalla 14 (con el mismo contenido, la referencia obligatoria, la confirmación explícita y el aviso de auditoría) y no como una página con ruta de navegación. Es la decisión de T086; el lienzo conserva la página como referencia de contenido.
 
+## Versión 23 del lienzo: clave manual en cuadrícula, cuenta en la aplicación, cerrar sesión en la institución y reenvío sin administrador
+
+La versión 23 del lienzo (identificador `1795740061-e079`) cambia cuatro cosas y no toca el resto:
+
+1. **Pantalla 15 (segundo factor: escanear y confirmar)**: la clave manual se muestra con su longitud real (32 caracteres, 8 grupos de 4) en una **cuadrícula de 4 columnas**, debajo del código QR y a todo el ancho, con una fuente de ancho fijo para que todos los grupos midan lo mismo. Antes iba en un texto a un lado del QR, con 4 grupos, y se cortaba de forma irregular. Decisión (P061): la API entrega la clave ya agrupada con espacios; la interfaz quita los espacios y la reparte en grupos de 4, sin volver a agruparla tal cual (así salía «VNGO RML P C4 QX R…»).
+2. **Pantalla 15, identificación de la cuenta (P063, FR-023)**: un texto aclara que en la aplicación autenticadora la cuenta aparece como «Mesa de Partes Virtual · *subdominio*» (para el superadministrador, «Mesa de Partes Virtual · Plataforma») y con el **correo** de la persona, nunca con el DNI. Así las cuentas de la plataforma y de cada institución no se confunden.
+3. **Cerrar sesión en la institución (P062, FR-018, T146)**: el encabezado de la pantalla 7 y de las pantallas de administración 23 a 29 (áreas, invitar personal, personal y segundo factor, horario, días inhábiles, auditoría y búsqueda de administrados) lleva el botón «Cerrar sesión». La plataforma (pantallas 8, 14 y 22, versión 22) y *Mi cuenta* (pantalla 11) ya lo tenían. Las pantallas de acceso no lo llevan porque todavía no hay sesión.
+4. **Pantalla 14 (P064, T149)**: la lista informa si cada institución tiene administrador y «Reenviar invitación» aparece **solo cuando no lo tiene**. La nota de la pantalla lo explica; el ejemplo (Instituto Demo Wari) es la única fila sin administrador.
+
+Habilita T146 (ampliada), T148 y T149, y la corrección de la clave manual de T073.
+
 ## Pantallas del administrado adaptables
 
 Todas las pantallas del administrado (las del celular) son **adaptables**: se diseñaron a 390 px de ancho y, en una pantalla más ancha, el contenido se muestra en una **columna centrada con ancho máximo** (480 px en formularios y 640 px en la casilla) sobre un fondo de papel viejo, sin estirarse. Las pantallas 30 y 31 muestran cómo queda en una laptop; el resto sigue la misma regla. Las pantallas del personal y de la plataforma son de escritorio y se adaptan hasta el ancho del celular (los menús se apilan y las tablas se desplazan dentro de su caja).
