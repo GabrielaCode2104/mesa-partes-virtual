@@ -227,6 +227,55 @@ public class ReglasDeAislamientoTests
         Assert.Empty(EntidadesSinFiltro(contexto.Model));
     }
 
+    // ---------- Política de RLS de cada tabla con institución (T106, FR-033, RNF-13, principio II) ----------
+
+    [Fact]
+    public void Toda_tabla_con_institucion_id_o_dependiente_de_usuario_habilita_RLS_en_una_migracion()
+    {
+        using var contexto = FabricasDeContextos[typeof(MesaPartesDbContext)]();
+        var tablas = EntidadesEvaluadas(contexto.Model).Select(t => t.GetTableName()!).Distinct().ToList();
+
+        var sinRls = TablasSinRls(tablas, TextoDeLasMigraciones());
+
+        Assert.True(tablas.Count >= 8, $"La regla evaluó solo {tablas.Count} tablas: no puede pasar de forma vacía.");
+        Assert.True(sinRls.Count == 0,
+            $"Tablas con institucion_id (o dependientes de usuario) sin HabilitarRls* en ninguna migración: {string.Join(", ", sinRls)}");
+    }
+
+    [Fact]
+    public void La_regla_de_RLS_detecta_una_tabla_que_ninguna_migracion_protege()
+    {
+        const string migraciones = """
+            migrationBuilder.HabilitarRls("casillas");
+            migrationBuilder.HabilitarRlsInstitucionOpcional("usuarios");
+            migrationBuilder.HabilitarRlsPorUsuario("tokens_usuario");
+            // migrationBuilder.HabilitarRls("comentada");
+            """;
+
+        var sinRls = TablasSinRls(["casillas", "usuarios", "tokens_usuario", "tabla_nueva", "comentada"], migraciones);
+
+        Assert.Equal(["comentada", "tabla_nueva"], sinRls.Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>Tablas que ninguna llamada <c>HabilitarRls*("tabla")</c> de las migraciones protege (se ignoran los comentarios).</summary>
+    private static List<string> TablasSinRls(IEnumerable<string> tablas, string textoDeMigraciones)
+    {
+        var sinComentarios = System.Text.RegularExpressions.Regex.Replace(textoDeMigraciones, @"//[^\r\n]*", string.Empty);
+        var protegidas = System.Text.RegularExpressions.Regex.Matches(sinComentarios, @"HabilitarRls\w*\(\s*""([a-z_]+)""")
+            .Select(m => m.Groups[1].Value)
+            .ToHashSet(StringComparer.Ordinal);
+        return tablas.Where(t => !protegidas.Contains(t)).ToList();
+    }
+
+    private static string TextoDeLasMigraciones()
+    {
+        var carpeta = Path.Combine(
+            CapasDeLaSolucion.RaizDelRepositorio(), "src", "MesaPartes.Infrastructure", "Persistencia", "Migraciones");
+        var archivos = Directory.GetFiles(carpeta, "*.cs").Where(a => !a.EndsWith(".Designer.cs", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(archivos);
+        return string.Join(Environment.NewLine, archivos.Select(File.ReadAllText));
+    }
+
     private static List<string> EntidadesSinFiltro(Microsoft.EntityFrameworkCore.Metadata.IModel modelo)
         => EntidadesEvaluadas(modelo)
             .Where(t => t.GetDeclaredQueryFilters().Count == 0)
