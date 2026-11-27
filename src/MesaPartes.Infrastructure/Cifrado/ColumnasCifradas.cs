@@ -64,6 +64,9 @@ public static class ColumnasCifradas
         new ColumnaCifrada(typeof(Usuario), "usuarios", "nombres", nameof(Usuario.Nombres), nameof(Usuario.NombresCifrado)),
         new ColumnaCifrada(typeof(Usuario), "usuarios", "correo", nameof(Usuario.Correo), nameof(Usuario.CorreoCifrado)),
         new ColumnaCifrada(typeof(Usuario), "usuarios", "celular", nameof(Usuario.Celular), nameof(Usuario.CelularCifrado)),
+        new ColumnaCifrada(
+            typeof(MesaPartes.Domain.Identidad.RegistroPendiente), "registros_pendientes", "datos",
+            nameof(MesaPartes.Domain.Identidad.RegistroPendiente.DatosEnClaro), nameof(MesaPartes.Domain.Identidad.RegistroPendiente.Datos)),
         new ColumnaCifrada(typeof(Invitacion), "invitaciones", "nombres", nameof(Invitacion.NombresEnClaro), nameof(Invitacion.Nombres)),
         new ColumnaCifrada(typeof(Invitacion), "invitaciones", "correo", nameof(Invitacion.CorreoEnClaro), nameof(Invitacion.Correo)),
         new ColumnaCifrada(

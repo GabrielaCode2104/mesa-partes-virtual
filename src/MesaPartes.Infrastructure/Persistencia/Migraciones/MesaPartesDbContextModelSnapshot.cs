@@ -22,6 +22,163 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("MesaPartes.Domain.Identidad.Aceptacion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AceptadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("aceptada_en");
+
+                    b.Property<Guid>("InstitucionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("institucion_id");
+
+                    b.Property<Guid>("TextoLegalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("texto_legal_id");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_aceptaciones");
+
+                    b.HasIndex("InstitucionId")
+                        .HasDatabaseName("ix_aceptaciones_institucion_id");
+
+                    b.HasIndex("TextoLegalId")
+                        .HasDatabaseName("ix_aceptaciones_texto_legal_id");
+
+                    b.HasIndex("UsuarioId", "TextoLegalId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_aceptaciones_usuario_texto");
+
+                    b.ToTable("aceptaciones", (string)null);
+                });
+
+            modelBuilder.Entity("MesaPartes.Domain.Identidad.Casilla", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("ActivadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("activada_en");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("estado");
+
+                    b.Property<Guid>("InstitucionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("institucion_id");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_casillas");
+
+                    b.HasIndex("InstitucionId")
+                        .HasDatabaseName("ix_casillas_institucion");
+
+                    b.HasIndex("UsuarioId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_casillas_usuario");
+
+                    b.ToTable("casillas", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_casillas_estado", "estado IN ('activa', 'cerrada')");
+                        });
+                });
+
+            modelBuilder.Entity("MesaPartes.Domain.Identidad.RegistroPendiente", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ContrasenaHash")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("contrasena_hash");
+
+                    b.Property<string>("CorreoIdx")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("correo_idx");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<byte[]>("Datos")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("datos");
+
+                    b.Property<Guid>("DatosPersonalesId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("datos_personales_id");
+
+                    b.Property<Guid>("DeclaracionJuradaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("declaracion_jurada_id");
+
+                    b.Property<string>("DniIdx")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("dni_idx");
+
+                    b.Property<DateTimeOffset>("ExpiraEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expira_en");
+
+                    b.Property<Guid>("InstitucionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("institucion_id");
+
+                    b.Property<Guid>("TerminosNotificacionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("terminos_notificacion_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_registros_pendientes");
+
+                    b.HasIndex("DatosPersonalesId")
+                        .HasDatabaseName("ix_registros_pendientes_datos_personales_id");
+
+                    b.HasIndex("DeclaracionJuradaId")
+                        .HasDatabaseName("ix_registros_pendientes_declaracion_jurada_id");
+
+                    b.HasIndex("ExpiraEn")
+                        .HasDatabaseName("ix_registros_pendientes_expira");
+
+                    b.HasIndex("TerminosNotificacionId")
+                        .HasDatabaseName("ix_registros_pendientes_terminos_notificacion_id");
+
+                    b.HasIndex("InstitucionId", "CorreoIdx")
+                        .HasDatabaseName("ix_registros_pendientes_correo");
+
+                    b.HasIndex("InstitucionId", "DniIdx")
+                        .HasDatabaseName("ix_registros_pendientes_dni");
+
+                    b.ToTable("registros_pendientes", (string)null);
+                });
+
             modelBuilder.Entity("MesaPartes.Domain.Instituciones.Institucion", b =>
                 {
                     b.Property<Guid>("Id")
@@ -829,6 +986,78 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                     b.ToTable("tokens_usuario", (string)null);
                 });
 
+            modelBuilder.Entity("MesaPartes.Domain.Identidad.Aceptacion", b =>
+                {
+                    b.HasOne("MesaPartes.Domain.Instituciones.Institucion", null)
+                        .WithMany()
+                        .HasForeignKey("InstitucionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_aceptaciones_instituciones_institucion_id");
+
+                    b.HasOne("MesaPartes.Domain.Legal.TextoLegal", null)
+                        .WithMany()
+                        .HasForeignKey("TextoLegalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_aceptaciones_textos_legales_texto_legal_id");
+
+                    b.HasOne("MesaPartes.Infrastructure.Identidad.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_aceptaciones_usuarios_usuario_id");
+                });
+
+            modelBuilder.Entity("MesaPartes.Domain.Identidad.Casilla", b =>
+                {
+                    b.HasOne("MesaPartes.Domain.Instituciones.Institucion", null)
+                        .WithMany()
+                        .HasForeignKey("InstitucionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_casillas_instituciones_institucion_id");
+
+                    b.HasOne("MesaPartes.Infrastructure.Identidad.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_casillas_usuarios_usuario_id");
+                });
+
+            modelBuilder.Entity("MesaPartes.Domain.Identidad.RegistroPendiente", b =>
+                {
+                    b.HasOne("MesaPartes.Domain.Legal.TextoLegal", null)
+                        .WithMany()
+                        .HasForeignKey("DatosPersonalesId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_registros_pendientes_textos_legales_datos_personales_id");
+
+                    b.HasOne("MesaPartes.Domain.Legal.TextoLegal", null)
+                        .WithMany()
+                        .HasForeignKey("DeclaracionJuradaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_registros_pendientes_textos_legales_declaracion_jurada_id");
+
+                    b.HasOne("MesaPartes.Domain.Instituciones.Institucion", null)
+                        .WithMany()
+                        .HasForeignKey("InstitucionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_registros_pendientes_instituciones_institucion_id");
+
+                    b.HasOne("MesaPartes.Domain.Legal.TextoLegal", null)
+                        .WithMany()
+                        .HasForeignKey("TerminosNotificacionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_registros_pendientes_textos_legales_terminos_notificacion_id");
+                });
+
             modelBuilder.Entity("MesaPartes.Domain.Invitaciones.Invitacion", b =>
                 {
                     b.HasOne("MesaPartes.Infrastructure.Identidad.Usuario", null)
@@ -885,6 +1114,12 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                         .HasForeignKey("InvitacionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .HasConstraintName("fk_codigos_verificacion_invitaciones_invitacion_id");
+
+                    b.HasOne("MesaPartes.Domain.Identidad.RegistroPendiente", null)
+                        .WithMany()
+                        .HasForeignKey("RegistroPendienteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_codigos_verificacion_registros_pendientes_registro_pendient~");
 
                     b.HasOne("MesaPartes.Infrastructure.Identidad.Usuario", null)
                         .WithMany()
