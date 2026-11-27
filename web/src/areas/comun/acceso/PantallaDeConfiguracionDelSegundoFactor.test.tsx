@@ -86,6 +86,44 @@ describe('PantallaDeConfiguracionDelSegundoFactor: escanear y confirmar', () => 
     expect(clave).not.toHaveClass('break-words')
   })
 
+  it('informa cómo se identificará la cuenta en la aplicación: emisor de la institución y correo, sin DNI (T148, FR-023)', async () => {
+    const emisor = 'Mesa%20de%20Partes%20Virtual%20%C2%B7%20losandes'
+    mostrar({
+      [INICIAR]: () =>
+        Response.json({
+          claveManual: 'VNGO RMLP C4QX RLMN',
+          uriOtpauth: `otpauth://totp/${emisor}:maria.quispe%40gmail.com?secret=VNGORMLPC4QXRLMN&issuer=${emisor}&algorithm=SHA1&digits=6&period=30`,
+        }),
+    })
+
+    const aviso = await screen.findByText(/En su aplicación la cuenta aparecerá como/)
+
+    expect(aviso).toHaveTextContent('«Mesa de Partes Virtual · losandes»')
+    expect(aviso).toHaveTextContent('maria.quispe@gmail.com')
+    expect(aviso).toHaveTextContent('El DNI no se registra en la aplicación.')
+  })
+
+  it('para el superadministrador la cuenta aparece como «Mesa de Partes Virtual · Plataforma»', async () => {
+    const emisor = 'Mesa%20de%20Partes%20Virtual%20%C2%B7%20Plataforma'
+    mostrar({
+      [INICIAR]: () =>
+        Response.json({
+          claveManual: 'VNGO RMLP C4QX RLMN',
+          uriOtpauth: `otpauth://totp/${emisor}:ana.torres%40plataforma.pe?secret=VNGORMLPC4QXRLMN&issuer=${emisor}`,
+        }),
+    })
+
+    expect(await screen.findByText(/En su aplicación la cuenta aparecerá como/)).toHaveTextContent('«Mesa de Partes Virtual · Plataforma»')
+  })
+
+  it('si el URI no se puede leer no inventa la identificación de la cuenta', async () => {
+    mostrar({ [INICIAR]: () => Response.json({ claveManual: 'VNGO RMLP C4QX RLMN', uriOtpauth: 'esto no es un URI' }) })
+
+    await screen.findByRole('group', { name: 'Clave manual' })
+
+    expect(screen.queryByText(/En su aplicación la cuenta aparecerá como/)).toBeNull()
+  })
+
   it('copiar la clave copia la clave completa sin espacios', async () => {
     mostrar({ [INICIAR]: () => Response.json({ claveManual: 'VNGO RMLP C4QX RLMN', uriOtpauth: 'otpauth://totp/Mesa:x?secret=X' }) })
     const usuario = userEvent.setup()

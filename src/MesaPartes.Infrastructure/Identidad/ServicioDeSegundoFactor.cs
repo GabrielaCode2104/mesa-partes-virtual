@@ -4,8 +4,10 @@ using MesaPartes.Application.Cuenta;
 using MesaPartes.Application.Puertos;
 using MesaPartes.Domain.Auditoria;
 using MesaPartes.Domain.Compartido;
+using MesaPartes.Domain.Instituciones;
 using MesaPartes.Infrastructure.Persistencia;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 
 namespace MesaPartes.Infrastructure.Identidad;
 
@@ -18,8 +20,6 @@ public sealed class ServicioDeSegundoFactor(
     IRegistroDeAuditoria auditoria,
     IReloj reloj) : ISegundoFactorDeCuenta
 {
-    private const string Emisor = "Mesa de Partes Virtual";
-
     public async Task<Resultado<ConfiguracionDeSegundoFactor>> IniciarConfiguracionAsync(Guid usuarioId, CancellationToken cancelacion)
     {
         var usuario = await usuarios.FindByIdAsync(usuarioId.ToString("D"));
@@ -38,8 +38,12 @@ public sealed class ServicioDeSegundoFactor(
         await usuarios.ResetAuthenticatorKeyAsync(usuario);
         var clave = (await usuarios.GetAuthenticatorKeyAsync(usuario))!;
 
-        var emisor = Uri.EscapeDataString(Emisor);
-        var uri = $"otpauth://totp/{emisor}?secret={clave}&issuer={emisor}&algorithm=SHA1&digits={Totp.Digitos}&period={Totp.PasoEnSegundos}";
+        // T148 (P063): el emisor distingue la plataforma de cada institución y la cuenta es el correo, nunca el DNI.
+        var emisor = usuario.InstitucionId is { } institucionId
+            ? ConstructorDeUriOtpauth.EmisorDeInstitucion(
+                await db.Set<Institucion>().AsNoTracking().Where(i => i.Id == institucionId).Select(i => i.Subdominio).SingleAsync(cancelacion))
+            : ConstructorDeUriOtpauth.EmisorDePlataforma;
+        var uri = ConstructorDeUriOtpauth.Construir(emisor, usuario.Correo!, clave, Totp.Digitos, Totp.PasoEnSegundos);
         var manual = string.Join(' ', Enumerable.Range(0, (clave.Length + 3) / 4).Select(i => clave.Substring(i * 4, Math.Min(4, clave.Length - (i * 4)))));
         return Resultado.Exito(new ConfiguracionDeSegundoFactor(manual, uri));
     }

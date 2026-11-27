@@ -44,6 +44,26 @@ function claveSinEspacios(clave: string): string {
   return clave.replace(/\s+/g, '').toUpperCase()
 }
 
+/**
+ * Emisor y cuenta con los que la aplicación autenticadora registrará esta cuenta, leídos de la etiqueta del URI `otpauth`
+ * (`otpauth://totp/{emisor}:{correo}?…`, T148, FR-023). Devuelve `null` si el URI no tiene esa forma: nunca se inventa.
+ */
+function identificacionDeLaCuenta(uriOtpauth: string): { emisor: string; cuenta: string } | null {
+  const coincidencia = /^otpauth:\/\/totp\/([^?]+)\?/.exec(uriOtpauth)
+  if (coincidencia?.[1] === undefined) {
+    return null
+  }
+  try {
+    const etiqueta = decodeURIComponent(coincidencia[1])
+    const separador = etiqueta.lastIndexOf(':')
+    return separador > 0 && separador < etiqueta.length - 1
+      ? { emisor: etiqueta.slice(0, separador), cuenta: etiqueta.slice(separador + 1) }
+      : null
+  } catch {
+    return null
+  }
+}
+
 /** Parte la clave en grupos de 4 caracteres (el último puede ser más corto si la clave no es múltiplo de 4). */
 function claveEnGrupos(clave: string): string[] {
   const compacta = claveSinEspacios(clave)
@@ -65,6 +85,7 @@ function PasoDeEscanear({ cliente, alConfirmar }: { cliente: typeof clienteDeApi
   })
   const [claveCopiada, setClaveCopiada] = useState<boolean | null>(null)
   const datos = configuracion.data
+  const cuentaEnLaAplicacion = datos === undefined ? null : identificacionDeLaCuenta(datos.uriOtpauth)
 
   return (
     <form noValidate onSubmit={handleSubmit((valores) => confirmar.mutate(valores))} className="flex flex-col gap-4">
@@ -118,6 +139,12 @@ function PasoDeEscanear({ cliente, alConfirmar }: { cliente: typeof clienteDeApi
             Copiar la clave
           </Boton>
           {claveCopiada === false ? <p className="text-sm text-lacre">No se pudo copiar. Escríbala a mano.</p> : null}
+          {cuentaEnLaAplicacion !== null ? (
+            <p className="text-sm leading-relaxed text-tinta-suave">
+              En su aplicación la cuenta aparecerá como «{cuentaEnLaAplicacion.emisor}» y con su correo ({cuentaEnLaAplicacion.cuenta}):
+              así la distingue de otras cuentas. El DNI no se registra en la aplicación.
+            </p>
+          ) : null}
         </div>
       ) : null}
 

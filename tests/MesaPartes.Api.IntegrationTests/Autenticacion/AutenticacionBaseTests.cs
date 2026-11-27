@@ -357,9 +357,9 @@ public sealed partial class AutenticacionBaseTests(AccesorioPostgres postgres) :
     // ---------- configuración del segundo factor ----------
 
     [Fact]
-    public async Task La_configuracion_entrega_la_clave_manual_y_el_uri_otpauth_sin_datos_personales()
+    public async Task La_configuracion_entrega_la_clave_manual_y_el_uri_otpauth_con_el_correo_como_cuenta_y_sin_el_DNI()
     {
-        var usuario = await CrearUsuarioAsync(_institucionA, "40000015");
+        var usuario = await CrearUsuarioAsync(_institucionA, "40000015", correo: "rosa.quispe@ejemplo.pe");
 
         var configuracion = await IniciarConfiguracionAsync(_institucionA, usuario.Id);
 
@@ -373,8 +373,9 @@ public sealed partial class AutenticacionBaseTests(AccesorioPostgres postgres) :
         Assert.Contains("issuer=", configuracion.Valor.UriOtpauth, StringComparison.Ordinal);
         Assert.Contains("digits=6", configuracion.Valor.UriOtpauth, StringComparison.Ordinal);
         Assert.Contains("period=30", configuracion.Valor.UriOtpauth, StringComparison.Ordinal);
+        // T148 (FR-023, P063): la cuenta se identifica con el correo de la persona; el DNI nunca forma parte del URI.
         Assert.DoesNotContain("40000015", configuracion.Valor.UriOtpauth, StringComparison.Ordinal);
-        Assert.DoesNotContain("ejemplo.pe", configuracion.Valor.UriOtpauth, StringComparison.Ordinal);
+        Assert.EndsWith(":rosa.quispe@ejemplo.pe", Uri.UnescapeDataString(uri.AbsolutePath), StringComparison.Ordinal);
     }
 
     [Fact]
