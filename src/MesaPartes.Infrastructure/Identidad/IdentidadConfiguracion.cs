@@ -48,6 +48,9 @@ public static class IdentidadConfiguracion
 
         servicios.TryAddScoped<IProveedorDeRoles, ProveedorDeRoles>();
         servicios.TryAddScoped<Application.Administracion.IInvitaciones, ServicioDeInvitaciones>();
+        servicios.TryAddScoped<ServicioDeRegistro>();
+        servicios.TryAddScoped<Application.Registro.IRegistroDeAdministrados>(p => p.GetRequiredService<ServicioDeRegistro>());
+        servicios.TryAddScoped<Application.Registro.ICasillas>(p => p.GetRequiredService<ServicioDeRegistro>());
         servicios.TryAddScoped<IAutenticacion, ServicioDeAutenticacion>();
         servicios.TryAddScoped<ISegundoFactorDeCuenta, ServicioDeSegundoFactor>();
         return servicios;
