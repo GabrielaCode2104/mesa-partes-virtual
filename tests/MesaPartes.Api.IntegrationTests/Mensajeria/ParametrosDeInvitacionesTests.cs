@@ -1,8 +1,13 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using MesaPartes.Api.IntegrationTests.Instituciones;
 using MesaPartes.Api.IntegrationTests.Invitaciones;
 using MesaPartes.Api.IntegrationTests.Soporte;
 using MesaPartes.Application.Mensajeria;
+using MesaPartes.Infrastructure.Persistencia;
+using MesaPartes.Infrastructure.Persistencia.Entidades;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace MesaPartes.Api.IntegrationTests.Mensajeria;
@@ -59,12 +64,31 @@ public sealed class ParametrosDeInvitacionesTests(AccesorioPostgres postgres) : 
         var mensaje = Assert.Single(await LeerInvitacionesAsync());
         Assert.Equal("pendiente", mensaje.Estado);
         Assert.NotNull(mensaje.Parametros);
-        Assert.False(Contiene(mensaje.Parametros!, "token="));
-        Assert.False(Contiene(mensaje.Parametros!, "https://"));
-        Assert.False(Contiene(mensaje.Parametros!, "enlace"));
-        Assert.False(Contiene(mensaje.Parametros!, "Colegio Nuevo"));
-        Assert.False(Contiene(mensaje.Destinatario, "ejemplo.pe"));
-        Assert.False(Contiene(mensaje.Destinatario, "@"));
+
+        // El contenido se descifra correctamente: el destinatario y los parámetros completos. El mensaje lo encola el contexto de
+        // plataforma (el superadministrador registra la institución), así que se lee en ese ámbito.
+        string correoDescifrado, parametrosDescifrados;
+        await using (var ambito = _escenario.Ambito(null))
+        {
+            var db = ambito.ServiceProvider.GetRequiredService<MesaPartesDbContext>();
+            var guardado = await db.Set<MensajeSaliente>().AsNoTracking()
+                .SingleAsync(m => m.Plantilla == "invitacion", TestContext.Current.CancellationToken);
+            correoDescifrado = guardado.DestinatarioEnClaro!;
+            parametrosDescifrados = guardado.ParametrosEnClaro!;
+        }
+
+        Assert.Equal(CorreoDelAdministrador, correoDescifrado);
+        Assert.Contains("Colegio Nuevo", parametrosDescifrados, StringComparison.Ordinal);
+        var token = Regex.Match(parametrosDescifrados, "#token=([A-Za-z0-9_-]{43})").Groups[1].Value;
+        Assert.Matches("^[A-Za-z0-9_-]{43}$", token);
+
+        // Y lo guardado en la base no contiene ese texto plano COMPLETO (correo, token, enlace y nombre de la institución). Se buscan
+        // cadenas largas y exactas, nunca bytes sueltos: un solo byte como «@» puede aparecer por azar en cualquier texto cifrado.
+        foreach (var plano in new[] { CorreoDelAdministrador, token, $"#token={token}", "Colegio Nuevo", parametrosDescifrados })
+        {
+            Assert.False(Contiene(mensaje.Parametros!, plano), $"Los parámetros cifrados contienen en claro «{plano[..Math.Min(12, plano.Length)]}…».");
+            Assert.False(Contiene(mensaje.Destinatario, plano), $"El destinatario cifrado contiene en claro «{plano[..Math.Min(12, plano.Length)]}…».");
+        }
     }
 
     [Fact]
