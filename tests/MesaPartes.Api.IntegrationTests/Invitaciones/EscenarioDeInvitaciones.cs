@@ -199,7 +199,7 @@ internal sealed partial class EscenarioDeInvitaciones : IAsyncDisposable
     }
 
     /// <summary>Crea una cuenta de administrado en la institución (para probar el DNI duplicado).</summary>
-    public async Task CrearUsuarioAsync(Guid institucion, string dni, string correo)
+    public async Task<Guid> CrearUsuarioAsync(Guid institucion, string dni, string correo)
     {
         await using var ambito = Ambito(institucion);
         var indices = ambito.ServiceProvider.GetRequiredService<CalculadorDeIndiceCiego>();
@@ -220,6 +220,7 @@ internal sealed partial class EscenarioDeInvitaciones : IAsyncDisposable
         var resultado = await ambito.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<Usuario>>()
             .CreateAsync(usuario, Contrasena);
         Assert.True(resultado.Succeeded);
+        return usuario.Id;
     }
 
     public async Task<NpgsqlConnection> AbrirComoPropietarioAsync()
@@ -238,6 +239,25 @@ internal sealed partial class EscenarioDeInvitaciones : IAsyncDisposable
         comando.Parameters.AddWithValue("c", contexto);
         comando.Parameters.AddWithValue("i", institucion?.ToString("D") ?? string.Empty);
         await comando.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        return conexion;
+    }
+
+    private static readonly string[] PoliticasDeLimite = ["InicioDeSesionPorMinuto", "RegistroPorMinuto", "RecuperacionPorMinuto", "CodigosPorMinuto"];
+
+    /// <summary>Sube los cupos del limitador de solicitudes para las pruebas que hacen muchas llamadas desde la misma IP.</summary>
+    public static void SubirLimites(IDictionary<string, string> configuracion)
+    {
+        foreach (var limite in PoliticasDeLimite)
+        {
+            configuracion[$"Limites:{limite}"] = "100000";
+        }
+    }
+
+    /// <summary>Conexión del rol de aplicación tal como sale del grupo de conexiones, sin fijar ninguna variable de contexto.</summary>
+    public async Task<NpgsqlConnection> AbrirComoAplicacionSinContextoAsync()
+    {
+        var conexion = new NpgsqlConnection(_postgres.CadenaDeConexionPara(_nombreBase, RolDeBaseDeDatos.Aplicacion));
+        await conexion.OpenAsync(TestContext.Current.CancellationToken);
         return conexion;
     }
 
