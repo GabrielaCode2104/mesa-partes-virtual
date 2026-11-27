@@ -17,7 +17,7 @@ public sealed record EdicionDeInstitucion(string? Nombre, string? Tipo, string? 
 
 /// <summary>Esquema <c>InstitucionPlataforma</c> del contrato.</summary>
 public sealed record InstitucionDePlataforma(
-    Guid Id, string Nombre, string Tipo, string Subdominio, string Estado, string? LogotipoUrl, string ColorInstitucional);
+    Guid Id, string Nombre, string Tipo, string Subdominio, string Estado, bool TieneAdministrador, string? LogotipoUrl, string ColorInstitucional);
 
 /// <summary>Esquema <c>InstitucionPublica</c> del contrato: lo único que ve quien no ha iniciado sesión (FR-004).</summary>
 public sealed record IdentidadPublica(string Nombre, string Tipo, string Subdominio, string? LogotipoUrl, string ColorInstitucional);

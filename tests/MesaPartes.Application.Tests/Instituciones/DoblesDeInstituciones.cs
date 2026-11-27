@@ -80,6 +80,12 @@ internal sealed class RepositorioEnMemoria : IRepositorioDeInstituciones
     }
 
     public Task<int> ContarSuperadministradoresActivosAsync(CancellationToken cancelacion) => Task.FromResult(SuperadministradoresActivos);
+
+    /// <summary>Instituciones cuya invitación de administrador ya fue activada (T149).</summary>
+    public HashSet<Guid> IdsConAdministrador { get; } = [];
+
+    public Task<IReadOnlySet<Guid>> IdsConAdministradorAsync(CancellationToken cancelacion)
+        => Task.FromResult<IReadOnlySet<Guid>>(IdsConAdministrador.ToHashSet());
 }
 
 internal sealed class InvitadorDePrueba : IInvitadorDelPrimerAdministrador

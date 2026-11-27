@@ -34,6 +34,13 @@ public interface IRepositorioDeInstituciones
 
     /// <summary>Cantidad de superadministradores activos (FR-044).</summary>
     Task<int> ContarSuperadministradoresActivosAsync(CancellationToken cancelacion);
+
+    /// <summary>
+    /// Identificadores de las instituciones cuya invitación de administrador ya fue activada (T149, P064): el mismo criterio con el que
+    /// el reenvío responde <c>institucion_con_administrador</c>. Solo identificadores, ningún dato de la persona (FR-026): el contexto
+    /// de plataforma no lee <c>invitaciones</c>, así que la lectura usa una función <c>SECURITY DEFINER</c>.
+    /// </summary>
+    Task<IReadOnlySet<Guid>> IdsConAdministradorAsync(CancellationToken cancelacion);
 }
 
 /// <summary>

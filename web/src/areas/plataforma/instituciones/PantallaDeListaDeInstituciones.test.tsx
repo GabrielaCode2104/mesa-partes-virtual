@@ -11,13 +11,14 @@ const ID3 = '33333333-3333-4333-8333-333333333333'
 const LISTAR = 'GET /plataforma/instituciones'
 const BUSCAR = 'POST /plataforma/instituciones/buscar'
 
-function institucion(id: string, nombre: string, tipo: string, subdominio: string, estado: string) {
-  return { id, nombre, tipo, subdominio, estado, colorInstitucional: '#1F4E79' }
+function institucion(id: string, nombre: string, tipo: string, subdominio: string, estado: string, tieneAdministrador = true) {
+  return { id, nombre, tipo, subdominio, estado, tieneAdministrador, colorInstitucional: '#1F4E79' }
 }
 
-const LOS_ANDES = institucion(ID1, 'I.E. Demo Los Andes', 'publica', 'losandes', 'activa')
-const WARI = institucion(ID2, 'Instituto Demo Wari', 'privada', 'wari', 'activa')
-const HUAMANGA = institucion(ID3, 'Colegio Demo Huamanga', 'privada', 'huamanga', 'desactivada')
+// Los Andes ya tiene administrador; Wari está activa y todavía no lo tiene; Huamanga está desactivada y tampoco lo tiene.
+const LOS_ANDES = institucion(ID1, 'I.E. Demo Los Andes', 'publica', 'losandes', 'activa', true)
+const WARI = institucion(ID2, 'Instituto Demo Wari', 'privada', 'wari', 'activa', false)
+const HUAMANGA = institucion(ID3, 'Colegio Demo Huamanga', 'privada', 'huamanga', 'desactivada', false)
 const LISTA = { superadministradoresActivos: 2, instituciones: [LOS_ANDES, WARI, HUAMANGA] }
 
 function mostrar(respuestas: Parameters<typeof simularApi>[0] = {}) {
@@ -318,8 +319,8 @@ describe('PantallaDeListaDeInstituciones: editar', () => {
 })
 
 describe('PantallaDeListaDeInstituciones: reenviar la invitación del primer administrador (T147)', () => {
-  const REENVIAR = `POST /plataforma/instituciones/${ID1}/administrador/reenviar-invitacion`
-  const ETIQUETA = 'Reenviar la invitación del primer administrador de I.E. Demo Los Andes'
+  const REENVIAR = `POST /plataforma/instituciones/${ID2}/administrador/reenviar-invitacion`
+  const ETIQUETA = 'Reenviar la invitación del primer administrador de Instituto Demo Wari'
   const abrir = async (usuario: ReturnType<typeof userEvent.setup>) => {
     await screen.findByRole('table')
     await usuario.click(screen.getByRole('button', { name: ETIQUETA }))
@@ -330,13 +331,25 @@ describe('PantallaDeListaDeInstituciones: reenviar la invitación del primer adm
     await usuario.type(within(dialogo).getByLabelText('Correo electrónico'), 'rosa.quispe@ejemplo.pe')
   }
 
-  it('se ofrece en las instituciones activas y no en las desactivadas', async () => {
+  it('solo se ofrece a una institución activa que todavía no tiene administrador (T149)', async () => {
     mostrar()
     await screen.findByRole('table')
 
+    // Wari: activa y sin administrador.
     expect(screen.getByRole('button', { name: ETIQUETA })).toHaveTextContent('Reenviar invitación')
-    expect(screen.getByRole('button', { name: 'Reenviar la invitación del primer administrador de Instituto Demo Wari' })).toBeInTheDocument()
+    // Los Andes ya tiene administrador: reenviar respondería 409, así que no se ofrece.
+    expect(screen.queryByRole('button', { name: /Reenviar la invitación del primer administrador de I\.E\. Demo Los Andes/ })).toBeNull()
+    // Huamanga está desactivada (aunque tampoco tenga administrador).
     expect(screen.queryByRole('button', { name: /Reenviar la invitación del primer administrador de Colegio Demo Huamanga/ })).toBeNull()
+    expect(screen.getAllByRole('button', { name: /Reenviar la invitación del primer administrador/ })).toHaveLength(1)
+  })
+
+  it('la fila de una institución sin administrador lo dice, y la que ya lo tiene no', async () => {
+    mostrar()
+    await screen.findByRole('table')
+
+    expect(within(screen.getByRole('row', { name: /Instituto Demo Wari/ })).getByText('Sin administrador aún')).toBeInTheDocument()
+    expect(within(screen.getByRole('row', { name: /I\.E\. Demo Los Andes/ })).queryByText('Sin administrador aún')).toBeNull()
   })
 
   it('pide solo nombres y correo, nunca el DNI ni el celular', async () => {
@@ -346,7 +359,7 @@ describe('PantallaDeListaDeInstituciones: reenviar la invitación del primer adm
     expect(within(dialogo).getByLabelText('Nombres y apellidos')).toBeInTheDocument()
     expect(within(dialogo).getByLabelText('Correo electrónico')).toBeInTheDocument()
     expect(within(dialogo).queryByLabelText(/DNI|Celular/)).toBeNull()
-    expect(dialogo).toHaveTextContent('I.E. Demo Los Andes')
+    expect(dialogo).toHaveTextContent('Instituto Demo Wari')
   })
 
   it('valida los campos antes de enviar', async () => {

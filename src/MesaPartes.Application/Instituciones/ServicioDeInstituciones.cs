@@ -84,7 +84,7 @@ public sealed class ServicioDeInstituciones(
 
         await InvalidarCachesAsync(institucion, cancelacion);
         await PublicarSinFallarAsync(cancelacion);
-        return Resultado.Exito(ADto(institucion));
+        return Resultado.Exito(await ADtoConsultandoAsync(institucion, cancelacion));
     }
 
     public async Task<Resultado> ReenviarInvitacionDelAdministradorAsync(
@@ -146,7 +146,7 @@ public sealed class ServicioDeInstituciones(
         Auditar(CatalogoDeAcciones.InstitucionEditada, institucion.Id, actor, motivo: null);
         await repositorio.GuardarAsync(cancelacion);
         await InvalidarCachesAsync(institucion, cancelacion);
-        return Resultado.Exito(ADto(institucion));
+        return Resultado.Exito(await ADtoConsultandoAsync(institucion, cancelacion));
     }
 
     public async Task<Resultado<InstitucionDePlataforma>> ReemplazarLogotipoAsync(
@@ -178,7 +178,7 @@ public sealed class ServicioDeInstituciones(
         }
 
         await InvalidarCachesAsync(institucion, cancelacion);
-        return Resultado.Exito(ADto(institucion));
+        return Resultado.Exito(await ADtoConsultandoAsync(institucion, cancelacion));
     }
 
     // ---------- estado ----------
@@ -265,7 +265,7 @@ public sealed class ServicioDeInstituciones(
         var institucion = await repositorio.ObtenerAsync(id, cancelacion);
         return institucion is null
             ? Resultado.Fallo<InstitucionDePlataforma>(NoEncontrada)
-            : Resultado.Exito(ADto(institucion));
+            : Resultado.Exito(await ADtoConsultandoAsync(institucion, cancelacion));
     }
 
     public async Task<Resultado<IdentidadPublica>> ObtenerIdentidadActualAsync(CancellationToken cancelacion)
@@ -348,11 +348,16 @@ public sealed class ServicioDeInstituciones(
     {
         var instituciones = await repositorio.ListarAsync(termino, pagina, tamano, cancelacion);
         var superadministradores = await repositorio.ContarSuperadministradoresActivosAsync(cancelacion);
-        return new ListaDeInstituciones([.. instituciones.Select(ADto)], superadministradores);
+        var conAdministrador = await repositorio.IdsConAdministradorAsync(cancelacion);
+        return new ListaDeInstituciones([.. instituciones.Select(i => ADto(i, conAdministrador.Contains(i.Id)))], superadministradores);
     }
 
-    private InstitucionDePlataforma ADto(Institucion i)
-        => new(i.Id, i.Nombre, i.Tipo, i.Subdominio, i.Estado, UrlDelLogotipo(i), i.ColorInstitucional);
+    private InstitucionDePlataforma ADto(Institucion i, bool tieneAdministrador)
+        => new(i.Id, i.Nombre, i.Tipo, i.Subdominio, i.Estado, tieneAdministrador, UrlDelLogotipo(i), i.ColorInstitucional);
+
+    /// <summary>Si la institución ya tiene administrador (T149): su invitación de administrador ya fue activada.</summary>
+    private async Task<InstitucionDePlataforma> ADtoConsultandoAsync(Institucion i, CancellationToken cancelacion)
+        => ADto(i, (await repositorio.IdsConAdministradorAsync(cancelacion)).Contains(i.Id));
 
     private string? UrlDelLogotipo(Institucion i) => i.LogotipoClave is null ? null : almacen.UrlPublica(i.LogotipoClave);
 

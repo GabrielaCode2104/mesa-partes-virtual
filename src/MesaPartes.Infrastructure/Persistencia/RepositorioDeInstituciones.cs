@@ -57,6 +57,10 @@ public sealed class RepositorioDeInstituciones(MesaPartesDbContext db) : IReposi
     public Task<int> ContarSuperadministradoresActivosAsync(CancellationToken cancelacion)
         => db.Set<Usuario>().AsNoTracking().CountAsync(u => u.EsSuperadministrador && u.Estado == Usuario.EstadoActivo, cancelacion);
 
+    public async Task<IReadOnlySet<Guid>> IdsConAdministradorAsync(CancellationToken cancelacion)
+        => (await db.Database.SqlQuery<Guid>($"SELECT f AS \"Value\" FROM instituciones_con_administrador() AS f").ToListAsync(cancelacion))
+            .ToHashSet();
+
     private static string EscaparComodines(string texto)
         => texto.Replace("\\", "\\\\", StringComparison.Ordinal)
             .Replace("%", "\\%", StringComparison.Ordinal)

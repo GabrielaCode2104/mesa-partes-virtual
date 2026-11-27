@@ -237,15 +237,19 @@ function FilaDeInstitucion({
           >
             Restablecer el segundo factor
           </Boton>
-          {activa ? (
-            <Boton
-              variante="secundario"
-              className={clase}
-              aria-label={`Reenviar la invitación del primer administrador de ${institucion.nombre}`}
-              onClick={() => alElegir('reenviar')}
-            >
-              Reenviar invitación
-            </Boton>
+          {/* T149: solo si está activa y todavía no tiene administrador; con él, reenviar respondería 409 (institucion_con_administrador). */}
+          {activa && !institucion.tieneAdministrador ? (
+            <>
+              <p className="w-full text-sm text-tinta-suave">Sin administrador aún</p>
+              <Boton
+                variante="secundario"
+                className={clase}
+                aria-label={`Reenviar la invitación del primer administrador de ${institucion.nombre}`}
+                onClick={() => alElegir('reenviar')}
+              >
+                Reenviar invitación
+              </Boton>
+            </>
           ) : null}
         </div>
       </td>
