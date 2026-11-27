@@ -98,6 +98,16 @@ La versión 23 del lienzo (identificador `1795740061-e079`) cambia cuatro cosas 
 
 Habilita T146 (ampliada), T148 y T149, y la corrección de la clave manual de T073.
 
+## Versión 24 del lienzo: cerrar sesión en la casilla
+
+La versión 24 del lienzo (identificador `1795743248-5dad`) cambia una sola cosa: en las pantallas **4 (casilla) y 31 (casilla en laptop)**, el botón redondo «Menú de cuenta» del encabezado pasa a ser un botón de texto **«Cerrar sesión»** (P067, FR-018, T098). Motivo: todo diseño con sesión debe poder cerrarla, y el menú de cuenta depende de *Mi cuenta* (pantalla 11, T115), que todavía no existe; hasta entonces el administrado no tendría cómo salir. Cuando T115 exista, el botón puede volver a ser un menú que lleve a *Mi cuenta* y conserve «Cerrar sesión».
+
+Decisiones de implementación de la historia 2 (T098), que se anotan aquí porque el lienzo las deja abiertas:
+
+- **Registro en una sola ruta (`/registro`) con tres pasos** (pantallas 1, 2 y 3): los datos, las aceptaciones con la contraseña y los dos códigos en una misma pantalla (FR-009, FR-013). Al terminar el paso 2 se envían los datos y los códigos; el paso 3 los verifica y abre la casilla.
+- **Textos legales**: «Leer términos» y «Leer política» abren un diálogo con el texto vigente que entrega `GET /textos-legales`. Mientras la persona responsable no apruebe los textos definitivos (T096), se muestran los provisionales, marcados como tales.
+- **Navegación inferior**: se oculta hasta que existan *Casilla* y *Mi cuenta*; la pestaña «Trámites» y el enlace «Cómo funciona la casilla» siguen fuera del módulo 1.
+
 ## Pantallas del administrado adaptables
 
 Todas las pantallas del administrado (las del celular) son **adaptables**: se diseñaron a 390 px de ancho y, en una pantalla más ancha, el contenido se muestra en una **columna centrada con ancho máximo** (480 px en formularios y 640 px en la casilla) sobre un fondo de papel viejo, sin estirarse. Las pantallas 30 y 31 muestran cómo queda en una laptop; el resto sigue la misma regla. Las pantallas del personal y de la plataforma son de escritorio y se adaptan hasta el ancho del celular (los menús se apilan y las tablas se desplazan dentro de su caja).
