@@ -39,9 +39,15 @@ export function PantallaDeConfiguracionDelSegundoFactor({ cliente = clienteDeApi
   )
 }
 
+/** La clave sin espacios y en mayúsculas: la API la entrega ya agrupada con espacios (contrato, P061) y no debe agruparse otra vez tal cual. */
+function claveSinEspacios(clave: string): string {
+  return clave.replace(/\s+/g, '').toUpperCase()
+}
+
 /** Parte la clave en grupos de 4 caracteres (el último puede ser más corto si la clave no es múltiplo de 4). */
-function agruparClave(clave: string): string[] {
-  return clave.match(/.{1,4}/g) ?? [clave]
+function claveEnGrupos(clave: string): string[] {
+  const compacta = claveSinEspacios(clave)
+  return compacta.match(/.{1,4}/g) ?? [compacta]
 }
 
 function PasoDeEscanear({ cliente, alConfirmar }: { cliente: typeof clienteDeApi; alConfirmar: (codigos: readonly string[]) => void }) {
@@ -83,34 +89,35 @@ function PasoDeEscanear({ cliente, alConfirmar }: { cliente: typeof clienteDeApi
         </Aviso>
       ) : null}
       {datos !== undefined ? (
-        <div className="flex flex-wrap items-center gap-4">
-          <div
-            role="img"
-            aria-label="Código QR para la aplicación autenticadora"
-            className="rounded-tarjeta border border-borde-campo bg-papel-claro p-2"
-          >
-            <QRCodeSVG value={datos.uriOtpauth} size={150} marginSize={0} aria-hidden="true" bgColor="#fbf6ec" fgColor="#3b2a1a" />
-          </div>
-          <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <p className="text-sm">¿No puede escanearlo? Escriba esta clave en la aplicación:</p>
-            {/* Cada grupo de 4 es indivisible: si la clave no cabe en un renglón, baja de renglón entre grupos y nunca en medio de uno. */}
-            <p role="group" aria-label="Clave manual" className="font-semibold tracking-wider">
-              {agruparClave(datos.claveManual).map((grupo, indice) => (
-                <Fragment key={indice}>
-                  {indice > 0 ? ' ' : null}
-                  <span className="whitespace-nowrap">{grupo}</span>
-                </Fragment>
-              ))}
-            </p>
-            <Boton
-              type="button"
-              variante="secundario"
-              onClick={() => void copiarAlPortapapeles(datos.claveManual).then(setClaveCopiada)}
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center gap-4">
+            <div
+              role="img"
+              aria-label="Código QR para la aplicación autenticadora"
+              className="shrink-0 rounded-tarjeta border border-borde-campo bg-papel-claro p-2"
             >
-              Copiar la clave
-            </Boton>
-            {claveCopiada === false ? <p className="text-sm text-lacre">No se pudo copiar. Escríbala a mano.</p> : null}
+              <QRCodeSVG value={datos.uriOtpauth} size={150} marginSize={0} aria-hidden="true" bgColor="#fbf6ec" fgColor="#3b2a1a" />
+            </div>
+            <p className="min-w-0 text-sm">¿No puede escanearlo? Escriba esta clave en la aplicación, grupo por grupo:</p>
           </div>
+          {/* Cuadrícula de 4 columnas con fuente de ancho fijo: todos los grupos de 4 miden lo mismo (pantalla 15, versión 23). */}
+          <div role="group" aria-label="Clave manual" className="grid grid-cols-4 gap-1.5 font-mono text-base font-semibold">
+            {claveEnGrupos(datos.claveManual).map((grupo, indice) => (
+              <Fragment key={indice}>
+                {indice > 0 ? ' ' : null}
+                <span className="whitespace-nowrap rounded-control border border-filete bg-papel-claro py-2 text-center">{grupo}</span>
+              </Fragment>
+            ))}
+          </div>
+          <Boton
+            type="button"
+            variante="secundario"
+            className="self-start"
+            onClick={() => void copiarAlPortapapeles(claveSinEspacios(datos.claveManual)).then(setClaveCopiada)}
+          >
+            Copiar la clave
+          </Boton>
+          {claveCopiada === false ? <p className="text-sm text-lacre">No se pudo copiar. Escríbala a mano.</p> : null}
         </div>
       ) : null}
 

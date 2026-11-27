@@ -65,19 +65,36 @@ describe('PantallaDeConfiguracionDelSegundoFactor: escanear y confirmar', () => 
     expect(screen.getByText(/obligatorio para el personal/)).toBeInTheDocument()
   })
 
-  it('la clave manual se muestra en grupos parejos de 4 que nunca se parten, aunque haya que bajar de renglón', async () => {
-    const clave32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
-    mostrar({ [INICIAR]: () => Response.json({ claveManual: clave32, uriOtpauth: `otpauth://totp/Mesa:45879123?secret=${clave32}` }) })
+  // La API entrega la clave YA agrupada con espacios (contrato, P061); la interfaz no debe volver a agruparla tal cual: así salía
+  // «VNGO RML P C4 QX R LMN…». Se prueban las dos formas.
+  it.each([
+    ['tal como la entrega la API, con espacios', 'VNGO RMLP C4QX RLMN CDB7 GQGP SA5Z O6Y6', ['VNGO', 'RMLP', 'C4QX', 'RLMN', 'CDB7', 'GQGP', 'SA5Z', 'O6Y6']],
+    ['sin espacios', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', ['ABCD', 'EFGH', 'IJKL', 'MNOP', 'QRST', 'UVWX', 'YZ23', '4567']],
+    ['con espacios irregulares y minúsculas', ' vngo  rmlpc4qx rlmn CDB7gqgp SA5ZO6Y6 ', ['VNGO', 'RMLP', 'C4QX', 'RLMN', 'CDB7', 'GQGP', 'SA5Z', 'O6Y6']],
+  ])('la clave manual %s se muestra en una cuadrícula de grupos de 4', async (_caso, claveDeLaApi, esperados) => {
+    mostrar({ [INICIAR]: () => Response.json({ claveManual: claveDeLaApi, uriOtpauth: 'otpauth://totp/Mesa:x?secret=X' }) })
 
     const clave = await screen.findByRole('group', { name: 'Clave manual' })
     const grupos = within(clave).getAllByText(/^[A-Z2-7]{4}$/)
 
-    expect(grupos.map((grupo) => grupo.textContent)).toEqual(['ABCD', 'EFGH', 'IJKL', 'MNOP', 'QRST', 'UVWX', 'YZ23', '4567'])
+    expect(grupos.map((grupo) => grupo.textContent)).toEqual(esperados)
+    expect(clave).toHaveClass('grid', 'grid-cols-4', 'font-mono')
     for (const grupo of grupos) {
-      expect(grupo).toHaveClass('whitespace-nowrap')
+      expect(grupo).toHaveClass('whitespace-nowrap', 'text-center')
     }
-    expect(clave).toHaveTextContent('ABCD EFGH IJKL MNOP QRST UVWX YZ23 4567')
+    expect(clave).toHaveTextContent(esperados.join(' '))
     expect(clave).not.toHaveClass('break-words')
+  })
+
+  it('copiar la clave copia la clave completa sin espacios', async () => {
+    mostrar({ [INICIAR]: () => Response.json({ claveManual: 'VNGO RMLP C4QX RLMN', uriOtpauth: 'otpauth://totp/Mesa:x?secret=X' }) })
+    const usuario = userEvent.setup()
+    const escribir = vi.fn(async () => undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: escribir }, configurable: true })
+
+    await usuario.click(await screen.findByRole('button', { name: 'Copiar la clave' }))
+
+    expect(escribir).toHaveBeenCalledWith('VNGORMLPC4QXRLMN')
   })
 
   it('mientras genera la clave muestra el estado de espera', () => {
