@@ -166,8 +166,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SesionActual'
+        '409':
+          description: Otra solicitud creó antes la cuenta con ese DNI (`dni_ya_registrado`); no revela quién es el titular
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
         '422':
-          description: Código incorrecto o vencido (`codigo_invalido`, `codigo_vencido`, `intentos_agotados`)
+          description: >-
+            Código incorrecto o vencido (`codigo_invalido`, `codigo_vencido`, `intentos_agotados`). Un registro desconocido o ya
+            verificado responde también `codigo_invalido`, nunca 404, para no revelar qué registros existen.
           content:
             application/problem+json:
               schema:
@@ -200,6 +208,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EsperaReenvio'
+        '422':
+          description: Canal inválido (`validacion`) o registro desconocido, ya verificado o vencido (`codigo_invalido`, nunca 404)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
         '429':
           $ref: '#/components/responses/DemasiadasSolicitudes'
   /auth/iniciar-sesion:

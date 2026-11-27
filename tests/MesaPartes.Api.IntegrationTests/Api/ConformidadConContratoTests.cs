@@ -127,6 +127,18 @@ public sealed partial class ConformidadConContratoTests
         Assert.Contains(lineas, linea => Regex.IsMatch(linea, @"^\s+'422':"));
     }
 
+    [Theory]
+    [InlineData("POST", "/registro/{}/verificar", "201,409,422,429")]
+    [InlineData("POST", "/registro/{}/reenviar", "202,422,429")]
+    public void El_contrato_declara_las_respuestas_que_la_API_da_en_el_registro(string metodo, string ruta, string esperadas)
+    {
+        // P068: un registro desconocido o ya verificado responde 422 (codigo_invalido) y nunca 404, para no revelar qué registros existen;
+        // la carrera por el mismo DNI al crear la cuenta responde 409; un canal inválido al reenviar responde 422.
+        var declaradas = ContratoLeido.Value.Respuestas[(metodo, ruta)];
+
+        Assert.Equal(esperadas.Split(','), declaradas.Order(StringComparer.Ordinal));
+    }
+
     [Fact]
     public void Las_rutas_de_apoyo_de_desarrollo_no_se_documentan_en_el_contrato()
     {
@@ -139,7 +151,8 @@ public sealed partial class ConformidadConContratoTests
         HashSet<(string Metodo, string Ruta)> Operaciones,
         Dictionary<(string Metodo, string Ruta), string> EsquemaDelCuerpo,
         Dictionary<string, HashSet<string>> PropiedadesDeEsquemas,
-        List<string> ParametrosDeRutaYConsulta);
+        List<string> ParametrosDeRutaYConsulta,
+        Dictionary<(string Metodo, string Ruta), List<string>> Respuestas);
 
     private sealed record Parametro(string Nombre, BindingSource? Fuente, Type Tipo);
 
@@ -217,6 +230,7 @@ public sealed partial class ConformidadConContratoTests
         var cuerpos = new Dictionary<(string, string), string>();
         var esquemas = new Dictionary<string, HashSet<string>>();
         var parametros = new List<string>();
+        var respuestas = new Dictionary<(string, string), List<string>>();
 
         var enPaths = false;
         var enSchemas = false;
@@ -259,6 +273,17 @@ public sealed partial class ConformidadConContratoTests
                     operaciones.Add((metodo, ruta));
                     enRequestBody = false;
                     continue;
+                }
+
+                var codigoDeRespuesta = Regex.Match(linea, @"^        '(\d{3})':");
+                if (codigoDeRespuesta.Success && metodo is not null && ruta is not null)
+                {
+                    if (!respuestas.TryGetValue((metodo, ruta), out var codigos))
+                    {
+                        respuestas[(metodo, ruta)] = codigos = [];
+                    }
+
+                    codigos.Add(codigoDeRespuesta.Groups[1].Value);
                 }
 
                 if (linea.StartsWith("      requestBody:", StringComparison.Ordinal))
@@ -329,7 +354,7 @@ public sealed partial class ConformidadConContratoTests
             }
         }
 
-        return new Contrato(operaciones, cuerpos, esquemas, parametros);
+        return new Contrato(operaciones, cuerpos, esquemas, parametros, respuestas);
     }
 
     [GeneratedRegex(@"^  (/\S*):\s*$")]

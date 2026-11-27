@@ -1337,7 +1337,16 @@ export interface operations {
                     "application/json": components["schemas"]["SesionActual"];
                 };
             };
-            /** @description Código incorrecto o vencido (`codigo_invalido`, `codigo_vencido`, `intentos_agotados`) */
+            /** @description Otra solicitud creó antes la cuenta con ese DNI (`dni_ya_registrado`); no revela quién es el titular */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Código incorrecto o vencido (`codigo_invalido`, `codigo_vencido`, `intentos_agotados`). Un registro desconocido o ya verificado responde también `codigo_invalido`, nunca 404, para no revelar qué registros existen. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1373,6 +1382,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EsperaReenvio"];
+                };
+            };
+            /** @description Canal inválido (`validacion`) o registro desconocido, ya verificado o vencido (`codigo_invalido`, nunca 404) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
             429: components["responses"]["DemasiadasSolicitudes"];

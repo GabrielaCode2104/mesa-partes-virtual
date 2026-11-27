@@ -255,6 +255,33 @@ public sealed class RegistroDeAdministradoTests(AccesorioPostgres postgres) : IA
     }
 
     [Fact]
+    public async Task Un_registro_ya_verificado_no_se_verifica_dos_veces_y_responde_422_no_404()
+    {
+        var registro = await RegistroIdAsync(await _escenario.IniciarAsync());
+        var (correo, celular) = await _escenario.CodigosAsync();
+        Assert.Equal(HttpStatusCode.Created, (await _escenario.VerificarAsync(registro, correo, celular)).StatusCode);
+
+        var otraVez = await _escenario.VerificarAsync(registro, correo, celular);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, otraVez.StatusCode);
+        Assert.Equal("codigo_invalido", await CodigoDelProblemaAsync(otraVez));
+        Assert.Equal(1, await _escenario.ContarAsync("SELECT count(*) FROM casillas"));
+    }
+
+    [Fact]
+    public async Task Reenviar_a_un_registro_desconocido_responde_422_y_un_canal_invalido_tambien()
+    {
+        var desconocido = await _escenario.PedirAsync(HttpMethod.Post, $"/registro/{Guid.CreateVersion7()}/reenviar", Subdominio, new { canal = "correo" });
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, desconocido.StatusCode);
+        Assert.Equal("codigo_invalido", await CodigoDelProblemaAsync(desconocido));
+
+        var registro = await RegistroIdAsync(await _escenario.IniciarAsync());
+        var canal = await _escenario.PedirAsync(HttpMethod.Post, $"/registro/{registro}/reenviar", Subdominio, new { canal = "paloma" });
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, canal.StatusCode);
+        Assert.Equal("validacion", await CodigoDelProblemaAsync(canal));
+    }
+
+    [Fact]
     public async Task Un_registro_pendiente_vencido_ya_no_se_puede_verificar()
     {
         var registro = await RegistroIdAsync(await _escenario.IniciarAsync());
