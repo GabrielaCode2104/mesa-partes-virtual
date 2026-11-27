@@ -111,6 +111,24 @@ Cada escenario enlaza el requerimiento que prueba. Los resultados esperados son 
 3. Abrir `wari.mpv.localhost` con la sesión de `losandes`. **Esperado**: no hay sesión en `wari`.
 4. Ejecutar las pruebas de aislamiento de la base de datos (sección 4). **Esperado**: con la variable de institución ausente o de otra institución, las consultas devuelven cero filas, aun sin filtros de EF Core.
 
+**Verificación de la historia 3 (T104 a T107)**: los pasos 1 a 4 se comprueban con pruebas automáticas (API y PostgreSQL reales; requieren Docker):
+
+| Comando (desde la raíz del repositorio) | Qué comprueba | Resultado |
+|-----------------------------------------|---------------|-----------|
+| `dotnet test tests/MesaPartes.Api.IntegrationTests -- --filter-class "*MatrizEntreInstituciones*"` (T104) | Cada operación del contrato que la API expone, con tres actores de A (anónimo, administrado, administrador) e identificadores de B: respuesta igual a la de un identificador inexistente y sin datos de B; listados y búsquedas con datos de B sin resultados | 4 pruebas correctas |
+| `dotnet test tests/MesaPartes.Api.IntegrationTests -- --filter-class "*SesionEntreSubdominios*" --filter-class "*RlsCompleto*"` (T105) | Sesión de A sin acceso en B ni en la plataforma, cookie `__Host-` sin `Domain`, superadministrador sin acceso desde una institución, y por cada tabla con `institucion_id`: SQL directo, variable ausente, contexto de plataforma, escritura cruzada, `IgnoreQueryFilters` y grupo de conexiones | 9 pruebas correctas |
+| `dotnet test tests/MesaPartes.Architecture.Tests -- --filter-class "*ReglasDeAislamiento*"` (T106) | Toda entidad con `institucion_id` tiene filtro de consulta y su `HabilitarRls*` en una migración | 16 pruebas correctas |
+| `dotnet test tests/MesaPartes.Api.IntegrationTests -- --filter-namespace "MesaPartes.Api.IntegrationTests.Aislamiento"` | Todas las pruebas de aislamiento (T029, T049, T080, T105, T104) | 60 pruebas correctas |
+
+La matriz se genera desde `contracts/openapi.yaml`: al implementar un endpoint nuevo con un parámetro de ruta que la prueba no conoce (por ejemplo `areaId`), la prueba falla hasta que se siembre su identificador de la institución B en `MatrizEntreInstitucionesTests`.
+
+**Pasos para recorrerlo en el navegador** (con `losandes` y `wari` creadas como en E1, y un administrado registrado en `losandes` como en E2):
+
+1. Con la sesión abierta en `http://losandes.mpv.localhost:5173/casilla`, abrir `http://losandes.mpv.localhost:5173/api/casilla`: muestra el JSON de la casilla (`200`).
+2. En otra pestaña, abrir `http://wari.mpv.localhost:5173/casilla` y `http://wari.mpv.localhost:5173/api/casilla`: no hay sesión (la cookie `__Host-mpv_sesion` es de cada subdominio); la pantalla pide ingresar y la API responde `401`.
+3. En las herramientas de desarrollo (Aplicación → Cookies) comprobar que la cookie `__Host-mpv_sesion` de `losandes` no tiene la columna *Domain* con valor (es solo del subdominio) y que `wari` no la tiene.
+4. Abrir `http://wari.mpv.localhost:5173/ingresar` con el DNI y la contraseña del administrado de `losandes`: mensaje genérico de credenciales incorrectas (el mismo que con un DNI que no existe).
+
 ### E5. Subdominio inexistente y institución desactivada (FR-005)
 
 1. Abrir `noexiste.mpv.localhost`. **Esperado**: mensaje de institución no encontrada, sin datos.
