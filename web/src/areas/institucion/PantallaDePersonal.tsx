@@ -23,6 +23,7 @@ import {
   ROLES,
   SinSesion,
 } from './comunes'
+import { DialogoDeBajaDelPersonal, DialogoDeCambioDelPersonal } from './DialogosDelPersonal'
 import { fechaCorta, hoyLocal, resumenDeHorario } from './formatos'
 
 type Personal = components['schemas']['PersonalResumen']
@@ -52,7 +53,10 @@ export interface PropiedadesDelPersonal {
 }
 
 export function PantallaDePersonal({ cliente = clienteDeApi }: PropiedadesDelPersonal) {
+  const consultas = useQueryClient()
   const [restablecer, setRestablecer] = useState<Personal | null>(null)
+  const [cambiar, setCambiar] = useState<Personal | null>(null)
+  const [darDeBaja, setDarDeBaja] = useState<Personal | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const lista = useQuery({ queryKey: CLAVE_DEL_PERSONAL, queryFn: () => resolver(cliente.GET('/admin/personal')) })
 
@@ -116,17 +120,35 @@ export function PantallaDePersonal({ cliente = clienteDeApi }: PropiedadesDelPer
                   </td>
                   <td className={CELDA}>
                     {persona.estado === 'activo' && persona.rol !== 'administrador_institucion' ? (
-                      <button
-                        type="button"
-                        aria-label={`Restablecer el segundo factor de ${persona.nombres}`}
-                        onClick={() => {
-                          setAviso(null)
-                          setRestablecer(persona)
-                        }}
-                        className="min-h-11 px-1.5 py-2 text-base text-lacre underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta-sepia"
-                      >
-                        Restablecer segundo factor
-                      </button>
+                      <div className="flex flex-wrap gap-x-2">
+                        <AccionDeLaLista
+                          etiqueta={`Restablecer el segundo factor de ${persona.nombres}`}
+                          alPulsar={() => {
+                            setAviso(null)
+                            setRestablecer(persona)
+                          }}
+                        >
+                          Restablecer segundo factor
+                        </AccionDeLaLista>
+                        <AccionDeLaLista
+                          etiqueta={`Cambiar el rol o el área de ${persona.nombres}`}
+                          alPulsar={() => {
+                            setAviso(null)
+                            setCambiar(persona)
+                          }}
+                        >
+                          Cambiar rol o área
+                        </AccionDeLaLista>
+                        <AccionDeLaLista
+                          etiqueta={`Dar de baja a ${persona.nombres}`}
+                          alPulsar={() => {
+                            setAviso(null)
+                            setDarDeBaja(persona)
+                          }}
+                        >
+                          Dar de baja
+                        </AccionDeLaLista>
+                      </div>
                     ) : null}
                   </td>
                 </tr>
@@ -155,7 +177,46 @@ export function PantallaDePersonal({ cliente = clienteDeApi }: PropiedadesDelPer
           }}
         />
       ) : null}
+      {cambiar !== null ? (
+        <DialogoDeCambioDelPersonal
+          persona={cambiar}
+          cliente={cliente}
+          alCerrar={() => setCambiar(null)}
+          alTerminar={(mensaje) => {
+            setCambiar(null)
+            setAviso(mensaje)
+            void consultas.invalidateQueries({ queryKey: CLAVE_DEL_PERSONAL })
+          }}
+        />
+      ) : null}
+
+      {darDeBaja !== null ? (
+        <DialogoDeBajaDelPersonal
+          persona={darDeBaja}
+          cliente={cliente}
+          alCerrar={() => setDarDeBaja(null)}
+          alTerminar={(mensaje) => {
+            setDarDeBaja(null)
+            setAviso(mensaje)
+            void consultas.invalidateQueries({ queryKey: CLAVE_DEL_PERSONAL })
+          }}
+        />
+      ) : null}
     </div>
+  )
+}
+
+/** Acción en texto de una fila de la lista; `etiqueta` es el nombre accesible, con el nombre de la persona. */
+function AccionDeLaLista({ etiqueta, alPulsar, children }: { etiqueta: string; alPulsar: () => void; children: string }) {
+  return (
+    <button
+      type="button"
+      aria-label={etiqueta}
+      onClick={alPulsar}
+      className="min-h-11 px-1.5 py-2 text-base text-lacre underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta-sepia"
+    >
+      {children}
+    </button>
   )
 }
 
