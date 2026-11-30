@@ -163,6 +163,22 @@ Diferido por la enmienda 3. En esta entrega el subdominio queda fijo tras el reg
 3. Una persona que ya es personal activa su casilla desde su cuenta. **Esperado**: se agrega el perfil de administrado a la misma cuenta, sin duplicarla.
 4. (Diferido: identidad visual editable por el administrador, corrección de DNI y nombres y cambio de correo o celular. El superadministrador registra y edita el logotipo y el color desde la plataforma.)
 
+**Verificación de la historia 5 (T118 a T127, 30 de noviembre de 2026)**: comandos desde la raíz del repositorio (con `--artifacts-path artifacts` para no chocar con el AppHost en ejecución):
+
+| Comando | Qué comprueba | Resultado |
+|---------|---------------|-----------|
+| `dotnet test tests/MesaPartes.Domain.Tests --filter "FullyQualifiedName~Domain.Tests.Configuracion" --artifacts-path artifacts` (T118) | Tramos de horario sin solapamiento y con cierre posterior a la apertura, días inhábiles pasados con el reloj de `America/Lima`, reglas de rol y área | 53 pruebas correctas |
+| `dotnet test tests/MesaPartes.Api.IntegrationTests --filter "FullyQualifiedName~IntegrationTests.Administracion" --artifacts-path artifacts` (T119, T120; requiere Docker) | Áreas, personal, baja con revocación de sesiones, permisos, activación de invitaciones para cuentas existentes, búsqueda de administrados por DNI en el cuerpo con límite, activar la casilla del personal, horario, días inhábiles y auditoría | 66 pruebas correctas, 1 min 32 s |
+| `npm --prefix web test -- src/areas/institucion src/areas/comun/invitacion src/rutas` (T126) | Panel de administración (pantallas 7 y 23 a 29), pantalla 19 y rutas | 15 archivos y 158 pruebas correctas |
+| `npm --prefix web run typecheck` | Tipos de la interfaz | Sin errores |
+
+**Pasos para recorrerlo en el navegador** (AppHost reiniciado por completo; `losandes` creada y con su administrador activo y con segundo factor; los correos se leen en `http://losandes.mpv.localhost:5173/api/dev/mensajes`; probar también a 390 px de ancho):
+
+1. **Panel (E9.1)**: ingresar como administrador en `http://losandes.mpv.localhost:5173/ingresar`; se abre `/institucion` (Personal). En «Áreas» crear «Secretaría» (con 1 carácter el error aparece junto al campo). En «Personal» → «Invitar personal» invitar a un responsable de área con un correo nuevo; queda como INVITADO. En «Horario de atención» marcar de lunes a viernes de 07:30 a 13:30 y guardar; con un cierre anterior a la apertura se rechaza. En «Días inhábiles» registrar una fecha futura; una fecha pasada o repetida se rechaza.
+2. **Invitación con cuenta existente (E9.2, pantalla 19)**: invitar con el correo verificado de un administrado ya registrado. Abrir el enlace sin sesión: pide iniciar sesión. Iniciar sesión con esa cuenta y volver a abrir el enlace: «Activar perfil de personal» pide solo el token y lleva a configurar el segundo factor. Con la sesión de otra cuenta: «Esta invitación no corresponde a la cuenta…» con «Cerrar sesión».
+3. **Restablecer el segundo factor (E7.4, pantallas 25 y 29)**: en «Personal», «Restablecer segundo factor» de un miembro activo (referencia opcional y confirmación). Para un administrado, «Restablecer el segundo factor de un administrado»: buscar por su DNI, escribir la referencia, confirmar. En «Auditoría» aparecen ambas acciones.
+4. **Auditoría (FR-036)**: filtrar por acción y fechas; la tabla no muestra DNI, correos ni celulares.
+
 ### E10. Superadministradores (FR-040, FR-043, FR-044)
 
 1. Intentar iniciar sesión como superadministrador desde `losandes.mpv.localhost`. **Esperado**: rechazo.
@@ -177,7 +193,7 @@ Diferido por la enmienda 3. En esta entrega el subdominio queda fijo tras el reg
 | `dotnet test tests/MesaPartes.Api.IntegrationTests --filter "FullyQualifiedName~IntegrationTests.Autenticacion"` (T109, T110, T062, T063) | Escenarios 1 a 9, 14, 17 y 18 de la historia 4 por la API real: inicio de sesión y bloqueo, recuperación con respuesta idéntica exista o no el correo, enlace de un solo uso y de 30 minutos, cambio de contraseña con cierre de las demás sesiones, aviso y auditoría, `GET /cuenta` enmascarado, segundo factor (activar, desactivar, códigos de recuperación), restablecimientos por el administrador de la institución y por la plataforma (función `SECURITY DEFINER`, sin acceso a datos de la institución) y superadministrador solo desde `admin` | 84 pruebas correctas |
 | `npm --prefix web test -- src/areas/comun/recuperacion src/areas/administrado/cuenta src/areas/plataforma/instituciones/RestablecerSegundoFactor.test.tsx` (T115, T116) | Pantallas 10, 20, 11 y 21 y el diálogo de la pantalla 22 | 4 archivos y 43 pruebas correctas |
 
-El escenario 16 de la historia (mínimo de dos superadministradores) se comprueba solo en `MinimoDeSuperadministradoresTests` (T064). El paso 3 de E7 y el paso 4 (restablecimiento por el administrador de la institución, con su búsqueda de administrados) se pueden recorrer por la interfaz cuando existan las pantallas de personal y de administrados de T126; hasta entonces su comportamiento queda comprobado por la API (`RestablecimientosTests`).
+El escenario 16 de la historia (mínimo de dos superadministradores) se comprueba solo en `MinimoDeSuperadministradoresTests` (T064). El paso 3 de E7 y el paso 4 (restablecimiento por el administrador de la institución, con su búsqueda de administrados) se recorren por la interfaz con las pantallas de personal y de administrados de T126 (ver la verificación de la historia 5); su comportamiento también queda comprobado por la API (`RestablecimientosTests`).
 
 **Pasos para recorrerlo en el navegador** (con `losandes` creada y su primer administrador activado como en E1, un administrado registrado como en E2 y el AppHost levantado; los correos se leen en `http://losandes.mpv.localhost:5173/api/dev/mensajes`):
 
