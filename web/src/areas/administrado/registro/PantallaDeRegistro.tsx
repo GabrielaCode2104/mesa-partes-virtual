@@ -15,6 +15,8 @@ import { clienteDeApi, resolver } from '../../../api/cliente'
 import { ErrorDeApi } from '../../../api/errores'
 import type { components } from '../../../api/esquema'
 import { Aviso, Boton, CampoDeContrasena, CampoDeFormulario, Dialogo, Filete } from '../../../componentes'
+import { destinoTrasSesion } from '../../../api/sesion'
+import { BotonDeCerrarSesion } from '../../comun/acceso/BotonDeCerrarSesion'
 import { enlaceDisponible, RUTAS } from '../../../rutas/areas'
 
 type TextoLegal = components['schemas']['TextoLegal']
@@ -50,7 +52,40 @@ export interface PropiedadesDelRegistro {
   cliente?: typeof clienteDeApi
 }
 
+/**
+ * Con una sesión abierta no se puede iniciar un registro nuevo (FR-050): se avisa y se ofrece continuar con la sesión (la casilla,
+ * o el paso que le falte) o cerrarla para registrarse con otro DNI. Si la sesión no se puede comprobar, se muestra el registro.
+ */
 export function PantallaDeRegistro({ cliente = clienteDeApi }: PropiedadesDelRegistro) {
+  const sesion = useQuery({ queryKey: ['sesion'], queryFn: () => resolver(cliente.GET('/auth/sesion')), retry: false })
+
+  if (sesion.isPending) {
+    return (
+      <p role="status" aria-busy="true" className="py-8 text-center text-base">
+        Comprobando su sesión…
+      </p>
+    )
+  }
+  // Una respuesta sin roles no es una sesión (defensa ante un proxy o una página de error que respondió 200).
+  if (sesion.data !== undefined && Array.isArray(sesion.data.roles)) {
+    const destino = destinoTrasSesion(sesion.data)
+    return (
+      <div className="flex flex-col gap-4">
+        <h1 className="font-titulo text-xl leading-snug">Ya tiene una sesión abierta</h1>
+        <Aviso tono="nota">
+          Para abrir una casilla nueva primero debe cerrar la sesión actual. Si lo que quiere es usar su casilla, continúe con su sesión.
+        </Aviso>
+        <Boton asChild anchoCompleto>
+          <Link to={destino}>{destino === RUTAS.administrado.casilla ? 'Ir a mi casilla' : 'Continuar con mi sesión'}</Link>
+        </Boton>
+        <BotonDeCerrarSesion cliente={cliente} anchoCompleto />
+      </div>
+    )
+  }
+  return <FormularioDeRegistro cliente={cliente} />
+}
+
+function FormularioDeRegistro({ cliente }: { cliente: typeof clienteDeApi }) {
   // Los datos del paso 1 se conservan al volver: la persona no los vuelve a escribir.
   const [datos, setDatos] = useState<DatosPersonales | null>(null)
   const [paso, setPaso] = useState<1 | 2 | 3>(1)

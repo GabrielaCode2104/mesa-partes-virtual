@@ -10,6 +10,8 @@ type SesionActual = components['schemas']['SesionActual']
 const TEXTOS = 'GET /textos-legales'
 const INICIAR = 'POST /registro'
 const VALIDAR = 'POST /registro/validar-datos'
+const SESION = 'GET /auth/sesion'
+const CERRAR = 'POST /auth/cerrar-sesion'
 const REGISTRO = '3fa85f64-5717-4562-b3fc-2c963f66afa6'
 const VERIFICAR = `POST /registro/${REGISTRO}/verificar`
 const REENVIAR = `POST /registro/${REGISTRO}/reenviar`
@@ -26,6 +28,7 @@ afterEach(() => {
 
 function mostrar(respuestas: Parameters<typeof simularApi>[0] = {}) {
   const api = simularApi({
+    [SESION]: () => problema(401, 'no_autenticado'),
     [TEXTOS]: () => Response.json([TERMINOS, DATOS, DECLARACION]),
     [VALIDAR]: () => new Response(null, { status: 204 }),
     [INICIAR]: () => Response.json(INICIADO, { status: 202 }),
@@ -35,8 +38,13 @@ function mostrar(respuestas: Parameters<typeof simularApi>[0] = {}) {
   return api
 }
 
+/** Espera a que la pantalla compruebe que no hay sesión y muestre el formulario del paso 1. */
+async function esperarFormulario() {
+  await screen.findByRole('heading', { level: 1, name: 'Abra su casilla electrónica' })
+}
+
 async function llenarDatos(usuario: ReturnType<typeof userEvent.setup>) {
-  await usuario.type(screen.getByLabelText('DNI'), '45879123')
+  await usuario.type(await screen.findByLabelText('DNI'), '45879123')
   await usuario.type(screen.getByLabelText('Nombres y apellidos'), 'María Elena Quispe Huamán')
   await usuario.type(screen.getByLabelText('Correo electrónico'), 'maria.quispe@gmail.com')
   await usuario.type(screen.getByLabelText('Celular'), '987654321')
@@ -59,8 +67,9 @@ async function hastaLosCodigos(usuario: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('PantallaDeRegistro: paso 1, sus datos (pantalla 1)', () => {
-  it('pide DNI, nombres, correo y celular con su etiqueta y ofrece iniciar sesión', () => {
+  it('pide DNI, nombres, correo y celular con su etiqueta y ofrece iniciar sesión', async () => {
     mostrar()
+    await esperarFormulario()
 
     expect(screen.getByRole('heading', { level: 1, name: 'Abra su casilla electrónica' })).toBeInTheDocument()
     expect(screen.getByText('PASO 1 DE 3 · SUS DATOS')).toBeInTheDocument()
@@ -74,6 +83,7 @@ describe('PantallaDeRegistro: paso 1, sus datos (pantalla 1)', () => {
   it('valida el formato antes de pasar al paso siguiente y no llama a la API', async () => {
     const api = mostrar()
     const usuario = userEvent.setup()
+    await esperarFormulario()
 
     await usuario.type(screen.getByLabelText('DNI'), '4587')
     await usuario.type(screen.getByLabelText('Nombres y apellidos'), 'Al')
@@ -85,7 +95,8 @@ describe('PantallaDeRegistro: paso 1, sus datos (pantalla 1)', () => {
     expect(screen.getByText('Escriba sus nombres y apellidos (al menos 3 caracteres).')).toBeInTheDocument()
     expect(screen.getByText('Escriba un correo electrónico válido.')).toBeInTheDocument()
     expect(screen.getByText('El celular debe tener 9 dígitos y empezar con 9.')).toBeInTheDocument()
-    expect(api.total()).toBe(0)
+    expect(api.veces(VALIDAR)).toBe(0)
+    expect(api.veces(INICIAR)).toBe(0)
   })
 
   it('con datos válidos comprueba el DNI y el correo, pasa al paso 2 y no envía el registro todavía (FR-049)', async () => {
@@ -104,9 +115,44 @@ describe('PantallaDeRegistro: paso 1, sus datos (pantalla 1)', () => {
     expect(api.veces(INICIAR)).toBe(0)
   })
 
-  it('el campo DNI declara autocomplete="username" para los gestores de contraseñas (RNF-15)', () => {
+  it('el campo DNI declara autocomplete="username" para los gestores de contraseñas (RNF-15)', async () => {
     mostrar()
-    expect(screen.getByLabelText('DNI')).toHaveAttribute('autocomplete', 'username')
+    expect(await screen.findByLabelText('DNI')).toHaveAttribute('autocomplete', 'username')
+  })
+
+  it('mientras comprueba si hay una sesión abierta no muestra el formulario', () => {
+    mostrar({ [SESION]: () => new Promise<Response>(() => undefined) })
+
+    expect(screen.getByRole('status')).toHaveTextContent('Comprobando su sesión')
+    expect(screen.queryByLabelText('DNI')).toBeNull()
+  })
+
+  it('con una sesión abierta no deja iniciar un registro nuevo: avisa y lleva a la casilla o permite cerrarla (FR-050)', async () => {
+    const api = mostrar({ [SESION]: () => Response.json({ estado: 'activa', roles: ['administrado'], tieneCasilla: true }), [CERRAR]: () => new Response(null, { status: 204 }) })
+    const usuario = userEvent.setup()
+
+    expect(await screen.findByRole('heading', { name: 'Ya tiene una sesión abierta' })).toBeInTheDocument()
+    expect(screen.getByRole('note')).toHaveTextContent('primero debe cerrar la sesión actual')
+    expect(screen.queryByLabelText('DNI')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Ir a mi casilla' })).toHaveAttribute('href', '/casilla')
+
+    await usuario.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
+
+    expect(api.veces(CERRAR)).toBe(1)
+    expect(api.veces(VALIDAR)).toBe(0)
+  })
+
+  it('con una sesión que falta completar (segundo factor) lleva a continuarla en lugar de registrar', async () => {
+    mostrar({ [SESION]: () => Response.json({ estado: 'pendiente_segundo_factor', roles: ['administrado'] }) })
+
+    expect(await screen.findByRole('link', { name: 'Continuar con mi sesión' })).toHaveAttribute('href', '/ingresar/verificacion')
+    expect(screen.queryByLabelText('DNI')).toBeNull()
+  })
+
+  it('si la sesión no se puede comprobar por un fallo de red muestra el formulario', async () => {
+    mostrar({ [SESION]: () => problema(500, 'desconocido') })
+
+    expect(await screen.findByLabelText('DNI')).toBeInTheDocument()
   })
 
   it('un DNI que ya tiene casilla se informa en el paso 1, sin pasar al paso 2, con las dos salidas (FR-049)', async () => {
