@@ -59,7 +59,8 @@ public sealed class ServicioDeAutenticacion(
     ISesiones sesiones,
     IProveedorDeRoles proveedorDeRoles,
     IRegistroDeAuditoria auditoria,
-    IReloj reloj) : IAutenticacion
+    IReloj reloj,
+    SeguridadOptions opciones) : IAutenticacion
 {
     private static readonly string HashFicticio = new PasswordHasher<Usuario>().HashPassword(new Usuario(), "contrasena-ficticia-de-relleno");
 
@@ -173,8 +174,8 @@ public sealed class ServicioDeAutenticacion(
     public async Task<string?> ObtenerNombresAsync(Guid usuarioId, CancellationToken cancelacion)
         => (await usuarios.FindByIdAsync(usuarioId.ToString("D")))?.Nombres;
 
-    private static ErrorDeDominio CuentaBloqueada
-        => ErrorDeDominio.Bloqueado("cuenta_bloqueada", "La cuenta está bloqueada temporalmente. Inténtelo más tarde.");
+    private ErrorDeDominio CuentaBloqueada
+        => ErrorDeDominio.Bloqueado("cuenta_bloqueada", MensajesDeAcceso.CuentaBloqueada(opciones.DuracionDelBloqueo));
 
     private static ErrorDeDominio CodigoInvalido
         => ErrorDeDominio.NoAutenticado("codigo_invalido", "El código no es correcto.");
