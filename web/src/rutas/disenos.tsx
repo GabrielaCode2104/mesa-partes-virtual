@@ -47,7 +47,7 @@ function ColumnaDelAdministrado({ conSesion }: { conSesion: boolean }) {
           <EncabezadoInstitucional
             nombre={institucion.institucion.nombre}
             logotipoUrl={institucion.institucion.logotipoUrl}
-            {...(conSesion ? { acciones: <BotonDeCerrarSesion /> } : {})}
+            {...(conSesion ? { acciones: <BotonDeCerrarSesion compacto /> } : {})}
           />
         ) : null}
         <main className="flex-1 p-4 md:p-8">
@@ -82,7 +82,7 @@ export function DisenoDeEscritorioDeInstitucion() {
         <EncabezadoInstitucional
           nombre={institucion.institucion.nombre}
           logotipoUrl={institucion.institucion.logotipoUrl}
-          acciones={<BotonDeCerrarSesion />}
+          acciones={<BotonDeCerrarSesion compacto />}
         />
       ) : null}
       <main className="mx-auto w-full max-w-6xl flex-1 p-6">

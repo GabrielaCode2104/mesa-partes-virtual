@@ -150,6 +150,33 @@ describe('EncabezadoInstitucional', () => {
     render(<EncabezadoInstitucional nombre="Colegio Los Andes" />)
     expect(screen.queryByRole('img')).toBeNull()
   })
+
+  /** RNF-17 (T154): un nombre largo no rompe el encabezado. */
+  describe('con un nombre largo (RNF-17)', () => {
+    const LARGO = 'I.E. José Abelardo Quiñones Gonzales'
+
+    it('el nombre ocupa como máximo dos líneas y conserva el nombre completo en title y en el texto', () => {
+      render(<EncabezadoInstitucional nombre={LARGO} />)
+
+      const nombre = screen.getByText(LARGO)
+      expect(nombre).toHaveClass('line-clamp-2')
+      expect(nombre).toHaveClass('min-w-0')
+      expect(nombre).toHaveAttribute('title', LARGO)
+    })
+
+    it('el logotipo tiene tamaño fijo: no se encoge', () => {
+      render(<EncabezadoInstitucional nombre={LARGO} logotipoUrl="https://ejemplo.pe/logo.png" />)
+      expect(screen.getByRole('img')).toHaveClass('size-12', 'shrink-0')
+    })
+
+    it('las acciones no se encogen ni se parten, y todo se alinea al centro vertical', () => {
+      render(<EncabezadoInstitucional nombre={LARGO} acciones={<button type="button">Salir</button>} />)
+
+      const acciones = screen.getByRole('button', { name: 'Salir' }).parentElement
+      expect(acciones).toHaveClass('shrink-0', 'whitespace-nowrap')
+      expect(screen.getByRole('banner')).toHaveClass('items-center')
+    })
+  })
 })
 
 describe('NavegacionInferior', () => {
