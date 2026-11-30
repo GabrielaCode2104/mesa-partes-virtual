@@ -6,6 +6,7 @@ using MesaPartes.Application.Cuenta;
 using MesaPartes.Domain.Seguridad;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace MesaPartes.Api.Controladores;
 
@@ -14,6 +15,37 @@ namespace MesaPartes.Api.Controladores;
 [Route("cuenta")]
 public sealed class CuentaController(ISegundoFactorDeCuenta segundoFactor, ISesiones sesiones) : ControllerBase
 {
+    /// <summary>Datos de la cuenta propia con la identidad y el contacto enmascarados (FR-045).</summary>
+    [HttpGet]
+    [Authorize(Policy = Politicas.SesionActiva)]
+    public async Task<IActionResult> Obtener([FromServices] ICuenta cuenta, CancellationToken cancelacion)
+    {
+        var resultado = await cuenta.ObtenerAsync(UsuarioId, User.FindFirstValue(ClaimTypes.Role)!, cancelacion);
+        if (resultado.EsFallo)
+        {
+            return RespuestasDeError.De(resultado.Error!);
+        }
+
+        var d = resultado.Valor;
+        return Ok(new CuentaRespuesta(
+            d.DniEnmascarado, d.Nombres, d.CorreoEnmascarado, d.CelularEnmascarado, d.CorreoVerificado, d.CelularVerificado,
+            d.ContrasenaCambiadaEn, d.SegundoFactorActivo, d.SegundoFactorObligatorio, d.Roles));
+    }
+
+    /// <summary>Cambia la contraseña con la actual y, si hay segundo factor, un código; cierra las demás sesiones y avisa al correo (FR-045).</summary>
+    [HttpPut("contrasena")]
+    [Authorize(Policy = Politicas.SesionActiva)]
+    [EnableRateLimiting(PoliticasDeLimite.Recuperacion)]
+    public async Task<IActionResult> CambiarContrasena(
+        [FromBody] CambiarContrasenaSolicitud solicitud, [FromServices] ICuenta cuenta, CancellationToken cancelacion)
+    {
+        var sesionId = Guid.Parse(User.FindFirstValue(AutenticacionConfiguracion.TipoDeSesion)!);
+        var resultado = await cuenta.CambiarContrasenaAsync(
+            UsuarioId, sesionId, solicitud.ContrasenaActual, solicitud.ContrasenaNueva, solicitud.CodigoSegundoFactor,
+            HttpContext.Connection.RemoteIpAddress?.ToString(), cancelacion);
+        return resultado.EsFallo ? RespuestasDeError.De(resultado.Error!) : NoContent();
+    }
+
     [HttpPost("segundo-factor")]
     [Authorize(Policy = Politicas.ActivaOPendienteConfigurar)]
     public async Task<IActionResult> IniciarConfiguracion(CancellationToken cancelacion)

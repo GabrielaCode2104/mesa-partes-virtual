@@ -39,10 +39,9 @@ public sealed class ContrasenasTests(AccesorioPostgres postgres) : IAsyncLifetim
         Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
         var cuenta = await EscenarioDeInvitaciones.JsonAsync(respuesta);
         Assert.Equal("Rosa Quispe", cuenta.GetProperty("nombres").GetString());
-        Assert.EndsWith("2912", cuenta.GetProperty("dniEnmascarado").GetString(), StringComparison.Ordinal);
+        Assert.EndsWith("8912", cuenta.GetProperty("dniEnmascarado").GetString(), StringComparison.Ordinal);
         Assert.NotEqual(Dni, cuenta.GetProperty("dniEnmascarado").GetString());
-        Assert.Equal("r*********@ejemplo.pe".Length, cuenta.GetProperty("correoEnmascarado").GetString()!.Length);
-        Assert.Contains("*", cuenta.GetProperty("correoEnmascarado").GetString()!, StringComparison.Ordinal);
+        Assert.Equal("r********@ejemplo.pe", cuenta.GetProperty("correoEnmascarado").GetString());
         Assert.EndsWith("321", cuenta.GetProperty("celularEnmascarado").GetString(), StringComparison.Ordinal);
         Assert.False(cuenta.GetProperty("segundoFactorActivo").GetBoolean());
         Assert.False(cuenta.GetProperty("segundoFactorObligatorio").GetBoolean());

@@ -56,6 +56,27 @@ public sealed class AutenticacionController(IAutenticacion autenticacion, ISesio
             : Ok(await DescribirAsync(EstadosDeSesion.PendienteConfigurar, cancelacion));
     }
 
+    /// <summary>Responde siempre 202, exista o no el correo (FR-019): no revela qué cuentas existen.</summary>
+    [HttpPost("contrasena/olvide")]
+    [AllowAnonymous]
+    [EnableRateLimiting(PoliticasDeLimite.Recuperacion)]
+    public async Task<IActionResult> OlvideContrasena(
+        [FromBody] OlvideContrasenaSolicitud solicitud, [FromServices] IRecuperacionDeContrasena recuperacion, CancellationToken cancelacion)
+    {
+        await recuperacion.SolicitarAsync(solicitud.Correo, Ip, cancelacion);
+        return Accepted();
+    }
+
+    [HttpPost("contrasena/restablecer")]
+    [AllowAnonymous]
+    [EnableRateLimiting(PoliticasDeLimite.Recuperacion)]
+    public async Task<IActionResult> RestablecerContrasena(
+        [FromBody] RestablecerContrasenaSolicitud solicitud, [FromServices] IRecuperacionDeContrasena recuperacion, CancellationToken cancelacion)
+    {
+        var resultado = await recuperacion.RestablecerAsync(solicitud.Token, solicitud.ContrasenaNueva, Ip, cancelacion);
+        return resultado.EsFallo ? RespuestasDeError.De(resultado.Error!) : NoContent();
+    }
+
     [HttpPost("cerrar-sesion")]
     [Authorize(Policy = Politicas.CualquierSesion)]
     public async Task<IActionResult> CerrarSesion(CancellationToken cancelacion)

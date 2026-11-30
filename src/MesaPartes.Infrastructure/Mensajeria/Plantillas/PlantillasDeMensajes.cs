@@ -19,8 +19,12 @@ public static class PlantillasDeMensajes
     /// <summary>Aviso al titular de un DNI de que alguien intentó crear una casilla con él (FR-049); no lleva datos de nadie.</summary>
     public const string IntentoDeRegistro = "intento_de_registro";
 
+    /// <summary>Aviso de que se cambió la contraseña desde «Mi cuenta» (FR-045); no lleva ni la contraseña ni datos de la persona.</summary>
+    public const string ContrasenaCambiada = "contrasena_cambiada";
+
     private static readonly Dictionary<string, string[]> ParametrosObligatorios = new(StringComparer.Ordinal)
     {
+        [ContrasenaCambiada] = ["institucion"],
         [IntentoDeRegistro] = ["institucion"],
         [CodigoDeVerificacion] = ["codigo", "minutos"],
         [Invitacion] = ["enlace", "institucion", "horas"],
@@ -73,6 +77,13 @@ public static class PlantillasDeMensajes
                     ? $"Mesa de Partes Virtual: restablezca su contraseña aquí: {parametros["enlace"]}"
                     : $"Para restablecer su contraseña ingrese a este enlace en los próximos {parametros["minutos"]} minutos: " +
                       $"{parametros["enlace"]}. Si usted no lo solicitó, ignore este mensaje."),
+            ContrasenaCambiada => new MensajeRenderizado(
+                "Se cambió su contraseña",
+                esSms
+                    ? $"Mesa de Partes Virtual: se cambió la contraseña de su cuenta en {parametros["institucion"]}. Si no fue usted, use «¿Olvidó su contraseña?»."
+                    : $"La contraseña de su cuenta en {parametros["institucion"]} se cambió y se cerraron sus demás sesiones. " +
+                      "Si fue usted, no tiene que hacer nada. Si no fue usted, use «¿Olvidó su contraseña?» en la página de la " +
+                      "institución para crear una contraseña nueva y comuníquese con la institución."),
             IntentoDeRegistro => new MensajeRenderizado(
                 "Alguien intentó crear una casilla con su DNI",
                 $"Alguien intentó crear una casilla en {parametros["institucion"]} con su DNI, que ya tiene una casilla. " +

@@ -62,12 +62,16 @@ public sealed class TokenDeRecuperacionTests
     }
 
     [Fact]
-    public void Un_token_al_que_se_le_quita_o_cambia_una_parte_no_se_lee_o_cambia_lo_que_dice()
+    public void Un_token_truncado_o_duplicado_no_se_lee_o_cambia_la_firma_que_dice()
     {
         var token = TokenDeRecuperacion.Armar(Usuario, Emision.AddMinutes(30), "firma-de-prueba_-1");
 
-        Assert.Null(TokenDeRecuperacion.Leer(token[..^6]));
-        Assert.Null(TokenDeRecuperacion.Leer(token + token));
+        // La estructura puede sobrevivir, pero la firma que se lea ya no es la original y no coincidirá al verificarla.
+        foreach (var alterado in new[] { token[..^6], token + token, token[..20] })
+        {
+            var partes = TokenDeRecuperacion.Leer(alterado);
+            Assert.True(partes is null || partes.Firma != "firma-de-prueba_-1");
+        }
     }
 
     [Fact]

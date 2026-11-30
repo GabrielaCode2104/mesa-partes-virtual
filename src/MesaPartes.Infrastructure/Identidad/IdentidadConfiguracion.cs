@@ -53,6 +53,10 @@ public static class IdentidadConfiguracion
         servicios.TryAddScoped<Application.Registro.ICasillas>(p => p.GetRequiredService<ServicioDeRegistro>());
         servicios.TryAddScoped<IAutenticacion, ServicioDeAutenticacion>();
         servicios.TryAddScoped<ISegundoFactorDeCuenta, ServicioDeSegundoFactor>();
+        servicios.TryAddScoped<AplicadorDeContrasena>();
+        servicios.TryAddScoped<VerificadorDeSegundoFactor>();
+        servicios.TryAddScoped<IRecuperacionDeContrasena, ServicioDeRecuperacionDeContrasena>();
+        servicios.TryAddScoped<ICuenta, ServicioDeCuenta>();
         return servicios;
     }
 }

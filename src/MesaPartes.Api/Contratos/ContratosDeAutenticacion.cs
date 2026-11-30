@@ -15,6 +15,33 @@ public sealed record CodigoSolicitud([Required, RegularExpression("^[0-9]{6}$")]
 /// <summary>Cuerpo de <c>POST /auth/segundo-factor/recuperacion</c>.</summary>
 public sealed record CodigoDeRecuperacionSolicitud([Required, StringLength(32, MinimumLength = 8)] string CodigoRecuperacion);
 
+/// <summary>Cuerpo de <c>POST /auth/contrasena/olvide</c>.</summary>
+public sealed record OlvideContrasenaSolicitud([Required, StringLength(254, MinimumLength = 3)] string Correo);
+
+/// <summary>Cuerpo de <c>POST /auth/contrasena/restablecer</c>.</summary>
+public sealed record RestablecerContrasenaSolicitud(
+    [Required, StringLength(512, MinimumLength = 1)] string Token,
+    [Required, StringLength(1024, MinimumLength = 1)] string ContrasenaNueva);
+
+/// <summary>Cuerpo de <c>PUT /cuenta/contrasena</c>.</summary>
+public sealed record CambiarContrasenaSolicitud(
+    [Required, StringLength(1024, MinimumLength = 1)] string ContrasenaActual,
+    [Required, StringLength(1024, MinimumLength = 1)] string ContrasenaNueva,
+    [RegularExpression("^[0-9]{6}$")] string? CodigoSegundoFactor);
+
+/// <summary>Esquema <c>Cuenta</c> de <c>openapi.yaml</c>.</summary>
+public sealed record CuentaRespuesta(
+    string DniEnmascarado,
+    string Nombres,
+    string CorreoEnmascarado,
+    string CelularEnmascarado,
+    bool CorreoVerificado,
+    bool CelularVerificado,
+    DateTimeOffset? ContrasenaCambiadaEn,
+    bool SegundoFactorActivo,
+    bool SegundoFactorObligatorio,
+    IReadOnlyList<string> Roles);
+
 /// <summary>Esquema <c>SesionActual</c> de <c>openapi.yaml</c>.</summary>
 public sealed record SesionActualRespuesta(
     string Estado, IReadOnlyList<string> Roles, string? Nombres, DateTimeOffset? ExpiraPorInactividadEn);
