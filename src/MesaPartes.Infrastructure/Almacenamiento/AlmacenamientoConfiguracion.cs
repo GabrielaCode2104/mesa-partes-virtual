@@ -55,7 +55,15 @@ public static class AlmacenamientoConfiguracion
             // `Plataforma:Puerto` es el ajuste del proxy de desarrollo (T144, User Secrets): con el Worker delante, el logotipo se
             // sirve por /api/dev/logotipos en el mismo origen (P060); sin él (las pruebas) conserva la URL del dominio estático.
             var urlsDeDesarrollo = !string.IsNullOrWhiteSpace(configuracion["Plataforma:Puerto"]);
-            servicios.AddSingleton(new AlmacenDeLogotiposFalso(dominioBase, urlsDeDesarrollo));
+            // T155: en el desarrollo real (con el proxy) los logotipos se guardan también en una carpeta local ignorada por git
+            // (`Logotipos:CarpetaLocal`, por defecto `.dev-datos/logotipos` en el directorio de trabajo) para sobrevivir a los
+            // reinicios del AppHost. Las pruebas no usan el proxy y siguen en memoria.
+            var carpetaLocal = urlsDeDesarrollo
+                ? configuracion["Logotipos:CarpetaLocal"] is { Length: > 0 } configurada
+                    ? configurada
+                    : Path.Combine(Directory.GetCurrentDirectory(), ".dev-datos", "logotipos")
+                : null;
+            servicios.AddSingleton(new AlmacenDeLogotiposFalso(dominioBase, urlsDeDesarrollo, carpetaLocal));
             servicios.AddSingleton<IAlmacenDeLogotipos>(proveedor => proveedor.GetRequiredService<AlmacenDeLogotiposFalso>());
             servicios.AddSingleton<ILectorDeLogotiposDeDesarrollo>(proveedor => proveedor.GetRequiredService<AlmacenDeLogotiposFalso>());
         }
