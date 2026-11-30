@@ -4,6 +4,8 @@ using System.Text.RegularExpressions;
 using MesaPartes.Api.IntegrationTests.Invitaciones;
 using MesaPartes.Application.Autenticacion;
 using MesaPartes.Application.Mensajeria;
+using MesaPartes.Domain.Configuracion;
+using MesaPartes.Domain.Identidad;
 using MesaPartes.Domain.Invitaciones;
 using MesaPartes.Domain.Seguridad;
 using MesaPartes.Infrastructure.Cifrado;
@@ -58,6 +60,18 @@ internal static class ApoyoDeAcceso
 
         if (rolDePersonal is not null)
         {
+            // Un responsable de área exige un área real (el perfil tiene clave foránea hacia areas).
+            Guid? areaId = null;
+            if (rolDePersonal == Roles.ResponsableDeArea)
+            {
+                areaId = Guid.CreateVersion7();
+                db.Add(new Area { Id = areaId.Value, InstitucionId = ambitoDeInstitucion!.Value, Nombre = $"Área de {dni}", Activa = true });
+            }
+
+            // La cuenta de personal activa tiene su perfil (T123): es la fuente del rol y de la baja.
+            var perfil = PerfilPersonal.Invitar(ambitoDeInstitucion!.Value, usuario.Id, rolDePersonal, areaId);
+            perfil.Activar();
+            db.Add(perfil);
             db.Add(new Invitacion
             {
                 Id = Guid.CreateVersion7(),
@@ -67,7 +81,7 @@ internal static class ApoyoDeAcceso
                 CorreoEnClaro = correo,
                 CorreoIdx = indices.DeCorreo(correo),
                 Rol = rolDePersonal,
-                AreaId = rolDePersonal == Roles.ResponsableDeArea ? Guid.CreateVersion7() : null, // la restricción exige un área
+                AreaId = areaId,
                 TokenHash = Guid.NewGuid().ToString("N"),
                 ExpiraEn = escenario.Reloj.AhoraUtc.AddDays(3),
                 UsadaEn = escenario.Reloj.AhoraUtc,
