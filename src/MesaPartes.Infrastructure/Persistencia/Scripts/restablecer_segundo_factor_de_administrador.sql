@@ -5,9 +5,12 @@
 --   * solo funciona desde el contexto «plataforma» (si no, 42501) y exige que quien la usa sea un superadministrador activo (42501);
 --   * cambia el contexto de la transacción a la institución solo durante sus lecturas y escrituras (las políticas tienen FORCE ROW
 --     LEVEL SECURITY y aplican también al dueño de la función) y lo restaura siempre, incluso si algo falla;
---   * restablece el segundo factor de los administradores activos de la institución que lo tienen: borra la clave del autenticador y los
---     códigos de recuperación, renueva el sello de seguridad, revoca sus sesiones y deja un evento en la auditoría de la institución con
---     la referencia de la solicitud como motivo;
+--   * solo actúa si la institución tiene UN SOLO administrador activo (T156, P074, FR-040 d): con varios se niega con
+--     `varios_administradores` (P0001) sin cambiar nada, porque restablecer a todos debilitaría la seguridad de quienes no lo pidieron
+--     y debe hacerlo otro administrador de la institución desde su panel;
+--   * restablece el segundo factor de ese administrador: borra la clave del autenticador y los códigos de recuperación, renueva el
+--     sello de seguridad, revoca sus sesiones y deja un evento en la auditoría de la institución con la referencia de la solicitud
+--     como motivo;
 --   * devuelve solo los identificadores de las sesiones revocadas, para que la API invalide su caché: ningún dato de la persona ni de
 --     la institución llega al superadministrador;
 --   * se niega con `institucion_inexistente` o `administrador_inexistente` (P0002) si no hay a quién restablecer, y con
@@ -60,6 +63,11 @@ BEGIN
         IF cardinality(administradores) = 0 THEN
             RAISE EXCEPTION 'administrador_inexistente: la institución no tiene administrador'
                 USING ERRCODE = 'P0002';
+        END IF;
+
+        IF cardinality(administradores) > 1 THEN
+            RAISE EXCEPTION 'varios_administradores: la institución tiene varios administradores; debe restablecerlo otro administrador de la institución'
+                USING ERRCODE = 'P0001';
         END IF;
 
         SELECT coalesce(array_agg(id), ARRAY[]::uuid[]) INTO con_segundo_factor

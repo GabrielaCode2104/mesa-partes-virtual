@@ -96,6 +96,10 @@ public sealed class RestablecimientosDeSegundoFactor(
         {
             return Resultado.Fallo(ErrorDeDominio.NoEncontrado("no_encontrado", "La institución no existe o todavía no tiene administrador."));
         }
+        catch (PostgresException excepcion) when (excepcion.MessageText.StartsWith("varios_administradores", StringComparison.Ordinal))
+        {
+            return Resultado.Fallo(ReglasDeRestablecimiento.VariosAdministradores);
+        }
         catch (PostgresException excepcion) when (excepcion.MessageText.StartsWith("sin_segundo_factor", StringComparison.Ordinal))
         {
             return Resultado.Fallo(SinSegundoFactor);

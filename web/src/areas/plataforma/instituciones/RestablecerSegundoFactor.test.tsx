@@ -101,6 +101,19 @@ describe('DialogoDeRestablecimiento', () => {
     expect(alerta).toHaveTextContent('reenvíe la invitación del primer administrador')
   })
 
+  // T156 (P074): con varios administradores la plataforma no restablece; lo hace otro administrador desde su panel.
+  it('si la institución tiene varios administradores explica que lo debe hacer otro administrador desde su panel', async () => {
+    const { alTerminar } = mostrar({ [RESTABLECER]: () => problema(409, 'varios_administradores') })
+
+    await restablecer()
+
+    const alerta = await screen.findByRole('alert')
+    expect(alerta).toHaveTextContent('otro administrador de la institución')
+    expect(alerta).toHaveTextContent('desde su panel')
+    expect(screen.getByLabelText('Referencia de la solicitud formal')).toHaveValue(REFERENCIA)
+    expect(alTerminar).not.toHaveBeenCalled()
+  })
+
   it('si la API rechaza la referencia lo indica junto al campo', async () => {
     mostrar({ [RESTABLECER]: () => problema(422, 'validacion') })
 

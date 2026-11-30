@@ -66,6 +66,8 @@ export const MENSAJES_POR_CODIGO: Readonly<Record<string, string>> = {
   token_invalido: 'El enlace no es válido o ya venció. Solicite uno nuevo.',
   sin_segundo_factor:
     'La persona no tiene la verificación en dos pasos activa, así que no hay nada que restablecer. Revise que sea la cuenta correcta.',
+  varios_administradores:
+    'La institución tiene varios administradores, así que la plataforma no restablece el segundo factor de ninguno. Pida a otro administrador de la institución que lo haga desde su panel, en Personal.',
 
   // Casilla (FR-016).
   casilla_existente: 'Ya tiene una casilla electrónica activa. Inicie sesión para usarla.',

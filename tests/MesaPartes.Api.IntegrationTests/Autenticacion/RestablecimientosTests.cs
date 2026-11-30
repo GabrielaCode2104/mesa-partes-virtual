@@ -208,6 +208,44 @@ public sealed class RestablecimientosTests(AccesorioPostgres postgres) : IAsyncL
             $"SELECT count(*) FROM auditoria WHERE accion = 'segundo_factor.restablecido_por_superadministrador' AND motivo = '{Referencia}' AND institucion_id = '{_escenario.InstitucionA}'"));
     }
 
+    // T156 (P074, FR-040 d): con varios administradores activos la plataforma no restablece a ninguno.
+    [Fact]
+    public async Task Con_varios_administradores_la_plataforma_responde_409_y_no_restablece_a_ninguno()
+    {
+        var superadministrador = await _escenario.CrearCuentaAsync(DniSuper, "super@ejemplo.pe", conSegundoFactor: true, superadministrador: true);
+        var cookie = await _escenario.SesionActivaAsync(superadministrador);
+        var primero = await _escenario.CrearCuentaAsync(
+            DniAdministrador, "admin@ejemplo.pe", conSegundoFactor: true, rolDePersonal: Roles.AdministradorDeInstitucion);
+        var segundo = await _escenario.CrearCuentaAsync(
+            "60000002", "admin2@ejemplo.pe", conSegundoFactor: true, rolDePersonal: Roles.AdministradorDeInstitucion);
+
+        var respuesta = await RestablecerComoPlataformaAsync(cookie, _escenario.InstitucionA, new { referenciaSolicitud = Referencia });
+
+        Assert.Equal(HttpStatusCode.Conflict, respuesta.StatusCode);
+        Assert.Equal("varios_administradores", await respuesta.CodigoDelProblemaAsync());
+        Assert.Contains("otro administrador de la institución", await respuesta.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(2, await _escenario.ContarAsync(
+            $"SELECT count(*) FROM usuarios WHERE id IN ('{primero.Id}', '{segundo.Id}') AND segundo_factor_activo = true"));
+        Assert.Equal(0, await _escenario.ContarAsync(
+            "SELECT count(*) FROM auditoria WHERE accion = 'segundo_factor.restablecido_por_superadministrador'"));
+    }
+
+    [Fact]
+    public async Task Con_varios_administradores_se_rechaza_aunque_solo_uno_tenga_el_segundo_factor_activo()
+    {
+        var superadministrador = await _escenario.CrearCuentaAsync(DniSuper, "super@ejemplo.pe", conSegundoFactor: true, superadministrador: true);
+        var cookie = await _escenario.SesionActivaAsync(superadministrador);
+        var conSegundoFactor = await _escenario.CrearCuentaAsync(
+            DniAdministrador, "admin@ejemplo.pe", conSegundoFactor: true, rolDePersonal: Roles.AdministradorDeInstitucion);
+        await _escenario.CrearCuentaAsync(
+            "60000002", "admin2@ejemplo.pe", conSegundoFactor: false, rolDePersonal: Roles.AdministradorDeInstitucion);
+
+        var respuesta = await RestablecerComoPlataformaAsync(cookie, _escenario.InstitucionA, new { referenciaSolicitud = Referencia });
+
+        Assert.Equal(HttpStatusCode.Conflict, respuesta.StatusCode);
+        Assert.Equal(1, await _escenario.ContarAsync($"SELECT count(*) FROM usuarios WHERE id = '{conSegundoFactor.Id}' AND segundo_factor_activo = true"));
+    }
+
     [Fact]
     public async Task El_restablecimiento_de_la_plataforma_no_da_acceso_a_datos_de_la_institucion()
     {

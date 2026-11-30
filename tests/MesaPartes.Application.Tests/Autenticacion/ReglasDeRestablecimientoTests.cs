@@ -89,4 +89,26 @@ public sealed class ReglasDeRestablecimientoTests
     {
         Assert.Null(ReglasDeRestablecimiento.ValidarParaPlataforma(Referencia));
     }
+
+    // T156 (P074, FR-040 d): con varios administradores la plataforma no restablece a ninguno.
+    [Fact]
+    public void Con_varios_administradores_el_error_es_un_conflicto_que_remite_a_otro_administrador_de_la_institucion()
+    {
+        var error = ReglasDeRestablecimiento.VariosAdministradores;
+
+        Assert.Equal(TipoDeError.Conflicto, error.Tipo);
+        Assert.Equal("varios_administradores", error.Codigo);
+        Assert.Contains("otro administrador de la institución", error.Mensaje);
+        Assert.Contains("panel", error.Mensaje);
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, false)]
+    [InlineData(2, true)]
+    [InlineData(5, true)]
+    public void La_plataforma_solo_restablece_con_un_unico_administrador_activo(int administradoresActivos, bool debeRechazar)
+    {
+        Assert.Equal(debeRechazar, ReglasDeRestablecimiento.ExigeQueLoHagaOtroAdministrador(administradoresActivos));
+    }
 }

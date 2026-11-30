@@ -72,7 +72,22 @@ public static class ReglasDeRestablecimiento
         return normalizada.Length > LongitudMaximaDeLaReferencia ? ReferenciaMuyLarga : null;
     }
 
-    private static ErrorDeDominio ReferenciaObligatoria => ErrorDeDominio.Validacion(
+    /// <summary>
+    /// Error (409) de la plataforma cuando la institución tiene varios administradores activos (T156, FR-040 d): no restablece a
+    /// ninguno y remite a otro administrador de la institución.
+    /// </summary>
+    public static ErrorDeDominio VariosAdministradores => ErrorDeDominio.Conflicto(
+        "varios_administradores",
+        "La institución tiene varios administradores, así que la plataforma no restablece el segundo factor de ninguno. " +
+        "Pida a otro administrador de la institución que lo haga desde su panel, en Personal.");
+
+    /// <summary>
+    /// Regla que aplica la función <c>restablecer_segundo_factor_de_administrador</c>: la plataforma solo restablece cuando la
+    /// institución tiene un único administrador activo; con varios debe hacerlo otro administrador de la institución.
+    /// </summary>
+    public static bool ExigeQueLoHagaOtroAdministrador(int administradoresActivos) => administradoresActivos > 1;
+
+    private static ErrorDeDominio ReferenciaObligatoria =>ErrorDeDominio.Validacion(
         "validacion", "Indique la referencia de la solicitud (por ejemplo, el número del documento o ticket de la persona o de la institución).");
 
     private static ErrorDeDominio ReferenciaMuyLarga => ErrorDeDominio.Validacion(
