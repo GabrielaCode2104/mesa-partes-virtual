@@ -15,7 +15,7 @@ import { clienteDeApi, resolver } from '../../../api/cliente'
 import { ErrorDeApi } from '../../../api/errores'
 import type { components } from '../../../api/esquema'
 import { Aviso, Boton, CampoDeContrasena, CampoDeFormulario, Dialogo, Filete } from '../../../componentes'
-import { RUTAS } from '../../../rutas/areas'
+import { enlaceDisponible, RUTAS } from '../../../rutas/areas'
 
 type TextoLegal = components['schemas']['TextoLegal']
 type RegistroIniciado = components['schemas']['RegistroIniciado']
@@ -59,6 +59,7 @@ export function PantallaDeRegistro({ cliente = clienteDeApi }: PropiedadesDelReg
   if (paso === 1 || datos === null) {
     return (
       <PasoDeDatos
+        cliente={cliente}
         datosIniciales={datos}
         alContinuar={(escritos) => {
           setDatos(escritos)
@@ -111,20 +112,60 @@ function BotonDeVolver({ alVolver }: { alVolver: () => void }) {
 
 // ---------- paso 1: sus datos (pantalla 1) ----------
 
-function PasoDeDatos({ datosIniciales, alContinuar }: { datosIniciales: DatosPersonales | null; alContinuar: (datos: DatosPersonales) => void }) {
+/**
+ * Aviso de un error del registro. Un DNI que ya tiene casilla explica qué hacer y ofrece las dos salidas: iniciar sesión y recuperar la
+ * contraseña (FR-049). Mientras no exista la pantalla de recuperar la contraseña (T115) se nombra la salida sin enlace.
+ */
+function AvisoDeRegistro({ error }: { error: ErrorDeApi }) {
+  return (
+    <Aviso tono="error">
+      <p>{error.message}</p>
+      {error.codigo === 'dni_ya_registrado' ? (
+        <p className="mt-2 flex flex-wrap gap-x-4">
+          <Link to={RUTAS.administrado.ingresar} className="min-h-11 py-2 underline">
+            Iniciar sesión
+          </Link>
+          {enlaceDisponible(RUTAS.administrado.olvideContrasena) ? (
+            <Link to={RUTAS.administrado.olvideContrasena} className="min-h-11 py-2 underline">
+              ¿Olvidó su contraseña?
+            </Link>
+          ) : (
+            <span className="min-h-11 py-2">¿Olvidó su contraseña? Esta opción estará disponible pronto.</span>
+          )}
+        </p>
+      ) : null}
+    </Aviso>
+  )
+}
+
+function PasoDeDatos({
+  cliente,
+  datosIniciales,
+  alContinuar,
+}: {
+  cliente: typeof clienteDeApi
+  datosIniciales: DatosPersonales | null
+  alContinuar: (datos: DatosPersonales) => void
+}) {
   const { register, handleSubmit, formState } = useForm<DatosPersonales>({
     resolver: zodResolver(esquemaDeDatos),
     ...(datosIniciales === null ? {} : { defaultValues: datosIniciales }),
   })
+  // Al presionar «Continuar» se comprueban el DNI y el correo, antes de pedir aceptaciones y contraseña (FR-049).
+  const validar = useMutation({
+    mutationFn: (valores: DatosPersonales) => resolver(cliente.POST('/registro/validar-datos', { body: valores })),
+    onSuccess: (_respuesta, valores) => alContinuar(valores),
+  })
 
   return (
-    <form noValidate onSubmit={handleSubmit(alContinuar)} className="flex flex-col gap-4">
+    <form noValidate onSubmit={handleSubmit((valores) => validar.mutate(valores))} className="flex flex-col gap-4">
       <Progreso paso={1} titulo="SUS DATOS" />
       <h1 className="font-titulo text-2xl leading-snug">Abra su casilla electrónica</h1>
       <p className="text-base leading-relaxed text-tinta-suave">
         Con su casilla podrá presentar trámites y recibir las respuestas de la institución sin acudir en persona.
       </p>
-      <CampoDeFormulario etiqueta="DNI" inputMode="numeric" autoComplete="off" maxLength={8} error={formState.errors.dni?.message} {...register('dni')} />
+      {validar.error instanceof ErrorDeApi ? <AvisoDeRegistro error={validar.error} /> : null}
+      <CampoDeFormulario etiqueta="DNI" inputMode="numeric" autoComplete="username" maxLength={8} error={formState.errors.dni?.message} {...register('dni')} />
       <CampoDeFormulario etiqueta="Nombres y apellidos" autoComplete="name" error={formState.errors.nombres?.message} {...register('nombres')} />
       <CampoDeFormulario etiqueta="Correo electrónico" type="email" autoComplete="email" error={formState.errors.correo?.message} {...register('correo')} />
       <CampoDeFormulario
@@ -136,7 +177,7 @@ function PasoDeDatos({ datosIniciales, alContinuar }: { datosIniciales: DatosPer
         error={formState.errors.celular?.message}
         {...register('celular')}
       />
-      <Boton type="submit" anchoCompleto>
+      <Boton type="submit" anchoCompleto cargando={validar.isPending}>
         Continuar
       </Boton>
       <p className="text-center">
@@ -210,18 +251,7 @@ function PasoDeAceptaciones({
           </Boton>
         </Aviso>
       ) : null}
-      {iniciar.error instanceof ErrorDeApi ? (
-        <Aviso tono="error">
-          <p>{iniciar.error.message}</p>
-          {iniciar.error.codigo === 'dni_ya_registrado' ? (
-            <p className="mt-2">
-              <Link to={RUTAS.administrado.ingresar} className="min-h-11 py-2 underline">
-                Iniciar sesión
-              </Link>
-            </p>
-          ) : null}
-        </Aviso>
-      ) : null}
+      {iniciar.error instanceof ErrorDeApi ? <AvisoDeRegistro error={iniciar.error} /> : null}
       <div className="flex flex-col gap-3.5 rounded-tarjeta bg-papel-viejo p-3.5">
         <Aceptacion
           registro={register('terminos')}

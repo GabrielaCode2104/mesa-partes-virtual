@@ -9,6 +9,7 @@ type SesionActual = components['schemas']['SesionActual']
 
 const TEXTOS = 'GET /textos-legales'
 const INICIAR = 'POST /registro'
+const VALIDAR = 'POST /registro/validar-datos'
 const REGISTRO = '3fa85f64-5717-4562-b3fc-2c963f66afa6'
 const VERIFICAR = `POST /registro/${REGISTRO}/verificar`
 const REENVIAR = `POST /registro/${REGISTRO}/reenviar`
@@ -26,6 +27,7 @@ afterEach(() => {
 function mostrar(respuestas: Parameters<typeof simularApi>[0] = {}) {
   const api = simularApi({
     [TEXTOS]: () => Response.json([TERMINOS, DATOS, DECLARACION]),
+    [VALIDAR]: () => new Response(null, { status: 204 }),
     [INICIAR]: () => Response.json(INICIADO, { status: 202 }),
     ...respuestas,
   })
@@ -86,13 +88,78 @@ describe('PantallaDeRegistro: paso 1, sus datos (pantalla 1)', () => {
     expect(api.total()).toBe(0)
   })
 
-  it('con datos válidos pasa al paso 2 sin enviar nada todavía', async () => {
+  it('con datos válidos comprueba el DNI y el correo, pasa al paso 2 y no envía el registro todavía (FR-049)', async () => {
     const api = mostrar()
 
     await llenarDatos(userEvent.setup())
 
     expect(await screen.findByText('PASO 2 DE 3 · ACEPTACIONES')).toBeInTheDocument()
+    expect(api.veces(VALIDAR)).toBe(1)
+    expect(await api.cuerpoDe(VALIDAR)).toEqual({
+      dni: '45879123',
+      nombres: 'María Elena Quispe Huamán',
+      correo: 'maria.quispe@gmail.com',
+      celular: '987654321',
+    })
     expect(api.veces(INICIAR)).toBe(0)
+  })
+
+  it('el campo DNI declara autocomplete="username" para los gestores de contraseñas (RNF-15)', () => {
+    mostrar()
+    expect(screen.getByLabelText('DNI')).toHaveAttribute('autocomplete', 'username')
+  })
+
+  it('un DNI que ya tiene casilla se informa en el paso 1, sin pasar al paso 2, con las dos salidas (FR-049)', async () => {
+    mostrar({ [VALIDAR]: () => problema(409, 'dni_ya_registrado') })
+    const usuario = userEvent.setup()
+
+    await llenarDatos(usuario)
+
+    const aviso = await screen.findByRole('alert')
+    expect(aviso).toHaveTextContent(
+      'Ya existe una casilla con este DNI en esta institución. Si es suya, inicie sesión o recupere su contraseña. Si usted no la creó, comuníquese con la institución.',
+    )
+    expect(within(aviso).getByRole('link', { name: 'Iniciar sesión' })).toHaveAttribute('href', '/ingresar')
+    // La pantalla de recuperar la contraseña llega con T115: mientras tanto se muestra la salida sin enlace.
+    expect(within(aviso).getByText(/¿Olvidó su contraseña\?/)).toBeInTheDocument()
+    expect(within(aviso).queryByRole('link', { name: /Olvidó su contraseña/ })).toBeNull()
+    expect(screen.getByText('PASO 1 DE 3 · SUS DATOS')).toBeInTheDocument()
+    expect(screen.getByLabelText('DNI')).toHaveValue('45879123')
+  })
+
+  it('el mensaje de error recibe el foco para que se perciba (RNF-16)', async () => {
+    mostrar({ [VALIDAR]: () => problema(409, 'dni_ya_registrado') })
+
+    await llenarDatos(userEvent.setup())
+
+    expect(await screen.findByRole('alert')).toHaveFocus()
+  })
+
+  it('un correo que usa otra cuenta se informa en el paso 1 y pide otro correo', async () => {
+    mostrar({ [VALIDAR]: () => problema(409, 'correo_no_disponible') })
+
+    await llenarDatos(userEvent.setup())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ese correo electrónico no está disponible. Use otro correo e inténtelo de nuevo.')
+    expect(screen.getByText('PASO 1 DE 3 · SUS DATOS')).toBeInTheDocument()
+  })
+
+  it('con demasiados intentos informa que espere y no avanza', async () => {
+    mostrar({ [VALIDAR]: () => problema(429, 'demasiadas_solicitudes') })
+
+    await llenarDatos(userEvent.setup())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Hizo demasiados intentos. Espere un momento e inténtelo de nuevo.')
+    expect(screen.getByText('PASO 1 DE 3 · SUS DATOS')).toBeInTheDocument()
+  })
+
+  it('mientras comprueba los datos el botón queda ocupado', async () => {
+    mostrar({ [VALIDAR]: () => new Promise<Response>(() => undefined) })
+    const usuario = userEvent.setup()
+
+    await llenarDatos(usuario)
+
+    expect(screen.getByRole('button', { name: 'Continuar' })).toBeDisabled()
   })
 })
 
@@ -169,10 +236,11 @@ describe('PantallaDeRegistro: paso 2, aceptaciones y contraseña (pantalla 2)', 
   })
 
   it.each([
-    ['dni_ya_registrado', 409, 'No fue posible completar el registro con los datos ingresados.'],
-    ['correo_no_disponible', 409, 'No fue posible completar el registro con los datos ingresados.'],
+    // Los dos primeros solo ocurren aquí si alguien se registró entre el paso 1 y el 2 (FR-010).
+    ['dni_ya_registrado', 409, 'Ya existe una casilla con este DNI en esta institución.'],
+    ['correo_no_disponible', 409, 'Ese correo electrónico no está disponible.'],
     ['contrasena_insegura', 422, 'La contraseña es muy común o débil. Use una más larga y difícil de adivinar.'],
-    ['aceptacion_requerida', 422, 'Debe aceptar todas las declaraciones para continuar.'],
+    ['aceptacion_requerida', 422, 'Falta marcar una o más declaraciones. Márquelas todas para continuar.'],
   ])('muestra el error %s de la API sin pasar a los códigos', async (codigo, estado, mensaje) => {
     mostrar({ [INICIAR]: () => problema(estado, codigo) })
     const usuario = userEvent.setup()

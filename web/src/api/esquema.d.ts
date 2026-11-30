@@ -44,6 +44,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registro/validar-datos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Comprobar los datos del primer paso del registro
+         * @description FR-049 (P070). Se llama al presionar «Continuar» en el primer paso. Valida el formato del DNI, los nombres, el
+         *     correo y el celular y comprueba que el DNI y el correo no tengan ya una cuenta en la institución, sin crear nada.
+         *     Si el DNI ya tiene cuenta responde `409 dni_ya_registrado`, envía al correo del titular un aviso del intento (como
+         *     máximo uno por hora por titular) y registra `usuario.registro_rechazado_por_dni` en la auditoría sin el DNI. Si el
+         *     correo ya lo usa otra cuenta responde `409 correo_no_disponible` y registra `usuario.registro_rechazado_por_correo`.
+         *     Ninguna respuesta incluye datos del titular. `POST /registro` repite la comprobación.
+         */
+        post: operations["validarDatosDeRegistro"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registro": {
         parameters: {
             query?: never;
@@ -949,6 +974,13 @@ export interface components {
             contrasena: components["schemas"]["Contrasena"];
             aceptaciones: components["schemas"]["Aceptaciones"];
         };
+        ValidarDatosDeRegistro: {
+            dni: components["schemas"]["Dni"];
+            nombres: string;
+            /** Format: email */
+            correo: string;
+            celular: components["schemas"]["Celular"];
+        };
         RegistroIniciado: {
             /** Format: uuid */
             registroId: string;
@@ -1268,6 +1300,47 @@ export interface operations {
                     "application/json": components["schemas"]["TextoLegal"][];
                 };
             };
+        };
+    };
+    validarDatosDeRegistro: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValidarDatosDeRegistro"];
+            };
+        };
+        responses: {
+            /** @description Los datos son válidos y están disponibles */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DNI o correo ya registrado en la institución (`dni_ya_registrado`, `correo_no_disponible`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Datos inválidos (`validacion`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            429: components["responses"]["DemasiadasSolicitudes"];
         };
     };
     iniciarRegistro: {
