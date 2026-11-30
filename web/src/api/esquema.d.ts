@@ -2313,7 +2313,7 @@ export interface operations {
                 };
             };
             404: components["responses"]["NoEncontrado"];
-            /** @description Falta la referencia de la solicitud de un administrado (`validacion`) */
+            /** @description Falta la referencia de la solicitud de un administrado (`validacion`) o la persona no tiene el segundo factor activo (`sin_segundo_factor`) */
             422: {
                 headers: {
                     [name: string]: unknown;
