@@ -238,7 +238,8 @@ describe('PantallaDeActivacionDeInvitacion: paso 1, DNI y celular', () => {
     const aviso = await screen.findByRole('alert')
     expect(aviso).toHaveTextContent('Este DNI ya tiene una cuenta en esta institución. Inicie sesión con ella para activar su invitación')
     expect(screen.getByRole('link', { name: 'Iniciar sesión' })).toHaveAttribute('href', '/ingresar')
-    expect(screen.queryByRole('link', { name: 'Recuperar mi contraseña' })).toBeNull()
+    // Desde T115 existe la pantalla de recuperar la contraseña, así que el enlace ya se muestra.
+    expect(screen.getByRole('link', { name: 'Recuperar mi contraseña' })).toHaveAttribute('href', '/olvide-contrasena')
   })
 
   it('mientras envía los códigos el botón queda ocupado', async () => {
