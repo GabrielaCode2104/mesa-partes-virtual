@@ -4,6 +4,7 @@
  */
 import { RUTAS } from '../rutas/areas'
 import type { components } from './esquema'
+import { leerInvitacionPendiente } from './invitacionPendiente'
 
 export type SesionActual = components['schemas']['SesionActual']
 
@@ -21,6 +22,10 @@ export function destinoTrasSesion(sesion: SesionActual): string {
   }
   if (sesion.estado === 'pendiente_configurar_segundo_factor') {
     return RUTAS.administrado.configurarSegundoFactor
+  }
+  // T160: quien dejó una invitación para su cuenta existente vuelve sola a activarla, sin abrir el enlace otra vez.
+  if (leerInvitacionPendiente() !== null) {
+    return RUTAS.administrado.invitacion
   }
   if (sesion.roles.includes('superadministrador')) {
     return RUTAS.plataforma.inicio

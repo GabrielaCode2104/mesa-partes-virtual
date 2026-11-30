@@ -3,7 +3,9 @@
  * el token de un solo uso después del `#` (`/invitacion#token=...`): el navegador no envía el fragmento al servidor ni
  * a Cloudflare, ni lo incluye en el encabezado Referer. La interfaz lo lee, lo borra de la barra de direcciones con
  * `history.replaceState` y lo envía únicamente en el cuerpo de la solicitud. Nunca se guarda: ni en localStorage, ni en
- * sessionStorage, ni en cookies, ni en la ruta o la consulta de una solicitud.
+ * cookies, ni en la ruta o la consulta de una solicitud. Lo que sigue en este archivo no guarda nada. La única excepción es la
+ * invitación de personal para una cuenta que ya existe (T160, P076): `invitacionPendiente.ts` la deja en `sessionStorage`,
+ * hasta 30 minutos, para volver a la activación tras iniciar sesión.
  */
 import { useState } from 'react'
 

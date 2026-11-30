@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { components } from '../../../api/esquema'
+import { guardarInvitacionPendiente } from '../../../api/invitacionPendiente'
 import { problema, renderizar, simularApi } from '../../../pruebas/ayudas'
 import { PantallaDeInicioDeSesion } from './PantallaDeInicioDeSesion'
 
@@ -71,6 +72,16 @@ describe('PantallaDeInicioDeSesion', () => {
     await ingresar('45879123', 'una frase larga y segura')
 
     expect(await screen.findByText(destino)).toBeInTheDocument()
+  })
+
+  it('T160: con una invitación pendiente y la sesión activa vuelve a la activación de la invitación', async () => {
+    guardarInvitacionPendiente('abc123')
+    mostrar({ [INICIAR]: () => Response.json({ estado: 'activa', roles: ['administrado'] }) })
+
+    await ingresar('45879123', 'una frase larga y segura')
+
+    expect(await screen.findByText('/invitacion')).toBeInTheDocument()
+    window.sessionStorage.clear()
   })
 
   it.each([

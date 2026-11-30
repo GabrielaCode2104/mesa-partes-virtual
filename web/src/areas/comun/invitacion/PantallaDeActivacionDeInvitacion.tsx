@@ -16,6 +16,7 @@ import { z } from 'zod'
 import { clienteDeApi, resolver } from '../../../api/cliente'
 import { ErrorDeApi, mensajeParaCodigo } from '../../../api/errores'
 import type { components } from '../../../api/esquema'
+import { borrarInvitacionPendiente, guardarInvitacionPendiente, leerInvitacionPendiente } from '../../../api/invitacionPendiente'
 import { destinoTrasSesion } from '../../../api/sesion'
 import { useTokenDelFragmento } from '../../../api/tokenEnFragmento'
 import { Aviso, Boton, CampoDeContrasena, CampoDeFormulario } from '../../../componentes'
@@ -65,7 +66,15 @@ export interface PropiedadesDeLaActivacion {
 }
 
 export function PantallaDeActivacionDeInvitacion({ cliente = clienteDeApi }: PropiedadesDeLaActivacion) {
-  const token = useTokenDelFragmento()
+  const delFragmento = useTokenDelFragmento()
+  // T160: sin fragmento se usa el token que quedó guardado al pedir iniciar sesión (cuenta existente); un enlace nuevo lo reemplaza.
+  const [token] = useState<string | null>(() => {
+    if (delFragmento !== null) {
+      borrarInvitacionPendiente()
+      return delFragmento
+    }
+    return leerInvitacionPendiente()
+  })
   const [datos, setDatos] = useState<DatosPersonales | null>(null)
   const [envio, setEnvio] = useState<CodigosEnviados | null>(null)
   const [invalidaPorAccion, setInvalidaPorAccion] = useState<ErrorDeApi | null>(null)
@@ -79,6 +88,15 @@ export function PantallaDeActivacionDeInvitacion({ cliente = clienteDeApi }: Pro
     refetchOnMount: false,
     retry: false,
   })
+
+  // T160: una invitación que dejó de ser válida ya no necesita el token guardado.
+  const dejoDeSerValida =
+    invalidaPorAccion !== null || (consulta.isError && consulta.error instanceof ErrorDeApi && consulta.error.codigo === 'invitacion_invalida')
+  useEffect(() => {
+    if (dejoDeSerValida) {
+      borrarInvitacionPendiente()
+    }
+  }, [dejoDeSerValida])
 
   if (token === null) {
     return <InvitacionNoValida mensaje={mensajeParaCodigo('invitacion_invalida')} />
@@ -189,7 +207,8 @@ function ResumenDeLaInvitacion({ invitacion }: { invitacion: Invitacion }) {
 /**
  * Pantalla 19 (T126, P049, FR-028, FR-048): activar el perfil de personal con una cuenta que ya existe en la institución. La
  * persona debe tener la sesión activa de esa misma cuenta (contraseña y, si lo tiene, segundo factor): sin ella se le pide
- * iniciar sesión y volver a abrir el enlace, porque el token nunca se guarda. Con la sesión, `POST /invitaciones/activar` lleva
+ * iniciar sesión; el token queda guardado solo de forma temporal en `sessionStorage` (`invitacionPendiente.ts`, 30 minutos, T160)
+ * y `destinoTrasSesion` la trae de vuelta sola a esta pantalla, sin abrir el enlace otra vez. Con la sesión, `POST /invitaciones/activar` lleva
  * solo el token: no se piden DNI, celular ni códigos y la casilla y los datos de la cuenta no cambian. Si el correo de la
  * invitación no es el de la cuenta, la API responde `invitacion_no_corresponde` y el intento queda en la auditoría.
  */
@@ -215,6 +234,8 @@ function ActivacionConCuentaExistente({
   const activar = useMutation({
     mutationFn: () => resolver(cliente.POST('/invitaciones/activar', { body: { token } })),
     onSuccess: (nueva) => {
+      // La invitación quedó usada: el token guardado se borra antes de elegir el destino (que lo consulta).
+      borrarInvitacionPendiente()
       void navegar(destinoTrasSesion(nueva))
     },
     onError: (error) => {
@@ -226,6 +247,16 @@ function ActivacionConCuentaExistente({
     },
   })
 
+  // T160: sin sesión activa, o con la de otra cuenta, el token queda guardado de forma temporal para volver tras iniciar sesión.
+  const noCorresponde = activar.error instanceof ErrorDeApi && activar.error.codigo === 'invitacion_no_corresponde'
+  const sinSesionActiva = !sesion.isPending && (sesion.data?.estado !== 'activa' || sesionVencida)
+  const debeGuardarElToken = sinSesionActiva || noCorresponde
+  useEffect(() => {
+    if (debeGuardarElToken) {
+      guardarInvitacionPendiente(token)
+    }
+  }, [debeGuardarElToken, token])
+
   if (sesion.isPending) {
     return (
       <p role="status" aria-busy="true" className="py-4 text-base">
@@ -234,7 +265,6 @@ function ActivacionConCuentaExistente({
     )
   }
 
-  const noCorresponde = activar.error instanceof ErrorDeApi && activar.error.codigo === 'invitacion_no_corresponde'
   if (noCorresponde) {
     return (
       <>
@@ -255,8 +285,8 @@ function ActivacionConCuentaExistente({
         <Aviso tono="nota">
           <p>
             Este correo ya tiene una cuenta en la institución. Para activar el perfil de personal, inicie sesión con esa cuenta. Si
-            tiene la verificación en dos pasos activa, también le pediremos su código. Después, vuelva a abrir el enlace de su
-            invitación.
+            tiene la verificación en dos pasos activa, también le pediremos su código. Al terminar volverá aquí para activar el perfil,
+            sin abrir el enlace otra vez.
           </p>
         </Aviso>
         <Boton asChild anchoCompleto>
