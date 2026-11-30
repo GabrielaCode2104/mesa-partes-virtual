@@ -1880,8 +1880,13 @@ components:
           format: uuid
     PersonalResumen:
       type: object
-      required: [usuarioId, nombres, rol, estado, segundoFactorActivo]
+      required: [usuarioId, nombres, rol, estado, segundoFactorActivo, esUsted]
       properties:
+        esUsted:
+          type: boolean
+          description: |
+            P079 (enmienda 8): `true` en la fila de la persona que hace la solicitud. La interfaz la marca «Usted» y no le
+            ofrece acciones sobre sí misma (FR-028, FR-029).
         segundoFactorActivo:
           type: boolean
           description: |
@@ -1895,10 +1900,10 @@ components:
         rol:
           $ref: '#/components/schemas/RolPersonal'
         areaId:
-          type: string
+          type: [string, 'null']
           format: uuid
         areaNombre:
-          type: string
+          type: [string, 'null']
         estado:
           type: string
           enum: [invitado, activo, de_baja]
@@ -1974,18 +1979,19 @@ components:
           format: date-time
         accion:
           type: string
+        # P079 (enmienda 8): los cuatro campos siguientes admiten nulo (eventos del sistema, de la plataforma o sin sesión).
         actorRol:
-          type: string
+          type: [string, 'null']
         entidadTipo:
-          type: string
+          type: [string, 'null']
         entidadId:
-          type: string
+          type: [string, 'null']
           format: uuid
         resultado:
           type: string
           enum: [correcto, rechazado]
         motivo:
-          type: string
+          type: [string, 'null']
     PaginaAuditoria:
       type: object
       required: [pagina, totalPaginas, eventos]

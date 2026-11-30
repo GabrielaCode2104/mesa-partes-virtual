@@ -1107,6 +1107,11 @@ export interface components {
         };
         PersonalResumen: {
             /**
+             * @description P079 (enmienda 8): `true` en la fila de la persona que hace la solicitud. La interfaz la marca «Usted» y no le
+             *     ofrece acciones sobre sí misma (FR-028, FR-029).
+             */
+            esUsted: boolean;
+            /**
              * @description P076 (FR-023): `true` si la persona tiene activo el segundo factor. Solo informa el estado: nunca
              *     expone la clave ni los códigos de recuperación. Una invitación sin activar informa `false`.
              */
@@ -1116,8 +1121,8 @@ export interface components {
             nombres: string;
             rol: components["schemas"]["RolPersonal"];
             /** Format: uuid */
-            areaId?: string;
-            areaNombre?: string;
+            areaId?: string | null;
+            areaNombre?: string | null;
             /** @enum {string} */
             estado: "invitado" | "activo" | "de_baja";
         };
@@ -1154,13 +1159,13 @@ export interface components {
             /** Format: date-time */
             ocurrioEn: string;
             accion: string;
-            actorRol?: string;
-            entidadTipo?: string;
+            actorRol?: string | null;
+            entidadTipo?: string | null;
             /** Format: uuid */
-            entidadId?: string;
+            entidadId?: string | null;
             /** @enum {string} */
             resultado: "correcto" | "rechazado";
-            motivo?: string;
+            motivo?: string | null;
         };
         PaginaAuditoria: {
             pagina: number;

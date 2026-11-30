@@ -140,6 +140,15 @@ La versión 27 del lienzo (identificador `1796071291-b18e`) cierra tres huecos d
 2. **Pantalla 33 (nueva): Personal, cambiar rol o área y dar de baja**, escritorio. Dos diálogos con confirmación explícita (casilla que habilita el botón) y el selector `estado` en *Tweaks*: *cambiar*, *listo*, *guardando*, *sin área* (el responsable de área exige un área), *éxito del cambio*, *baja*, *listo*, *guardando*, *error* (la persona ya no existe) y *éxito de la baja*. El cambio de rol avisa que **cierra las sesiones** de la persona (con solo el área no); la baja avisa que cierra todas sus sesiones, que conserva su historial y su casilla y que no se puede deshacer desde el panel; ambas avisan que **quedan en la auditoría**. El rol de administrador de la institución no se ofrece en el selector.
 3. **Pantalla 19**: el aviso de «sin sesión» anuncia que, al terminar de iniciar sesión, la persona **vuelve a la activación sin abrir el enlace otra vez** (T160). El token se guarda solo en `sessionStorage` durante 30 minutos como máximo.
 
+## Versión 28 del lienzo: Usted, error inesperado y cambio de contraseña
+
+La versión 28 del lienzo (identificador `1796083008-cb05`) cambia tres pantallas y agrega una (P079, enmienda 8):
+
+1. **Pantalla 7 (personal)**: la lista incluye al administrador que la consulta, con el sello **«USTED»** y sin acciones sobre sí mismo (T164).
+2. **Pantalla 11 (Mi cuenta)**: la fila «Contraseña · Cambiada hace 2 días» se reemplaza por el botón **«Cambiar la contraseña»**, que lleva a la pantalla 21 (T165).
+3. **Pantalla 21 (cambiar contraseña)**: el estado inicial (`vacio`, por omisión) muestra los tres campos vacíos; la contraseña actual no lleva autocompletado (T165).
+4. **Pantalla 34 (nueva): error inesperado**, celular. «Algo salió mal», qué pasó y qué hacer, con «Intentar de nuevo» y «Volver al inicio»; sin pila ni detalles técnicos. La usan los tres accesos (administrado, institución y plataforma; en escritorio es la misma columna centrada) (T163).
+
 ## Pantallas del administrado adaptables
 
 Todas las pantallas del administrado (las del celular) son **adaptables**: se diseñaron a 390 px de ancho y, en una pantalla más ancha, el contenido se muestra en una **columna centrada con ancho máximo** (480 px en formularios y 640 px en la casilla) sobre un fondo de papel viejo, sin estirarse. Las pantallas 30 y 31 muestran cómo queda en una laptop; el resto sigue la misma regla. Las pantallas del personal y de la plataforma son de escritorio y se adaptan hasta el ancho del celular (los menús se apilan y las tablas se desplazan dentro de su caja).
