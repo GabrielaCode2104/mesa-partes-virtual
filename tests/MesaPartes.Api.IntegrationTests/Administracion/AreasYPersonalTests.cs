@@ -302,7 +302,8 @@ public sealed class AreasYPersonalTests(AccesorioPostgres postgres) : IAsyncLife
         var buscar = await PedirAsync(HttpMethod.Post, "/admin/administrados/buscar", cookie, new { dni = DniPersonal });
 
         Assert.All([area, areas, invitar, personal, buscar], r => Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode));
-        Assert.Equal(0, await _escenario.ContarAsync("SELECT count(*) FROM areas"));
+        // (el apoyo crea un área propia para el responsable de área: solo se cuenta la que se intentó crear)
+        Assert.Equal(0, await _escenario.ContarAsync("SELECT count(*) FROM areas WHERE nombre = 'Archivo'"));
     }
 
     [Fact]

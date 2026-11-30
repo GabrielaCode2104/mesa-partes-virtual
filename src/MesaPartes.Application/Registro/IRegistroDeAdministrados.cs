@@ -57,4 +57,11 @@ public interface ICasillas
 {
     /// <summary>Falla con <c>sin_casilla</c> (403) si la cuenta no tiene perfil de administrado.</summary>
     Task<Resultado<DatosDeCasilla>> ObtenerAsync(Guid usuarioId, CancellationToken cancelacion);
+
+    /// <summary>
+    /// Activa el perfil de administrado de una cuenta de personal (T125, FR-010): exige las tres aceptaciones vigentes y crea la casilla y
+    /// las aceptaciones con su auditoría. Errores: <c>aceptacion_requerida</c> (422) y <c>casilla_existente</c> (409).
+    /// </summary>
+    Task<Resultado<DatosDeCasilla>> ActivarAsync(
+        Guid usuarioId, MesaPartes.Domain.Identidad.AceptacionesDeRegistro? aceptaciones, string? direccionIp, CancellationToken cancelacion);
 }

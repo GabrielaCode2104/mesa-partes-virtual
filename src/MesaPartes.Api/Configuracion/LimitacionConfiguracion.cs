@@ -19,6 +19,9 @@ public sealed class LimitesOptions
 
     /// <summary>Solicitud de códigos por IP e institución (el límite por destino vive en la base de datos, T055).</summary>
     public int CodigosPorMinuto { get; set; } = 10;
+
+    /// <summary>Búsquedas de administrados por DNI del administrador de la institución (T125, FR-023), por IP e institución.</summary>
+    public int BusquedaDeAdministradosPorMinuto { get; set; } = 10;
 }
 
 /// <summary>Nombres de las políticas de limitación.</summary>
@@ -28,6 +31,7 @@ public static class PoliticasDeLimite
     public const string Registro = "limite_registro";
     public const string Recuperacion = "limite_recuperacion";
     public const string Codigos = "limite_codigos";
+    public const string BusquedaDeAdministrados = "limite_busqueda_administrados";
 }
 
 /// <summary>
@@ -50,6 +54,8 @@ public static class LimitacionConfiguracion
             opciones.AddPolicy(PoliticasDeLimite.Registro, contexto => Ventana(contexto, "registro", limites.RegistroPorMinuto));
             opciones.AddPolicy(PoliticasDeLimite.Recuperacion, contexto => Ventana(contexto, "recuperacion", limites.RecuperacionPorMinuto));
             opciones.AddPolicy(PoliticasDeLimite.Codigos, contexto => Ventana(contexto, "codigos", limites.CodigosPorMinuto));
+            opciones.AddPolicy(
+                PoliticasDeLimite.BusquedaDeAdministrados, contexto => Ventana(contexto, "busqueda_administrados", limites.BusquedaDeAdministradosPorMinuto));
             opciones.OnRejected = async (contexto, cancelacion) =>
             {
                 if (contexto.Lease.TryGetMetadata(MetadataName.RetryAfter, out var espera))

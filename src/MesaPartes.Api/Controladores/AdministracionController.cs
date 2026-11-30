@@ -12,17 +12,42 @@ namespace MesaPartes.Api.Controladores;
 
 /// <summary>
 /// Configuración de la institución por su administrador (T125, FR-030, FR-031): horario de atención y días inhábiles. Solo con sesión
-/// activa de administrador de la institución; todo lo que toca es de la institución de la sesión. Las áreas llegan con T123 y T125.
+/// activa de administrador de la institución; todo lo que toca es de la institución de la sesión. Incluye las áreas (FR-027).
 /// </summary>
 [ApiController]
 [Route("admin")]
 [Authorize(Policy = Politicas.SesionActiva)]
 [Authorize(Roles = Roles.AdministradorDeInstitucion)]
-public sealed class AdministracionController(IHorarioDeAtencion horario, IDiasInhabiles diasInhabiles) : ControllerBase
+public sealed class AdministracionController(IHorarioDeAtencion horario, IDiasInhabiles diasInhabiles, IAreas areas) : ControllerBase
 {
     private Guid Actor => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
     private string? Ip => HttpContext.Connection.RemoteIpAddress?.ToString();
+
+    [HttpGet("areas")]
+    public async Task<IActionResult> ListarAreas(CancellationToken cancelacion)
+        => Ok((await areas.ListarAsync(cancelacion)).Select(Contrato));
+
+    [HttpPost("areas")]
+    public async Task<IActionResult> CrearArea([FromBody] AreaSolicitud? solicitud, CancellationToken cancelacion)
+    {
+        var resultado = await areas.CrearAsync(Actor, solicitud?.Nombre, solicitud?.Descripcion, Ip, cancelacion);
+        return resultado.EsFallo ? RespuestasDeError.De(resultado.Error!) : Created($"/admin/areas/{resultado.Valor.Id}", Contrato(resultado.Valor));
+    }
+
+    [HttpPut("areas/{areaId:guid}")]
+    public async Task<IActionResult> EditarArea(Guid areaId, [FromBody] AreaSolicitud? solicitud, CancellationToken cancelacion)
+    {
+        var resultado = await areas.EditarAsync(Actor, areaId, solicitud?.Nombre, solicitud?.Descripcion, Ip, cancelacion);
+        return resultado.EsFallo ? RespuestasDeError.De(resultado.Error!) : Ok(Contrato(resultado.Valor));
+    }
+
+    [HttpPost("areas/{areaId:guid}/desactivar")]
+    public async Task<IActionResult> DesactivarArea(Guid areaId, CancellationToken cancelacion)
+    {
+        var resultado = await areas.DesactivarAsync(Actor, areaId, Ip, cancelacion);
+        return resultado.EsFallo ? RespuestasDeError.De(resultado.Error!) : NoContent();
+    }
 
     [HttpGet("horario")]
     public async Task<IActionResult> ObtenerHorario(CancellationToken cancelacion)
@@ -90,4 +115,6 @@ public sealed class AdministracionController(IHorarioDeAtencion horario, IDiasIn
         => new([.. tramos.Select(t => new TramoDeHorarioContrato(t.DiaSemana, ReglasDeHorario.Formatear(t.Apertura), ReglasDeHorario.Formatear(t.Cierre)))]);
 
     private static DiaInhabilRespuesta Contrato(DiaInhabilVista dia) => new(dia.Id, dia.Fecha, dia.Motivo);
+
+    private static AreaRespuesta Contrato(AreaVista area) => new(area.Id, area.Nombre, area.Descripcion, area.Activa);
 }

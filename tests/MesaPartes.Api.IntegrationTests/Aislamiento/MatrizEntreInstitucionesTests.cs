@@ -38,6 +38,7 @@ public sealed class MatrizEntreInstitucionesTests(AccesorioPostgres postgres) : 
     private Guid _registroPendienteDeB;
     private Guid _usuarioDeB;
     private Guid _diaInhabilDeB;
+    private Guid _areaDeB;
     private string[] _marcasDeB = [];
 
     public async ValueTask InitializeAsync()
@@ -64,12 +65,23 @@ public sealed class MatrizEntreInstitucionesTests(AccesorioPostgres postgres) : 
             await comando.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
         }
 
+        // T125: un área de B (los listados y las ediciones de A no deben verla ni modificarla).
+        _areaDeB = Guid.CreateVersion7();
+        await using (var conexion = await _escenario.AbrirComoPropietarioAsync())
+        await using (var comando = new NpgsqlCommand(
+            "INSERT INTO areas (id, institucion_id, nombre, activa) VALUES (@id, @i, 'Oficina Secreta de B', true)", conexion))
+        {
+            comando.Parameters.AddWithValue("id", _areaDeB);
+            comando.Parameters.AddWithValue("i", _escenario.InstitucionB);
+            await comando.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        }
+
         _cookieDelAdministradorDeA = await SesionDeAdministradorDeAAsync();
         _marcasDeB =
         [
             DniDeB, NombresDeB, CorreoDeB, CelularDeB, NombreInstitucionB, "Luis Paredes", "luis.paredes@gmail.com",
             _escenario.InstitucionB.ToString("D"), _escenario.InstitucionB.ToString("N"), _usuarioDeB.ToString("D"),
-            _registroPendienteDeB.ToString("D"), _diaInhabilDeB.ToString("D"), "Feriado de B",
+            _registroPendienteDeB.ToString("D"), _diaInhabilDeB.ToString("D"), "Feriado de B", _areaDeB.ToString("D"), "Oficina Secreta de B",
         ];
     }
 
@@ -227,6 +239,9 @@ public sealed class MatrizEntreInstitucionesTests(AccesorioPostgres postgres) : 
                     break;
                 case "diaId":
                     resultado[parametro] = _diaInhabilDeB;
+                    break;
+                case "areaId":
+                    resultado[parametro] = _areaDeB;
                     break;
                 default:
                     problemas.Add($"{ruta}: el parámetro '{parametro}' no tiene un identificador de la institución B en la matriz; agregue su siembra en MatrizEntreInstitucionesTests");

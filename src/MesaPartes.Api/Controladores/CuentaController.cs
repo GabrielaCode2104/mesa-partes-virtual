@@ -91,5 +91,25 @@ public sealed class CuentaController(ISegundoFactorDeCuenta segundoFactor, ISesi
         return Ok(new CodigosDeRecuperacionRespuesta(resultado.Valor));
     }
 
+    /// <summary>
+    /// Activa el perfil de administrado (la casilla) de una cuenta de personal (FR-010): exige aceptar los tres textos legales vigentes.
+    /// Quien ya tiene casilla recibe <c>409 casilla_existente</c>.
+    /// </summary>
+    [HttpPost("casilla/activar")]
+    [Authorize(Policy = Politicas.SesionActiva)]
+    public async Task<IActionResult> ActivarCasilla(
+        [FromBody] ActivarCasillaSolicitud? solicitud, [FromServices] Application.Registro.ICasillas casillas, CancellationToken cancelacion)
+    {
+        var aceptaciones = solicitud?.Aceptaciones is { } a
+            ? new Domain.Identidad.AceptacionesDeRegistro(a.TerminosNotificacionId, a.DatosPersonalesId, a.DeclaracionJuradaId)
+            : null;
+        var resultado = await casillas.ActivarAsync(UsuarioId, aceptaciones, HttpContext.Connection.RemoteIpAddress?.ToString(), cancelacion);
+        return resultado.EsFallo
+            ? RespuestasDeError.De(resultado.Error!)
+            : Created(
+                "/casilla",
+                new CasillaRespuesta(resultado.Valor.Estado, resultado.Valor.ActivadaEn, new ContadoresDeCasillaRespuesta(0, 0, 0), []));
+    }
+
     private Guid UsuarioId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 }

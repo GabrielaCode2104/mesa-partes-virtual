@@ -388,6 +388,63 @@ public sealed partial class ServicioDeRegistro(
             : Resultado.Exito(new DatosDeCasilla(casilla.Estado, casilla.ActivadaEn));
     }
 
+    public async Task<Resultado<DatosDeCasilla>> ActivarAsync(
+        Guid usuarioId, AceptacionesDeRegistro? aceptaciones, string? direccionIp, CancellationToken cancelacion)
+    {
+        var existe = await db.Set<Casilla>().AnyAsync(c => c.UsuarioId == usuarioId, cancelacion);
+        if (existe)
+        {
+            return Resultado.Fallo<DatosDeCasilla>(CasillaExistente);
+        }
+
+        var vigentes = await VigentesAsync(cancelacion);
+        if (vigentes.Count != 3)
+        {
+            return Resultado.Fallo<DatosDeCasilla>(ErrorDeDominio.Validacion("validacion", "Los textos legales no están disponibles."));
+        }
+
+        var versiones = new VersionesVigentes(
+            vigentes.Single(t => t.Tipo == TextoLegal.TipoTerminosNotificacion).Id,
+            vigentes.Single(t => t.Tipo == TextoLegal.TipoDatosPersonales).Id,
+            vigentes.Single(t => t.Tipo == TextoLegal.TipoDeclaracionJurada).Id);
+        var aceptadas = aceptaciones ?? new AceptacionesDeRegistro(null, null, null);
+        var faltantes = ReglasDeRegistro.AceptacionesFaltantes(aceptadas, versiones);
+        if (faltantes.Count > 0)
+        {
+            return Resultado.Fallo<DatosDeCasilla>(ErrorDeDominio.Validacion(
+                "aceptacion_requerida", $"Debe aceptar para continuar: {string.Join(", ", faltantes.Select(NombreDeLaAceptacion))}."));
+        }
+
+        var ahora = reloj.AhoraUtc;
+        var casilla = Casilla.Activar(contexto.InstitucionId, usuarioId, ahora);
+        db.Add(casilla);
+        db.AddRange(Aceptacion.DeRegistro(contexto.InstitucionId, usuarioId, aceptadas, ahora));
+        foreach (var accion in new[] { CatalogoDeAcciones.UsuarioCasillaActivada, CatalogoDeAcciones.UsuarioAceptacionesRegistradas })
+        {
+            auditoria.Registrar(new SolicitudDeAuditoria(accion, ResultadoDeAuditoria.Exito)
+            {
+                ActorUsuarioId = usuarioId,
+                ActorRol = Roles.Administrado,
+                EntidadTipo = "usuario",
+                EntidadId = usuarioId,
+                DireccionIp = direccionIp,
+            });
+        }
+
+        try
+        {
+            await db.SaveChangesAsync(cancelacion);
+        }
+        catch (DbUpdateException excepcion) when (excepcion.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
+        {
+            return Resultado.Fallo<DatosDeCasilla>(CasillaExistente); // dos solicitudes simultáneas de la misma cuenta
+        }
+
+        return Resultado.Exito(new DatosDeCasilla(casilla.Estado, casilla.ActivadaEn));
+    }
+
+    private static ErrorDeDominio CasillaExistente => ErrorDeDominio.Conflicto("casilla_existente", "Su cuenta ya tiene una casilla electrónica.");
+
     // ---------- apoyo ----------
 
     /// <summary>Publica los envíos después de guardar; sin servidor de trabajos el mensaje queda pendiente y el barrido (P025) lo publica.</summary>
