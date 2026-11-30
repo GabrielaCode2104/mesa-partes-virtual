@@ -15,9 +15,7 @@ import { crearRutas } from './rutas'
 const FUENTE_DE_LOS_ENLACES = resolve(process.cwd(), '../src/MesaPartes.Application/Mensajeria/ConstructorDeEnlaces.cs')
 
 /** Rutas de enlace cuya pantalla todavía no existe, con la tarea que la implementa. Al implementarla se quita de aquí. */
-const PENDIENTES: Readonly<Record<string, string>> = {
-  '/restablecer-contrasena': 'T115',
-}
+const PENDIENTES: Readonly<Record<string, string>> = {}
 
 const ACCESOS: readonly Acceso[] = ['plataforma', 'institucion']
 

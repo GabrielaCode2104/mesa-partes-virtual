@@ -8,6 +8,7 @@ import type { ReactNode } from 'react'
 import { createBrowserRouter, createMemoryRouter, Navigate, type RouteObject } from 'react-router'
 import type { crearClienteDeApi } from '../api/cliente'
 import { PantallaDeCasilla } from '../areas/administrado/casilla/PantallaDeCasilla'
+import { PantallaDeMiCuenta } from '../areas/administrado/cuenta/PantallaDeMiCuenta'
 import { PantallaDeRegistro } from '../areas/administrado/registro/PantallaDeRegistro'
 import { PantallaDeConfiguracionDelSegundoFactor } from '../areas/comun/acceso/PantallaDeConfiguracionDelSegundoFactor'
 import { PantallaDeInicioDeSesion } from '../areas/comun/acceso/PantallaDeInicioDeSesion'
@@ -15,6 +16,8 @@ import { PantallaDeVerificacion } from '../areas/comun/acceso/PantallaDeVerifica
 import { ProveedorDeInstitucion } from '../areas/comun/ContextoDeInstitucion'
 import { PantallaDeActivacionDeInvitacion } from '../areas/comun/invitacion/PantallaDeActivacionDeInvitacion'
 import { PantallaDePortada } from '../areas/comun/portada/PantallaDePortada'
+import { PantallaDeContrasenaNueva } from '../areas/comun/recuperacion/PantallaDeContrasenaNueva'
+import { PantallaDeOlvideContrasena } from '../areas/comun/recuperacion/PantallaDeOlvideContrasena'
 import { PantallaDeListaDeInstituciones } from '../areas/plataforma/instituciones/PantallaDeListaDeInstituciones'
 import { PantallaDeRegistroDeInstitucion } from '../areas/plataforma/instituciones/PantallaDeRegistroDeInstitucion'
 import { EstadoVacio } from '../componentes'
@@ -59,14 +62,17 @@ function rutasDeInstitucion(cliente?: ClienteDeApi): RouteObject[] {
             },
             { path: RUTAS.administrado.invitacion, element: <PantallaDeActivacionDeInvitacion {...(cliente === undefined ? {} : { cliente })} /> },
             { path: RUTAS.administrado.registro, element: <PantallaDeRegistro {...(cliente === undefined ? {} : { cliente })} /> },
+            { path: RUTAS.administrado.olvideContrasena, element: <PantallaDeOlvideContrasena {...(cliente === undefined ? {} : { cliente })} /> },
+            // El enlace del correo de recuperación llega aquí con el token en el fragmento (T115, FR-019).
+            { path: RUTAS.administrado.restablecerContrasena, element: <PantallaDeContrasenaNueva {...(cliente === undefined ? {} : { cliente })} /> },
           ],
         },
         {
           element: <DisenoDeCelular />,
           children: [
             { path: RUTAS.administrado.casilla, element: <PantallaDeCasilla {...(cliente === undefined ? {} : { cliente })} /> },
-            // «Cerrar sesión» ya está en el encabezado del diseño con sesión (T146, T098): el marcador no lo repite.
-            { path: RUTAS.administrado.cuenta, element: <PantallaPendiente nombre="Mi cuenta" /> },
+            // «Cerrar sesión» ya está en el encabezado del diseño con sesión (T146, T098): Mi cuenta no lo repite.
+            { path: RUTAS.administrado.cuenta, element: <PantallaDeMiCuenta {...(cliente === undefined ? {} : { cliente })} /> },
           ],
         },
         {
@@ -119,6 +125,23 @@ function rutasDePlataforma(cliente?: ClienteDeApi): RouteObject[] {
           element: (
             <ColumnaDeAcceso>
               <PantallaDeConfiguracionDelSegundoFactor {...conCliente} />
+            </ColumnaDeAcceso>
+          ),
+        },
+        // La recuperación de contraseña también sirve a la plataforma: su enlace apunta a admin.<dominio>/restablecer-contrasena.
+        {
+          path: RUTAS.administrado.olvideContrasena,
+          element: (
+            <ColumnaDeAcceso>
+              <PantallaDeOlvideContrasena {...conCliente} />
+            </ColumnaDeAcceso>
+          ),
+        },
+        {
+          path: RUTAS.administrado.restablecerContrasena,
+          element: (
+            <ColumnaDeAcceso>
+              <PantallaDeContrasenaNueva {...conCliente} />
             </ColumnaDeAcceso>
           ),
         },

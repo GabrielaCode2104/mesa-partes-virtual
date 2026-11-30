@@ -29,33 +29,41 @@ function mostrar(ruta: string) {
 }
 
 describe('rutas pendientes', () => {
-  it('anotan la tarea que implementa cada pantalla', () => {
-    // T098 implementó el registro y la casilla: ya no están pendientes y sus enlaces se muestran.
-    expect(RUTAS_PENDIENTES).toEqual({
-      [RUTAS.administrado.olvideContrasena]: 'T115',
-      [RUTAS.administrado.cuenta]: 'T115',
-    })
+  it('no queda ninguna: T115 implementó las pantallas de recuperar la contraseña y de Mi cuenta', () => {
+    // T098 implementó el registro y la casilla y T115 «¿Olvidó su contraseña?» y «Mi cuenta»: sus enlaces se muestran.
+    expect(RUTAS_PENDIENTES).toEqual({})
   })
 
   it('un enlace solo se muestra si su pantalla existe', () => {
-    expect(enlaceDisponible(RUTAS.administrado.olvideContrasena)).toBe(false)
-    expect(enlaceDisponible(RUTAS.administrado.cuenta)).toBe(false)
+    expect(enlaceDisponible(RUTAS.administrado.olvideContrasena)).toBe(true)
+    expect(enlaceDisponible(RUTAS.administrado.cuenta)).toBe(true)
     expect(enlaceDisponible(RUTAS.administrado.registro)).toBe(true)
     expect(enlaceDisponible(RUTAS.administrado.casilla)).toBe(true)
     expect(enlaceDisponible(RUTAS.administrado.ingresar)).toBe(true)
     expect(enlaceDisponible(RUTAS.administrado.invitacion)).toBe(true)
   })
 
-  it('las pantallas del registro y de la casilla ya existen: no muestran el marcador ni «No encontramos esta página»', async () => {
-    mostrar(RUTAS.administrado.registro)
+  it.each([
+    [RUTAS.administrado.registro, 'Abra su casilla electrónica'],
+    [RUTAS.administrado.olvideContrasena, 'Recupere su contraseña'],
+    [RUTAS.administrado.restablecerContrasena, 'El enlace ya no sirve'],
+    [RUTAS.administrado.cuenta, 'Mi cuenta'],
+  ])('la pantalla de %s ya existe: no muestra el marcador ni «No encontramos esta página»', async (ruta, titulo) => {
+    mostrar(ruta)
 
-    expect(await screen.findByRole('heading', { name: 'Abra su casilla electrónica' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: titulo })).toBeInTheDocument()
     expect(screen.queryByText('No encontramos esta página')).toBeNull()
+    expect(screen.queryByText(/Esta pantalla estará disponible pronto\./)).toBeNull()
   })
 
-  it.each(Object.entries(RUTAS_PENDIENTES))(
+  // Si vuelve a haber rutas pendientes, cada una debe seguir sin pantalla; sin ninguna, la lista vacía ya lo comprueba.
+  it.each(Object.entries(RUTAS_PENDIENTES).length === 0 ? [['(ninguna)', '']] : Object.entries(RUTAS_PENDIENTES))(
     '%s sigue sin pantalla (la implementa %s): si ya existe, quítela de RUTAS_PENDIENTES para mostrar sus enlaces',
     async (ruta) => {
+      if (ruta === '(ninguna)') {
+        expect(Object.keys(RUTAS_PENDIENTES)).toHaveLength(0)
+        return
+      }
       mostrar(ruta)
 
       // Sin pantalla, la ruta muestra el marcador o «No encontramos esta página»; con pantalla, otra cosa.

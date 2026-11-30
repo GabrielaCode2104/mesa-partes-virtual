@@ -25,6 +25,8 @@ export const RUTAS = {
     configurarSegundoFactor: '/seguridad/segundo-factor',
     registro: '/registro',
     olvideContrasena: '/olvide-contrasena',
+    /** Destino del enlace del correo de recuperación (`IConstructorDeEnlaces.EnlaceDeRestablecimiento`); el token va en el fragmento. */
+    restablecerContrasena: '/restablecer-contrasena',
     invitacion: '/invitacion',
     casilla: '/casilla',
     cuenta: '/cuenta',
@@ -43,10 +45,7 @@ export const RUTAS = {
  * «No encontramos esta página» o a un marcador). Al implementar la pantalla se quita la ruta de aquí; la prueba
  * `rutasPendientes.test.tsx` falla si una ruta ya tiene pantalla y sigue anotada, y con ello los enlaces vuelven a mostrarse.
  */
-export const RUTAS_PENDIENTES: Readonly<Record<string, string>> = {
-  [RUTAS.administrado.olvideContrasena]: 'T115',
-  [RUTAS.administrado.cuenta]: 'T115',
-}
+export const RUTAS_PENDIENTES: Readonly<Record<string, string>> = {}
 
 /** Indica si una ruta ya tiene su pantalla y, por tanto, puede mostrarse un enlace hacia ella. */
 export function enlaceDisponible(ruta: string): boolean {

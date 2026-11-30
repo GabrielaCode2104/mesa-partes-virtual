@@ -33,7 +33,7 @@ describe('DisenoDeCelular', () => {
     expect(columna).toHaveClass('mx-auto', 'w-full', 'max-w-lg', 'bg-pergamino')
   })
 
-  it('no muestra la navegación inferior mientras sus pantallas (casilla y mi cuenta) no existan', async () => {
+  it('muestra la navegación inferior con Casilla y Mi cuenta, ahora que ambas pantallas existen (T098, T115), y sin Trámites', async () => {
     const api = simularApi({ 'GET /institucion/actual': () => Response.json(INSTITUCION) })
     const consultas = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const enrutador = createMemoryRouter(
@@ -50,7 +50,10 @@ describe('DisenoDeCelular', () => {
     )
     await screen.findByText('Contenido')
 
-    expect(screen.queryByRole('navigation', { name: 'Navegación principal' })).toBeNull()
+    const navegacion = screen.getByRole('navigation', { name: 'Navegación principal' })
+    expect(within(navegacion).getByRole('link', { name: 'Casilla' })).toHaveAttribute('href', '/casilla')
+    expect(within(navegacion).getByRole('link', { name: 'Mi cuenta' })).toHaveAttribute('href', '/cuenta')
+    expect(within(navegacion).queryByText(/trámites/i)).toBeNull()
   })
 })
 

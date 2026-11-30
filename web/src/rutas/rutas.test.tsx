@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { crearClienteDeApi } from '../api/cliente'
@@ -64,7 +64,7 @@ describe('rutas de una institución', () => {
     mostrar('institucion', '/cuenta')
 
     expect(await screen.findByText('Colegio Los Andes')).toBeInTheDocument()
-    expect(screen.getByText('Mi cuenta')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Mi cuenta' })).toBeInTheDocument()
     expect(document.documentElement.style.getPropertyValue(VARIABLE_DEL_ACENTO)).toBe('#1F4E79')
   })
 
@@ -75,11 +75,12 @@ describe('rutas de una institución', () => {
     expect(screen.getAllByRole('button', { name: 'Cerrar sesión' })).toHaveLength(1)
   })
 
-  it('el administrado con sesión no tiene navegación inferior mientras la casilla y mi cuenta no existan (nunca con trámites)', async () => {
+  it('el administrado con sesión ve la navegación inferior con Casilla y Mi cuenta, nunca con trámites (T098, T115)', async () => {
     mostrar('institucion', '/cuenta')
 
-    expect(await screen.findByText('Mi cuenta')).toBeInTheDocument()
-    expect(screen.queryByRole('navigation', { name: 'Navegación principal' })).toBeNull()
+    expect(await screen.findByRole('heading', { name: 'Mi cuenta' })).toBeInTheDocument()
+    const navegacion = screen.getByRole('navigation', { name: 'Navegación principal' })
+    expect(within(navegacion).getAllByRole('link').map((enlace) => enlace.textContent)).toEqual(['Casilla', 'Mi cuenta'])
     expect(screen.queryByText(/trámites/i)).toBeNull()
   })
 

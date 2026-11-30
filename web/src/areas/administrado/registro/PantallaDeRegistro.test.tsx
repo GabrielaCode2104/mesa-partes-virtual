@@ -166,9 +166,8 @@ describe('PantallaDeRegistro: paso 1, sus datos (pantalla 1)', () => {
       'Ya existe una casilla con este DNI en esta institución. Si es suya, inicie sesión o recupere su contraseña. Si usted no la creó, comuníquese con la institución.',
     )
     expect(within(aviso).getByRole('link', { name: 'Iniciar sesión' })).toHaveAttribute('href', '/ingresar')
-    // La pantalla de recuperar la contraseña llega con T115: mientras tanto se muestra la salida sin enlace.
-    expect(within(aviso).getByText(/¿Olvidó su contraseña\?/)).toBeInTheDocument()
-    expect(within(aviso).queryByRole('link', { name: /Olvidó su contraseña/ })).toBeNull()
+    // T115 implementó la pantalla de recuperar la contraseña: la segunda salida ya es un enlace.
+    expect(within(aviso).getByRole('link', { name: '¿Olvidó su contraseña?' })).toHaveAttribute('href', '/olvide-contrasena')
     expect(screen.getByText('PASO 1 DE 3 · SUS DATOS')).toBeInTheDocument()
     expect(screen.getByLabelText('DNI')).toHaveValue('45879123')
   })

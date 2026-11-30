@@ -64,7 +64,7 @@ export function PantallaDeInicioDeSesion({
           />
           {enlaceDisponible(RUTAS.administrado.olvideContrasena) ? (
             <Link to={RUTAS.administrado.olvideContrasena} className="self-end text-base text-lacre underline">
-              Olvidé mi contraseña
+              ¿Olvidó su contraseña?
             </Link>
           ) : null}
         </div>

@@ -31,10 +31,10 @@ describe('PantallaDeInicioDeSesion', () => {
     expect(screen.getByLabelText('Contraseña')).toHaveAttribute('type', 'password')
   })
 
-  it('ofrece crear la casilla y no muestra «Olvidé mi contraseña» hasta que su pantalla exista (T115)', () => {
+  it('ofrece crear la casilla y recuperar la contraseña (T115)', () => {
     mostrar({})
 
-    expect(screen.queryByRole('link', { name: 'Olvidé mi contraseña' })).toBeNull()
+    expect(screen.getByRole('link', { name: '¿Olvidó su contraseña?' })).toHaveAttribute('href', '/olvide-contrasena')
     expect(screen.getByRole('link', { name: 'Crear mi casilla' })).toHaveAttribute('href', '/registro')
   })
 

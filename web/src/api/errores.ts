@@ -64,6 +64,8 @@ export const MENSAJES_POR_CODIGO: Readonly<Record<string, string>> = {
     'Su cuenta está bloqueada por unos minutos tras varios intentos fallidos. Espere 15 minutos e inténtelo de nuevo, o recupere su contraseña.',
   segundo_factor_obligatorio: 'Su cuenta requiere la verificación en dos pasos. Actívela para continuar.',
   token_invalido: 'El enlace no es válido o ya venció. Solicite uno nuevo.',
+  sin_segundo_factor:
+    'La persona no tiene la verificación en dos pasos activa, así que no hay nada que restablecer. Revise que sea la cuenta correcta.',
 
   // Casilla (FR-016).
   casilla_existente: 'Ya tiene una casilla electrónica activa. Inicie sesión para usarla.',
