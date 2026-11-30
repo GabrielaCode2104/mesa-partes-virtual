@@ -531,6 +531,14 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problema'
+        '422':
+          description: Contraseña actual o código incorrectos (`credenciales_invalidas`, `codigo_invalido`); el segundo factor sigue activo
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '429':
+          $ref: '#/components/responses/DemasiadasSolicitudes'
   /cuenta/segundo-factor/confirmar:
     post:
       tags: [Cuenta]
@@ -931,6 +939,14 @@ paths:
           description: Segundo factor restablecido
         '403':
           description: No permitido para este rol (`accion_no_permitida`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '422':
+          description: Falta la referencia de la solicitud de un administrado (`validacion`)
           content:
             application/problem+json:
               schema:
@@ -1358,6 +1374,14 @@ paths:
       responses:
         '204':
           description: Segundo factor restablecido
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '422':
+          description: Falta la referencia de la solicitud (`validacion`) o la institución no tiene administrador con segundo factor activo (`sin_segundo_factor`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
   /plataforma/instituciones/{institucionId}/administrador/reenviar-invitacion:
     post:
       tags: [Plataforma]

@@ -1814,6 +1814,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problema"];
                 };
             };
+            /** @description Contraseña actual o código incorrectos (`credenciales_invalidas`, `codigo_invalido`); el segundo factor sigue activo */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            429: components["responses"]["DemasiadasSolicitudes"];
         };
     };
     confirmarSegundoFactor: {
@@ -2295,6 +2305,16 @@ export interface operations {
             };
             /** @description No permitido para este rol (`accion_no_permitida`) */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            404: components["responses"]["NoEncontrado"];
+            /** @description Falta la referencia de la solicitud de un administrado (`validacion`) */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2834,6 +2854,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            404: components["responses"]["NoEncontrado"];
+            /** @description Falta la referencia de la solicitud (`validacion`) o la institución no tiene administrador con segundo factor activo (`sin_segundo_factor`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
             };
         };
     };
