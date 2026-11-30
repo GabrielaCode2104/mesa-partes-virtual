@@ -319,7 +319,11 @@ export interface paths {
          * @description FR-021 a FR-023. Devuelve la clave y el URI para el código QR.
          */
         post: operations["iniciarConfiguracionSegundoFactor"];
-        /** Desactivar el segundo factor (solo administrados sin perfil de personal) */
+        /**
+         * Desactivar el segundo factor (solo administrados sin perfil de personal)
+         * @description FR-021. Exige la contraseña actual y un código de la aplicación; borra la clave y los códigos de recuperación,
+         *     queda en la auditoría y envía un aviso al correo de la persona (P074).
+         */
         delete: operations["desactivarSegundoFactor"];
         options?: never;
         head?: never;
@@ -858,7 +862,9 @@ export interface paths {
         /**
          * Restablecer el segundo factor del administrador de la institución
          * @description FR-040. Solo restablece el segundo factor, sin acceder a datos de la institución; exige la
-         *     referencia de la solicitud formal y queda en la auditoría.
+         *     referencia de la solicitud formal y queda en la auditoría. Solo aplica cuando la institución tiene
+         *     un único administrador activo: si tiene varios responde `409` (`varios_administradores`) sin cambiar
+         *     nada, porque debe hacerlo otro administrador de la institución desde su panel (P074).
          */
         post: operations["restablecerSegundoFactorAdministrador"];
         delete?: never;
@@ -2856,6 +2862,15 @@ export interface operations {
                 content?: never;
             };
             404: components["responses"]["NoEncontrado"];
+            /** @description La institución tiene varios administradores activos (`varios_administradores`); lo debe restablecer otro administrador de la institución desde su panel */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
             /** @description Falta la referencia de la solicitud (`validacion`) o la institución no tiene administrador con segundo factor activo (`sin_segundo_factor`) */
             422: {
                 headers: {

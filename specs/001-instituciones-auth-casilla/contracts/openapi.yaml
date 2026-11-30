@@ -507,6 +507,9 @@ paths:
     delete:
       tags: [Cuenta]
       summary: Desactivar el segundo factor (solo administrados sin perfil de personal)
+      description: |
+        FR-021. Exige la contraseña actual y un código de la aplicación; borra la clave y los códigos de recuperación,
+        queda en la auditoría y envía un aviso al correo de la persona (P074).
       operationId: desactivarSegundoFactor
       requestBody:
         required: true
@@ -1356,7 +1359,9 @@ paths:
       summary: Restablecer el segundo factor del administrador de la institución
       description: |
         FR-040. Solo restablece el segundo factor, sin acceder a datos de la institución; exige la
-        referencia de la solicitud formal y queda en la auditoría.
+        referencia de la solicitud formal y queda en la auditoría. Solo aplica cuando la institución tiene
+        un único administrador activo: si tiene varios responde `409` (`varios_administradores`) sin cambiar
+        nada, porque debe hacerlo otro administrador de la institución desde su panel (P074).
       operationId: restablecerSegundoFactorAdministrador
       parameters:
         - $ref: '#/components/parameters/InstitucionId'
@@ -1376,6 +1381,12 @@ paths:
           description: Segundo factor restablecido
         '404':
           $ref: '#/components/responses/NoEncontrado'
+        '409':
+          description: La institución tiene varios administradores activos (`varios_administradores`); lo debe restablecer otro administrador de la institución desde su panel
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
         '422':
           description: Falta la referencia de la solicitud (`validacion`) o la institución no tiene administrador con segundo factor activo (`sin_segundo_factor`)
           content:

@@ -50,6 +50,7 @@ Se agregaron al mismo lienzo, en filas nuevas (celular, computadora y laptop del
 | 29 | Administrador de la institución: buscar a un administrado por DNI y restablecerle el segundo factor (estados: sin resultados, error, límite de búsquedas, sin segundo factor activo; referencia obligatoria, confirmación explícita y aviso de auditoría) | FR-023 | Administrador de la institución | Escritorio | `POST /admin/administrados/buscar` (el DNI va en el cuerpo, nunca en la dirección; `404`, `429`), `POST /admin/personal/{usuarioId}/restablecer-segundo-factor` | T126 |
 | 30 | Inicio de sesión en laptop (variante de la 5: columna centrada, ancho máximo de 480 px) | RNF-14 | Administrado y personal | Laptop | Igual que la pantalla 5 | Referencia visual de la pantalla 5 (T073) |
 | 31 | Casilla en laptop (variante de la 4: columna centrada, ancho máximo de 640 px; sin los elementos de módulos posteriores) | RNF-14 | Administrado | Laptop | Igual que la pantalla 4 | Referencia visual de la pantalla 4 |
+| 32 | Desactivar la verificación en dos pasos desde *Mi cuenta* (contraseña actual y código; solo administrados; versión 26) | FR-021 | Administrado | Celular | `DELETE /cuenta/segundo-factor` (`credenciales_invalidas`, `codigo_invalido`, `segundo_factor_obligatorio`) | T157 |
 
 ### Decisiones de la revisión
 
@@ -121,6 +122,15 @@ Registro (P070, FR-049, T150 y T151), decisión que el lienzo no dibuja porque r
 
 - «Continuar» del **paso 1** comprueba el DNI y el correo (`POST /registro/validar-datos`). Si el DNI ya tiene cuenta, el aviso de error dice «Ya existe una casilla con este DNI en esta institución. Si es suya, inicie sesión o recupere su contraseña. Si usted no la creó, comuníquese con la institución.» y ofrece los enlaces «Iniciar sesión» y «¿Olvidó su contraseña?» (este último queda deshabilitado, con su texto, hasta que exista la pantalla 10 en T115). Si el correo ya está en uso, dice que ese correo no está disponible y pide otro.
 - Todo mensaje de error se desplaza a la vista y recibe el foco (RNF-16).
+
+## Versión 26 del lienzo: desactivar el segundo factor desde Mi cuenta
+
+La versión 26 del lienzo (identificador `1796056542-b054`) agrega una pantalla y cambia otra (P074, FR-021, enmienda 5):
+
+1. **Pantalla 11 (Mi cuenta)**: la fila «Verificación en dos pasos» tiene tres estados (selector `segundoFactor` en *Tweaks*): *desactivada* (acción «Activar», lleva a la pantalla 15), *activada opcional* (estado «Activada» y acción «Desactivar», que lleva a la pantalla 32) y *obligatoria para el personal* (solo el estado «Activada · obligatoria para el personal», **sin ninguna acción**).
+2. **Pantalla 32 (nueva): Desactivar la verificación en dos pasos**, celular. Aviso de que la cuenta quedará protegida solo por la contraseña, se borran la clave y los códigos de recuperación y se avisa por correo. Dos campos: contraseña actual (con el botón de mostrar u ocultar, RNF-15) y código de la aplicación autenticadora. Estados: formulario, guardando, contraseña incorrecta (`credenciales_invalidas`), código incorrecto (`codigo_invalido`) y éxito (con el aviso al correo y el registro en la auditoría). Contrato: `DELETE /cuenta/segundo-factor` (`403 segundo_factor_obligatorio` para el personal, que nunca ve la opción).
+
+Habilita T157. Además, T156 (P074) cambia la pantalla 22 y la 14 solo en el comportamiento (sin cambio visual): ver `tasks.md`.
 
 ## Pantallas del administrado adaptables
 
