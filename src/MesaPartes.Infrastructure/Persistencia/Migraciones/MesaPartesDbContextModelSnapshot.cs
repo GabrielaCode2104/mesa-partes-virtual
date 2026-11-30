@@ -22,6 +22,109 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("MesaPartes.Domain.Configuracion.Area", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Activa")
+                        .HasColumnType("boolean")
+                        .HasColumnName("activa");
+
+                    b.Property<string>("Descripcion")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("descripcion");
+
+                    b.Property<Guid>("InstitucionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("institucion_id");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("nombre");
+
+                    b.HasKey("Id")
+                        .HasName("pk_areas");
+
+                    b.HasIndex("InstitucionId")
+                        .HasDatabaseName("ix_areas_institucion");
+
+                    b.ToTable("areas", (string)null);
+                });
+
+            modelBuilder.Entity("MesaPartes.Domain.Configuracion.DiaInhabil", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly>("Fecha")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha");
+
+                    b.Property<Guid>("InstitucionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("institucion_id");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("motivo");
+
+                    b.HasKey("Id")
+                        .HasName("pk_dias_inhabiles");
+
+                    b.HasIndex("InstitucionId", "Fecha")
+                        .IsUnique()
+                        .HasDatabaseName("ux_dias_inhabiles_institucion_fecha");
+
+                    b.ToTable("dias_inhabiles", (string)null);
+                });
+
+            modelBuilder.Entity("MesaPartes.Domain.Configuracion.TramoDeHorario", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("DiaSemana")
+                        .HasColumnType("integer")
+                        .HasColumnName("dia_semana");
+
+                    b.Property<TimeOnly>("HoraApertura")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("hora_apertura");
+
+                    b.Property<TimeOnly>("HoraCierre")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("hora_cierre");
+
+                    b.Property<Guid>("InstitucionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("institucion_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_horarios_tramos");
+
+                    b.HasIndex("InstitucionId", "DiaSemana")
+                        .HasDatabaseName("ix_horarios_tramos_institucion_dia");
+
+                    b.ToTable("horarios_tramos", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_horarios_tramos_cierre_posterior", "hora_cierre > hora_apertura");
+
+                            t.HasCheckConstraint("ck_horarios_tramos_dia", "dia_semana BETWEEN 1 AND 7");
+                        });
+                });
+
             modelBuilder.Entity("MesaPartes.Domain.Identidad.Aceptacion", b =>
                 {
                     b.Property<Guid>("Id")
@@ -99,6 +202,60 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                     b.ToTable("casillas", null, t =>
                         {
                             t.HasCheckConstraint("ck_casillas_estado", "estado IN ('activa', 'cerrada')");
+                        });
+                });
+
+            modelBuilder.Entity("MesaPartes.Domain.Identidad.PerfilPersonal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AreaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("area_id");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("estado");
+
+                    b.Property<Guid>("InstitucionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("institucion_id");
+
+                    b.Property<string>("Rol")
+                        .IsRequired()
+                        .HasMaxLength(25)
+                        .HasColumnType("character varying(25)")
+                        .HasColumnName("rol");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_perfiles_personal");
+
+                    b.HasIndex("AreaId")
+                        .HasDatabaseName("ix_perfiles_personal_area_id");
+
+                    b.HasIndex("InstitucionId")
+                        .HasDatabaseName("ix_perfiles_personal_institucion");
+
+                    b.HasIndex("UsuarioId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_perfiles_personal_usuario");
+
+                    b.ToTable("perfiles_personal", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_perfiles_personal_area_responsable", "rol <> 'responsable_area' OR area_id IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_perfiles_personal_estado", "estado IN ('invitado', 'activo', 'de_baja')");
+
+                            t.HasCheckConstraint("ck_perfiles_personal_rol", "rol IN ('mesa_partes', 'responsable_area', 'director', 'administrador_institucion')");
                         });
                 });
 
@@ -986,6 +1143,36 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                     b.ToTable("tokens_usuario", (string)null);
                 });
 
+            modelBuilder.Entity("MesaPartes.Domain.Configuracion.Area", b =>
+                {
+                    b.HasOne("MesaPartes.Domain.Instituciones.Institucion", null)
+                        .WithMany()
+                        .HasForeignKey("InstitucionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_areas_instituciones_institucion_id");
+                });
+
+            modelBuilder.Entity("MesaPartes.Domain.Configuracion.DiaInhabil", b =>
+                {
+                    b.HasOne("MesaPartes.Domain.Instituciones.Institucion", null)
+                        .WithMany()
+                        .HasForeignKey("InstitucionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_dias_inhabiles_instituciones_institucion_id");
+                });
+
+            modelBuilder.Entity("MesaPartes.Domain.Configuracion.TramoDeHorario", b =>
+                {
+                    b.HasOne("MesaPartes.Domain.Instituciones.Institucion", null)
+                        .WithMany()
+                        .HasForeignKey("InstitucionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_horarios_tramos_instituciones_institucion_id");
+                });
+
             modelBuilder.Entity("MesaPartes.Domain.Identidad.Aceptacion", b =>
                 {
                     b.HasOne("MesaPartes.Domain.Instituciones.Institucion", null)
@@ -1025,6 +1212,29 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_casillas_usuarios_usuario_id");
+                });
+
+            modelBuilder.Entity("MesaPartes.Domain.Identidad.PerfilPersonal", b =>
+                {
+                    b.HasOne("MesaPartes.Domain.Configuracion.Area", null)
+                        .WithMany()
+                        .HasForeignKey("AreaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_perfiles_personal_areas_area_id");
+
+                    b.HasOne("MesaPartes.Domain.Instituciones.Institucion", null)
+                        .WithMany()
+                        .HasForeignKey("InstitucionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_perfiles_personal_instituciones_institucion_id");
+
+                    b.HasOne("MesaPartes.Infrastructure.Identidad.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_perfiles_personal_usuarios_usuario_id");
                 });
 
             modelBuilder.Entity("MesaPartes.Domain.Identidad.RegistroPendiente", b =>
