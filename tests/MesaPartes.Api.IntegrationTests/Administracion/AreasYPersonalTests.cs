@@ -307,6 +307,106 @@ public sealed class AreasYPersonalTests(AccesorioPostgres postgres) : IAsyncLife
         Assert.Equal(0, await _escenario.ContarAsync("SELECT count(*) FROM perfiles_personal WHERE estado = 'de_baja'"));
     }
 
+    // ---------- P077, escenario 15: el administrador no se deja sin acceso (llamadas directas a la API) ----------
+
+    [Fact]
+    public async Task El_administrador_no_puede_darse_de_baja_a_si_mismo()
+    {
+        var administrador = await _escenario.CrearCuentaAsync(
+            DniAdministrador, "admin@ejemplo.pe", conSegundoFactor: true, rolDePersonal: Roles.AdministradorDeInstitucion);
+        await _escenario.CrearCuentaAsync("60000005", "otro-admin@ejemplo.pe", conSegundoFactor: true, rolDePersonal: Roles.AdministradorDeInstitucion);
+        var cookie = await _escenario.SesionActivaAsync(administrador);
+
+        var respuesta = await PedirAsync(HttpMethod.Post, $"/admin/personal/{administrador.Id}/baja", cookie);
+
+        await VerificarRechazoAsync(respuesta, "no_puede_actuar_sobre_si_mismo", "personal.baja");
+        Assert.Equal(HttpStatusCode.OK, await _escenario.EstadoDeLaSesionAsync(ApoyoDeAcceso.SubdominioA, cookie));
+        Assert.Equal(0, await _escenario.ContarAsync("SELECT count(*) FROM perfiles_personal WHERE estado = 'de_baja'"));
+    }
+
+    [Theory]
+    [InlineData(Roles.Director)]
+    [InlineData(Roles.AdministradorDeInstitucion)] // aunque solo cambie el área o repita el rol
+    public async Task El_administrador_no_puede_cambiarse_el_rol_ni_el_area_a_si_mismo(string rolNuevo)
+    {
+        var administrador = await _escenario.CrearCuentaAsync(
+            DniAdministrador, "admin@ejemplo.pe", conSegundoFactor: true, rolDePersonal: Roles.AdministradorDeInstitucion);
+        await _escenario.CrearCuentaAsync("60000005", "otro-admin@ejemplo.pe", conSegundoFactor: true, rolDePersonal: Roles.AdministradorDeInstitucion);
+        var cookie = await _escenario.SesionActivaAsync(administrador);
+
+        var respuesta = await PedirAsync(HttpMethod.Put, $"/admin/personal/{administrador.Id}", cookie, new { rol = rolNuevo });
+
+        await VerificarRechazoAsync(respuesta, "no_puede_actuar_sobre_si_mismo", "personal.modificado");
+        Assert.Equal(1, await _escenario.ContarAsync(
+            $"SELECT count(*) FROM perfiles_personal WHERE usuario_id = '{administrador.Id}' AND rol = '{Roles.AdministradorDeInstitucion}'"));
+        Assert.Equal(HttpStatusCode.OK, await _escenario.EstadoDeLaSesionAsync(ApoyoDeAcceso.SubdominioA, cookie));
+        Assert.Equal(0, await _escenario.EventosDeAuditoriaAsync("personal.rol_cambiado"));
+    }
+
+    [Fact]
+    public async Task No_se_da_de_baja_al_ultimo_administrador_activo()
+    {
+        var (cookie, ultimo) = await SesionSinContarComoAdministradorAsync();
+
+        var respuesta = await PedirAsync(HttpMethod.Post, $"/admin/personal/{ultimo.Id}/baja", cookie);
+
+        await VerificarRechazoAsync(respuesta, "ultimo_administrador", "personal.baja");
+        Assert.Equal(1, await _escenario.ContarAsync($"SELECT count(*) FROM perfiles_personal WHERE usuario_id = '{ultimo.Id}' AND estado = 'activo'"));
+    }
+
+    [Fact]
+    public async Task No_se_quita_el_rol_de_administrador_al_ultimo_administrador_activo()
+    {
+        var (cookie, ultimo) = await SesionSinContarComoAdministradorAsync();
+
+        var respuesta = await PedirAsync(HttpMethod.Put, $"/admin/personal/{ultimo.Id}", cookie, new { rol = Roles.Director });
+
+        await VerificarRechazoAsync(respuesta, "ultimo_administrador", "personal.modificado");
+        Assert.Equal(1, await _escenario.ContarAsync(
+            $"SELECT count(*) FROM perfiles_personal WHERE usuario_id = '{ultimo.Id}' AND rol = '{Roles.AdministradorDeInstitucion}'"));
+        Assert.Equal(0, await _escenario.EventosDeAuditoriaAsync("personal.rol_cambiado"));
+    }
+
+    [Fact]
+    public async Task Con_otro_administrador_activo_si_se_puede_dar_de_baja_y_cambiar_el_rol_a_un_administrador()
+    {
+        var cookie = await SesionDeAdministradorAsync();
+        var segundo = await _escenario.CrearCuentaAsync("60000005", "otro-admin@ejemplo.pe", conSegundoFactor: true, rolDePersonal: Roles.AdministradorDeInstitucion);
+        var tercero = await _escenario.CrearCuentaAsync("60000006", "tercer-admin@ejemplo.pe", conSegundoFactor: true, rolDePersonal: Roles.AdministradorDeInstitucion);
+
+        var cambio = await PedirAsync(HttpMethod.Put, $"/admin/personal/{segundo.Id}", cookie, new { rol = Roles.Director });
+        var baja = await PedirAsync(HttpMethod.Post, $"/admin/personal/{tercero.Id}/baja", cookie);
+
+        Assert.Equal(HttpStatusCode.OK, cambio.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, baja.StatusCode);
+    }
+
+    /// <summary>
+    /// Sesión de un administrador cuyo perfil ya no cuenta como activo (llamada directa: la sesión sigue abierta) frente a la única
+    /// persona con el rol activo; así solo se prueba la regla del último administrador, sin la de actuar sobre uno mismo.
+    /// </summary>
+    private async Task<(string Cookie, CuentaDePrueba Ultimo)> SesionSinContarComoAdministradorAsync()
+    {
+        var actor = await _escenario.CrearCuentaAsync(
+            DniAdministrador, "admin@ejemplo.pe", conSegundoFactor: true, rolDePersonal: Roles.AdministradorDeInstitucion);
+        var ultimo = await _escenario.CrearCuentaAsync("60000005", "ultimo@ejemplo.pe", conSegundoFactor: true, rolDePersonal: Roles.AdministradorDeInstitucion);
+        var cookie = await _escenario.SesionActivaAsync(actor);
+        await _escenario.EjecutarComoPropietarioAsync($"UPDATE perfiles_personal SET estado = 'invitado' WHERE usuario_id = '{actor.Id}'");
+        return (cookie, ultimo);
+    }
+
+    private async Task VerificarRechazoAsync(HttpResponseMessage respuesta, string codigo, string accion)
+    {
+        Assert.Equal(HttpStatusCode.Conflict, respuesta.StatusCode);
+        var json = await EscenarioDeInvitaciones.JsonAsync(respuesta);
+        Assert.Equal(codigo, json.GetProperty("codigo").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(json.GetProperty("title").GetString()));
+        // El intento rechazado queda auditado con resultado «fallo» y el código como motivo; ningún cambio queda como éxito.
+        Assert.Equal(1, await _escenario.ContarAsync(
+            $"SELECT count(*) FROM auditoria WHERE accion = '{accion}' AND resultado = 'fallo' AND motivo = '{codigo}'"));
+        Assert.Equal(0, await _escenario.ContarAsync($"SELECT count(*) FROM auditoria WHERE accion = '{accion}' AND resultado = 'exito'"));
+    }
+
     // ---------- escenario 6: permisos ----------
 
     [Theory]

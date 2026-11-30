@@ -93,4 +93,28 @@ public static class ReglasDePersonal
             ? ErrorDeDominio.Validacion("validacion", "El responsable de área debe tener un área asignada. Elija el área.")
             : null;
     }
+
+    /// <summary>
+    /// Protege al administrador de la institución (P077, FR-028, FR-029): nadie actúa sobre sí mismo y la institución nunca se queda
+    /// sin al menos un administrador activo. <paramref name="rolNuevo"/> es <c>null</c> en la baja. Devuelve el error de conflicto
+    /// (<c>no_puede_actuar_sobre_si_mismo</c> o <c>ultimo_administrador</c>) o <c>null</c> si la operación se puede aplicar.
+    /// </summary>
+    /// <param name="otrosAdministradoresActivos">Administradores activos de la institución sin contar a la persona objetivo.</param>
+    public static ErrorDeDominio? ValidarProteccionDelAdministrador(
+        Guid actorId, Guid objetivoId, string rolActual, string? rolNuevo, int otrosAdministradoresActivos)
+    {
+        if (actorId == objetivoId)
+        {
+            return ErrorDeDominio.Conflicto(
+                "no_puede_actuar_sobre_si_mismo",
+                "No puede darse de baja ni cambiarse el rol o el área a sí mismo. Pida a otro administrador de la institución que lo haga.");
+        }
+
+        var dejaDeSerAdministrador = rolActual == Roles.AdministradorDeInstitucion && rolNuevo != Roles.AdministradorDeInstitucion;
+        return dejaDeSerAdministrador && otrosAdministradoresActivos < 1
+            ? ErrorDeDominio.Conflicto(
+                "ultimo_administrador",
+                "La institución debe conservar al menos un administrador activo. Designe a otro administrador antes de continuar.")
+            : null;
+    }
 }

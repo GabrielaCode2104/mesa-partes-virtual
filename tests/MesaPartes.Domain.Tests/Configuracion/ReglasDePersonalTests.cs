@@ -44,6 +44,46 @@ public sealed class ReglasDePersonalTests
         Assert.Equal("validacion", error.Codigo);
     }
 
+    // ---------- P077: protección del administrador ----------
+
+    [Fact]
+    public void Nadie_actua_sobre_si_mismo_aunque_haya_otros_administradores()
+    {
+        var yo = Guid.CreateVersion7();
+
+        var error = ReglasDePersonal.ValidarProteccionDelAdministrador(yo, yo, Roles.AdministradorDeInstitucion, Roles.Director, 3);
+
+        Assert.NotNull(error);
+        Assert.Equal("no_puede_actuar_sobre_si_mismo", error.Codigo);
+        Assert.Equal(TipoDeError.Conflicto, error.Tipo);
+        Assert.False(string.IsNullOrWhiteSpace(error.Mensaje));
+    }
+
+    [Theory]
+    [InlineData(Roles.Director)]
+    [InlineData(null)] // baja
+    public void No_se_deja_a_la_institucion_sin_administrador_activo(string? rolNuevo)
+    {
+        var error = ReglasDePersonal.ValidarProteccionDelAdministrador(
+            Guid.CreateVersion7(), Guid.CreateVersion7(), Roles.AdministradorDeInstitucion, rolNuevo, 0);
+
+        Assert.NotNull(error);
+        Assert.Equal("ultimo_administrador", error.Codigo);
+        Assert.Equal(TipoDeError.Conflicto, error.Tipo);
+    }
+
+    [Theory]
+    [InlineData(Roles.AdministradorDeInstitucion, Roles.Director, 1)] // queda otro administrador
+    [InlineData(Roles.AdministradorDeInstitucion, null, 2)]
+    [InlineData(Roles.AdministradorDeInstitucion, Roles.AdministradorDeInstitucion, 0)] // sigue siendo administrador
+    [InlineData(Roles.MesaDePartes, null, 0)] // no era administrador
+    [InlineData(Roles.Director, Roles.MesaDePartes, 0)]
+    public void Se_permite_la_operacion_que_deja_al_menos_un_administrador_activo(string rolActual, string? rolNuevo, int otrosAdministradores)
+    {
+        Assert.Null(ReglasDePersonal.ValidarProteccionDelAdministrador(
+            Guid.CreateVersion7(), Guid.CreateVersion7(), rolActual, rolNuevo, otrosAdministradores));
+    }
+
     [Fact]
     public void Un_perfil_pasa_de_invitado_a_activo_y_de_activo_a_de_baja_y_conserva_su_historial()
     {

@@ -106,6 +106,12 @@ public sealed class ServicioDePersonal(
             return Resultado.Fallo<PersonalVista>(NoExiste);
         }
 
+        var rechazo = await ProtegerAlAdministradorAsync(perfil, actorId, rol, CatalogoDeAcciones.PersonalModificado, direccionIp, cancelacion);
+        if (rechazo is not null)
+        {
+            return Resultado.Fallo<PersonalVista>(rechazo);
+        }
+
         string? nombreDelArea = null;
         if (areaId is { } id)
         {
@@ -154,6 +160,12 @@ public sealed class ServicioDePersonal(
 
         if (perfil.Estado != EstadoDePerfil.DeBaja)
         {
+            var rechazo = await ProtegerAlAdministradorAsync(perfil, actorId, null, CatalogoDeAcciones.PersonalBaja, direccionIp, cancelacion);
+            if (rechazo is not null)
+            {
+                return Resultado.Fallo(rechazo);
+            }
+
             perfil.DarDeBaja();
             Auditar(CatalogoDeAcciones.PersonalBaja, actorId, perfil.UsuarioId, "usuario", direccionIp);
             await db.SaveChangesAsync(cancelacion);
@@ -163,13 +175,35 @@ public sealed class ServicioDePersonal(
         return Resultado.Exito();
     }
 
-    private void Auditar(string accion, Guid actorId, Guid entidadId, string entidadTipo, string? direccionIp)
-        => auditoria.Registrar(new SolicitudDeAuditoria(accion, ResultadoDeAuditoria.Exito)
+    /// <summary>
+    /// P077: aplica la protección del administrador (no actuar sobre uno mismo y conservar al menos un administrador activo). Si la
+    /// rechaza, deja el intento en la auditoría con resultado «fallo» y el código como motivo, y devuelve el error (409).
+    /// </summary>
+    private async Task<ErrorDeDominio?> ProtegerAlAdministradorAsync(
+        PerfilPersonal perfil, Guid actorId, string? rolNuevo, string accion, string? direccionIp, CancellationToken cancelacion)
+    {
+        var otros = await db.Set<PerfilPersonal>().AsNoTracking().CountAsync(
+            p => p.UsuarioId != perfil.UsuarioId && p.Rol == Roles.AdministradorDeInstitucion && p.Estado == EstadoDePerfil.Activo, cancelacion);
+        var error = ReglasDePersonal.ValidarProteccionDelAdministrador(actorId, perfil.UsuarioId, perfil.Rol, rolNuevo, otros);
+        if (error is not null)
+        {
+            Auditar(accion, actorId, perfil.UsuarioId, "usuario", direccionIp, ResultadoDeAuditoria.Fallo, error.Codigo);
+            await db.SaveChangesAsync(cancelacion);
+        }
+
+        return error;
+    }
+
+    private void Auditar(
+        string accion, Guid actorId, Guid entidadId, string entidadTipo, string? direccionIp,
+        string resultado = ResultadoDeAuditoria.Exito, string? motivo = null)
+        => auditoria.Registrar(new SolicitudDeAuditoria(accion, resultado)
         {
             ActorUsuarioId = actorId,
             ActorRol = Roles.AdministradorDeInstitucion,
             EntidadTipo = entidadTipo,
             EntidadId = entidadId,
+            Motivo = motivo,
             DireccionIp = direccionIp,
         });
 
