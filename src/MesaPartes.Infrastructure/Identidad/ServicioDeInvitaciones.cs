@@ -8,6 +8,7 @@ using MesaPartes.Application.Mensajeria;
 using MesaPartes.Application.Puertos;
 using MesaPartes.Domain.Auditoria;
 using MesaPartes.Domain.Compartido;
+using MesaPartes.Domain.Identidad;
 using MesaPartes.Domain.Instituciones;
 using MesaPartes.Domain.Invitaciones;
 using MesaPartes.Domain.Seguridad;
@@ -208,8 +209,12 @@ public sealed partial class ServicioDeInvitaciones(
 
     // ---------- activación ----------
 
-    public async Task<Resultado<InicioDeSesion>> ActivarAsync(
+    public Task<Resultado<InicioDeSesion>> ActivarAsync(
         ActivacionDeInvitacion activacion, string? direccionIp, CancellationToken cancelacion)
+        => ActivarConSesionAsync(activacion, null, direccionIp, cancelacion);
+
+    public async Task<Resultado<InicioDeSesion>> ActivarConSesionAsync(
+        ActivacionDeInvitacion activacion, SesionDeActivacion? sesionDeQuienActiva, string? direccionIp, CancellationToken cancelacion)
     {
         ArgumentNullException.ThrowIfNull(activacion);
         var vigente = await BuscarAsync(activacion.Token, cancelacion);
@@ -220,8 +225,8 @@ public sealed partial class ServicioDeInvitaciones(
 
         if (vigente.ExisteCuenta)
         {
-            // La activación de una cuenta existente exige su sesión activa (FR-048); la ruta llega con T123.
-            return Resultado.Fallo<InicioDeSesion>(ErrorDeDominio.NoAutenticado("no_autenticado", "Inicie sesión con su cuenta para activar la invitación."));
+            // La cuenta ya existe: el token por sí solo no basta, hace falta su sesión activa (FR-048).
+            return await ActivarCuentaExistenteAsync(vigente, sesionDeQuienActiva, direccionIp, cancelacion);
         }
 
         var dni = activacion.Dni ?? string.Empty;
@@ -297,6 +302,7 @@ public sealed partial class ServicioDeInvitaciones(
         {
             await db.Set<Invitacion>().Where(i => i.Id == vigente.Id)
                 .ExecuteUpdateAsync(i => i.SetProperty(x => x.UsuarioId, usuario.Id), cancelacion);
+            AgregarPerfil(usuario.Id, vigente);
         }
 
         auditoria.Registrar(new SolicitudDeAuditoria(CatalogoDeAcciones.PersonalInvitacionActivada, ResultadoDeAuditoria.Exito)
@@ -316,9 +322,93 @@ public sealed partial class ServicioDeInvitaciones(
         return Resultado.Exito(new InicioDeSesion(sesion, usuario.Id, EstadosDeSesion.PendienteConfigurar, vigente.Rol));
     }
 
+    // ---------- cuenta que ya existe (T123, FR-048) ----------
+
+    /// <summary>
+    /// Agrega el perfil de personal a una cuenta existente sin duplicarla ni tocar su casilla. Solo con la sesión activa de esa cuenta
+    /// y con el correo de la invitación igual al correo verificado de la cuenta; todo rechazo queda en la auditoría.
+    /// </summary>
+    private async Task<Resultado<InicioDeSesion>> ActivarCuentaExistenteAsync(
+        Vigente vigente, SesionDeActivacion? sesion, string? direccionIp, CancellationToken cancelacion)
+    {
+        var invitacion = await db.Set<Invitacion>().SingleAsync(i => i.Id == vigente.Id, cancelacion);
+        var correoIdx = invitacion.CorreoIdx;
+        var cuenta = invitacion.UsuarioId is { } cuentaId
+            ? await usuarios.FindByIdAsync(cuentaId.ToString("D"))
+            : await db.Set<Usuario>().FirstOrDefaultAsync(u => u.CorreoIdx == correoIdx, cancelacion);
+        if (cuenta is null)
+        {
+            return Resultado.Fallo<InicioDeSesion>(Invalida);
+        }
+
+        var error = ReglasDeActivacionDeCuentaExistente.Evaluar(
+            sesion?.UsuarioId, cuenta.Id, cuenta.CorreoIdx == invitacion.CorreoIdx, cuenta.CorreoVerificado);
+        if (error is not null)
+        {
+            auditoria.Registrar(new SolicitudDeAuditoria(CatalogoDeAcciones.PersonalInvitacionRechazada, ResultadoDeAuditoria.Fallo)
+            {
+                ActorUsuarioId = sesion?.UsuarioId,
+                EntidadTipo = "invitacion",
+                EntidadId = invitacion.Id,
+                Motivo = error.Codigo,
+                DireccionIp = direccionIp,
+            });
+            await db.SaveChangesAsync(cancelacion);
+            return Resultado.Fallo<InicioDeSesion>(error);
+        }
+
+        await using var transaccion = await db.Database.BeginTransactionAsync(cancelacion);
+        var ahora = reloj.AhoraUtc;
+        var reclamada = await db.Set<Invitacion>().Where(i => i.Id == vigente.Id && i.UsadaEn == null)
+            .ExecuteUpdateAsync(i => i.SetProperty(x => x.UsadaEn, ahora).SetProperty(x => x.UsuarioId, cuenta.Id), cancelacion);
+        if (reclamada != 1)
+        {
+            return Resultado.Fallo<InicioDeSesion>(Invalida); // otro proceso la usó antes: un solo uso
+        }
+
+        var existente = await db.Set<PerfilPersonal>().FirstOrDefaultAsync(p => p.UsuarioId == cuenta.Id, cancelacion);
+        if (existente is null)
+        {
+            AgregarPerfil(cuenta.Id, vigente);
+        }
+        else
+        {
+            // Una invitación nueva reactiva el perfil dado de baja y fija el rol y el área de la invitación.
+            existente.Rol = vigente.Rol;
+            existente.AreaId = vigente.AreaId;
+            existente.Estado = EstadoDePerfil.Activo;
+        }
+
+        auditoria.Registrar(new SolicitudDeAuditoria(CatalogoDeAcciones.PersonalInvitacionActivada, ResultadoDeAuditoria.Exito)
+        {
+            ActorUsuarioId = cuenta.Id,
+            ActorRol = vigente.Rol,
+            EntidadTipo = "invitacion",
+            EntidadId = vigente.Id,
+            DireccionIp = direccionIp,
+        });
+        await db.SaveChangesAsync(cancelacion);
+        await transaccion.CommitAsync(cancelacion);
+
+        // La sesión anterior lleva el rol de administrado: se reemplaza por una con el rol de personal. Con el segundo factor ya
+        // verificado en la sesión anterior queda activa; si aún no lo tiene, debe configurarlo (FR-022).
+        await sesiones.RevocarAsync(sesion!.SesionId, "invitacion_activada", cancelacion);
+        var estado = cuenta.TwoFactorEnabled ? EstadosDeSesion.Activa : EstadosDeSesion.PendienteConfigurar;
+        var nueva = await sesiones.CrearAsync(cuenta.Id, cuenta.InstitucionId, vigente.Rol, estado, cancelacion);
+        return Resultado.Exito(new InicioDeSesion(nueva, cuenta.Id, estado, vigente.Rol));
+    }
+
+    /// <summary>Perfil de personal activo para la cuenta (el alta se hizo con la invitación; activarla lo deja en estado activo).</summary>
+    private void AgregarPerfil(Guid usuarioId, Vigente vigente)
+    {
+        var perfil = PerfilPersonal.Invitar(contexto.InstitucionId, usuarioId, vigente.Rol, vigente.AreaId);
+        perfil.Activar();
+        db.Add(perfil);
+    }
+
     // ---------- apoyo ----------
 
-    private sealed record Vigente(Guid Id, string Rol, string Nombres, string Correo, bool ExisteCuenta);
+    private sealed record Vigente(Guid Id, string Rol, string Nombres, string Correo, bool ExisteCuenta, Guid? AreaId = null);
 
     /// <summary>Busca la invitación vigente (sin usar y sin vencer) por el hash del token, en la tabla que corresponde al contexto.</summary>
     private async Task<Vigente?> BuscarAsync(string? token, CancellationToken cancelacion)
@@ -350,7 +440,8 @@ public sealed partial class ServicioDeInvitaciones(
 
         var correoIdx = invitacion.CorreoIdx;
         var existe = invitacion.UsuarioId is not null || await db.Set<Usuario>().AnyAsync(u => u.CorreoIdx == correoIdx, cancelacion);
-        return new Vigente(invitacion.Id, invitacion.Rol, invitacion.NombresEnClaro ?? string.Empty, invitacion.CorreoEnClaro ?? string.Empty, existe);
+        return new Vigente(
+            invitacion.Id, invitacion.Rol, invitacion.NombresEnClaro ?? string.Empty, invitacion.CorreoEnClaro ?? string.Empty, existe, invitacion.AreaId);
     }
 
     private Task<bool> ExisteElDniAsync(string dni, CancellationToken cancelacion)

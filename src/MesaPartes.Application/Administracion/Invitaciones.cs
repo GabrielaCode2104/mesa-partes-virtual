@@ -32,6 +32,9 @@ public sealed record CodigosEnviados(string CorreoEnmascarado, string CelularEnm
 public sealed record ActivacionDeInvitacion(
     string Token, string? Dni, string? Celular, string? Contrasena, string? CodigoCorreo, string? CodigoCelular);
 
+/// <summary>Sesión <c>activa</c> con la que se pide activar una invitación para una cuenta que ya existe (FR-048).</summary>
+public sealed record SesionDeActivacion(Guid UsuarioId, Guid SesionId);
+
 /// <summary>Una persona a invitar como superadministrador inicial.</summary>
 public sealed record SuperadministradorInicial(string Nombres, string Correo);
 
@@ -59,6 +62,16 @@ public interface IInvitaciones
     /// códigos. La cuenta queda con el correo verificado y la sesión nace <c>pendiente_configurar</c> (segundo factor obligatorio).
     /// </summary>
     Task<Resultado<InicioDeSesion>> ActivarAsync(ActivacionDeInvitacion activacion, string? direccionIp, CancellationToken cancelacion);
+
+    /// <summary>
+    /// Activa la invitación con la sesión activa de quien la pide (T123, FR-048). Para una persona sin cuenta equivale a
+    /// <see cref="ActivarAsync"/>. Para una cuenta que ya existe agrega el perfil de personal solo si la sesión es de esa cuenta y el
+    /// correo de la invitación es el correo verificado de la cuenta; si no, falla con <c>no_autenticado</c> (sin sesión) o
+    /// <c>invitacion_no_corresponde</c>, sin agregar ningún perfil y con el rechazo en la auditoría. La sesión de la cuenta se
+    /// reemplaza por una nueva con el rol de personal.
+    /// </summary>
+    Task<Resultado<InicioDeSesion>> ActivarConSesionAsync(
+        ActivacionDeInvitacion activacion, SesionDeActivacion? sesionDeQuienActiva, string? direccionIp, CancellationToken cancelacion);
 
     /// <summary>
     /// Comando de configuración inicial (contexto de plataforma): crea las invitaciones de los superadministradores iniciales

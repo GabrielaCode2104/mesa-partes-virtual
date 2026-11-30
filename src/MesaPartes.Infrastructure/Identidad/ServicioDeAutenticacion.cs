@@ -1,9 +1,11 @@
+using MesaPartes.Application.Administracion;
 using MesaPartes.Application.Auditoria;
 using MesaPartes.Application.Autenticacion;
 using MesaPartes.Application.Compartido;
 using MesaPartes.Application.Puertos;
 using MesaPartes.Domain.Auditoria;
 using MesaPartes.Domain.Compartido;
+using MesaPartes.Domain.Identidad;
 using MesaPartes.Domain.Seguridad;
 using MesaPartes.Infrastructure.Cifrado;
 using MesaPartes.Infrastructure.Persistencia;
@@ -40,6 +42,16 @@ public sealed class ProveedorDeRoles(MesaPartesDbContext db) : IProveedorDeRoles
         if (esSuperadministrador || institucionId is null)
         {
             return Roles.Superadministrador;
+        }
+
+        // El perfil de personal es la fuente del rol (T123): activo, su rol; invitado o de baja, administrado.
+        var perfil = await db.Set<PerfilPersonal>().AsNoTracking()
+            .Where(p => p.UsuarioId == usuarioId)
+            .Select(p => new { p.Estado, p.Rol })
+            .FirstOrDefaultAsync(cancelacion);
+        if (perfil is not null)
+        {
+            return ReglasDeAccesoDelPersonal.RolEfectivo(perfil.Estado, perfil.Rol);
         }
 
         var rolDePersonal = await db.Set<Invitacion>()
@@ -88,6 +100,13 @@ public sealed class ServicioDeAutenticacion(
         if (!await usuarios.CheckPasswordAsync(usuario, contrasena))
         {
             await RegistrarFalloDeCredencialAsync(usuario, direccionIp, cancelacion);
+            return Resultado.Fallo<InicioDeSesion>(CredencialesInvalidas);
+        }
+
+        if (usuario.InstitucionId is not null && !await PuedeIniciarSesionAsync(usuario.Id, cancelacion))
+        {
+            // Personal dado de baja sin casilla (FR-029): no entra, y no se dice por qué para no revelar el estado de la cuenta.
+            await RegistrarAsync(CatalogoDeAcciones.SesionFallida, ResultadoDeAuditoria.Fallo, usuario, direccionIp, "personal_de_baja", cancelacion);
             return Resultado.Fallo<InicioDeSesion>(CredencialesInvalidas);
         }
 
@@ -179,6 +198,20 @@ public sealed class ServicioDeAutenticacion(
 
     private static ErrorDeDominio CodigoInvalido
         => ErrorDeDominio.NoAutenticado("codigo_invalido", "El código no es correcto.");
+
+    /// <summary>Aplica <see cref="ReglasDeAccesoDelPersonal.PuedeIniciarSesion"/> con el perfil de personal y la casilla de la cuenta.</summary>
+    private async Task<bool> PuedeIniciarSesionAsync(Guid usuarioId, CancellationToken cancelacion)
+    {
+        var estado = await db.Set<PerfilPersonal>().AsNoTracking()
+            .Where(p => p.UsuarioId == usuarioId).Select(p => (EstadoDePerfil?)p.Estado).FirstOrDefaultAsync(cancelacion);
+        if (estado != EstadoDePerfil.DeBaja)
+        {
+            return true; // sin perfil de baja la regla no impide nada: se evita consultar la casilla
+        }
+
+        var tieneCasilla = await db.Set<Casilla>().AnyAsync(c => c.UsuarioId == usuarioId, cancelacion);
+        return ReglasDeAccesoDelPersonal.PuedeIniciarSesion(estado, tieneCasilla);
+    }
 
     private async Task RegistrarFalloDeCredencialAsync(
         Usuario usuario, string? direccionIp, CancellationToken cancelacion, string motivo = "credenciales_invalidas")

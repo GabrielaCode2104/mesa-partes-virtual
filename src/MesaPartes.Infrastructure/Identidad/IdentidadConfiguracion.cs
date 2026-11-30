@@ -59,6 +59,11 @@ public static class IdentidadConfiguracion
         servicios.TryAddScoped<ICuenta, ServicioDeCuenta>();
         servicios.TryAddScoped<Application.Administracion.IRestablecimientosDeSegundoFactor, RestablecimientosDeSegundoFactor>();
 
+        // Áreas, personal y búsqueda de administrados (T123).
+        servicios.TryAddScoped<Application.Administracion.IAreas, Persistencia.ServicioDeAreas>();
+        servicios.TryAddScoped<Application.Administracion.IPersonal, ServicioDePersonal>();
+        servicios.TryAddScoped<Application.Administracion.IBusquedaDeAdministrados, ServicioDeBusquedaDeAdministrados>();
+
         // Configuración de la institución (T124): horario, días inhábiles, calendario para los demás módulos y lista de auditoría.
         servicios.TryAddScoped<Application.Administracion.IHorarioDeAtencion, Persistencia.ServicioDeHorario>();
         servicios.TryAddScoped<Application.Administracion.IDiasInhabiles, Persistencia.ServicioDeDiasInhabiles>();
