@@ -34,7 +34,20 @@ export const RUTAS = {
     desactivarSegundoFactor: '/cuenta/desactivar-segundo-factor',
   },
   institucion: {
+    /** Pantallas 7 y 25 (T126): personal de la institución, la sección con que abre el panel de administración. */
     inicio: '/institucion',
+    /** Pantalla 23. */
+    areas: '/institucion/areas',
+    /** Pantalla 24. */
+    invitarPersonal: '/institucion/personal/invitar',
+    /** Pantalla 26. */
+    horario: '/institucion/horario',
+    /** Pantalla 27. */
+    diasInhabiles: '/institucion/dias-inhabiles',
+    /** Pantalla 28. */
+    auditoria: '/institucion/auditoria',
+    /** Pantalla 29. */
+    administrados: '/institucion/administrados',
   },
   plataforma: {
     inicio: '/plataforma',

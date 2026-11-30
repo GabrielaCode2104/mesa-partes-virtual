@@ -1,0 +1,200 @@
+/*
+ * Pantalla 28: auditoría de la institución (T126, FR-036). Eventos de seguridad y de configuración con filtros por acción y por
+ * fechas, y paginación. La API no entrega DNI, correos, celulares ni contraseñas, y la pantalla tampoco los pide: de cada entidad
+ * solo muestra su tipo y los primeros caracteres de su identificador.
+ */
+import { useQuery } from '@tanstack/react-query'
+import { useState, type SyntheticEvent } from 'react'
+import { clienteDeApi, resolver } from '../../api/cliente'
+import { Boton, CampoDeFormulario, Sello } from '../../componentes'
+import {
+  ACCIONES_DE_AUDITORIA,
+  CAJA_DE_TABLA,
+  CabeceraDeSeccion,
+  CampoDeSeleccion,
+  CELDA,
+  CELDA_DE_ENCABEZADO,
+  ErrorDeCarga,
+  ROLES,
+  SinSesion,
+} from './comunes'
+import { fechaYHora } from './formatos'
+
+interface Filtros {
+  accion: string
+  desde: string
+  hasta: string
+}
+
+const SIN_FILTROS: Filtros = { accion: '', desde: '', hasta: '' }
+
+const ETIQUETAS_DE_ACCION: ReadonlyMap<string, string> = new Map(ACCIONES_DE_AUDITORIA.map((a) => [a.codigo, a.etiqueta]))
+
+const ENTIDADES: Readonly<Record<string, string>> = {
+  usuario: 'Usuario',
+  invitacion: 'Invitación',
+  area: 'Área',
+  institucion: 'Institución',
+  dia_inhabil: 'Día inhábil',
+  horario: 'Horario',
+}
+
+function aInstante(valor: string): string | undefined {
+  if (valor === '') {
+    return undefined
+  }
+  const fecha = new Date(valor)
+  return Number.isNaN(fecha.getTime()) ? undefined : fecha.toISOString()
+}
+
+function nombreDeLaEntidad(tipo: string | undefined, id: string | undefined): string {
+  if (tipo === undefined) {
+    return '—'
+  }
+  const nombre = ENTIDADES[tipo] ?? `${tipo.charAt(0).toUpperCase()}${tipo.slice(1).replaceAll('_', ' ')}`
+  return id === undefined ? nombre : `${nombre} · ${id.slice(0, 4)}…`
+}
+
+export interface PropiedadesDeLaAuditoria {
+  cliente?: typeof clienteDeApi
+}
+
+export function PantallaDeAuditoria({ cliente = clienteDeApi }: PropiedadesDeLaAuditoria) {
+  const [formulario, setFormulario] = useState<Filtros>(SIN_FILTROS)
+  const [aplicados, setAplicados] = useState<Filtros>(SIN_FILTROS)
+  const [pagina, setPagina] = useState(1)
+
+  const auditoria = useQuery({
+    queryKey: ['admin', 'auditoria', aplicados, pagina],
+    queryFn: () => {
+      const desde = aInstante(aplicados.desde)
+      const hasta = aInstante(aplicados.hasta)
+      return resolver(
+        cliente.GET('/admin/auditoria', {
+          params: {
+            query: {
+              pagina,
+              ...(aplicados.accion === '' ? {} : { accion: aplicados.accion }),
+              ...(desde === undefined ? {} : { desde }),
+              ...(hasta === undefined ? {} : { hasta }),
+            },
+          },
+        }),
+      )
+    },
+  })
+
+  function filtrar(evento: SyntheticEvent) {
+    evento.preventDefault()
+    setAplicados(formulario)
+    setPagina(1)
+  }
+
+  const datos = auditoria.data
+
+  return (
+    <div className="flex flex-col gap-5">
+      <CabeceraDeSeccion
+        titulo="Auditoría"
+        descripcion="Eventos de seguridad y de configuración de la institución. No muestra DNI, correos, celulares ni contraseñas."
+      />
+      <form
+        noValidate
+        aria-label="Filtros de la auditoría"
+        onSubmit={filtrar}
+        className="flex flex-wrap items-end gap-3.5 rounded-tarjeta bg-papel-viejo p-4"
+      >
+        <div className="min-w-0 flex-[1_1_14rem]">
+          <CampoDeSeleccion etiqueta="Acción" value={formulario.accion} onChange={(evento) => setFormulario({ ...formulario, accion: evento.target.value })}>
+            <option value="">Todas las acciones</option>
+            {ACCIONES_DE_AUDITORIA.map((accion) => (
+              <option key={accion.codigo} value={accion.codigo}>
+                {accion.etiqueta}
+              </option>
+            ))}
+          </CampoDeSeleccion>
+        </div>
+        <div className="min-w-0 flex-[1_1_12rem]">
+          <CampoDeFormulario
+            etiqueta="Desde"
+            type="datetime-local"
+            value={formulario.desde}
+            onChange={(evento) => setFormulario({ ...formulario, desde: evento.target.value })}
+          />
+        </div>
+        <div className="min-w-0 flex-[1_1_12rem]">
+          <CampoDeFormulario
+            etiqueta="Hasta"
+            type="datetime-local"
+            value={formulario.hasta}
+            onChange={(evento) => setFormulario({ ...formulario, hasta: evento.target.value })}
+          />
+        </div>
+        <Boton type="submit">Filtrar</Boton>
+      </form>
+
+      {auditoria.isError ? (
+        <>
+          <SinSesion error={auditoria.error} />
+          <ErrorDeCarga error={auditoria.error} alReintentar={() => void auditoria.refetch()} />
+        </>
+      ) : datos === undefined ? (
+        <div role="status" aria-busy="true" aria-label="Cargando eventos de auditoría" className="flex flex-col gap-2.5 py-2">
+          <p className="text-base">Cargando eventos…</p>
+          {[0, 1, 2, 3].map((fila) => (
+            <div key={fila} aria-hidden="true" className="h-3.5 rounded bg-filete" />
+          ))}
+        </div>
+      ) : datos.eventos.length === 0 ? (
+        <div className="rounded-tarjeta border-2 border-dashed border-dorado bg-papel-claro px-4 py-8 text-center">
+          <p className="font-titulo text-lg">No hay eventos con estos filtros</p>
+          <p className="mt-2 text-base text-tinta-suave">Amplíe el rango de fechas o elija otra acción.</p>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3">
+          <div className={CAJA_DE_TABLA}>
+            <table className="w-full min-w-[52rem] border-collapse">
+              <thead>
+                <tr>
+                  <th scope="col" className={CELDA_DE_ENCABEZADO}>FECHA Y HORA</th>
+                  <th scope="col" className={CELDA_DE_ENCABEZADO}>ACCIÓN</th>
+                  <th scope="col" className={CELDA_DE_ENCABEZADO}>ROL DEL ACTOR</th>
+                  <th scope="col" className={CELDA_DE_ENCABEZADO}>ENTIDAD</th>
+                  <th scope="col" className={CELDA_DE_ENCABEZADO}>RESULTADO</th>
+                  <th scope="col" className={CELDA_DE_ENCABEZADO}>MOTIVO</th>
+                </tr>
+              </thead>
+              <tbody>
+                {datos.eventos.map((evento) => (
+                  <tr key={evento.id}>
+                    <td className={CELDA}>{fechaYHora(evento.ocurrioEn)}</td>
+                    <td className={CELDA}>{ETIQUETAS_DE_ACCION.get(evento.accion) ?? evento.accion}</td>
+                    <td className={CELDA}>
+                      {evento.actorRol === undefined ? 'Sin sesión' : (ROLES[evento.actorRol as keyof typeof ROLES] ?? evento.actorRol)}
+                    </td>
+                    <td className={CELDA}>{nombreDeLaEntidad(evento.entidadTipo, evento.entidadId)}</td>
+                    <td className={CELDA}>
+                      <Sello tono={evento.resultado === 'correcto' ? 'positivo' : 'aviso'}>
+                        {evento.resultado === 'correcto' ? 'CORRECTO' : 'RECHAZADO'}
+                      </Sello>
+                    </td>
+                    <td className={CELDA}>{evento.motivo ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            <p className="mr-auto text-base text-tinta-suave">{`Página ${datos.pagina} de ${datos.totalPaginas}`}</p>
+            <Boton variante="secundario" disabled={datos.pagina <= 1} onClick={() => setPagina(datos.pagina - 1)}>
+              Anterior
+            </Boton>
+            <Boton variante="secundario" disabled={datos.pagina >= datos.totalPaginas} onClick={() => setPagina(datos.pagina + 1)}>
+              Siguiente
+            </Boton>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

@@ -19,6 +19,25 @@ function clienteQueResponde(respuesta: () => Response) {
   return crearClienteDeApi({ baseUrl: 'http://institucion.prueba/api', fetch: vi.fn<typeof fetch>(async () => respuesta()) })
 }
 
+/** Cliente cuyas respuestas son las que necesitan las pantallas del panel de administración. */
+function clienteDelPanel() {
+  const respuestas: Record<string, () => Response> = {
+    '/institucion/actual': () => Response.json(INSTITUCION),
+    '/admin/personal': () => Response.json([]),
+    '/admin/areas': () => Response.json([]),
+    '/admin/horario': () => Response.json({ tramos: [] }),
+    '/admin/dias-inhabiles': () => Response.json([]),
+    '/admin/auditoria': () => Response.json({ pagina: 1, totalPaginas: 0, eventos: [] }),
+  }
+  return crearClienteDeApi({
+    baseUrl: 'http://institucion.prueba/api',
+    fetch: vi.fn<typeof fetch>(async (entrada) => {
+      const ruta = new URL((entrada as Request).url).pathname.replace(/^\/api/, '')
+      return respuestas[ruta]?.() ?? Response.json({})
+    }),
+  })
+}
+
 function mostrar(acceso: 'institucion' | 'plataforma', ruta: string, cliente = clienteQueResponde(() => Response.json(INSTITUCION))) {
   const consultas = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
@@ -95,11 +114,26 @@ describe('rutas de una institución', () => {
     },
   )
 
-  it('el personal usa el diseño de escritorio, sin navegación inferior', async () => {
-    mostrar('institucion', '/institucion')
+  it('el personal usa el diseño de escritorio, sin navegación inferior, con la navegación del panel (T126)', async () => {
+    mostrar('institucion', '/institucion', clienteDelPanel())
 
-    expect(await screen.findByText('Panel de la institución')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Personal de la institución' })).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Secciones de administración' })).toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: 'Navegación principal' })).toBeNull()
+  })
+
+  it.each([
+    ['/institucion/areas', 'Áreas de la institución'],
+    ['/institucion/personal/invitar', 'Invitar personal'],
+    ['/institucion/horario', 'Horario de atención'],
+    ['/institucion/dias-inhabiles', 'Días inhábiles'],
+    ['/institucion/auditoria', 'Auditoría'],
+    ['/institucion/administrados', 'Restablecer el segundo factor de un administrado'],
+  ])('la ruta %s muestra su pantalla dentro del panel de administración (T126)', async (ruta, titulo) => {
+    mostrar('institucion', ruta, clienteDelPanel())
+
+    expect(await screen.findByRole('heading', { level: 1, name: titulo })).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Secciones de administración' })).toBeInTheDocument()
   })
 
   it('un subdominio desconocido muestra la pantalla 12 con el mensaje en español (T085)', async () => {

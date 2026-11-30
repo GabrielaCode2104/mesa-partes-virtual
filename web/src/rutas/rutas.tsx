@@ -19,6 +19,14 @@ import { PantallaDeActivacionDeInvitacion } from '../areas/comun/invitacion/Pant
 import { PantallaDePortada } from '../areas/comun/portada/PantallaDePortada'
 import { PantallaDeContrasenaNueva } from '../areas/comun/recuperacion/PantallaDeContrasenaNueva'
 import { PantallaDeOlvideContrasena } from '../areas/comun/recuperacion/PantallaDeOlvideContrasena'
+import { DisenoDeAdministracion } from '../areas/institucion/DisenoDeAdministracion'
+import { PantallaDeAreas } from '../areas/institucion/PantallaDeAreas'
+import { PantallaDeAuditoria } from '../areas/institucion/PantallaDeAuditoria'
+import { PantallaDeBuscarAdministrado } from '../areas/institucion/PantallaDeBuscarAdministrado'
+import { PantallaDeDiasInhabiles } from '../areas/institucion/PantallaDeDiasInhabiles'
+import { PantallaDeHorario } from '../areas/institucion/PantallaDeHorario'
+import { PantallaDeInvitarPersonal } from '../areas/institucion/PantallaDeInvitarPersonal'
+import { PantallaDePersonal } from '../areas/institucion/PantallaDePersonal'
 import { PantallaDeListaDeInstituciones } from '../areas/plataforma/instituciones/PantallaDeListaDeInstituciones'
 import { PantallaDeRegistroDeInstitucion } from '../areas/plataforma/instituciones/PantallaDeRegistroDeInstitucion'
 import { EstadoVacio } from '../componentes'
@@ -32,11 +40,6 @@ import {
 } from './disenos'
 
 type ClienteDeApi = ReturnType<typeof crearClienteDeApi>
-
-/** Marcador de una pantalla que todavía no se implementa. */
-function PantallaPendiente({ nombre }: { nombre: string }) {
-  return <EstadoVacio titulo={nombre} descripcion="Esta pantalla estará disponible pronto." />
-}
 
 function NoEncontrada() {
   return <EstadoVacio titulo="No encontramos esta página" descripcion="Revise la dirección o vuelva al inicio." />
@@ -82,7 +85,24 @@ function rutasDeInstitucion(cliente?: ClienteDeApi): RouteObject[] {
         },
         {
           element: <DisenoDeEscritorioDeInstitucion />,
-          children: [{ path: RUTAS.institucion.inicio, element: <PantallaPendiente nombre="Panel de la institución" /> }],
+          children: [
+            {
+              // Panel de administración de la institución (T126, pantallas 7 y 23 a 29): navegación de secciones y su contenido.
+              element: <DisenoDeAdministracion />,
+              children: [
+                { path: RUTAS.institucion.inicio, element: <PantallaDePersonal {...(cliente === undefined ? {} : { cliente })} /> },
+                { path: RUTAS.institucion.areas, element: <PantallaDeAreas {...(cliente === undefined ? {} : { cliente })} /> },
+                { path: RUTAS.institucion.invitarPersonal, element: <PantallaDeInvitarPersonal {...(cliente === undefined ? {} : { cliente })} /> },
+                { path: RUTAS.institucion.horario, element: <PantallaDeHorario {...(cliente === undefined ? {} : { cliente })} /> },
+                { path: RUTAS.institucion.diasInhabiles, element: <PantallaDeDiasInhabiles {...(cliente === undefined ? {} : { cliente })} /> },
+                { path: RUTAS.institucion.auditoria, element: <PantallaDeAuditoria {...(cliente === undefined ? {} : { cliente })} /> },
+                {
+                  path: RUTAS.institucion.administrados,
+                  element: <PantallaDeBuscarAdministrado {...(cliente === undefined ? {} : { cliente })} />,
+                },
+              ],
+            },
+          ],
         },
         { path: '*', element: <NoEncontrada /> },
       ],

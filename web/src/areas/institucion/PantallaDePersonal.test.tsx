@@ -1,0 +1,191 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
+import type { components } from '../../api/esquema'
+import { problema, renderizar, simularApi } from '../../pruebas/ayudas'
+import { PantallaDePersonal } from './PantallaDePersonal'
+
+type Personal = components['schemas']['PersonalResumen']
+
+const LISTAR = 'GET /admin/personal'
+const HORARIO = 'GET /admin/horario'
+const DIAS = 'GET /admin/dias-inhabiles'
+const ID_LUCIA = '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b41'
+const RESTABLECER = `POST /admin/personal/${ID_LUCIA}/restablecer-segundo-factor`
+
+const PERSONAL: Personal[] = [
+  { usuarioId: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b40', nombres: 'Jorge Palomino Ccori', rol: 'director', areaNombre: 'Dirección', estado: 'activo' },
+  { usuarioId: ID_LUCIA, nombres: 'Lucía Ayala Pariona', rol: 'mesa_partes', areaNombre: 'Secretaría', estado: 'activo' },
+  { usuarioId: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b42', nombres: 'Carlos Huamaní Rojas', rol: 'responsable_area', areaNombre: 'Coordinación académica', estado: 'invitado' },
+  { usuarioId: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b43', nombres: 'Elena Gutiérrez Vila', rol: 'responsable_area', areaNombre: 'Tesorería', estado: 'de_baja' },
+  { usuarioId: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b44', nombres: 'Rosa Mendoza', rol: 'administrador_institucion', estado: 'activo' },
+]
+
+const HORARIO_DE_LA_INSTITUCION = {
+  tramos: [1, 2, 3, 4, 5].map((diaSemana) => ({ diaSemana, horaApertura: '07:30', horaCierre: '13:30' })),
+}
+const DIAS_INHABILES = [
+  { id: 'a', fecha: '2099-12-08', motivo: 'Inmaculada Concepción' },
+  { id: 'b', fecha: '2099-12-25', motivo: 'Navidad' },
+  { id: 'c', fecha: '2100-01-01', motivo: 'Año Nuevo' },
+]
+
+function mostrar(respuestas: Parameters<typeof simularApi>[0] = {}) {
+  const api = simularApi({
+    [LISTAR]: () => Response.json(PERSONAL),
+    [HORARIO]: () => Response.json(HORARIO_DE_LA_INSTITUCION),
+    [DIAS]: () => Response.json(DIAS_INHABILES),
+    [RESTABLECER]: () => new Response(null, { status: 204 }),
+    ...respuestas,
+  })
+  renderizar(<PantallaDePersonal cliente={api.cliente} />, { ruta: '/institucion' })
+  return api
+}
+
+async function abrirElDialogo() {
+  const usuario = userEvent.setup()
+  await usuario.click(await screen.findByRole('button', { name: 'Restablecer el segundo factor de Lucía Ayala Pariona' }))
+  return usuario
+}
+
+/** Pantallas 7 y 25 (T126, FR-023, FR-028, FR-029): personal de la institución y restablecimiento de su segundo factor. */
+describe('PantallaDePersonal', () => {
+  it('lista al personal en el orden de la API, con su rol, su área y su estado en texto', async () => {
+    mostrar()
+
+    expect(await screen.findByRole('heading', { name: 'Personal de la institución' })).toBeInTheDocument()
+    const filas = within(await screen.findByRole('table')).getAllByRole('row').slice(1)
+    expect(filas.map((fila) => within(fila).getAllByRole('cell')[0]?.textContent)).toEqual([
+      'Jorge Palomino Ccori',
+      'Lucía Ayala Pariona',
+      'Carlos Huamaní Rojas',
+      'Elena Gutiérrez Vila',
+      'Rosa Mendoza',
+    ])
+    expect(within(filas[1]!).getByText('Mesa de partes')).toBeInTheDocument()
+    expect(within(filas[1]!).getByText('Secretaría')).toBeInTheDocument()
+    expect(within(filas[2]!).getByText('INVITADO')).toBeInTheDocument()
+    expect(within(filas[3]!).getByText('DE BAJA')).toBeInTheDocument()
+    expect(within(filas[4]!).getByText('Administrador de la institución')).toBeInTheDocument()
+  })
+
+  it('ofrece invitar personal y buscar a un administrado', async () => {
+    mostrar()
+
+    expect(await screen.findByRole('link', { name: 'Invitar personal' })).toHaveAttribute('href', '/institucion/personal/invitar')
+    expect(screen.getByRole('link', { name: 'Restablecer el segundo factor de un administrado' })).toHaveAttribute(
+      'href',
+      '/institucion/administrados',
+    )
+  })
+
+  it('solo el personal activo que no es administrador de la institución tiene la acción de restablecer', async () => {
+    mostrar()
+    await screen.findByRole('table')
+
+    expect(screen.getByRole('button', { name: 'Restablecer el segundo factor de Jorge Palomino Ccori' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Restablecer el segundo factor de Lucía Ayala Pariona' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Carlos Huamaní/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Elena Gutiérrez/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Rosa Mendoza/ })).not.toBeInTheDocument()
+  })
+
+  it('el diálogo explica el alcance, avisa de la auditoría y exige la confirmación explícita', async () => {
+    mostrar()
+    const usuario = await abrirElDialogo()
+
+    expect(screen.getByRole('dialog', { name: 'Restablecer el segundo factor de Lucía Ayala Pariona' })).toBeInTheDocument()
+    expect(screen.getByText(/no podrá usar ninguna función hasta hacerlo/)).toBeInTheDocument()
+    expect(screen.getByText(/queda registrada en la auditoría/)).toBeInTheDocument()
+    const boton = screen.getByRole('button', { name: 'Restablecer segundo factor' })
+    expect(boton).toBeDisabled()
+
+    await usuario.click(screen.getByRole('checkbox'))
+    expect(boton).toBeEnabled()
+  })
+
+  it('restablece con la referencia opcional, cierra el diálogo y confirma en la pantalla', async () => {
+    const api = mostrar()
+    const usuario = await abrirElDialogo()
+
+    await usuario.type(screen.getByLabelText('Referencia de la solicitud (opcional)'), 'Mensaje del 24/11/2026')
+    await usuario.click(screen.getByRole('checkbox'))
+    await usuario.click(screen.getByRole('button', { name: 'Restablecer segundo factor' }))
+
+    expect(await screen.findByText(/Segundo factor de Lucía Ayala Pariona restablecido/)).toBeInTheDocument()
+    expect(screen.getByText(/La acción quedó registrada en la auditoría/)).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(await api.cuerpoDe(RESTABLECER)).toEqual({ referenciaSolicitud: 'Mensaje del 24/11/2026' })
+  })
+
+  it('sin referencia no la envía', async () => {
+    const api = mostrar()
+    const usuario = await abrirElDialogo()
+
+    await usuario.click(screen.getByRole('checkbox'))
+    await usuario.click(screen.getByRole('button', { name: 'Restablecer segundo factor' }))
+
+    await waitFor(() => expect(api.veces(RESTABLECER)).toBe(1))
+    expect(await api.cuerpoDe(RESTABLECER)).toEqual({})
+  })
+
+  it('si la API no lo permite, el mensaje queda dentro del diálogo y no se pierde', async () => {
+    const usuario = userEvent.setup()
+    mostrar({ [RESTABLECER]: () => problema(403, 'accion_no_permitida') })
+    await usuario.click(await screen.findByRole('button', { name: 'Restablecer el segundo factor de Lucía Ayala Pariona' }))
+
+    await usuario.click(screen.getByRole('checkbox'))
+    await usuario.click(screen.getByRole('button', { name: 'Restablecer segundo factor' }))
+
+    const dialogo = await screen.findByRole('dialog')
+    expect(await within(dialogo).findByRole('alert')).toHaveTextContent('No tiene permiso para restablecer el segundo factor de esta cuenta. No se cambió nada.')
+  })
+
+  it('Cancelar cierra el diálogo sin llamar a la API', async () => {
+    const api = mostrar()
+    const usuario = await abrirElDialogo()
+
+    await usuario.click(screen.getByRole('button', { name: 'Cancelar' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(api.veces(RESTABLECER)).toBe(0)
+  })
+
+  it('resume el horario y los próximos días inhábiles (pantalla 7)', async () => {
+    mostrar()
+
+    expect(await screen.findByText('Lunes a viernes · 7:30 a 13:30')).toBeInTheDocument()
+    expect(screen.getByText('8 de diciembre · Inmaculada Concepción')).toBeInTheDocument()
+    expect(screen.getByText('25 de diciembre · Navidad')).toBeInTheDocument()
+    expect(screen.queryByText(/Año Nuevo/)).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Editar horario' })).toHaveAttribute('href', '/institucion/horario')
+    expect(screen.getByRole('link', { name: 'Agregar día inhábil' })).toHaveAttribute('href', '/institucion/dias-inhabiles')
+  })
+
+  it('sin personal muestra el estado vacío con qué hacer', async () => {
+    mostrar({ [LISTAR]: () => Response.json([]) })
+
+    expect(await screen.findByText('Aún no hay personal')).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  })
+
+  it('si la lista falla, explica qué pasó y permite reintentar', async () => {
+    const usuario = userEvent.setup()
+    let intentos = 0
+    const api = mostrar({
+      [LISTAR]: () => (++intentos === 1 ? problema(500, 'error') : Response.json(PERSONAL)),
+    })
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    await usuario.click(screen.getByRole('button', { name: 'Reintentar' }))
+
+    expect(await screen.findByRole('table')).toBeInTheDocument()
+    expect(api.veces(LISTAR)).toBe(2)
+  })
+
+  it('sin sesión lleva a iniciar sesión', async () => {
+    mostrar({ [LISTAR]: () => problema(401, 'no_autenticado') })
+
+    await waitFor(() => expect(screen.getByTestId('ruta')).toHaveTextContent('/ingresar'))
+  })
+})

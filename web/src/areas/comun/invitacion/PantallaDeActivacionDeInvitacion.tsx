@@ -5,7 +5,7 @@
  *
  * Paso 1: DNI y celular, con el envío de un código al correo de la invitación y otro por SMS. Paso 2: ambos códigos y la
  * contraseña. Después la persona configura su segundo factor (obligatorio para el personal). La persona que ya tiene
- * cuenta (pantalla 19) inicia sesión y activa el perfil; esa pantalla no forma parte de esta tarea.
+ * cuenta (pantalla 19, T126) inicia sesión y activa el perfil con solo el token: ver `ActivacionConCuentaExistente`.
  */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery } from '@tanstack/react-query'
@@ -20,6 +20,7 @@ import { destinoTrasSesion } from '../../../api/sesion'
 import { useTokenDelFragmento } from '../../../api/tokenEnFragmento'
 import { Aviso, Boton, CampoDeContrasena, CampoDeFormulario } from '../../../componentes'
 import { enlaceDisponible, RUTAS } from '../../../rutas/areas'
+import { BotonDeCerrarSesion } from '../acceso/BotonDeCerrarSesion'
 
 type Invitacion = components['schemas']['Invitacion']
 type CodigosEnviados = components['schemas']['CodigosDeInvitacionEnviados']
@@ -104,31 +105,30 @@ export function PantallaDeActivacionDeInvitacion({ cliente = clienteDeApi }: Pro
   const invitacion = consulta.data
   // La invitación de un superadministrador no pertenece a una institución: se activa en el acceso de plataforma (P052).
   const dePlataforma = invitacion.institucion === null
+  const conCuentaExistente = invitacion.requiereSesion === true
   return (
     <div className="flex flex-col gap-4">
       <p className="text-xs font-semibold tracking-[0.15em] text-tinta-tenue">
-        {dePlataforma ? 'ACTIVACIÓN DE LA PLATAFORMA' : envio === null ? 'PASO 1 DE 2 · SUS DATOS' : 'PASO 2 DE 2 · CÓDIGOS Y CONTRASEÑA'}
+        {conCuentaExistente
+          ? 'INVITACIÓN PARA UNA CUENTA EXISTENTE'
+          : dePlataforma
+            ? 'ACTIVACIÓN DE LA PLATAFORMA'
+            : envio === null
+              ? 'PASO 1 DE 2 · SUS DATOS'
+              : 'PASO 2 DE 2 · CÓDIGOS Y CONTRASEÑA'}
       </p>
       <h1 className="font-titulo text-2xl leading-snug">
-        {dePlataforma
-          ? 'Active su cuenta de superadministrador'
-          : envio === null
-            ? 'Active su cuenta de personal'
-            : 'Verifique sus datos y cree su contraseña'}
+        {conCuentaExistente
+          ? 'Agregue el perfil de personal a su cuenta'
+          : dePlataforma
+            ? 'Active su cuenta de superadministrador'
+            : envio === null
+              ? 'Active su cuenta de personal'
+              : 'Verifique sus datos y cree su contraseña'}
       </h1>
       <ResumenDeLaInvitacion invitacion={invitacion} />
-      {invitacion.requiereSesion === true ? (
-        <>
-          <Aviso tono="nota">
-            <p>
-              Este correo ya tiene una cuenta en la institución. Para activar el perfil de personal, inicie sesión con esa cuenta
-              y vuelva a abrir el enlace de su invitación.
-            </p>
-          </Aviso>
-          <Boton asChild anchoCompleto>
-            <Link to={RUTAS.administrado.ingresar}>Iniciar sesión</Link>
-          </Boton>
-        </>
+      {conCuentaExistente ? (
+        <ActivacionConCuentaExistente cliente={cliente} token={token} invitacion={invitacion} alInvalidarse={setInvalidaPorAccion} />
       ) : dePlataforma ? (
         <ActivacionDePlataforma cliente={cliente} token={token} alInvalidarse={setInvalidaPorAccion} />
       ) : envio === null ? (
@@ -183,6 +183,105 @@ function ResumenDeLaInvitacion({ invitacion }: { invitacion: Invitacion }) {
       <p>Para: {invitacion.nombres}</p>
       <p className="text-tinta-suave">Correo: {invitacion.correoEnmascarado}</p>
     </section>
+  )
+}
+
+/**
+ * Pantalla 19 (T126, P049, FR-028, FR-048): activar el perfil de personal con una cuenta que ya existe en la institución. La
+ * persona debe tener la sesión activa de esa misma cuenta (contraseña y, si lo tiene, segundo factor): sin ella se le pide
+ * iniciar sesión y volver a abrir el enlace, porque el token nunca se guarda. Con la sesión, `POST /invitaciones/activar` lleva
+ * solo el token: no se piden DNI, celular ni códigos y la casilla y los datos de la cuenta no cambian. Si el correo de la
+ * invitación no es el de la cuenta, la API responde `invitacion_no_corresponde` y el intento queda en la auditoría.
+ */
+function ActivacionConCuentaExistente({
+  cliente,
+  token,
+  invitacion,
+  alInvalidarse,
+}: {
+  cliente: typeof clienteDeApi
+  token: string
+  invitacion: Invitacion
+  alInvalidarse: (error: ErrorDeApi) => void
+}) {
+  const navegar = useNavigate()
+  const [sesionVencida, setSesionVencida] = useState(false)
+  const sesion = useQuery({
+    queryKey: ['sesion', 'invitacion'],
+    queryFn: () => resolver(cliente.GET('/auth/sesion')),
+    retry: false,
+    staleTime: 0,
+  })
+  const activar = useMutation({
+    mutationFn: () => resolver(cliente.POST('/invitaciones/activar', { body: { token } })),
+    onSuccess: (nueva) => {
+      void navegar(destinoTrasSesion(nueva))
+    },
+    onError: (error) => {
+      if (error instanceof ErrorDeApi && error.codigo === 'invitacion_invalida') {
+        alInvalidarse(error)
+      } else if (error instanceof ErrorDeApi && error.codigo === 'no_autenticado') {
+        setSesionVencida(true)
+      }
+    },
+  })
+
+  if (sesion.isPending) {
+    return (
+      <p role="status" aria-busy="true" className="py-4 text-base">
+        Comprobando su sesión…
+      </p>
+    )
+  }
+
+  const noCorresponde = activar.error instanceof ErrorDeApi && activar.error.codigo === 'invitacion_no_corresponde'
+  if (noCorresponde) {
+    return (
+      <>
+        <Aviso tono="error">
+          <p>
+            Esta invitación no corresponde a la cuenta con la que inició sesión. Cierre sesión e ingrese con la cuenta cuyo correo
+            recibió la invitación. El intento queda registrado en la auditoría.
+          </p>
+        </Aviso>
+        <BotonDeCerrarSesion cliente={cliente} anchoCompleto />
+      </>
+    )
+  }
+
+  if (sesion.data?.estado !== 'activa' || sesionVencida) {
+    return (
+      <>
+        <Aviso tono="nota">
+          <p>
+            Este correo ya tiene una cuenta en la institución. Para activar el perfil de personal, inicie sesión con esa cuenta. Si
+            tiene la verificación en dos pasos activa, también le pediremos su código. Después, vuelva a abrir el enlace de su
+            invitación.
+          </p>
+        </Aviso>
+        <Boton asChild anchoCompleto>
+          <Link to={RUTAS.administrado.ingresar}>Iniciar sesión</Link>
+        </Boton>
+      </>
+    )
+  }
+
+  return (
+    <>
+      <Aviso tono="exito">
+        <p>
+          Sesión iniciada con la cuenta de {invitacion.correoEnmascarado}. No le pediremos DNI ni celular, y su casilla y sus datos
+          no cambian.
+        </p>
+      </Aviso>
+      {activar.error instanceof ErrorDeApi ? <Aviso tono="error">{activar.error.message}</Aviso> : null}
+      <p className="text-sm text-tinta-tenue">
+        El segundo factor es obligatorio para el personal. Si aún no lo tiene configurado, lo configurará a continuación.
+      </p>
+      <Boton anchoCompleto cargando={activar.isPending} onClick={() => activar.mutate()}>
+        {activar.isPending ? 'Activando el perfil…' : 'Activar perfil de personal'}
+      </Boton>
+    </>
   )
 }
 
