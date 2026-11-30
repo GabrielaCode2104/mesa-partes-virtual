@@ -15,9 +15,9 @@ import {
   DialogoDeConfirmacion,
   DialogoDeEdicion,
   DialogoDeReenvioDeInvitacion,
-  DialogoDeRestablecimiento,
   type InstitucionDePlataforma,
 } from './DialogosDeInstitucion'
+import { DialogoDeRestablecimiento } from './RestablecerSegundoFactor'
 
 const CLAVE_DE_LAS_INSTITUCIONES = ['plataforma', 'instituciones'] as const
 const MINIMO_DE_LA_BUSQUEDA = 2
