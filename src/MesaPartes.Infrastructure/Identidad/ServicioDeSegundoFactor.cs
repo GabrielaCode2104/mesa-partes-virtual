@@ -10,6 +10,7 @@ using MesaPartes.Infrastructure.Mensajeria;
 using MesaPartes.Infrastructure.Persistencia;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MesaPartes.Infrastructure.Identidad;
 
@@ -22,7 +23,7 @@ public sealed class ServicioDeSegundoFactor(
     IRegistroDeAuditoria auditoria,
     IReloj reloj,
     VerificadorDeSegundoFactor verificador,
-    IBandejaDeSalida bandeja,
+    IServiceProvider servicios,
     IContextoDeInstitucion contexto) : ISegundoFactorDeCuenta
 {
     private const string NombreDeLaPlataforma = "Mesa de Partes Virtual (plataforma)";
@@ -155,6 +156,8 @@ public sealed class ServicioDeSegundoFactor(
         });
 
         // T157 (P074): aviso por correo, sin datos de la persona ni códigos, por si la desactivación no la hizo ella.
+        // La bandeja se pide aquí y no en el constructor: los anfitriones de prueba que solo montan el inicio de sesión no la registran.
+        var bandeja = servicios.GetRequiredService<IBandejaDeSalida>();
         if (usuario.Correo is { } correo)
         {
             var institucion = contexto.EsPlataforma
