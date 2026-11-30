@@ -349,6 +349,7 @@ Historial de solo inserción (FR-036, R-12). Sin datos personales en claro.
 |--------|---------------|
 | `institucion.registrada`, `institucion.editada`, `institucion.desactivada`, `institucion.reactivada` | FR-001, FR-003 |
 | `usuario.registrado`, `usuario.casilla_activada`, `usuario.aceptaciones_registradas` | FR-007, FR-014, FR-015 |
+| `usuario.registro_rechazado_por_dni`, `usuario.registro_rechazado_por_correo` (sin el DNI ni el correo; la entidad es la cuenta existente) | FR-010, FR-038, FR-049 |
 | `sesion.iniciada`, `sesion.fallida`, `sesion.bloqueo`, `sesion.cerrada`, `sesion.revocada` | FR-018, FR-020 |
 | `contrasena.cambiada`, `contrasena.restablecida` | FR-019, FR-045 |
 | `segundo_factor.activado`, `segundo_factor.desactivado`, `segundo_factor.codigo_recuperacion_usado` | FR-021 a FR-023 |

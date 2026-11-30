@@ -108,6 +108,20 @@ Decisiones de implementación de la historia 2 (T098), que se anotan aquí porqu
 - **Textos legales**: «Leer términos» y «Leer política» abren un diálogo con el texto vigente que entrega `GET /textos-legales`. Mientras la persona responsable no apruebe los textos definitivos (T096), se muestran los provisionales, marcados como tales.
 - **Navegación inferior**: se oculta hasta que existan *Casilla* y *Mi cuenta*; la pestaña «Trámites» y el enlace «Cómo funciona la casilla» siguen fuera del módulo 1.
 
+## Versión 25 del lienzo: encabezado con nombres largos y registro con validación en el primer paso
+
+La versión 25 del lienzo (identificador `1796051224-5330`) cambia el **encabezado institucional** de las pantallas **4 (casilla) y 31 (casilla en laptop)**; el mismo encabezado rige para el personal (pantalla 7 y las de administración 23 a 29), que lo comparte en la implementación (P071, RNF-17, T154):
+
+1. **Logotipo de tamaño fijo** (44 px, `flex: none`): no se encoge ni se deforma.
+2. **Nombre de la institución**: ocupa **como máximo dos líneas**; si no cabe, se recorta con puntos suspensivos y el nombre completo queda en el atributo `title` y en el texto accesible. La pantalla 4 muestra «I.E. José Abelardo Quiñones Gonzales» para enseñar el recorte; la 31, «I.E. Demo Los Andes».
+3. **Botón de cerrar sesión que nunca se parte** (`white-space: nowrap`, `flex: none`): en celular es compacto, con **ícono de salida y el texto «Salir»** (pantalla 4); en escritorio dice **«Cerrar sesión»** con el mismo ícono (pantalla 31). Siempre con `aria-label` «Cerrar sesión».
+4. **Alineación**: logotipo, nombre y botón centrados en vertical.
+
+Registro (P070, FR-049, T150 y T151), decisión que el lienzo no dibuja porque reutiliza la pantalla 1:
+
+- «Continuar» del **paso 1** comprueba el DNI y el correo (`POST /registro/validar-datos`). Si el DNI ya tiene cuenta, el aviso de error dice «Ya existe una casilla con este DNI en esta institución. Si es suya, inicie sesión o recupere su contraseña. Si usted no la creó, comuníquese con la institución.» y ofrece los enlaces «Iniciar sesión» y «¿Olvidó su contraseña?» (este último queda deshabilitado, con su texto, hasta que exista la pantalla 10 en T115). Si el correo ya está en uso, dice que ese correo no está disponible y pide otro.
+- Todo mensaje de error se desplaza a la vista y recibe el foco (RNF-16).
+
 ## Pantallas del administrado adaptables
 
 Todas las pantallas del administrado (las del celular) son **adaptables**: se diseñaron a 390 px de ancho y, en una pantalla más ancha, el contenido se muestra en una **columna centrada con ancho máximo** (480 px en formularios y 640 px en la casilla) sobre un fondo de papel viejo, sin estirarse. Las pantallas 30 y 31 muestran cómo queda en una laptop; el resto sigue la misma regla. Las pantallas del personal y de la plataforma son de escritorio y se adaptan hasta el ancho del celular (los menús se apilan y las tablas se desplazan dentro de su caja).

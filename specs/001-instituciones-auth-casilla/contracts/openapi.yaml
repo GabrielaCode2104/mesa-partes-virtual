@@ -107,6 +107,42 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/TextoLegal'
+  /registro/validar-datos:
+    post:
+      tags: [Registro]
+      summary: Comprobar los datos del primer paso del registro
+      description: |
+        FR-049 (P070). Se llama al presionar «Continuar» en el primer paso. Valida el formato del DNI, los nombres, el
+        correo y el celular y comprueba que el DNI y el correo no tengan ya una cuenta en la institución, sin crear nada.
+        Si el DNI ya tiene cuenta responde `409 dni_ya_registrado`, envía al correo del titular un aviso del intento (como
+        máximo uno por hora por titular) y registra `usuario.registro_rechazado_por_dni` en la auditoría sin el DNI. Si el
+        correo ya lo usa otra cuenta responde `409 correo_no_disponible` y registra `usuario.registro_rechazado_por_correo`.
+        Ninguna respuesta incluye datos del titular. `POST /registro` repite la comprobación.
+      operationId: validarDatosDeRegistro
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ValidarDatosDeRegistro'
+      responses:
+        '204':
+          description: Los datos son válidos y están disponibles
+        '409':
+          description: DNI o correo ya registrado en la institución (`dni_ya_registrado`, `correo_no_disponible`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '422':
+          description: Datos inválidos (`validacion`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '429':
+          $ref: '#/components/responses/DemasiadasSolicitudes'
   /registro:
     post:
       tags: [Registro]
@@ -1554,6 +1590,21 @@ components:
           $ref: '#/components/schemas/Contrasena'
         aceptaciones:
           $ref: '#/components/schemas/Aceptaciones'
+    ValidarDatosDeRegistro:
+      type: object
+      required: [dni, nombres, correo, celular]
+      properties:
+        dni:
+          $ref: '#/components/schemas/Dni'
+        nombres:
+          type: string
+          minLength: 3
+          maxLength: 150
+        correo:
+          type: string
+          format: email
+        celular:
+          $ref: '#/components/schemas/Celular'
     RegistroIniciado:
       type: object
       required: [registroId, correoEnmascarado, celularEnmascarado, reenviarEnSegundos]
