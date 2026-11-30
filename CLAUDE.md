@@ -11,3 +11,4 @@
 - Todo cambio de lógica de negocio viene con su prueba unitaria en xUnit.
 - Cada commit incluye su identificador de 3 dígitos y un mensaje en español. Los commits del proceso SDD (especificación, plan, tareas y enmiendas) usan el prefijo P (por ejemplo P009) y los de implementación usan el prefijo T con el identificador de su tarea de tasks.md (por ejemplo T012).
 - Responder y comentar el código en español.
+- Al terminar un bloque con las pruebas afectadas en verde, publicar solo con tools/dev/Publicar.ps1; nunca git push directo.
