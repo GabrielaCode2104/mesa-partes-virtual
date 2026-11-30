@@ -103,7 +103,7 @@ function PasoDeEscanear({ cliente, alConfirmar }: { cliente: typeof clienteDeApi
       ) : null}
       {configuracion.isError ? (
         <Aviso tono="error">
-          <p>{configuracion.error instanceof ErrorDeApi ? configuracion.error.message : 'No pudimos generar su clave.'}</p>
+          <p>{configuracion.error instanceof ErrorDeApi ? configuracion.error.message : 'No pudimos generar su clave. Revise su conexión y pulse «Reintentar».'}</p>
           <Boton type="button" variante="secundario" className="mt-2" onClick={() => void configuracion.refetch()}>
             Reintentar
           </Boton>

@@ -67,7 +67,7 @@ describe('PantallaDeListaDeInstituciones: la lista', () => {
   it('si la carga falla informa el error y permite reintentar', async () => {
     const api = mostrar({ [LISTAR]: listasSucesivasConError() })
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos completar la operación.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos completar la operación')
     await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
 
     expect(await screen.findByText('3 instituciones registradas · 2 superadministradores activos')).toBeInTheDocument()
@@ -191,7 +191,7 @@ describe('PantallaDeListaDeInstituciones: acciones por institución', () => {
     await usuario.click(screen.getByRole('button', { name: 'Desactivar I.E. Demo Los Andes' }))
     await usuario.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Desactivar' }))
 
-    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent('No tiene permiso para realizar esta acción.')
+    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent('Su cuenta no tiene permiso para hacer esto.')
   })
 })
 

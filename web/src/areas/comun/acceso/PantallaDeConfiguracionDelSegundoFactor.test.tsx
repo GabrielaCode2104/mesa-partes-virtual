@@ -152,7 +152,7 @@ describe('PantallaDeConfiguracionDelSegundoFactor: escanear y confirmar', () => 
   it('si no se puede generar la clave, informa el error y permite reintentar', async () => {
     const api = mostrar({ [INICIAR]: () => problema(500, 'desconocido') })
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos completar la operación.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos completar la operación')
     expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument()
     expect(api.veces(INICIAR)).toBe(1)
   })

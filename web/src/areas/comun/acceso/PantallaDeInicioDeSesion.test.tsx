@@ -75,7 +75,7 @@ describe('PantallaDeInicioDeSesion', () => {
 
   it.each([
     [401, 'credenciales_invalidas', 'El DNI o la contraseña no son correctos.'],
-    [423, 'cuenta_bloqueada', 'Su cuenta está bloqueada temporalmente. Inténtelo de nuevo más tarde.'],
+    [423, 'cuenta_bloqueada', 'Su cuenta está bloqueada por unos minutos tras varios intentos fallidos.'],
     [429, 'demasiadas_solicitudes', 'Hizo demasiados intentos. Espere un momento e inténtelo de nuevo.'],
   ])('con el error %i (%s) muestra el mensaje y no cambia de pantalla', async (estado, codigo, mensaje) => {
     mostrar({ [INICIAR]: () => problema(estado, codigo) })

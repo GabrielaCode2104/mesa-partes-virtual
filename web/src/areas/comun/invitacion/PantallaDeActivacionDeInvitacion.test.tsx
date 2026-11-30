@@ -236,7 +236,7 @@ describe('PantallaDeActivacionDeInvitacion: paso 1, DNI y celular', () => {
     await usuario.click(screen.getByRole('button', { name: 'Enviar códigos de verificación' }))
 
     const aviso = await screen.findByRole('alert')
-    expect(aviso).toHaveTextContent('No fue posible completar el registro con los datos ingresados.')
+    expect(aviso).toHaveTextContent('Este DNI ya tiene una cuenta en esta institución. Inicie sesión con ella para activar su invitación')
     expect(screen.getByRole('link', { name: 'Iniciar sesión' })).toHaveAttribute('href', '/ingresar')
     expect(screen.queryByRole('link', { name: 'Recuperar mi contraseña' })).toBeNull()
   })

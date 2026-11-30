@@ -51,7 +51,7 @@ export function PantallaDeCasilla({ cliente = clienteDeApi }: PropiedadesDeLaCas
   if (casilla.isError || casilla.data === undefined) {
     return (
       <Aviso tono="error">
-        <p>{casilla.error instanceof ErrorDeApi ? casilla.error.message : 'No pudimos abrir su casilla.'}</p>
+        <p>{casilla.error instanceof ErrorDeApi ? casilla.error.message : 'No pudimos abrir su casilla. Revise su conexión e inténtelo de nuevo.'}</p>
         {casilla.error instanceof ErrorDeApi && casilla.error.codigo === 'sin_casilla' ? null : (
           <Boton variante="secundario" className="mt-2" onClick={() => void casilla.refetch()}>
             Reintentar

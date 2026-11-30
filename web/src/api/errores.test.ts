@@ -71,9 +71,15 @@ describe('mensajes por código', () => {
     expect(mensajeParaCodigo('constructor')).toBe(MENSAJE_GENERICO)
   })
 
-  it('los mensajes de seguridad no revelan si un DNI o un correo existen', () => {
-    expect(mensajeParaCodigo('dni_ya_registrado')).toBe(mensajeParaCodigo('correo_no_disponible'))
+  it('los mensajes de inicio de sesión no revelan si un DNI o un correo existen', () => {
     expect(mensajeParaCodigo('credenciales_invalidas')).not.toMatch(/no existe|no está registrado/i)
+    expect(mensajeParaCodigo('cuenta_bloqueada')).not.toMatch(/no existe|no está registrado/i)
+  })
+
+  it('el registro sí dice que el DNI ya tiene casilla (FR-049) pero nunca muestra datos del titular', () => {
+    expect(mensajeParaCodigo('dni_ya_registrado')).toMatch(/Ya existe una casilla con este DNI/)
+    expect(mensajeParaCodigo('dni_ya_registrado')).not.toMatch(/\d{8}|@/)
+    expect(mensajeParaCodigo('correo_no_disponible')).not.toMatch(/\d{8}|@/)
   })
 
   it('ningún mensaje contiene datos personales ni llaves de plantilla', () => {
@@ -138,5 +144,33 @@ describe('errorSinConexion', () => {
     expect(error.estado).toBe(0)
     expect(error.codigo).toBe(CODIGO_SIN_CONEXION)
     expect(error.message).toBe(MENSAJE_SIN_CONEXION)
+  })
+})
+
+/** RNF-16 (T153): ningún mensaje es genérico ni muestra códigos técnicos; todos dicen qué ocurrió y qué puede hacer la persona. */
+describe('mensajes de error (RNF-16)', () => {
+  const TODOS = [...Object.entries(MENSAJES_POR_CODIGO), ['desconocido', MENSAJE_GENERICO] as const]
+
+  /** Una oración dice qué ocurrió y otra qué hacer: se exigen al menos dos. */
+  const oraciones = (texto: string) => texto.split(/[.?!»](?:\s+|$)/).filter((parte) => parte.trim().length > 0)
+
+  it.each(TODOS)('%s dice qué ocurrió y qué puede hacer la persona (al menos dos oraciones)', (_codigo, mensaje) => {
+    expect(oraciones(mensaje).length, mensaje).toBeGreaterThanOrEqual(2)
+  })
+
+  it.each(TODOS)('%s no muestra códigos técnicos ni palabras de programador', (_codigo, mensaje) => {
+    expect(mensaje).not.toMatch(/\b[a-z]+_[a-z_]+\b/)
+    expect(mensaje).not.toMatch(/\b[1-5]\d\d\b/)
+    expect(mensaje).not.toMatch(/exception|excepci[oó]n|undefined|null|stack|\bhttp\b|\bapi\b|json/i)
+  })
+
+  it('el mensaje de un DNI ya registrado explica la situación y orienta a las dos salidas', () => {
+    expect(mensajeParaCodigo('dni_ya_registrado')).toBe(
+      'Ya existe una casilla con este DNI en esta institución. Si es suya, inicie sesión o recupere su contraseña. Si usted no la creó, comuníquese con la institución.',
+    )
+  })
+
+  it('el mensaje de un correo no disponible pide usar otro', () => {
+    expect(mensajeParaCodigo('correo_no_disponible')).toContain('Use otro correo')
   })
 })

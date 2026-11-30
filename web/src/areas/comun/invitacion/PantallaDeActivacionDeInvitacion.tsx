@@ -286,7 +286,11 @@ function PasoDeDatos({
     <form noValidate onSubmit={handleSubmit((datos) => enviar.mutate(datos))} className="flex flex-col gap-4">
       {enviar.error instanceof ErrorDeApi ? (
         <Aviso tono="error">
-          <p>{enviar.error.message}</p>
+          <p>
+            {enviar.error.codigo === 'dni_ya_registrado'
+              ? 'Este DNI ya tiene una cuenta en esta institución. Inicie sesión con ella para activar su invitación o recupere su contraseña.'
+              : enviar.error.message}
+          </p>
           {enviar.error.codigo === 'dni_ya_registrado' ? (
             <p className="mt-2 flex flex-wrap gap-x-4">
               <Link to={RUTAS.administrado.ingresar} className="min-h-11 py-2 underline">

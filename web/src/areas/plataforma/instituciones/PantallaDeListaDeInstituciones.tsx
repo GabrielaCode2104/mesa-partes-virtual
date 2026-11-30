@@ -125,7 +125,7 @@ export function PantallaDeListaDeInstituciones({ cliente = clienteDeApi }: Propi
       ) : null}
       {lista.isError ? (
         <Aviso tono="error">
-          <p>{lista.error instanceof ErrorDeApi ? lista.error.message : 'No pudimos cargar las instituciones.'}</p>
+          <p>{lista.error instanceof ErrorDeApi ? lista.error.message : 'No pudimos cargar las instituciones. Revise su conexión y pulse «Reintentar».'}</p>
           <Boton variante="secundario" className="mt-2" onClick={() => void lista.refetch()}>
             Reintentar
           </Boton>

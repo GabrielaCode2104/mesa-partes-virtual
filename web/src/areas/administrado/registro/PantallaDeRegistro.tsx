@@ -204,7 +204,7 @@ function PasoDeAceptaciones({
       <h1 className="font-titulo text-xl leading-snug">Lea y acepte antes de continuar</h1>
       {textos.isError ? (
         <Aviso tono="error">
-          <p>No pudimos cargar los textos que debe aceptar.</p>
+          <p>No pudimos cargar los textos que debe aceptar. Revise su conexión y pulse «Reintentar».</p>
           <Boton type="button" variante="secundario" className="mt-2" onClick={() => void textos.refetch()}>
             Reintentar
           </Boton>
