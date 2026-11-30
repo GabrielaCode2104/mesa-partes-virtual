@@ -145,6 +145,13 @@ public static class CodigosDeRecuperacion
         return [.. codigos];
     }
 
+    /// <summary>
+    /// Canje de un solo uso (FR-023): devuelve los códigos que quedan sin el canjeado, o <c>null</c> si el índice no está entre los
+    /// almacenados (código inventado o ya usado). No modifica la lista recibida.
+    /// </summary>
+    public static IReadOnlyList<string>? Consumir(IReadOnlyList<string> almacenados, string indice)
+        => throw new NotImplementedException();
+
     /// <summary>Mayúsculas, sin guion ni espacios: la forma en que se calcula el índice al guardar y al canjear.</summary>
     public static string Normalizar(string codigo)
     {
