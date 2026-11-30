@@ -61,6 +61,9 @@ public static class CalendarioDeLima
     public static DateOnly Hoy(IReloj reloj)
     {
         ArgumentNullException.ThrowIfNull(reloj);
-        return DateOnly.FromDateTime(reloj.AhoraUtc.ToOffset(DesfaseDeLima).DateTime);
+        return DateOnly.FromDateTime(HoraDeLima(reloj.AhoraUtc));
     }
+
+    /// <summary>Fecha y hora de pared en Lima de un instante.</summary>
+    public static DateTime HoraDeLima(DateTimeOffset instante) => instante.ToOffset(DesfaseDeLima).DateTime;
 }

@@ -58,6 +58,12 @@ public static class IdentidadConfiguracion
         servicios.TryAddScoped<IRecuperacionDeContrasena, ServicioDeRecuperacionDeContrasena>();
         servicios.TryAddScoped<ICuenta, ServicioDeCuenta>();
         servicios.TryAddScoped<Application.Administracion.IRestablecimientosDeSegundoFactor, RestablecimientosDeSegundoFactor>();
+
+        // Configuración de la institución (T124): horario, días inhábiles, calendario para los demás módulos y lista de auditoría.
+        servicios.TryAddScoped<Application.Administracion.IHorarioDeAtencion, Persistencia.ServicioDeHorario>();
+        servicios.TryAddScoped<Application.Administracion.IDiasInhabiles, Persistencia.ServicioDeDiasInhabiles>();
+        servicios.TryAddScoped<Application.Puertos.ICalendarioInstitucional, Persistencia.CalendarioInstitucional>();
+        servicios.TryAddScoped<Application.Auditoria.IConsultaDeAuditoria, Persistencia.ConsultaDeAuditoria>();
         return servicios;
     }
 }
