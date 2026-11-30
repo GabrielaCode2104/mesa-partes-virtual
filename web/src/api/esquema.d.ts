@@ -551,7 +551,12 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Modificar el rol o el área de un miembro del personal */
+        /**
+         * Modificar el rol o el área de un miembro del personal
+         * @description FR-028. Si cambia el rol, revoca las sesiones de la persona (con el mismo rol solo cambia el área y no las
+         *     revoca). Queda en la auditoría. La interfaz (P076, pantalla 33) no ofrece asignar el rol de administrador
+         *     de la institución desde esta acción.
+         */
         put: operations["modificarPersonal"];
         post?: never;
         delete?: never;
@@ -1101,6 +1106,11 @@ export interface components {
             areaId?: string;
         };
         PersonalResumen: {
+            /**
+             * @description P076 (FR-023): `true` si la persona tiene activo el segundo factor. Solo informa el estado: nunca
+             *     expone la clave ni los códigos de recuperación. Una invitación sin activar informa `false`.
+             */
+            segundoFactorActivo: boolean;
             /** Format: uuid */
             usuarioId: string;
             nombres: string;

@@ -132,6 +132,14 @@ La versión 26 del lienzo (identificador `1796056542-b054`) agrega una pantalla 
 
 Habilita T157. Además, T156 (P074) cambia la pantalla 22 y la 14 solo en el comportamiento (sin cambio visual): ver `tasks.md`.
 
+## Versión 27 del lienzo: baja y cambio de rol o área del personal
+
+La versión 27 del lienzo (identificador `1796071291-b18e`) cierra tres huecos de la historia 5 (P076, enmienda 6):
+
+1. **Pantalla 7 (personal)**: la tabla gana la columna **«Segundo factor»** (sellos `ACTIVO`, `PENDIENTE DE CONFIGURAR` y `SIN CONFIGURAR`, T158) y una columna de acciones con «Restablecer segundo factor», **«Cambiar rol o área»** y **«Dar de baja»**, solo para el personal activo que no es administrador de la institución (T159).
+2. **Pantalla 33 (nueva): Personal, cambiar rol o área y dar de baja**, escritorio. Dos diálogos con confirmación explícita (casilla que habilita el botón) y el selector `estado` en *Tweaks*: *cambiar*, *listo*, *guardando*, *sin área* (el responsable de área exige un área), *éxito del cambio*, *baja*, *listo*, *guardando*, *error* (la persona ya no existe) y *éxito de la baja*. El cambio de rol avisa que **cierra las sesiones** de la persona (con solo el área no); la baja avisa que cierra todas sus sesiones, que conserva su historial y su casilla y que no se puede deshacer desde el panel; ambas avisan que **quedan en la auditoría**. El rol de administrador de la institución no se ofrece en el selector.
+3. **Pantalla 19**: el aviso de «sin sesión» anuncia que, al terminar de iniciar sesión, la persona **vuelve a la activación sin abrir el enlace otra vez** (T160). El token se guarda solo en `sessionStorage` durante 30 minutos como máximo.
+
 ## Pantallas del administrado adaptables
 
 Todas las pantallas del administrado (las del celular) son **adaptables**: se diseñaron a 390 px de ancho y, en una pantalla más ancha, el contenido se muestra en una **columna centrada con ancho máximo** (480 px en formularios y 640 px en la casilla) sobre un fondo de papel viejo, sin estirarse. Las pantallas 30 y 31 muestran cómo queda en una laptop; el resto sigue la misma regla. Las pantallas del personal y de la plataforma son de escritorio y se adaptan hasta el ancho del celular (los menús se apilan y las tablas se desplazan dentro de su caja).

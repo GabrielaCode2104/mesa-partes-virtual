@@ -149,6 +149,12 @@ Los usuarios inician sesión con su cuenta de la institución; pueden recuperar 
 
 ---
 
+### Sesión 2026-11-30 (enmienda 6: huecos de la historia 5)
+
+- Decisión: la lista de personal (pantalla 7, versión 27 del lienzo) ofrece al administrador de la institución **cambiar el rol o el área** y **dar de baja** a cada persona activa que no sea administrador de la institución, con confirmación explícita (casilla), el aviso de que se cierran las sesiones de la persona (siempre en la baja; en el cambio, solo si cambia el rol) y el aviso de que la acción queda en la auditoría (pantalla 33). El rol de administrador de la institución no se asigna desde esta acción (FR-028, FR-029).
+- Decisión: la lista de personal informa si cada persona tiene activo el segundo factor, sin ningún dato sensible, y la pantalla muestra la columna «Segundo factor» del lienzo (FR-023).
+- Decisión: la persona con cuenta existente que abre una invitación sin sesión inicia sesión y **vuelve sola** a la activación, sin abrir el enlace otra vez; el token se guarda solo de forma temporal en `sessionStorage` (nunca en la dirección ni en `localStorage`) y se borra al usarlo, al invalidarse la invitación o a los 30 minutos (FR-048, RNF-12).
+
 ### Historia de usuario 5 - El administrador de la institución configura áreas, personal, horario y días inhábiles (Prioridad: P2)
 
 El administrador de la institución define las áreas de la institución, da de alta al personal (mesa de partes, responsable de área, director y otros administradores de la institución) con su rol, y configura el horario de atención y los días inhábiles.
@@ -170,6 +176,9 @@ El administrador de la institución define las áreas de la institución, da de 
 9. **DIFERIDO (enmienda 3).** **Dado** un administrador de la institución autenticado, **cuando** actualiza el logotipo y el color institucional de su propia institución con un formato, un tamaño y un contraste válidos, **entonces** la identidad visual se actualiza solo en esa institución y el cambio queda en la auditoría; **y cuando** intenta cambiar el nombre, el tipo o el subdominio, **entonces** el sistema lo rechaza por falta de permisos.
 10. **Dado** una persona que ya tiene cuenta como administrado en la institución y que recibe una invitación de personal enviada al mismo correo verificado de su cuenta, **cuando** inicia sesión con esa cuenta (contraseña y, si lo tiene activo, segundo factor) y activa la invitación, **entonces** se agrega el perfil de personal a su cuenta sin duplicarla ni afectar su casilla, debe configurar el segundo factor si aún no lo tiene (FR-022), y la activación queda en la auditoría.
 11. **Dado** una invitación de personal dirigida a una persona que ya tiene cuenta en la institución, **cuando** alguien intenta activarla sin haber iniciado sesión, con una sesión de otra cuenta, o con un correo de invitación que no coincide con el correo verificado de la cuenta, **entonces** el sistema rechaza la activación, no agrega ningún perfil y el intento queda en la auditoría; el token de la invitación por sí solo no basta.
+12. **Dado** un administrador de la institución que ve la lista de personal, **cuando** da de baja a una persona activa que no es administrador de la institución, o le cambia el rol o el área, y confirma explícitamente en el diálogo que le avisa del cierre de sus sesiones y de la auditoría, **entonces** el cambio se aplica con los endpoints de personal, la lista se actualiza, la baja cierra todas las sesiones de la persona y el cambio de rol también (el cambio solo de área no), y cada acción queda en la auditoría; sin confirmar no se envía nada.
+13. **Dado** un administrador de la institución que ve la lista de personal, **cuando** la lista se carga, **entonces** cada persona informa si tiene activo el segundo factor (sin ningún dato sensible) y la columna «Segundo factor» lo muestra: activo, pendiente de configurar (persona activa sin segundo factor) o sin configurar (invitada o de baja).
+14. **Dado** una persona con cuenta existente que abre sin sesión el enlace de una invitación de personal, **cuando** inicia sesión con esa cuenta (con su segundo factor si lo tiene) desde ese aviso, **entonces** vuelve sola a la activación sin abrir el enlace otra vez; el token solo estuvo guardado de forma temporal en la sesión del navegador y se borra al usarlo, al invalidarse la invitación o al pasar 30 minutos.
 
 ---
 
