@@ -8,6 +8,7 @@ import type { ReactNode } from 'react'
 import { createBrowserRouter, createMemoryRouter, Navigate, type RouteObject } from 'react-router'
 import type { crearClienteDeApi } from '../api/cliente'
 import { PantallaDeCasilla } from '../areas/administrado/casilla/PantallaDeCasilla'
+import { PantallaDeDesactivarSegundoFactor } from '../areas/administrado/cuenta/PantallaDeDesactivarSegundoFactor'
 import { PantallaDeMiCuenta } from '../areas/administrado/cuenta/PantallaDeMiCuenta'
 import { PantallaDeRegistro } from '../areas/administrado/registro/PantallaDeRegistro'
 import { PantallaDeConfiguracionDelSegundoFactor } from '../areas/comun/acceso/PantallaDeConfiguracionDelSegundoFactor'
@@ -73,6 +74,10 @@ function rutasDeInstitucion(cliente?: ClienteDeApi): RouteObject[] {
             { path: RUTAS.administrado.casilla, element: <PantallaDeCasilla {...(cliente === undefined ? {} : { cliente })} /> },
             // «Cerrar sesión» ya está en el encabezado del diseño con sesión (T146, T098): Mi cuenta no lo repite.
             { path: RUTAS.administrado.cuenta, element: <PantallaDeMiCuenta {...(cliente === undefined ? {} : { cliente })} /> },
+            {
+              path: RUTAS.administrado.desactivarSegundoFactor,
+              element: <PantallaDeDesactivarSegundoFactor {...(cliente === undefined ? {} : { cliente })} />,
+            },
           ],
         },
         {

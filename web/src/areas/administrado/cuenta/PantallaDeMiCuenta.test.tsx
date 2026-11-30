@@ -90,12 +90,31 @@ describe('PantallaDeMiCuenta: verificación en dos pasos', () => {
     expect(within(seccion).getByRole('link', { name: 'Activar la verificación en dos pasos' })).toHaveAttribute('href', '/seguridad/segundo-factor')
   })
 
-  it('con el segundo factor activo lo indica y no ofrece activarlo', async () => {
+  it('con el segundo factor activo lo indica, no ofrece activarlo y sí desactivarlo (T157)', async () => {
     mostrar({ ...CUENTA, segundoFactorActivo: true })
 
     const seccion = await screen.findByRole('region', { name: 'Verificación en dos pasos' })
     expect(within(seccion).getByText('Activada')).toBeInTheDocument()
     expect(within(seccion).queryByRole('link', { name: /Activar/ })).toBeNull()
+    expect(within(seccion).getByRole('link', { name: 'Desactivar la verificación en dos pasos' })).toHaveAttribute(
+      'href',
+      '/cuenta/desactivar-segundo-factor',
+    )
+  })
+
+  it('sin segundo factor activo no ofrece desactivarlo (T157)', async () => {
+    mostrar()
+
+    const seccion = await screen.findByRole('region', { name: 'Verificación en dos pasos' })
+    expect(within(seccion).queryByRole('link', { name: /Desactivar/ })).toBeNull()
+  })
+
+  it('para el personal no ofrece desactivarlo aunque lo tenga activo (T157)', async () => {
+    mostrar({ ...CUENTA, segundoFactorActivo: true, segundoFactorObligatorio: true, roles: ['mesa_partes'] })
+
+    const seccion = await screen.findByRole('region', { name: 'Verificación en dos pasos' })
+    expect(within(seccion).queryByRole('link', { name: /Desactivar/ })).toBeNull()
+    expect(within(seccion).queryByRole('button', { name: /Desactivar/ })).toBeNull()
   })
 
   it('si es obligatoria para su cuenta lo explica', async () => {

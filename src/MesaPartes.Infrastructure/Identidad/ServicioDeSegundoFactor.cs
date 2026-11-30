@@ -1,10 +1,12 @@
 using MesaPartes.Application.Auditoria;
 using MesaPartes.Application.Autenticacion;
 using MesaPartes.Application.Cuenta;
+using MesaPartes.Application.Mensajeria;
 using MesaPartes.Application.Puertos;
 using MesaPartes.Domain.Auditoria;
 using MesaPartes.Domain.Compartido;
 using MesaPartes.Domain.Instituciones;
+using MesaPartes.Infrastructure.Mensajeria;
 using MesaPartes.Infrastructure.Persistencia;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -19,8 +21,12 @@ public sealed class ServicioDeSegundoFactor(
     ISesiones sesiones,
     IRegistroDeAuditoria auditoria,
     IReloj reloj,
-    VerificadorDeSegundoFactor verificador) : ISegundoFactorDeCuenta
+    VerificadorDeSegundoFactor verificador,
+    IBandejaDeSalida bandeja,
+    IContextoDeInstitucion contexto) : ISegundoFactorDeCuenta
 {
+    private const string NombreDeLaPlataforma = "Mesa de Partes Virtual (plataforma)";
+
     public async Task<Resultado<ConfiguracionDeSegundoFactor>> IniciarConfiguracionAsync(Guid usuarioId, CancellationToken cancelacion)
     {
         var usuario = await usuarios.FindByIdAsync(usuarioId.ToString("D"));
@@ -147,7 +153,19 @@ public sealed class ServicioDeSegundoFactor(
             Motivo = "desactivado_por_la_persona",
             DireccionIp = direccionIp,
         });
+
+        // T157 (P074): aviso por correo, sin datos de la persona ni códigos, por si la desactivación no la hizo ella.
+        if (usuario.Correo is { } correo)
+        {
+            var institucion = contexto.EsPlataforma
+                ? NombreDeLaPlataforma
+                : await db.Set<Institucion>().AsNoTracking().Where(i => i.Id == contexto.InstitucionId).Select(i => i.Nombre).FirstAsync(cancelacion);
+            bandeja.Encolar(CanalDeMensaje.Correo, PlantillasDeMensajes.SegundoFactorDesactivado, correo,
+                new Dictionary<string, string> { ["institucion"] = institucion });
+        }
+
         await db.SaveChangesAsync(cancelacion);
+        await bandeja.PublicarSinFallarAsync(cancelacion);
         return Resultado.Exito();
     }
 }

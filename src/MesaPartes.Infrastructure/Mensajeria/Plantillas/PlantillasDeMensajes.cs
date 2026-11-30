@@ -22,9 +22,13 @@ public static class PlantillasDeMensajes
     /// <summary>Aviso de que se cambió la contraseña desde «Mi cuenta» (FR-045); no lleva ni la contraseña ni datos de la persona.</summary>
     public const string ContrasenaCambiada = "contrasena_cambiada";
 
+    /// <summary>Aviso de que se desactivó la verificación en dos pasos desde «Mi cuenta» (T157, FR-021); no lleva datos de la persona.</summary>
+    public const string SegundoFactorDesactivado = "segundo_factor_desactivado";
+
     private static readonly Dictionary<string, string[]> ParametrosObligatorios = new(StringComparer.Ordinal)
     {
         [ContrasenaCambiada] = ["institucion"],
+        [SegundoFactorDesactivado] = ["institucion"],
         [IntentoDeRegistro] = ["institucion"],
         [CodigoDeVerificacion] = ["codigo", "minutos"],
         [Invitacion] = ["enlace", "institucion", "horas"],
@@ -83,6 +87,14 @@ public static class PlantillasDeMensajes
                     ? $"Mesa de Partes Virtual: se cambió la contraseña de su cuenta en {parametros["institucion"]}. Si no fue usted, use «¿Olvidó su contraseña?»."
                     : $"La contraseña de su cuenta en {parametros["institucion"]} se cambió y se cerraron sus demás sesiones. " +
                       "Si fue usted, no tiene que hacer nada. Si no fue usted, use «¿Olvidó su contraseña?» en la página de la " +
+                      "institución para crear una contraseña nueva y comuníquese con la institución."),
+            SegundoFactorDesactivado => new MensajeRenderizado(
+                "Se desactivó su verificación en dos pasos",
+                esSms
+                    ? $"Mesa de Partes Virtual: se desactivó la verificación en dos pasos de su cuenta en {parametros["institucion"]}. Si no fue usted, use «¿Olvidó su contraseña?»."
+                    : $"La verificación en dos pasos de su cuenta en {parametros["institucion"]} se desactivó, y se borraron la clave de su " +
+                      "aplicación autenticadora y sus códigos de recuperación. Si fue usted, no tiene que hacer nada; puede volver a " +
+                      "activarla cuando quiera desde «Mi cuenta». Si no fue usted, use «¿Olvidó su contraseña?» en la página de la " +
                       "institución para crear una contraseña nueva y comuníquese con la institución."),
             IntentoDeRegistro => new MensajeRenderizado(
                 "Alguien intentó crear una casilla con su DNI",

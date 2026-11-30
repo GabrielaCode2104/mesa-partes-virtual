@@ -57,6 +57,36 @@ public sealed class SegundoFactorTests(AccesorioPostgres postgres) : IAsyncLifet
         Assert.Equal(0, await _escenario.ContarAsync("SELECT count(*) FROM tokens_usuario WHERE valor <> ''"));
     }
 
+    // T157 (P074, FR-021): al desactivarlo se avisa por correo, sin datos personales ni códigos.
+    [Fact]
+    public async Task Al_desactivar_el_segundo_factor_se_avisa_por_correo_sin_datos_personales()
+    {
+        var cuenta = await _escenario.CrearCuentaAsync(Dni, Correo, conSegundoFactor: true);
+        var cookie = await _escenario.SesionActivaAsync(cuenta);
+        _escenario.Reloj.Avanzar(TimeSpan.FromSeconds(31));
+
+        var desactivar = await DesactivarAsync(cookie, Contrasena, _escenario.CodigoActual(cuenta));
+
+        Assert.Equal(HttpStatusCode.NoContent, desactivar.StatusCode);
+        var avisos = (await _escenario.CorreosAAsync(Correo)).Where(t => t.Contains("verificación en dos pasos", StringComparison.OrdinalIgnoreCase)).ToList();
+        var aviso = Assert.Single(avisos);
+        Assert.Contains("Si no fue usted", aviso, StringComparison.Ordinal);
+        Assert.DoesNotContain(Dni, aviso, StringComparison.Ordinal);
+        Assert.DoesNotContain(Contrasena, aviso, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Si_se_rechaza_la_desactivacion_no_se_envia_ningun_aviso()
+    {
+        var cuenta = await _escenario.CrearCuentaAsync(Dni, Correo, conSegundoFactor: true);
+        var cookie = await _escenario.SesionActivaAsync(cuenta);
+
+        await DesactivarAsync(cookie, "no-es-la-contrasena-actual", "000000");
+
+        Assert.DoesNotContain(
+            await _escenario.CorreosAAsync(Correo), t => t.Contains("verificación en dos pasos", StringComparison.OrdinalIgnoreCase));
+    }
+
     [Fact]
     public async Task Desactivar_con_la_contrasena_o_el_codigo_incorrectos_se_rechaza_y_el_segundo_factor_sigue_activo()
     {

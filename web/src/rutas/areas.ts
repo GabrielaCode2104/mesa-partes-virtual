@@ -30,6 +30,8 @@ export const RUTAS = {
     invitacion: '/invitacion',
     casilla: '/casilla',
     cuenta: '/cuenta',
+    /** Pantalla 32 (T157): desactivar el segundo factor desde Mi cuenta (solo administrados). */
+    desactivarSegundoFactor: '/cuenta/desactivar-segundo-factor',
   },
   institucion: {
     inicio: '/institucion',

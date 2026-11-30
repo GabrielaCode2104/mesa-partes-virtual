@@ -2,7 +2,8 @@
  * Pantallas 11 y 21: Mi cuenta (T115, FR-045, FR-021). Muestra la identidad y el contacto de la persona enmascarados y de solo
  * lectura, el estado de la verificación en dos pasos (con el camino para activarla) y el cambio de contraseña. Cambiar el correo
  * o el celular y pedir la corrección del DNI o de los nombres están diferidos (FR-041, FR-046) y no se ofrecen. Desactivar el
- * segundo factor no figura en los diseños aprobados: la API lo admite, pero esta pantalla solo ofrece activarlo.
+ * segundo factor (T157, P074, pantalla 32 del lienzo) solo se ofrece al administrado que lo tiene activo; al personal y a los
+ * superadministradores, para quienes es obligatorio, no se les muestra.
  */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery } from '@tanstack/react-query'
@@ -106,9 +107,18 @@ function VerificacionEnDosPasos({ cuenta }: { cuenta: Cuenta }) {
         <p className="text-base leading-relaxed text-tinta-suave">Esta verificación es obligatoria para su cuenta y no se puede desactivar.</p>
       ) : null}
       {cuenta.segundoFactorActivo ? (
-        <p className="text-base leading-relaxed text-tinta-suave">
-          Al iniciar sesión le pediremos el código de su aplicación autenticadora. Si la pierde, use uno de sus códigos de recuperación.
-        </p>
+        <>
+          <p className="text-base leading-relaxed text-tinta-suave">
+            Al iniciar sesión le pediremos el código de su aplicación autenticadora. Si la pierde, use uno de sus códigos de recuperación.
+          </p>
+          {obligatoria ? null : (
+            <Boton asChild variante="secundario" anchoCompleto>
+              <Link to={RUTAS.administrado.desactivarSegundoFactor} aria-label="Desactivar la verificación en dos pasos">
+                Desactivar
+              </Link>
+            </Boton>
+          )}
+        </>
       ) : (
         <>
           <p className="text-base leading-relaxed text-tinta-suave">
