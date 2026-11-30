@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using MesaPartes.Api.Configuracion;
 using MesaPartes.Api.Contratos;
+using MesaPartes.Application.Administracion;
 using MesaPartes.Application.Instituciones;
 using MesaPartes.Domain.Compartido;
 using MesaPartes.Domain.Instituciones;
@@ -98,6 +99,22 @@ public sealed class PlataformaInstitucionesController(IInstituciones institucion
     {
         var resultado = await instituciones.ReenviarInvitacionDelAdministradorAsync(
             institucionId, new NuevoAdministrador(solicitud.Nombres, solicitud.Correo), Actor, cancelacion);
+        return resultado.EsFallo ? RespuestasDeError.De(resultado.Error!) : NoContent();
+    }
+
+    /// <summary>
+    /// Restablece el segundo factor del administrador de la institución (FR-040): exige la referencia de la solicitud formal, no
+    /// entrega ningún dato de la institución y queda en la auditoría de la institución.
+    /// </summary>
+    [HttpPost("instituciones/{institucionId:guid}/administrador/restablecer-segundo-factor")]
+    public async Task<IActionResult> RestablecerSegundoFactorDelAdministrador(
+        Guid institucionId,
+        [FromBody] RestablecerSegundoFactorSolicitud solicitud,
+        [FromServices] IRestablecimientosDeSegundoFactor restablecimientos,
+        CancellationToken cancelacion)
+    {
+        var resultado = await restablecimientos.RestablecerDeAdministradorAsync(
+            Actor.UsuarioId, institucionId, solicitud.ReferenciaSolicitud, Actor.DireccionIp, cancelacion);
         return resultado.EsFallo ? RespuestasDeError.De(resultado.Error!) : NoContent();
     }
 

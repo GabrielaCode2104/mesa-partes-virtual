@@ -29,6 +29,9 @@ public sealed record CambiarContrasenaSolicitud(
     [Required, StringLength(1024, MinimumLength = 1)] string ContrasenaNueva,
     [RegularExpression("^[0-9]{6}$")] string? CodigoSegundoFactor);
 
+/// <summary>Cuerpo de los restablecimientos del segundo factor; las reglas de la referencia las aplica el dominio (422).</summary>
+public sealed record RestablecerSegundoFactorSolicitud(string? ReferenciaSolicitud);
+
 /// <summary>Cuerpo de <c>DELETE /cuenta/segundo-factor</c>.</summary>
 public sealed record DesactivarSegundoFactorSolicitud(
     [Required, StringLength(1024, MinimumLength = 1)] string ContrasenaActual,

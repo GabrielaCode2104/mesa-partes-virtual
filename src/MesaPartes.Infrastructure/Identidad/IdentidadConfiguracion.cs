@@ -57,6 +57,7 @@ public static class IdentidadConfiguracion
         servicios.TryAddScoped<VerificadorDeSegundoFactor>();
         servicios.TryAddScoped<IRecuperacionDeContrasena, ServicioDeRecuperacionDeContrasena>();
         servicios.TryAddScoped<ICuenta, ServicioDeCuenta>();
+        servicios.TryAddScoped<Application.Administracion.IRestablecimientosDeSegundoFactor, RestablecimientosDeSegundoFactor>();
         return servicios;
     }
 }

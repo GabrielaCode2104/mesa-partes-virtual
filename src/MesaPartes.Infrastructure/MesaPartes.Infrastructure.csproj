@@ -32,6 +32,7 @@
     <EmbeddedResource Include="Persistencia\Scripts\minimo_superadministradores.sql" />
     <EmbeddedResource Include="Persistencia\Scripts\invitar_primer_administrador.sql" />
     <EmbeddedResource Include="Persistencia\Scripts\instituciones_con_administrador.sql" />
+    <EmbeddedResource Include="Persistencia\Scripts\restablecer_segundo_factor_de_administrador.sql" />
   </ItemGroup>
 
 </Project>

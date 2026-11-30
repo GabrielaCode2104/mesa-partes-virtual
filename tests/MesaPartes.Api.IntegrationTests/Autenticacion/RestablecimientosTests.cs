@@ -120,7 +120,8 @@ public sealed class RestablecimientosTests(AccesorioPostgres postgres) : IAsyncL
             Assert.Equal("accion_no_permitida", await respuesta.CodigoDelProblemaAsync());
         }
 
-        Assert.Equal(2, await _escenario.ContarAsync("SELECT count(*) FROM usuarios WHERE segundo_factor_activo = true"));
+        Assert.Equal(2, await _escenario.ContarAsync(
+            $"SELECT count(*) FROM usuarios WHERE id IN ('{propio.Id}', '{otroAdministrador.Id}') AND segundo_factor_activo = true"));
         Assert.Equal(0, await _escenario.EventosDeAuditoriaAsync("segundo_factor.restablecido_por_administrador"));
     }
 
