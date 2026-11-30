@@ -23,4 +23,13 @@ public interface ISegundoFactorDeCuenta
     /// </summary>
     Task<Resultado<IReadOnlyList<string>>> ConfirmarAsync(
         Guid usuarioId, Guid? sesionId, string codigo, string? direccionIp, CancellationToken cancelacion);
+
+    /// <summary>
+    /// Desactiva el segundo factor (T113, FR-021, FR-022): borra la clave del autenticador y los códigos de recuperación. Exige la
+    /// contraseña actual y un código de la aplicación. Errores: <c>segundo_factor_obligatorio</c> (el personal y el
+    /// superadministrador no pueden desactivarlo), <c>credenciales_invalidas</c> y <c>codigo_invalido</c>; con cualquiera de ellos
+    /// el segundo factor sigue activo.
+    /// </summary>
+    Task<Resultado> DesactivarAsync(
+        Guid usuarioId, string rol, string contrasenaActual, string codigo, string? direccionIp, CancellationToken cancelacion);
 }

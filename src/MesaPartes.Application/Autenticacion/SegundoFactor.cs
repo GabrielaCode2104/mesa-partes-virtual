@@ -150,7 +150,21 @@ public static class CodigosDeRecuperacion
     /// almacenados (código inventado o ya usado). No modifica la lista recibida.
     /// </summary>
     public static IReadOnlyList<string>? Consumir(IReadOnlyList<string> almacenados, string indice)
-        => throw new NotImplementedException();
+    {
+        ArgumentNullException.ThrowIfNull(almacenados);
+        ArgumentNullException.ThrowIfNull(indice);
+        var posicion = -1;
+        for (var i = 0; i < almacenados.Count; i++)
+        {
+            if (string.Equals(almacenados[i], indice, StringComparison.Ordinal))
+            {
+                posicion = i;
+                break;
+            }
+        }
+
+        return posicion < 0 ? null : [.. almacenados.Where((_, i) => i != posicion)];
+    }
 
     /// <summary>Mayúsculas, sin guion ni espacios: la forma en que se calcula el índice al guardar y al canjear.</summary>
     public static string Normalizar(string codigo)

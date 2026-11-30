@@ -67,6 +67,7 @@ internal static class ApoyoDeAcceso
                 CorreoEnClaro = correo,
                 CorreoIdx = indices.DeCorreo(correo),
                 Rol = rolDePersonal,
+                AreaId = rolDePersonal == Roles.ResponsableDeArea ? Guid.CreateVersion7() : null, // la restricción exige un área
                 TokenHash = Guid.NewGuid().ToString("N"),
                 ExpiraEn = escenario.Reloj.AhoraUtc.AddDays(3),
                 UsadaEn = escenario.Reloj.AhoraUtc,

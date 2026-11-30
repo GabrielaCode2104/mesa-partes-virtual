@@ -18,7 +18,8 @@ public sealed class ServicioDeSegundoFactor(
     MesaPartesDbContext db,
     ISesiones sesiones,
     IRegistroDeAuditoria auditoria,
-    IReloj reloj) : ISegundoFactorDeCuenta
+    IReloj reloj,
+    VerificadorDeSegundoFactor verificador) : ISegundoFactorDeCuenta
 {
     public async Task<Resultado<ConfiguracionDeSegundoFactor>> IniciarConfiguracionAsync(Guid usuarioId, CancellationToken cancelacion)
     {
@@ -95,5 +96,58 @@ public sealed class ServicioDeSegundoFactor(
         });
         await db.SaveChangesAsync(cancelacion);
         return Resultado.Exito(codigos);
+    }
+
+    public async Task<Resultado> DesactivarAsync(
+        Guid usuarioId, string rol, string contrasenaActual, string codigo, string? direccionIp, CancellationToken cancelacion)
+    {
+        if (!ReglasDeSegundoFactor.PuedeDesactivarlo(rol))
+        {
+            return Resultado.Fallo(ErrorDeDominio.Prohibido(
+                "segundo_factor_obligatorio", "El personal y los superadministradores no pueden desactivar la verificación en dos pasos."));
+        }
+
+        var usuario = await usuarios.FindByIdAsync(usuarioId.ToString("D"));
+        if (usuario is null)
+        {
+            return Resultado.Fallo(ErrorDeDominio.NoEncontrado("no_encontrado", "La cuenta no existe."));
+        }
+
+        if (!usuario.TwoFactorEnabled)
+        {
+            return Resultado.Exito(); // ya está desactivado: no hay nada que hacer ni que auditar
+        }
+
+        if (!await usuarios.CheckPasswordAsync(usuario, contrasenaActual))
+        {
+            return Resultado.Fallo(ErrorDeDominio.Validacion("credenciales_invalidas", "La contraseña actual no es correcta."));
+        }
+
+        if (!await verificador.VerificarAsync(usuario, codigo))
+        {
+            return Resultado.Fallo(ErrorDeDominio.Validacion("codigo_invalido", "El código de la aplicación autenticadora no es correcto o ya se usó. Espere al código siguiente."));
+        }
+
+        // Sin segundo factor no quedan ni la clave ni los códigos de recuperación: si se vuelve a activar se generan nuevos.
+        await almacen.ReplaceCodesAsync(usuario, [], cancelacion);
+        usuario.ClaveAutenticadorCifrada = null;
+        usuario.UltimoPasoTotp = null;
+        usuario.TwoFactorEnabled = false;
+        var guardado = await usuarios.UpdateAsync(usuario);
+        if (!guardado.Succeeded)
+        {
+            return Resultado.Fallo(ErrorDeDominio.Validacion("codigo_invalido", "No se pudo desactivar. Inténtelo de nuevo."));
+        }
+
+        auditoria.Registrar(new SolicitudDeAuditoria(CatalogoDeAcciones.SegundoFactorDesactivado, ResultadoDeAuditoria.Exito)
+        {
+            ActorUsuarioId = usuario.Id,
+            EntidadTipo = "usuario",
+            EntidadId = usuario.Id,
+            Motivo = "desactivado_por_la_persona",
+            DireccionIp = direccionIp,
+        });
+        await db.SaveChangesAsync(cancelacion);
+        return Resultado.Exito();
     }
 }

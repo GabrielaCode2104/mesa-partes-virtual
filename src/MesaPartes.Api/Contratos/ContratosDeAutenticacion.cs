@@ -29,6 +29,11 @@ public sealed record CambiarContrasenaSolicitud(
     [Required, StringLength(1024, MinimumLength = 1)] string ContrasenaNueva,
     [RegularExpression("^[0-9]{6}$")] string? CodigoSegundoFactor);
 
+/// <summary>Cuerpo de <c>DELETE /cuenta/segundo-factor</c>.</summary>
+public sealed record DesactivarSegundoFactorSolicitud(
+    [Required, StringLength(1024, MinimumLength = 1)] string ContrasenaActual,
+    [Required, RegularExpression("^[0-9]{6}$")] string Codigo);
+
 /// <summary>Esquema <c>Cuenta</c> de <c>openapi.yaml</c>.</summary>
 public sealed record CuentaRespuesta(
     string DniEnmascarado,

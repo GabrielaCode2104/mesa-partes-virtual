@@ -56,6 +56,18 @@ public sealed class CuentaController(ISegundoFactorDeCuenta segundoFactor, ISesi
             : Ok(new { claveManual = resultado.Valor.ClaveManual, uriOtpauth = resultado.Valor.UriOtpauth });
     }
 
+    /// <summary>Desactiva el segundo factor; solo para administrados sin perfil de personal (FR-021, FR-022).</summary>
+    [HttpDelete("segundo-factor")]
+    [Authorize(Policy = Politicas.SesionActiva)]
+    [EnableRateLimiting(PoliticasDeLimite.Recuperacion)]
+    public async Task<IActionResult> Desactivar([FromBody] DesactivarSegundoFactorSolicitud solicitud, CancellationToken cancelacion)
+    {
+        var resultado = await segundoFactor.DesactivarAsync(
+            UsuarioId, User.FindFirstValue(ClaimTypes.Role)!, solicitud.ContrasenaActual, solicitud.Codigo,
+            HttpContext.Connection.RemoteIpAddress?.ToString(), cancelacion);
+        return resultado.EsFallo ? RespuestasDeError.De(resultado.Error!) : NoContent();
+    }
+
     [HttpPost("segundo-factor/confirmar")]
     [Authorize(Policy = Politicas.ActivaOPendienteConfigurar)]
     public async Task<IActionResult> Confirmar([FromBody] CodigoSolicitud solicitud, CancellationToken cancelacion)

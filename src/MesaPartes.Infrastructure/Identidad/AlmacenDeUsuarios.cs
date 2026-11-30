@@ -60,13 +60,13 @@ public sealed class AlmacenDeUsuarios<TContexto>(
         // aplicar el índice a los códigos restantes, que ya son índices.
         var indice = IndiceDelCodigo(user, code);
         var almacenados = await GetTokenAsync(user, ProveedorInterno, NombreCodigosDeRecuperacion, cancellationToken) ?? string.Empty;
-        var restantes = almacenados.Split(';', StringSplitOptions.RemoveEmptyEntries);
-        if (!restantes.Contains(indice, StringComparer.Ordinal))
+        var restantes = CodigosDeRecuperacion.Consumir(almacenados.Split(';', StringSplitOptions.RemoveEmptyEntries), indice);
+        if (restantes is null)
         {
             return false;
         }
 
-        await base.ReplaceCodesAsync(user, restantes.Where(c => c != indice).ToList(), cancellationToken);
+        await base.ReplaceCodesAsync(user, restantes, cancellationToken);
         return true;
     }
 
