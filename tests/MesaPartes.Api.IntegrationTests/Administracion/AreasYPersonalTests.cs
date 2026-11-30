@@ -218,6 +218,30 @@ public sealed class AreasYPersonalTests(AccesorioPostgres postgres) : IAsyncLife
         Assert.Contains(filas, f => f.GetProperty("rol").GetString() == Roles.AdministradorDeInstitucion && f.GetProperty("estado").GetString() == "activo");
     }
 
+    /// <summary>T158 (P076, FR-023, escenario 13): la lista informa si cada persona tiene el segundo factor activo y nada más.</summary>
+    [Fact]
+    public async Task La_lista_de_personal_informa_si_cada_persona_tiene_el_segundo_factor_activo_sin_datos_sensibles()
+    {
+        var cookie = await SesionDeAdministradorAsync();
+        var invitacion = await EscenarioDeInvitaciones.JsonAsync(await PedirAsync(HttpMethod.Post, "/admin/personal", cookie,
+            new { nombres = "Ana Torres", correo = "ana@ejemplo.pe", rol = Roles.MesaDePartes }));
+        var con = await _escenario.CrearCuentaAsync(DniPersonal, "con@ejemplo.pe", conSegundoFactor: true, rolDePersonal: Roles.MesaDePartes);
+        var sin = await _escenario.CrearCuentaAsync("60000003", "sin@ejemplo.pe", conSegundoFactor: false, rolDePersonal: Roles.Director);
+
+        var respuesta = await PedirAsync(HttpMethod.Get, "/admin/personal", cookie);
+        var cuerpo = await respuesta.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        var filas = System.Text.Json.JsonDocument.Parse(cuerpo).RootElement.EnumerateArray().ToList();
+
+        Assert.False(invitacion.GetProperty("segundoFactorActivo").GetBoolean()); // el alta informa false
+        Assert.True(filas.Single(f => f.GetProperty("usuarioId").GetGuid() == con.Id).GetProperty("segundoFactorActivo").GetBoolean());
+        Assert.False(filas.Single(f => f.GetProperty("usuarioId").GetGuid() == sin.Id).GetProperty("segundoFactorActivo").GetBoolean());
+        Assert.False(filas.Single(f => f.GetProperty("nombres").GetString() == "Ana Torres").GetProperty("segundoFactorActivo").GetBoolean());
+        string[] permitidas = ["usuarioId", "nombres", "rol", "areaId", "areaNombre", "estado", "segundoFactorActivo"];
+        Assert.All(filas, f => Assert.All(f.EnumerateObject(), propiedad => Assert.Contains(propiedad.Name, permitidas)));
+        Assert.DoesNotContain("clave", cuerpo, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("codigo", cuerpo, StringComparison.OrdinalIgnoreCase);
+    }
+
     [Fact]
     public async Task El_administrador_modifica_el_rol_y_el_area_del_personal()
     {

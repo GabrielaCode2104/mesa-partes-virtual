@@ -14,11 +14,11 @@ const ID_LUCIA = '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b41'
 const RESTABLECER = `POST /admin/personal/${ID_LUCIA}/restablecer-segundo-factor`
 
 const PERSONAL: Personal[] = [
-  { usuarioId: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b40', nombres: 'Jorge Palomino Ccori', rol: 'director', areaNombre: 'Dirección', estado: 'activo' },
-  { usuarioId: ID_LUCIA, nombres: 'Lucía Ayala Pariona', rol: 'mesa_partes', areaNombre: 'Secretaría', estado: 'activo' },
-  { usuarioId: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b42', nombres: 'Carlos Huamaní Rojas', rol: 'responsable_area', areaNombre: 'Coordinación académica', estado: 'invitado' },
-  { usuarioId: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b43', nombres: 'Elena Gutiérrez Vila', rol: 'responsable_area', areaNombre: 'Tesorería', estado: 'de_baja' },
-  { usuarioId: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b44', nombres: 'Rosa Mendoza', rol: 'administrador_institucion', estado: 'activo' },
+  { usuarioId: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b40', nombres: 'Jorge Palomino Ccori', rol: 'director', areaNombre: 'Dirección', estado: 'activo', segundoFactorActivo: true },
+  { usuarioId: ID_LUCIA, nombres: 'Lucía Ayala Pariona', rol: 'mesa_partes', areaNombre: 'Secretaría', estado: 'activo', segundoFactorActivo: false },
+  { usuarioId: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b42', nombres: 'Carlos Huamaní Rojas', rol: 'responsable_area', areaNombre: 'Coordinación académica', estado: 'invitado', segundoFactorActivo: false },
+  { usuarioId: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b43', nombres: 'Elena Gutiérrez Vila', rol: 'responsable_area', areaNombre: 'Tesorería', estado: 'de_baja', segundoFactorActivo: false },
+  { usuarioId: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b44', nombres: 'Rosa Mendoza', rol: 'administrador_institucion', estado: 'activo', segundoFactorActivo: true },
 ]
 
 const HORARIO_DE_LA_INSTITUCION = {
@@ -67,6 +67,20 @@ describe('PantallaDePersonal', () => {
     expect(within(filas[2]!).getByText('INVITADO')).toBeInTheDocument()
     expect(within(filas[3]!).getByText('DE BAJA')).toBeInTheDocument()
     expect(within(filas[4]!).getByText('Administrador de la institución')).toBeInTheDocument()
+  })
+
+  it('T158: la columna «Segundo factor» muestra activo, pendiente de configurar o sin configurar', async () => {
+    mostrar()
+
+    const tabla = await screen.findByRole('table')
+    expect(within(tabla).getByRole('columnheader', { name: 'SEGUNDO FACTOR' })).toBeInTheDocument()
+    const filas = within(tabla).getAllByRole('row').slice(1)
+    const segundoFactor = (fila: number) => within(filas[fila]!).getAllByRole('cell')[4]?.textContent
+    expect(segundoFactor(0)).toBe('ACTIVO') // activo con segundo factor
+    expect(segundoFactor(1)).toBe('PENDIENTE DE CONFIGURAR') // activo sin segundo factor
+    expect(segundoFactor(2)).toBe('SIN CONFIGURAR') // invitado
+    expect(segundoFactor(3)).toBe('SIN CONFIGURAR') // de baja
+    expect(segundoFactor(4)).toBe('ACTIVO')
   })
 
   it('ofrece invitar personal y buscar a un administrado', async () => {

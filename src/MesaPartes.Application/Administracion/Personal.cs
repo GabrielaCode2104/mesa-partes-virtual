@@ -9,8 +9,10 @@ namespace MesaPartes.Application.Administracion;
 /// Un miembro del personal tal como lo entrega la API (esquema <c>PersonalResumen</c>). <see cref="Estado"/> es <c>invitado</c>,
 /// <c>activo</c> o <c>de_baja</c>. Una invitación vigente de una persona sin cuenta aún no tiene usuario: su
 /// <see cref="UsuarioId"/> es el identificador de la invitación y solo sirve para mostrarla (no admite modificar ni dar de baja).
+/// <see cref="SegundoFactorActivo"/> (P076, FR-023) solo informa si la persona lo tiene activo; una invitación sin cuenta informa <c>false</c>.
 /// </summary>
-public sealed record PersonalVista(Guid UsuarioId, string Nombres, string Rol, Guid? AreaId, string? AreaNombre, string Estado);
+public sealed record PersonalVista(
+    Guid UsuarioId, string Nombres, string Rol, Guid? AreaId, string? AreaNombre, string Estado, bool SegundoFactorActivo = false);
 
 /// <summary>Administrado encontrado por DNI para restablecerle el segundo factor (esquema <c>AdministradoEncontrado</c>).</summary>
 public sealed record AdministradoEncontrado(Guid UsuarioId, string Nombres, string DniEnmascarado, bool SegundoFactorActivo);

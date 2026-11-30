@@ -87,5 +87,5 @@ public sealed class AdministracionPersonalController(
                 resultado.Valor.UsuarioId, resultado.Valor.Nombres, resultado.Valor.DniEnmascarado, resultado.Valor.SegundoFactorActivo));
     }
 
-    private static PersonalResumenRespuesta Contrato(PersonalVista p) => new(p.UsuarioId, p.Nombres, p.Rol, p.AreaId, p.AreaNombre, p.Estado);
+    private static PersonalResumenRespuesta Contrato(PersonalVista p) => new(p.UsuarioId, p.Nombres, p.Rol, p.AreaId, p.AreaNombre, p.Estado, p.SegundoFactorActivo);
 }

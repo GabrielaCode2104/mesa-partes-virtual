@@ -37,6 +37,14 @@ const ESTADOS: Record<Personal['estado'], { texto: string; tono: 'positivo' | 'a
   de_baja: { texto: 'DE BAJA', tono: 'aviso' },
 }
 
+/** Columna «Segundo factor» (T158): activo, pendiente (persona activa que aún no lo configuró) o sin configurar (invitada o de baja). */
+function segundoFactorDe(persona: Personal): { texto: string; tono: 'positivo' | 'aviso' } {
+  if (persona.segundoFactorActivo) {
+    return { texto: 'ACTIVO', tono: 'positivo' }
+  }
+  return { texto: persona.estado === 'activo' ? 'PENDIENTE DE CONFIGURAR' : 'SIN CONFIGURAR', tono: 'aviso' }
+}
+
 const SIN_PERMISO = 'No tiene permiso para restablecer el segundo factor de esta cuenta. No se cambió nada.'
 
 export interface PropiedadesDelPersonal {
@@ -81,13 +89,14 @@ export function PantallaDePersonal({ cliente = clienteDeApi }: PropiedadesDelPer
         </div>
       ) : (
         <div className={CAJA_DE_TABLA}>
-          <table className="w-full min-w-[40rem] border-collapse">
+          <table className="w-full min-w-[56rem] border-collapse">
             <thead>
               <tr>
                 <th scope="col" className={CELDA_DE_ENCABEZADO}>NOMBRE</th>
                 <th scope="col" className={CELDA_DE_ENCABEZADO}>ROL</th>
                 <th scope="col" className={CELDA_DE_ENCABEZADO}>ÁREA</th>
                 <th scope="col" className={CELDA_DE_ENCABEZADO}>ESTADO</th>
+                <th scope="col" className={CELDA_DE_ENCABEZADO}>SEGUNDO FACTOR</th>
                 <th scope="col" className={CELDA_DE_ENCABEZADO}>
                   <span className="sr-only">Acciones</span>
                 </th>
@@ -101,6 +110,9 @@ export function PantallaDePersonal({ cliente = clienteDeApi }: PropiedadesDelPer
                   <td className={CELDA}>{persona.areaNombre ?? '—'}</td>
                   <td className={CELDA}>
                     <Sello tono={ESTADOS[persona.estado].tono}>{ESTADOS[persona.estado].texto}</Sello>
+                  </td>
+                  <td className={CELDA}>
+                    <Sello tono={segundoFactorDe(persona).tono}>{segundoFactorDe(persona).texto}</Sello>
                   </td>
                   <td className={CELDA}>
                     {persona.estado === 'activo' && persona.rol !== 'administrador_institucion' ? (

@@ -36,8 +36,8 @@ public sealed class ServicioDePersonal(
     {
         var perfiles = await db.Set<PerfilPersonal>().AsNoTracking().ToListAsync(cancelacion);
         var ids = perfiles.Select(p => p.UsuarioId).ToList();
-        var nombres = (await db.Set<Usuario>().AsNoTracking().Where(u => ids.Contains(u.Id)).ToListAsync(cancelacion))
-            .ToDictionary(u => u.Id, u => u.Nombres ?? string.Empty);
+        var cuentas = (await db.Set<Usuario>().AsNoTracking().Where(u => ids.Contains(u.Id)).ToListAsync(cancelacion))
+            .ToDictionary(u => u.Id);
         var areas = await db.Set<Area>().AsNoTracking().ToDictionaryAsync(a => a.Id, a => a.Nombre, cancelacion);
         var ahora = reloj.AhoraUtc;
         var pendientes = await db.Set<Invitacion>().AsNoTracking().Where(i => i.UsadaEn == null && i.ExpiraEn > ahora).ToListAsync(cancelacion);
@@ -45,9 +45,10 @@ public sealed class ServicioDePersonal(
         var filas = new List<PersonalVista>();
         foreach (var perfil in perfiles)
         {
+            cuentas.TryGetValue(perfil.UsuarioId, out var cuenta);
             filas.Add(new PersonalVista(
-                perfil.UsuarioId, nombres.GetValueOrDefault(perfil.UsuarioId, string.Empty), perfil.Rol, perfil.AreaId,
-                NombreDelArea(areas, perfil.AreaId), EstadoDelContrato(perfil.Estado)));
+                perfil.UsuarioId, cuenta?.Nombres ?? string.Empty, perfil.Rol, perfil.AreaId,
+                NombreDelArea(areas, perfil.AreaId), EstadoDelContrato(perfil.Estado), cuenta?.TwoFactorEnabled ?? false));
         }
 
         // Una invitación vigente sin activar: sin cuenta aún, su identificador hace de identificador de la fila (solo se muestra).
@@ -137,8 +138,10 @@ public sealed class ServicioDePersonal(
             await sesiones.RevocarDeUsuarioAsync(perfil.UsuarioId, null, "rol_cambiado", cancelacion);
         }
 
-        var nombre = (await db.Set<Usuario>().AsNoTracking().FirstOrDefaultAsync(u => u.Id == usuarioId, cancelacion))?.Nombres ?? string.Empty;
-        return Resultado.Exito(new PersonalVista(perfil.UsuarioId, nombre, perfil.Rol, perfil.AreaId, nombreDelArea, EstadoDelContrato(perfil.Estado)));
+        var cuenta = await db.Set<Usuario>().AsNoTracking().FirstOrDefaultAsync(u => u.Id == usuarioId, cancelacion);
+        return Resultado.Exito(new PersonalVista(
+            perfil.UsuarioId, cuenta?.Nombres ?? string.Empty, perfil.Rol, perfil.AreaId, nombreDelArea, EstadoDelContrato(perfil.Estado),
+            cuenta?.TwoFactorEnabled ?? false));
     }
 
     public async Task<Resultado> DarDeBajaAsync(Guid actorId, Guid usuarioId, string? direccionIp, CancellationToken cancelacion)

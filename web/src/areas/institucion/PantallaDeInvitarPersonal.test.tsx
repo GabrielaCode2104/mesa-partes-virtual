@@ -20,7 +20,7 @@ function mostrar(respuestas: Parameters<typeof simularApi>[0] = {}) {
     [AREAS]: () => Response.json(LISTA_DE_AREAS),
     [INVITAR]: () =>
       Response.json(
-        { usuarioId: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b60', nombres: 'Marco Quispe Salas', rol: 'mesa_partes', estado: 'invitado' },
+        { usuarioId: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b60', nombres: 'Marco Quispe Salas', rol: 'mesa_partes', estado: 'invitado', segundoFactorActivo: false },
         { status: 201 },
       ),
     ...respuestas,
