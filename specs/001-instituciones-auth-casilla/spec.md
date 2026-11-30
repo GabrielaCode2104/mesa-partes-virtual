@@ -155,6 +155,10 @@ Los usuarios inician sesión con su cuenta de la institución; pueden recuperar 
 - Decisión: la lista de personal informa si cada persona tiene activo el segundo factor, sin ningún dato sensible, y la pantalla muestra la columna «Segundo factor» del lienzo (FR-023).
 - Decisión: la persona con cuenta existente que abre una invitación sin sesión inicia sesión y **vuelve sola** a la activación, sin abrir el enlace otra vez; el token se guarda solo de forma temporal en `sessionStorage` (nunca en la dirección ni en `localStorage`) y se borra al usarlo, al invalidarse la invitación o a los 30 minutos (FR-048, RNF-12).
 
+### Sesión 2026-11-30 (enmienda 7: protección del administrador en la API)
+
+- Decisión: la API, y no solo la interfaz, impide que el administrador de la institución se deje sin acceso. `PUT /admin/personal/{usuarioId}` y `POST /admin/personal/{usuarioId}/baja` responden `409` con el código `no_puede_actuar_sobre_si_mismo` cuando la persona objetivo es quien hace la solicitud, y con `ultimo_administrador` cuando la operación dejaría a la institución sin al menos un administrador activo (baja de un administrador o cambio de su rol a otro, si no queda otro administrador activo). El mensaje es claro y dice qué hacer (RNF-16). Una operación rechazada no cambia nada, no cierra sesiones y queda en la auditoría con resultado `fallo` y el código como motivo (FR-028, FR-029).
+
 ### Historia de usuario 5 - El administrador de la institución configura áreas, personal, horario y días inhábiles (Prioridad: P2)
 
 El administrador de la institución define las áreas de la institución, da de alta al personal (mesa de partes, responsable de área, director y otros administradores de la institución) con su rol, y configura el horario de atención y los días inhábiles.
@@ -179,6 +183,7 @@ El administrador de la institución define las áreas de la institución, da de 
 12. **Dado** un administrador de la institución que ve la lista de personal, **cuando** da de baja a una persona activa que no es administrador de la institución, o le cambia el rol o el área, y confirma explícitamente en el diálogo que le avisa del cierre de sus sesiones y de la auditoría, **entonces** el cambio se aplica con los endpoints de personal, la lista se actualiza, la baja cierra todas las sesiones de la persona y el cambio de rol también (el cambio solo de área no), y cada acción queda en la auditoría; sin confirmar no se envía nada.
 13. **Dado** un administrador de la institución que ve la lista de personal, **cuando** la lista se carga, **entonces** cada persona informa si tiene activo el segundo factor (sin ningún dato sensible) y la columna «Segundo factor» lo muestra: activo, pendiente de configurar (persona activa sin segundo factor) o sin configurar (invitada o de baja).
 14. **Dado** una persona con cuenta existente que abre sin sesión el enlace de una invitación de personal, **cuando** inicia sesión con esa cuenta (con su segundo factor si lo tiene) desde ese aviso, **entonces** vuelve sola a la activación sin abrir el enlace otra vez; el token solo estuvo guardado de forma temporal en la sesión del navegador y se borra al usarlo, al invalidarse la invitación o al pasar 30 minutos.
+15. **Dado** un administrador de la institución que llama directamente a la API (sin la interfaz), **cuando** intenta darse de baja o cambiarse el rol o el área a sí mismo, o dar de baja o quitar el rol de administrador a la última persona con ese rol activo, **entonces** la API responde `409` con un mensaje claro (`no_puede_actuar_sobre_si_mismo` o `ultimo_administrador`), no cambia nada ni cierra sesiones, y el intento rechazado queda en la auditoría con resultado `fallo`.
 
 ---
 

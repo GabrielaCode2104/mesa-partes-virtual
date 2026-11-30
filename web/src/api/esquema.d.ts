@@ -2271,6 +2271,19 @@ export interface operations {
                 };
             };
             404: components["responses"]["NoEncontrado"];
+            /**
+             * @description P077: no se aplica (`no_puede_actuar_sobre_si_mismo`: la persona es quien hace la solicitud;
+             *     `ultimo_administrador`: la institución se quedaría sin un administrador activo). No cambia nada y
+             *     el intento queda en la auditoría con resultado `fallo`.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
         };
     };
     darDeBajaPersonal: {
@@ -2292,6 +2305,18 @@ export interface operations {
                 content?: never;
             };
             404: components["responses"]["NoEncontrado"];
+            /**
+             * @description P077: no se aplica (`no_puede_actuar_sobre_si_mismo`, `ultimo_administrador`). No cambia nada, no
+             *     cierra sesiones y el intento queda en la auditoría con resultado `fallo`.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
         };
     };
     restablecerSegundoFactorPersonal: {

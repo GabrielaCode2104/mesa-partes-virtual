@@ -905,6 +905,15 @@ paths:
                 $ref: '#/components/schemas/PersonalResumen'
         '404':
           $ref: '#/components/responses/NoEncontrado'
+        '409':
+          description: |
+            P077: no se aplica (`no_puede_actuar_sobre_si_mismo`: la persona es quien hace la solicitud;
+            `ultimo_administrador`: la institución se quedaría sin un administrador activo). No cambia nada y
+            el intento queda en la auditoría con resultado `fallo`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
   /admin/personal/{usuarioId}/baja:
     post:
       tags: [Administración de la institución]
@@ -918,6 +927,14 @@ paths:
           description: Baja registrada
         '404':
           $ref: '#/components/responses/NoEncontrado'
+        '409':
+          description: |
+            P077: no se aplica (`no_puede_actuar_sobre_si_mismo`, `ultimo_administrador`). No cambia nada, no
+            cierra sesiones y el intento queda en la auditoría con resultado `fallo`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
   /admin/personal/{usuarioId}/restablecer-segundo-factor:
     post:
       tags: [Administración de la institución]
