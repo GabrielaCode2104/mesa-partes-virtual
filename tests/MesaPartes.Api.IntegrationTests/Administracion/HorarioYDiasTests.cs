@@ -167,14 +167,17 @@ public sealed class HorarioYDiasTests(AccesorioPostgres postgres) : IAsyncLifeti
     [Fact]
     public async Task Cuando_la_fecha_ya_paso_no_se_puede_editar_ni_eliminar_ni_mover_a_una_fecha_pasada()
     {
-        var cookie = await SesionDeAdministradorAsync();
+        var administrador = await _escenario.CrearCuentaAsync(
+            DniAdministrador, "admin@ejemplo.pe", conSegundoFactor: true, rolDePersonal: Roles.AdministradorDeInstitucion);
+        var cookie = await _escenario.SesionActivaAsync(administrador);
         var dia = (await EscenarioDeInvitaciones.JsonAsync(
             await PedirAsync(HttpMethod.Post, "/admin/dias-inhabiles", cookie, new { fecha = "2026-12-02", motivo = "Paro" }))).GetProperty("id").GetGuid();
         var otro = (await EscenarioDeInvitaciones.JsonAsync(
             await PedirAsync(HttpMethod.Post, "/admin/dias-inhabiles", cookie, new { fecha = "2026-12-20", motivo = "Feriado" }))).GetProperty("id").GetGuid();
 
         var haciaElPasado = await PedirAsync(HttpMethod.Put, $"/admin/dias-inhabiles/{otro}", cookie, new { fecha = "2026-11-20", motivo = "Pasado" });
-        _escenario.Reloj.Avanzar(TimeSpan.FromDays(3)); // el 2 de diciembre ya pasó en Lima
+        _escenario.Reloj.Avanzar(TimeSpan.FromDays(3)); // el 2 de diciembre ya pasó en Lima (y la sesión anterior venció)
+        cookie = await _escenario.SesionActivaAsync(administrador);
         var editar = await PedirAsync(HttpMethod.Put, $"/admin/dias-inhabiles/{dia}", cookie, new { fecha = "2026-12-10", motivo = "Cambio" });
         var eliminar = await PedirAsync(HttpMethod.Delete, $"/admin/dias-inhabiles/{dia}", cookie);
 

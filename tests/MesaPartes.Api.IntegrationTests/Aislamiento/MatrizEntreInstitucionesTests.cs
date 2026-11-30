@@ -37,6 +37,7 @@ public sealed class MatrizEntreInstitucionesTests(AccesorioPostgres postgres) : 
     private string _cookieDelAdministradorDeA = null!;
     private Guid _registroPendienteDeB;
     private Guid _usuarioDeB;
+    private Guid _diaInhabilDeB;
     private string[] _marcasDeB = [];
 
     public async ValueTask InitializeAsync()
@@ -52,12 +53,23 @@ public sealed class MatrizEntreInstitucionesTests(AccesorioPostgres postgres) : 
         _registroPendienteDeB = await RegistroIdAsync(await _escenario.IniciarAsync(
             new Datos("41234567", "Luis Paredes Rojas", "luis.paredes@gmail.com", "933444555"), OtroSubdominio));
 
+        // T120: un día inhábil de B con una fecha futura (el reloj simulado está en diciembre de 2026).
+        _diaInhabilDeB = Guid.CreateVersion7();
+        await using (var conexion = await _escenario.AbrirComoPropietarioAsync())
+        await using (var comando = new NpgsqlCommand(
+            "INSERT INTO dias_inhabiles (id, institucion_id, fecha, motivo) VALUES (@id, @i, '2026-12-25', 'Feriado de B')", conexion))
+        {
+            comando.Parameters.AddWithValue("id", _diaInhabilDeB);
+            comando.Parameters.AddWithValue("i", _escenario.InstitucionB);
+            await comando.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        }
+
         _cookieDelAdministradorDeA = await SesionDeAdministradorDeAAsync();
         _marcasDeB =
         [
             DniDeB, NombresDeB, CorreoDeB, CelularDeB, NombreInstitucionB, "Luis Paredes", "luis.paredes@gmail.com",
             _escenario.InstitucionB.ToString("D"), _escenario.InstitucionB.ToString("N"), _usuarioDeB.ToString("D"),
-            _registroPendienteDeB.ToString("D"),
+            _registroPendienteDeB.ToString("D"), _diaInhabilDeB.ToString("D"), "Feriado de B",
         ];
     }
 
@@ -212,6 +224,9 @@ public sealed class MatrizEntreInstitucionesTests(AccesorioPostgres postgres) : 
                     break;
                 case "institucionId":
                     resultado[parametro] = _escenario.InstitucionB;
+                    break;
+                case "diaId":
+                    resultado[parametro] = _diaInhabilDeB;
                     break;
                 default:
                     problemas.Add($"{ruta}: el parámetro '{parametro}' no tiene un identificador de la institución B en la matriz; agregue su siembra en MatrizEntreInstitucionesTests");

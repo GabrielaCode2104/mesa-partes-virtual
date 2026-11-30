@@ -29,9 +29,10 @@ public sealed class AuditoriaListaTests(AccesorioPostgres postgres) : IAsyncLife
     public async Task El_administrador_ve_los_eventos_de_su_institucion_del_mas_reciente_al_mas_antiguo()
     {
         var cookie = await SesionDeAdministradorAsync();
-        await InsertarEventoAsync(_escenario.InstitucionA, "area.creada", _escenario.Reloj.AhoraUtc.AddHours(-3));
-        await InsertarEventoAsync(_escenario.InstitucionA, "personal.alta", _escenario.Reloj.AhoraUtc.AddHours(-1), resultado: "fallo", motivo: "sin permiso");
-        await InsertarEventoAsync(_escenario.InstitucionB, "area.creada", _escenario.Reloj.AhoraUtc.AddHours(-2));
+        // Los eventos van en el futuro del reloj simulado para quedar por encima de los del inicio de sesión del propio administrador.
+        await InsertarEventoAsync(_escenario.InstitucionA, "area.creada", _escenario.Reloj.AhoraUtc.AddHours(1));
+        await InsertarEventoAsync(_escenario.InstitucionA, "personal.alta", _escenario.Reloj.AhoraUtc.AddHours(3), resultado: "fallo", motivo: "sin permiso");
+        await InsertarEventoAsync(_escenario.InstitucionB, "area.creada", _escenario.Reloj.AhoraUtc.AddHours(2));
 
         var pagina = await EscenarioDeInvitaciones.JsonAsync(await PedirAsync("/admin/auditoria", cookie));
 
