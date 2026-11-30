@@ -10,6 +10,9 @@ public sealed record AceptacionesSolicitud(Guid? TerminosNotificacionId, Guid? D
 public sealed record IniciarRegistroSolicitud(
     string? Dni, string? Nombres, string? Correo, string? Celular, string? Contrasena, AceptacionesSolicitud? Aceptaciones);
 
+/// <summary>Cuerpo de <c>POST /registro/validar-datos</c> (esquema <c>ValidarDatosDeRegistro</c>, FR-049): los datos del primer paso.</summary>
+public sealed record ValidarDatosDeRegistroSolicitud(string? Dni, string? Nombres, string? Correo, string? Celular);
+
 /// <summary>Cuerpo de <c>POST /registro/{registroId}/verificar</c>: ambos códigos en una sola solicitud.</summary>
 public sealed record VerificarRegistroSolicitud(string? CodigoCorreo, string? CodigoCelular);
 

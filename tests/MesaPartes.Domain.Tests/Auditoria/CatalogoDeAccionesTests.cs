@@ -13,6 +13,7 @@ public sealed partial class CatalogoDeAccionesTests
     [
         "institucion.registrada", "institucion.editada", "institucion.desactivada", "institucion.reactivada",
         "usuario.registrado", "usuario.casilla_activada", "usuario.aceptaciones_registradas",
+        "usuario.registro_rechazado_por_dni", "usuario.registro_rechazado_por_correo",
         "sesion.iniciada", "sesion.fallida", "sesion.bloqueo", "sesion.cerrada", "sesion.revocada",
         "contrasena.cambiada", "contrasena.restablecida",
         "segundo_factor.activado", "segundo_factor.desactivado", "segundo_factor.codigo_recuperacion_usado",

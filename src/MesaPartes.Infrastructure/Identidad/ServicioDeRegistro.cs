@@ -9,12 +9,14 @@ using MesaPartes.Application.Registro;
 using MesaPartes.Domain.Auditoria;
 using MesaPartes.Domain.Compartido;
 using MesaPartes.Domain.Identidad;
+using MesaPartes.Domain.Instituciones;
 using MesaPartes.Domain.Legal;
 using MesaPartes.Domain.Seguridad;
 using MesaPartes.Domain.Verificacion;
 using MesaPartes.Infrastructure.Cifrado;
 using MesaPartes.Infrastructure.Mensajeria;
 using MesaPartes.Infrastructure.Persistencia;
+using MesaPartes.Infrastructure.Persistencia.Entidades;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -61,6 +63,89 @@ public sealed partial class ServicioDeRegistro(
         return [.. todos.GroupBy(t => t.Tipo, StringComparer.Ordinal).Select(g => g.OrderByDescending(t => t.Version).First()).OrderBy(t => t.Tipo, StringComparer.Ordinal)];
     }
 
+    // ---------- primer paso: validar los datos (FR-049) ----------
+
+    private const string MotivoConAviso = "Se avisó al titular por correo.";
+    private const string MotivoSinAviso = "No se avisó al titular: ya se le avisó en la última hora.";
+
+    private static ErrorDeDominio DniYaRegistrado => ErrorDeDominio.Conflicto(
+        "dni_ya_registrado",
+        "Ya existe una casilla con este DNI en esta institución. Si es suya, inicie sesión o recupere su contraseña. Si usted no la creó, comuníquese con la institución.");
+
+    private static ErrorDeDominio CorreoNoDisponible => ErrorDeDominio.Conflicto(
+        "correo_no_disponible", "Ese correo electrónico no está disponible. Use otro correo e inténtelo de nuevo.");
+
+    public async Task<Resultado> ValidarDatosAsync(DatosDelPrimerPaso datos, string? direccionIp, CancellationToken cancelacion)
+    {
+        ArgumentNullException.ThrowIfNull(datos);
+        if (contexto.EsPlataforma)
+        {
+            return Resultado.Fallo(ErrorDeDominio.Prohibido("accion_no_permitida", "El registro de administrados es de una institución."));
+        }
+
+        var dni = datos.Dni?.Trim();
+        var correo = datos.Correo?.Trim();
+        if (!ReglasDeRegistro.DniValido(dni) || !ReglasDeRegistro.CorreoValido(correo) || !ReglasDeRegistro.CelularValido(datos.Celular?.Trim())
+            || !ReglasDeRegistro.NombresValidos(datos.Nombres?.Trim()))
+        {
+            return Resultado.Fallo(ErrorDeDominio.Validacion("validacion", "Revise los datos ingresados: hay campos con errores."));
+        }
+
+        var rechazo = await RechazarSiYaExisteAsync(indices.DeDni(dni!), indices.DeCorreo(correo!), direccionIp, cancelacion);
+        return rechazo is null ? Resultado.Exito() : Resultado.Fallo(rechazo);
+    }
+
+    /// <summary>
+    /// Devuelve el error si el DNI o el correo ya tienen cuenta en la institución. Con un DNI repetido avisa por correo al titular
+    /// (a lo sumo una vez por hora) y audita el intento; con un correo repetido solo audita. Ninguna fila lleva el DNI ni el correo.
+    /// </summary>
+    private async Task<ErrorDeDominio?> RechazarSiYaExisteAsync(string dniIdx, string correoIdx, string? direccionIp, CancellationToken cancelacion)
+    {
+        var titular = await db.Set<Usuario>().AsNoTracking().FirstOrDefaultAsync(u => u.NormalizedUserName == dniIdx, cancelacion);
+        if (titular is not null)
+        {
+            var ahora = reloj.AhoraUtc;
+            var ultimoAviso = await db.Set<EventoDeAuditoria>()
+                .Where(e => e.Accion == CatalogoDeAcciones.UsuarioRegistroRechazadoPorDni && e.EntidadId == titular.Id && e.Motivo == MotivoConAviso)
+                .MaxAsync(e => (DateTimeOffset?)e.OcurrioEn, cancelacion);
+            var avisar = ReglasDeRegistro.DebeAvisarAlTitular(ultimoAviso, ahora);
+            if (avisar)
+            {
+                var institucion = await db.Set<Institucion>().Where(i => i.Id == contexto.InstitucionId).Select(i => i.Nombre).FirstAsync(cancelacion);
+                bandeja.Encolar(CanalDeMensaje.Correo, PlantillasDeMensajes.IntentoDeRegistro, titular.Correo!,
+                    new Dictionary<string, string> { ["institucion"] = institucion });
+            }
+
+            RegistrarRechazo(CatalogoDeAcciones.UsuarioRegistroRechazadoPorDni, titular.Id, avisar ? MotivoConAviso : MotivoSinAviso, direccionIp);
+            await db.SaveChangesAsync(cancelacion);
+            if (avisar)
+            {
+                await PublicarSinFallarAsync(cancelacion);
+            }
+
+            return DniYaRegistrado;
+        }
+
+        var dueno = await db.Set<Usuario>().AsNoTracking().Where(u => u.CorreoIdx == correoIdx).Select(u => (Guid?)u.Id).FirstOrDefaultAsync(cancelacion);
+        if (dueno is not null)
+        {
+            RegistrarRechazo(CatalogoDeAcciones.UsuarioRegistroRechazadoPorCorreo, dueno.Value, null, direccionIp);
+            await db.SaveChangesAsync(cancelacion);
+            return CorreoNoDisponible;
+        }
+
+        return null;
+    }
+
+    private void RegistrarRechazo(string accion, Guid cuentaExistente, string? motivo, string? direccionIp)
+        => auditoria.Registrar(new SolicitudDeAuditoria(accion, ResultadoDeAuditoria.Fallo)
+        {
+            EntidadTipo = "usuario",
+            EntidadId = cuentaExistente,
+            Motivo = motivo,
+            DireccionIp = direccionIp,
+        });
+
     // ---------- iniciar ----------
 
     public async Task<Resultado<RegistroIniciado>> IniciarAsync(SolicitudDeRegistro solicitud, string? direccionIp, CancellationToken cancelacion)
@@ -105,17 +190,13 @@ public sealed partial class ServicioDeRegistro(
             return Resultado.Fallo<RegistroIniciado>(ErrorDeDominio.Validacion("contrasena_insegura", "La contraseña es muy común o débil."));
         }
 
-        // Rechazos sin datos del titular (FR-010, FR-038): solo se dice que el DNI o el correo no están disponibles.
+        // Rechazos sin datos del titular (FR-010, FR-038, FR-049): se repite la comprobación del primer paso por si otra persona se registró entre ambos.
         var dniIdx = indices.DeDni(dni!);
         var correoIdx = indices.DeCorreo(correo!);
-        if (await db.Set<Usuario>().AnyAsync(u => u.NormalizedUserName == dniIdx, cancelacion))
+        var rechazo = await RechazarSiYaExisteAsync(dniIdx, correoIdx, direccionIp, cancelacion);
+        if (rechazo is not null)
         {
-            return Resultado.Fallo<RegistroIniciado>(ErrorDeDominio.Conflicto("dni_ya_registrado", "No fue posible completar el registro con los datos ingresados."));
-        }
-
-        if (await db.Set<Usuario>().AnyAsync(u => u.CorreoIdx == correoIdx, cancelacion))
-        {
-            return Resultado.Fallo<RegistroIniciado>(ErrorDeDominio.Conflicto("correo_no_disponible", "No fue posible completar el registro con los datos ingresados."));
+            return Resultado.Fallo<RegistroIniciado>(rechazo);
         }
 
         var pendiente = RegistroPendiente.Crear(
@@ -258,8 +339,7 @@ public sealed partial class ServicioDeRegistro(
         if (!creado.Succeeded)
         {
             await transaccion.RollbackAsync(cancelacion);
-            return Resultado.Fallo<InicioDeSesion>(ErrorDeDominio.Conflicto(
-                "dni_ya_registrado", "No fue posible completar el registro con los datos ingresados."));
+            return Resultado.Fallo<InicioDeSesion>(DniYaRegistrado);
         }
 
         db.Add(Casilla.Activar(contexto.InstitucionId, usuario.Id, ahora));
@@ -291,8 +371,7 @@ public sealed partial class ServicioDeRegistro(
             // Dos registros a la vez con el mismo DNI o correo: gana uno y el otro no deja nada a medias.
             await transaccion.RollbackAsync(cancelacion);
             db.ChangeTracker.Clear();
-            return Resultado.Fallo<InicioDeSesion>(ErrorDeDominio.Conflicto(
-                "dni_ya_registrado", "No fue posible completar el registro con los datos ingresados."));
+            return Resultado.Fallo<InicioDeSesion>(DniYaRegistrado);
         }
 
         var sesion = await sesiones.CrearAsync(usuario.Id, usuario.InstitucionId, Roles.Administrado, EstadosDeSesion.Activa, cancelacion);

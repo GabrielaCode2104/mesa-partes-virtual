@@ -16,8 +16,12 @@ public static class PlantillasDeMensajes
     public const string Invitacion = "invitacion";
     public const string RestablecerContrasena = "restablecer_contrasena";
 
+    /// <summary>Aviso al titular de un DNI de que alguien intentó crear una casilla con él (FR-049); no lleva datos de nadie.</summary>
+    public const string IntentoDeRegistro = "intento_de_registro";
+
     private static readonly Dictionary<string, string[]> ParametrosObligatorios = new(StringComparer.Ordinal)
     {
+        [IntentoDeRegistro] = ["institucion"],
         [CodigoDeVerificacion] = ["codigo", "minutos"],
         [Invitacion] = ["enlace", "institucion", "horas"],
         [RestablecerContrasena] = ["enlace", "minutos"],
@@ -69,6 +73,12 @@ public static class PlantillasDeMensajes
                     ? $"Mesa de Partes Virtual: restablezca su contraseña aquí: {parametros["enlace"]}"
                     : $"Para restablecer su contraseña ingrese a este enlace en los próximos {parametros["minutos"]} minutos: " +
                       $"{parametros["enlace"]}. Si usted no lo solicitó, ignore este mensaje."),
+            IntentoDeRegistro => new MensajeRenderizado(
+                "Alguien intentó crear una casilla con su DNI",
+                $"Alguien intentó crear una casilla en {parametros["institucion"]} con su DNI, que ya tiene una casilla. " +
+                "No se creó nada y su casilla sigue como estaba. Si fue usted, inicie sesión o use «¿Olvidó su contraseña?» " +
+                "en la página de la institución. Si no fue usted, no tiene que hacer nada: su contraseña sigue siendo la misma, " +
+                "pero puede comunicárselo a la institución."),
             _ => throw new ArgumentException($"La plantilla '{plantilla}' no existe.", nameof(plantilla)),
         };
     }

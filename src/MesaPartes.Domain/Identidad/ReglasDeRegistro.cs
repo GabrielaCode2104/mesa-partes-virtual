@@ -27,6 +27,16 @@ public static partial class ReglasDeRegistro
 
     public const int LongitudMaximaDeLosNombres = 150;
 
+    /// <summary>Tiempo mínimo entre dos avisos al mismo titular de un DNI que alguien intentó registrar (FR-049).</summary>
+    public static readonly TimeSpan EsperaEntreAvisosAlTitular = TimeSpan.FromHours(1);
+
+    /// <summary>
+    /// Indica si corresponde enviar el aviso al titular del DNI: solo si nunca se le avisó o el último aviso fue hace una hora o más,
+    /// para que el endpoint no sirva para llenar de correos a una persona (FR-049).
+    /// </summary>
+    public static bool DebeAvisarAlTitular(DateTimeOffset? ultimoAviso, DateTimeOffset ahora)
+        => ultimoAviso is null || ahora - ultimoAviso.Value >= EsperaEntreAvisosAlTitular;
+
     public static bool DniValido(string? dni) => dni is not null && Dni().IsMatch(dni);
 
     /// <summary>Celular peruano: 9 dígitos que empiezan con 9.</summary>

@@ -24,6 +24,16 @@ public sealed class RegistroController(IRegistroDeAdministrados registro) : Cont
     public async Task<IActionResult> ListarTextosLegales(CancellationToken cancelacion)
         => Ok((await registro.ListarTextosAsync(cancelacion)).Select(t => new TextoLegalRespuesta(t.Id, t.Tipo, t.Version, t.Titulo, t.Contenido)));
 
+    /// <summary>Primer paso del registro (FR-049): comprueba formato, DNI y correo sin crear nada; con el mismo límite que el registro.</summary>
+    [HttpPost("registro/validar-datos")]
+    [EnableRateLimiting(PoliticasDeLimite.Registro)]
+    public async Task<IActionResult> ValidarDatos([FromBody] ValidarDatosDeRegistroSolicitud solicitud, CancellationToken cancelacion)
+    {
+        var resultado = await registro.ValidarDatosAsync(
+            new DatosDelPrimerPaso(solicitud.Dni, solicitud.Nombres, solicitud.Correo, solicitud.Celular), Ip, cancelacion);
+        return resultado.EsFallo ? RespuestasDeError.De(resultado.Error!) : NoContent();
+    }
+
     [HttpPost("registro")]
     [EnableRateLimiting(PoliticasDeLimite.Registro)]
     public async Task<IActionResult> Iniciar([FromBody] IniciarRegistroSolicitud solicitud, CancellationToken cancelacion)

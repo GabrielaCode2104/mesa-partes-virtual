@@ -19,6 +19,12 @@ public static class CatalogoDeAcciones
     public const string UsuarioCasillaActivada = "usuario.casilla_activada";
     public const string UsuarioAceptacionesRegistradas = "usuario.aceptaciones_registradas";
 
+    /// <summary>Intento de registrar un DNI que ya tiene cuenta; la entidad es la cuenta existente y no lleva el DNI (FR-049).</summary>
+    public const string UsuarioRegistroRechazadoPorDni = "usuario.registro_rechazado_por_dni";
+
+    /// <summary>Intento de registrar un correo que ya usa otra cuenta; la entidad es esa cuenta y no lleva el correo (FR-049).</summary>
+    public const string UsuarioRegistroRechazadoPorCorreo = "usuario.registro_rechazado_por_correo";
+
     // Sesiones (FR-018, FR-020).
     public const string SesionIniciada = "sesion.iniciada";
     public const string SesionFallida = "sesion.fallida";
@@ -62,6 +68,7 @@ public static class CatalogoDeAcciones
     [
         InstitucionRegistrada, InstitucionEditada, InstitucionDesactivada, InstitucionReactivada,
         UsuarioRegistrado, UsuarioCasillaActivada, UsuarioAceptacionesRegistradas,
+        UsuarioRegistroRechazadoPorDni, UsuarioRegistroRechazadoPorCorreo,
         SesionIniciada, SesionFallida, SesionBloqueo, SesionCerrada, SesionRevocada,
         ContrasenaCambiada, ContrasenaRestablecida,
         SegundoFactorActivado, SegundoFactorDesactivado, SegundoFactorCodigoDeRecuperacionUsado,

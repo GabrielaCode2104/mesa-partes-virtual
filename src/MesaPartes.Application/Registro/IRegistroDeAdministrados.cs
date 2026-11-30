@@ -11,6 +11,9 @@ public sealed record TextoLegalVigente(Guid Id, string Tipo, int Version, string
 public sealed record SolicitudDeRegistro(
     string? Dni, string? Nombres, string? Correo, string? Celular, string? Contrasena, AceptacionesDeRegistro? Aceptaciones);
 
+/// <summary>Datos del primer paso del registro (esquema <c>ValidarDatosDeRegistro</c>, FR-049); todo puede faltar y la regla lo rechaza.</summary>
+public sealed record DatosDelPrimerPaso(string? Dni, string? Nombres, string? Correo, string? Celular);
+
 /// <summary>Esquema <c>RegistroIniciado</c>: correo y celular enmascarados y los segundos que faltan para poder reenviar un código.</summary>
 public sealed record RegistroIniciado(Guid RegistroId, string CorreoEnmascarado, string CelularEnmascarado, int ReenviarEnSegundos);
 
@@ -24,6 +27,13 @@ public interface IRegistroDeAdministrados
 {
     /// <summary>Los tres textos legales vigentes (la versión más alta de cada tipo).</summary>
     Task<IReadOnlyList<TextoLegalVigente>> ListarTextosAsync(CancellationToken cancelacion);
+
+    /// <summary>
+    /// Primer paso (FR-049, P070): comprueba el formato y que el DNI y el correo no tengan ya una cuenta, sin crear nada. Si el DNI
+    /// ya tiene cuenta avisa por correo al titular (como máximo una vez por hora) y audita el intento sin el DNI ni el correo.
+    /// Errores: <c>validacion</c>, <c>dni_ya_registrado</c> y <c>correo_no_disponible</c>.
+    /// </summary>
+    Task<Resultado> ValidarDatosAsync(DatosDelPrimerPaso datos, string? direccionIp, CancellationToken cancelacion);
 
     /// <summary>
     /// Errores: <c>validacion</c>, <c>aceptacion_requerida</c>, <c>contrasena_insegura</c>, <c>dni_ya_registrado</c> y
