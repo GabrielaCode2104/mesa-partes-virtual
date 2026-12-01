@@ -61,7 +61,7 @@ public static class CookieDeSesion
 }
 
 /// <summary>Nombres de las políticas de autorización (FR-025, R-03).</summary>
-public static class Politicas
+public static partial class Politicas
 {
     /// <summary>Sesión activa; es la política por defecto de <c>[Authorize]</c>.</summary>
     public const string SesionActiva = "sesion_activa";

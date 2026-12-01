@@ -32,6 +32,7 @@ public static class CifradoConfiguracion
         servicios.AgregarInfraestructura(configuracion, builder.Environment.IsDevelopment(), builder.Environment.EnvironmentName);
 
         servicios.AgregarAutenticacionPorSesion();
+        servicios.AgregarAutorizacionDelModuloDos();
         servicios.AgregarLimitacion(limites);
         servicios.AddValidatorsFromAssemblyContaining<SeguridadOptions>();
         servicios.AddControllers(opciones => opciones.Filters.Add<FiltroDeValidacion>())
