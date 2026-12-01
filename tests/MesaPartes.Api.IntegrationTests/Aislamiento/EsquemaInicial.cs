@@ -22,6 +22,15 @@ internal static class EsquemaInicial
             .Options;
         using var contexto = new MesaPartesDbContext(opciones, new ContextoDeInstitucion(), new RelojSimulado());
         await contexto.Database.MigrateAsync(cancelacion);
+
+        // La migración siembra los textos legales con la hora real (now()), pero la API de las pruebas consulta los
+        // vigentes con el reloj simulado: una vez pasado ese instante real, ningún texto estaría vigente y el registro
+        // fallaría según el día de ejecución. La vigencia se fija un día antes del inicio del reloj simulado.
+        await using var conexion = new NpgsqlConnection(postgres.CadenaDeConexionPara(nombreDeBase, RolDeBaseDeDatos.Propietario));
+        await conexion.OpenAsync(cancelacion);
+        await using var comando = new NpgsqlCommand("UPDATE textos_legales SET vigente_desde = @desde", conexion);
+        comando.Parameters.AddWithValue("desde", RelojSimulado.InicioPorDefecto.AddDays(-1));
+        await comando.ExecuteNonQueryAsync(cancelacion);
     }
 
     /// <summary>

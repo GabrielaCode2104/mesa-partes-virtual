@@ -8,11 +8,18 @@ namespace MesaPartes.Api.IntegrationTests.Soporte;
 /// </summary>
 public sealed class RelojSimulado : TimeProvider, IReloj
 {
+    /// <summary>
+    /// Instante en que arranca el reloj si la prueba no da otro. Ninguna prueba arranca su reloj antes de este día:
+    /// los datos que la base siembra con la hora real (por ejemplo, la vigencia de los textos legales) se alinean a él
+    /// en <c>EsquemaInicial</c>, para que el resultado no dependa de la fecha en que se ejecuta la suite.
+    /// </summary>
+    public static readonly DateTimeOffset InicioPorDefecto = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+
     private DateTimeOffset _ahora;
 
     public RelojSimulado(DateTimeOffset? inicio = null)
     {
-        _ahora = inicio ?? new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+        _ahora = inicio ?? InicioPorDefecto;
     }
 
     public DateTimeOffset AhoraUtc => _ahora;
