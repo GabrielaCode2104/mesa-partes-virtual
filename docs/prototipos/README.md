@@ -309,6 +309,16 @@ La versión 36 del lienzo (identificador `1796142749-67a1`, 2026-12-01) aplica l
 | 57 | La lista de verificación suma la fila «Relación con el estudiante verificada con los registros de la institución» cuando el trámite es en representación (selector `tramite`: `representacion` o `paraMi`; en `paraMi` esa fila no aparece). Estado nuevo `relacionNoConforme`: se observa con esa fila preseleccionada (FR-266, FR-270) |
 | 56 | Selector `origen`: las observaciones llegan con la carta poder o con la relación con el estudiante preseleccionada |
 
+## Versión 37 del lienzo: pago con tarjeta o Yape (aprobada junto con el plan)
+
+La versión 37 del lienzo (identificador `1796144558-3df2`, 2026-12-01) cambia una sola pantalla, a raíz de la aprobación del plan del módulo 2 (enmienda 5 del spec):
+
+| Pantalla | Cambio |
+|----------|--------|
+| 41 (pago, antes de pagar) | El párrafo de seguridad empieza con «**Puede pagar con tarjeta o Yape.**» antes de explicar que el pago ocurre en la página segura de Mercado Pago y que la plataforma no recibe ni guarda datos de tarjeta (FR-216, research R-221) |
+
+Checkout Pro de Mercado Pago Perú ofrece tarjeta de crédito o débito, cuenta de Mercado Pago y Yape sin integración adicional; el sistema no distingue el medio de pago. El lienzo no cambia por el rótulo del catálogo: sigue diciendo «TUPA», y en la implementación el rótulo es «TUPA» en las instituciones públicas y «Tarifario» en las privadas (FR-274). Las pantallas 1 a 60 restantes no cambian.
+
 ## Identidad visual de los prototipos
 
 Paleta base (RNF-14): pergamino `#F3EBDD`, papel viejo `#E6D7B8`, tinta sepia `#3B2A1A`, lacre `#7A2E22`, cuero verde `#2F4A3A` y dorado `#A8823F` (solo decorativo). Tipografías: Libre Baskerville para títulos y Source Serif 4 para textos y formularios. Los estados se muestran como sellos y los separadores como filetes. El color y el logotipo de cada institución se aplican como acento. Los tokens quedan definidos en `specs/001-instituciones-auth-casilla/plan.md`.
