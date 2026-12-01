@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using MesaPartes.Api.Configuracion;
 using MesaPartes.Api.Contratos;
 using MesaPartes.Application.Auditoria;
@@ -25,7 +26,8 @@ public sealed class AuditoriaController(IConsultaDeAuditoria consulta) : Control
         [FromQuery] int pagina = 1,
         CancellationToken cancelacion = default)
     {
-        var resultado = await consulta.ListarAsync(accion, desde, hasta, pagina, cancelacion);
+        var usuarioActual = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var resultado = await consulta.ListarAsync(accion, desde, hasta, pagina, usuarioActual, cancelacion);
         if (resultado.EsFallo)
         {
             return RespuestasDeError.De(resultado.Error!);
@@ -36,6 +38,6 @@ public sealed class AuditoriaController(IConsultaDeAuditoria consulta) : Control
             datos.Pagina,
             datos.TotalPaginas,
             [.. datos.Eventos.Select(e => new EventoDeAuditoriaRespuesta(
-                e.Id, e.OcurrioEn, e.Accion, e.ActorRol, e.EntidadTipo, e.EntidadId, e.Resultado, e.Motivo))]));
+                e.Id, e.OcurrioEn, e.Accion, e.ActorRol, e.EntidadTipo, e.EntidadId, e.Resultado, e.Motivo, e.EntidadNombre, e.EntidadEsUsted))]));
     }
 }

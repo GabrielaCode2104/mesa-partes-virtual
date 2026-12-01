@@ -38,7 +38,8 @@ public sealed record ActivarCasillaSolicitud(AceptacionesSolicitud? Aceptaciones
 
 /// <summary>Evento de la lista de auditoría (esquema <c>EventoAuditoria</c>).</summary>
 public sealed record EventoDeAuditoriaRespuesta(
-    Guid Id, DateTimeOffset OcurrioEn, string Accion, string? ActorRol, string? EntidadTipo, Guid? EntidadId, string Resultado, string? Motivo);
+    Guid Id, DateTimeOffset OcurrioEn, string Accion, string? ActorRol, string? EntidadTipo, Guid? EntidadId, string Resultado, string? Motivo,
+    string? EntidadNombre, bool EntidadEsUsted);
 
 /// <summary>Página de la lista de auditoría (esquema <c>PaginaAuditoria</c>).</summary>
 public sealed record PaginaDeAuditoriaRespuesta(int Pagina, int TotalPaginas, IReadOnlyList<EventoDeAuditoriaRespuesta> Eventos);

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Text.Json;
 using MesaPartes.Api.IntegrationTests.Autenticacion;
 using MesaPartes.Api.IntegrationTests.Invitaciones;
 using MesaPartes.Api.IntegrationTests.Soporte;
@@ -142,18 +143,93 @@ public sealed class AuditoriaListaTests(AccesorioPostgres postgres) : IAsyncLife
     private Task<HttpResponseMessage> PedirAsync(string ruta, string cookie)
         => _escenario.PedirAsync(HttpMethod.Get, ruta, ApoyoDeAcceso.SubdominioA, null, cookie);
 
+    // ---------- T177 (P081): nombre de la entidad, sin identificadores ni datos personales ----------
+
+    private async Task<(string Cookie, Guid Id)> AdministradorConIdAsync()
+    {
+        var administrador = await _escenario.CrearCuentaAsync(
+            DniAdministrador, "admin@ejemplo.pe", conSegundoFactor: true, rolDePersonal: Roles.AdministradorDeInstitucion);
+        return (await _escenario.SesionActivaAsync(administrador), administrador.Id);
+    }
+
+    private static JsonElement EventoDe(JsonElement pagina, string accion)
+        => pagina.GetProperty("eventos").EnumerateArray().Single(e => e.GetProperty("accion").GetString() == accion);
+
+    [Fact]
+    public async Task Un_evento_sobre_una_persona_del_personal_trae_su_nombre()
+    {
+        var (cookie, _) = await AdministradorConIdAsync();
+        var personal = await _escenario.CrearCuentaAsync("60000002", "mesa@ejemplo.pe", conSegundoFactor: true, rolDePersonal: Roles.MesaDePartes);
+        await InsertarEventoAsync(_escenario.InstitucionA, "personal.baja", _escenario.Reloj.AhoraUtc.AddHours(1), entidadTipo: "usuario", entidadId: personal.Id);
+
+        var evento = EventoDe(await EscenarioDeInvitaciones.JsonAsync(await PedirAsync("/admin/auditoria?accion=personal.baja", cookie)), "personal.baja");
+
+        Assert.Equal("Rosa Quispe", evento.GetProperty("entidadNombre").GetString());
+        Assert.False(evento.GetProperty("entidadEsUsted").GetBoolean());
+        Assert.Equal(personal.Id, evento.GetProperty("entidadId").GetGuid());
+    }
+
+    [Fact]
+    public async Task Un_evento_sobre_la_cuenta_que_consulta_se_marca_como_usted()
+    {
+        var (cookie, id) = await AdministradorConIdAsync();
+        await InsertarEventoAsync(_escenario.InstitucionA, "personal.modificado", _escenario.Reloj.AhoraUtc.AddHours(1), entidadTipo: "usuario", entidadId: id);
+
+        var evento = EventoDe(await EscenarioDeInvitaciones.JsonAsync(await PedirAsync("/admin/auditoria?accion=personal.modificado", cookie)), "personal.modificado");
+
+        Assert.True(evento.GetProperty("entidadEsUsted").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Un_evento_sobre_un_area_trae_el_nombre_del_area()
+    {
+        var (cookie, _) = await AdministradorConIdAsync();
+        var area = await EscenarioDeInvitaciones.JsonAsync(await _escenario.PedirAsync(
+            HttpMethod.Post, "/admin/areas", ApoyoDeAcceso.SubdominioA, new { nombre = "Secretaría Académica" }, cookie));
+        await InsertarEventoAsync(_escenario.InstitucionA, "area.editada", _escenario.Reloj.AhoraUtc.AddHours(1), entidadTipo: "area", entidadId: area.GetProperty("id").GetGuid());
+
+        var evento = EventoDe(await EscenarioDeInvitaciones.JsonAsync(await PedirAsync("/admin/auditoria?accion=area.editada", cookie)), "area.editada");
+
+        Assert.Equal("Secretaría Académica", evento.GetProperty("entidadNombre").GetString());
+        Assert.False(evento.GetProperty("entidadEsUsted").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Un_evento_sobre_alguien_que_no_es_del_personal_o_de_otra_institucion_no_trae_nombre()
+    {
+        var (cookie, _) = await AdministradorConIdAsync();
+        var administrado = await _escenario.CrearCuentaAsync("45678123", "persona@ejemplo.pe");
+        var deOtraInstitucion = await _escenario.CrearCuentaAsync(
+            "60000003", "otra@ejemplo.pe", conSegundoFactor: true, rolDePersonal: Roles.MesaDePartes, institucion: _escenario.InstitucionB);
+        await InsertarEventoAsync(_escenario.InstitucionA, "administrado.busqueda_para_restablecimiento", _escenario.Reloj.AhoraUtc.AddHours(1), entidadTipo: "usuario", entidadId: administrado.Id);
+        await InsertarEventoAsync(_escenario.InstitucionA, "personal.alta", _escenario.Reloj.AhoraUtc.AddHours(2), entidadTipo: "usuario", entidadId: deOtraInstitucion.Id);
+        await InsertarEventoAsync(_escenario.InstitucionA, "area.creada", _escenario.Reloj.AhoraUtc.AddHours(3), entidadTipo: "area", entidadId: Guid.NewGuid());
+
+        var pagina = await EscenarioDeInvitaciones.JsonAsync(await PedirAsync("/admin/auditoria", cookie));
+
+        foreach (var accion in new[] { "administrado.busqueda_para_restablecimiento", "personal.alta", "area.creada" })
+        {
+            var evento = EventoDe(pagina, accion);
+            Assert.True(!evento.TryGetProperty("entidadNombre", out var nombre) || nombre.ValueKind == JsonValueKind.Null, accion);
+            Assert.False(evento.GetProperty("entidadEsUsted").GetBoolean(), accion);
+        }
+    }
+
     private async Task InsertarEventoAsync(
-        Guid institucion, string accion, DateTimeOffset ocurrioEn, string resultado = "exito", string? motivo = null)
+        Guid institucion, string accion, DateTimeOffset ocurrioEn, string resultado = "exito", string? motivo = null,
+        string? entidadTipo = null, Guid? entidadId = null)
     {
         await using var conexion = await _escenario.AbrirComoAplicacionAsync("institucion", institucion);
         await using var comando = new NpgsqlCommand(
-            "INSERT INTO auditoria (id, institucion_id, ocurrio_en, accion, resultado, motivo) VALUES (gen_random_uuid(), @i, @o, @a, @r, @m)",
+            "INSERT INTO auditoria (id, institucion_id, ocurrio_en, accion, resultado, motivo, entidad_tipo, entidad_id) VALUES (gen_random_uuid(), @i, @o, @a, @r, @m, @et, @ei)",
             conexion);
         comando.Parameters.AddWithValue("i", institucion);
         comando.Parameters.AddWithValue("o", ocurrioEn);
         comando.Parameters.AddWithValue("a", accion);
         comando.Parameters.AddWithValue("r", resultado);
         comando.Parameters.AddWithValue("m", (object?)motivo ?? DBNull.Value);
+        comando.Parameters.AddWithValue("et", (object?)entidadTipo ?? DBNull.Value);
+        comando.Parameters.AddWithValue("ei", (object?)entidadId ?? DBNull.Value);
         await comando.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
     }
 }
