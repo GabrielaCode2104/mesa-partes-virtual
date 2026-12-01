@@ -68,11 +68,13 @@ describe('PantallaDeCatalogo', () => {
     expect(within(tarjetas[1]!).getByText('1 día hábil')).toBeInTheDocument()
   })
 
-  it('cada trámite enlaza a su detalle', async () => {
+  it('cada trámite enlaza a su detalle con «Ver detalle y requisitos» (enmienda 6)', async () => {
     const usuario = userEvent.setup()
     mostrar()
 
-    await usuario.click(await screen.findByRole('link', { name: /Ver requisitos de Constancia de estudios/ }))
+    const enlace = await screen.findByRole('link', { name: 'Ver detalle y requisitos de Constancia de estudios' })
+    expect(enlace).toHaveTextContent('Ver detalle y requisitos')
+    await usuario.click(enlace)
 
     expect(screen.getByTestId('ruta')).toHaveTextContent(`/tramites/${ID_CONSTANCIA}`)
   })

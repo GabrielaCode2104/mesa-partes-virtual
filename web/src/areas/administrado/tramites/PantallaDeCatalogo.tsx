@@ -62,10 +62,10 @@ export function PantallaDeCatalogo({ cliente = clienteDeApi, rotulo }: Propiedad
                   </dl>
                   <Link
                     to={rutaDelTramite(tramite.id)}
-                    aria-label={`Ver requisitos de ${tramite.nombre}`}
+                    aria-label={`Ver detalle y requisitos de ${tramite.nombre}`}
                     className="min-h-11 self-start py-2 text-base font-semibold text-lacre underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta-sepia"
                   >
-                    Ver requisitos
+                    Ver detalle y requisitos
                   </Link>
                 </article>
               </Tarjeta>

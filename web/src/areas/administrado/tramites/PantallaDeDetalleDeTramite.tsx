@@ -8,7 +8,7 @@ import { Link } from 'react-router'
 import { clienteDeApi } from '../../../api/cliente'
 import { useTramitePublico } from '../../../api/tramites'
 import { ErrorDeApi } from '../../../api/errores'
-import { Aviso, Boton, Tarjeta } from '../../../componentes'
+import { Aviso, Boton, Sello, Tarjeta } from '../../../componentes'
 import { RUTAS } from '../../../rutas/areas'
 import { ErrorDeCarga } from '../../institucion/comunes'
 import { mencionaElDni } from '../../institucion/tupa/mencionaElDni'
@@ -81,7 +81,11 @@ export function PantallaDeDetalleDeTramite({ cliente = clienteDeApi, tramiteId, 
             const condicion = textoDeLaCondicion(requisito.condicion)
             return (
               <li key={requisito.id} className="rounded-control border border-filete bg-papel-claro px-3 py-2 text-base">
-                <p>{requisito.texto}</p>
+                <p>
+                  {requisito.texto}
+                  {/* Enmienda 6: el requisito que no es obligatorio se marca con texto, no solo con color (RNF-14). */}
+                  {requisito.obligatorio ? null : <Sello className="ml-2 align-middle">Opcional</Sello>}
+                </p>
                 {requisito.modalidad === 'declarar' ? <p className="text-sm text-tinta-tenue">Declaración</p> : null}
                 {condicion === '' ? null : <p className="text-sm font-semibold text-tinta-sepia">{condicion}</p>}
               </li>

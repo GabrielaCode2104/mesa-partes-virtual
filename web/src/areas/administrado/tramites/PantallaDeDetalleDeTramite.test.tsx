@@ -55,6 +55,18 @@ describe('PantallaDeDetalleDeTramite', () => {
     expect(requisitos[0]).not.toHaveTextContent('Solo si presenta un apoderado')
   })
 
+  it('marca «Opcional» solo en los requisitos que no son obligatorios (enmienda 6)', async () => {
+    mostrar({
+      [OBTENER]: () =>
+        Response.json({ ...TRAMITE, requisitos: [TRAMITE.requisitos[0], { ...TRAMITE.requisitos[1], obligatorio: false }, TRAMITE.requisitos[2]] }),
+    })
+
+    const requisitos = within(await screen.findByRole('list', { name: 'Requisitos' })).getAllByRole('listitem')
+    expect(requisitos[1]).toHaveTextContent('Opcional')
+    expect(requisitos[0]).not.toHaveTextContent('Opcional')
+    expect(requisitos[2]).not.toHaveTextContent('Opcional')
+  })
+
   it('avisa que no se pide copia del DNI cuando ningún requisito lo menciona', async () => {
     mostrar()
 
