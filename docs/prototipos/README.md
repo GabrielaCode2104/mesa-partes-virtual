@@ -281,6 +281,34 @@ Pantallas actualizadas: 7 (Personal), 23 (Áreas), 24 (invitar personal), 25 (pe
 
 El reembolso se hace solo a través de Mercado Pago (spec, enmienda 2): la pantalla 51 no ofrece ninguna acción para marcar un pago como devuelto por otro medio.
 
+## Versión 35 del lienzo: solicitante y beneficiario, sin copia de DNI (pendiente de aprobación)
+
+La versión 35 del lienzo (identificador `1796142461-b66f`, 2026-12-01) recoge la enmienda 3 del spec del módulo 2. Agrega una pantalla y cambia otras (ver la sección de la versión 34 para el menú).
+
+| Pantalla | Cambio |
+|----------|--------|
+| 60 (nueva) | Presentar trámite, paso 2 de 4: «¿Para quién es el trámite?». «Para mí» (estudiante mayor de edad con grado, o exalumno con año de egreso) o «para un estudiante que represento» (nombres, DNI, grado o año de egreso, y relación: padre, madre o apoderado); estados con error de validación y DNI igual al del solicitante (FR-268, FR-269) |
+| 38 | Requisitos: carta poder simple (solo si no es padre ni madre) y declaración de no tener deuda; aviso de que no se pide copia del DNI |
+| 39 | Paso 3 de 4: solo pide la carta poder si la relación es «apoderado»; con padre o madre no hay nada que adjuntar (selector `relacion`) |
+| 40 | Paso 4 de 4: el resumen muestra solicitante, estudiante, relación y documentos; la declaración cubre los datos del estudiante |
+| 44, 45, 47 | Muestran «para Luis Quispe Ramos» (el beneficiario) |
+| 46 | La observación de ejemplo es sobre la carta poder simple |
+| 50 | Requisitos con la columna «Se pide» (siempre o solo si el representante no es padre ni madre); estado `pideDni`: advertencia de que no se debe exigir copia del DNI, sin bloquear el guardado (FR-270, FR-271; ajustado en la versión 36) |
+| 55, 56, 57, 58, 59 | Solicitante y beneficiario por separado; la lista de verificación usa los requisitos reales (carta poder y declaración); la notificación indica el estudiante |
+| 37 a 59 | Costos aproximados de la semilla: constancia de estudios S/ 15.00, certificado de estudios S/ 30.00, traslado S/ 20.00, duplicado de libreta S/ 20.00 y constancia de matrícula gratuita |
+
+El Decreto Legislativo 1246 prohíbe exigir copia del DNI a los administrados (artículo 5, literal a, según resoluciones del Indecopi; la redacción exacta del literal queda por confirmar en El Peruano, y la interfaz no cita el número).
+
+## Versión 36 del lienzo: advertencia sobre el DNI y verificación de la relación (pendiente de aprobación)
+
+La versión 36 del lienzo (identificador `1796142749-67a1`, 2026-12-01) aplica la enmienda 4 del spec del módulo 2 sobre la versión 35:
+
+| Pantalla | Cambio |
+|----------|--------|
+| 50 | El estado `pideDni` muestra una advertencia (según el Decreto Legislativo 1246 no se debe exigir copia del DNI) y deja guardar el trámite; ya no lo bloquea (FR-271) |
+| 57 | La lista de verificación suma la fila «Relación con el estudiante verificada con los registros de la institución» cuando el trámite es en representación (selector `tramite`: `representacion` o `paraMi`; en `paraMi` esa fila no aparece). Estado nuevo `relacionNoConforme`: se observa con esa fila preseleccionada (FR-266, FR-270) |
+| 56 | Selector `origen`: las observaciones llegan con la carta poder o con la relación con el estudiante preseleccionada |
+
 ## Identidad visual de los prototipos
 
 Paleta base (RNF-14): pergamino `#F3EBDD`, papel viejo `#E6D7B8`, tinta sepia `#3B2A1A`, lacre `#7A2E22`, cuero verde `#2F4A3A` y dorado `#A8823F` (solo decorativo). Tipografías: Libre Baskerville para títulos y Source Serif 4 para textos y formularios. Los estados se muestran como sellos y los separadores como filetes. El color y el logotipo de cada institución se aplican como acento. Los tokens quedan definidos en `specs/001-instituciones-auth-casilla/plan.md`.
