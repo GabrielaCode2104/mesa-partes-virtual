@@ -975,6 +975,13 @@ export interface components {
              */
             logotipoUrl?: string;
             colorInstitucional: components["schemas"]["ColorHex"];
+            /** @description Horario de atención (P081): los mismos tramos de `GET /admin/horario`. Es información pública, sin datos personales. Ausente o vacío si la institución no tiene horario configurado; la portada entonces no muestra el renglón de atención. */
+            horario?: {
+                /** @description 1 lunes a 7 domingo */
+                diaSemana: number;
+                horaApertura: string;
+                horaCierre: string;
+            }[];
         };
         IniciarRegistro: {
             dni: components["schemas"]["Dni"];
@@ -1025,6 +1032,8 @@ export interface components {
             nombres: string;
             /** @description Nombre del área del perfil de personal activo de la persona en la institución (P080); ausente o nulo si la persona no es personal o no tiene área. La interfaz lo muestra en la bienvenida del personal. */
             areaNombre?: string | null;
+            /** @description Verdadero si la persona tiene una casilla de administrado en estado activa en la institución (P081). La interfaz muestra la pestaña Casilla solo en ese caso. */
+            tieneCasilla?: boolean;
             correoEnmascarado: string;
             celularEnmascarado: string;
             correoVerificado?: boolean;
@@ -1165,6 +1174,10 @@ export interface components {
             entidadTipo?: string | null;
             /** Format: uuid */
             entidadId?: string | null;
+            /** @description Nombre de la persona (con perfil de personal en la institución, o la propia cuenta) o del área a la que se refiere el evento (P081); nulo si la entidad no es de esos tipos o no se puede resolver. Nunca trae DNI, correo ni celular. */
+            entidadNombre?: string | null;
+            /** @description Verdadero si la entidad es la cuenta que consulta la auditoría (P081). */
+            entidadEsUsted?: boolean;
             /** @enum {string} */
             resultado: "correcto" | "rechazado";
             motivo?: string | null;

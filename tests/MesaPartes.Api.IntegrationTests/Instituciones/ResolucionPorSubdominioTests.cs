@@ -17,7 +17,7 @@ namespace MesaPartes.Api.IntegrationTests.Instituciones;
 public sealed class ResolucionPorSubdominioTests(AccesorioPostgres postgres) : IAsyncLifetime
 {
     /// <summary>Esquema <c>InstitucionPublica</c> del contrato: lo único que ve quien no ha iniciado sesión.</summary>
-    private static readonly string[] PropiedadesPublicas = ["nombre", "tipo", "subdominio", "logotipoUrl", "colorInstitucional"];
+    private static readonly string[] PropiedadesPublicas = ["nombre", "tipo", "subdominio", "logotipoUrl", "colorInstitucional", "horario"];
 
     private EscenarioDeInvitaciones _escenario = null!;
     private string _super = null!;

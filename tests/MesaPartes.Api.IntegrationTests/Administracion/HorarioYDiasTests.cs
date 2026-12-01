@@ -82,6 +82,45 @@ public sealed class HorarioYDiasTests(AccesorioPostgres postgres) : IAsyncLifeti
         Assert.False(calendario.EstaAbierto(UtcDeLima("2026-12-12T09:00:00"))); // sábado sin tramos
     }
 
+    /// <summary>T173 (FR-004, FR-030, escenario 19): el horario es información pública, sin sesión, ordenado y en HH:mm.</summary>
+    [Fact]
+    public async Task La_informacion_publica_de_la_institucion_trae_el_horario_ordenado_y_sin_sesion()
+    {
+        var cookie = await SesionDeAdministradorAsync();
+        var tramos = new[] { Tramo(2, "14:00", "17:00"), Tramo(1, "14:00", "17:00"), Tramo(1, "08:00", "13:00"), Tramo(2, "08:00", "13:00") };
+        await PedirAsync(HttpMethod.Put, "/admin/horario", cookie, new { tramos });
+
+        var publica = await EscenarioDeInvitaciones.JsonAsync(await _escenario.PedirAsync(HttpMethod.Get, "/institucion/actual", ApoyoDeAcceso.SubdominioA));
+
+        var horario = publica.GetProperty("horario").EnumerateArray().ToList();
+        Assert.Equal([(1, "08:00", "13:00"), (1, "14:00", "17:00"), (2, "08:00", "13:00"), (2, "14:00", "17:00")],
+            horario.Select(t => (t.GetProperty("diaSemana").GetInt32(), t.GetProperty("horaApertura").GetString(), t.GetProperty("horaCierre").GetString())));
+    }
+
+    [Fact]
+    public async Task La_informacion_publica_sin_horario_configurado_trae_el_horario_vacio()
+    {
+        var publica = await EscenarioDeInvitaciones.JsonAsync(await _escenario.PedirAsync(HttpMethod.Get, "/institucion/actual", ApoyoDeAcceso.SubdominioA));
+
+        Assert.Equal(0, publica.GetProperty("horario").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Cada_institucion_publica_solo_su_horario_y_un_cambio_se_refleja_de_inmediato()
+    {
+        var cookie = await SesionDeAdministradorAsync();
+        await PedirAsync(HttpMethod.Put, "/admin/horario", cookie, new { tramos = new[] { Tramo(1, "08:00", "13:00") } });
+        var antes = await EscenarioDeInvitaciones.JsonAsync(await _escenario.PedirAsync(HttpMethod.Get, "/institucion/actual", ApoyoDeAcceso.SubdominioA));
+        await PedirAsync(HttpMethod.Put, "/admin/horario", cookie, new { tramos = new[] { Tramo(3, "09:00", "12:00"), Tramo(4, "09:00", "12:00") } });
+
+        var despues = await EscenarioDeInvitaciones.JsonAsync(await _escenario.PedirAsync(HttpMethod.Get, "/institucion/actual", ApoyoDeAcceso.SubdominioA));
+        var otra = await EscenarioDeInvitaciones.JsonAsync(await _escenario.PedirAsync(HttpMethod.Get, "/institucion/actual", "invita-b"));
+
+        Assert.Equal(1, antes.GetProperty("horario").GetArrayLength());
+        Assert.Equal([3, 4], despues.GetProperty("horario").EnumerateArray().Select(t => t.GetProperty("diaSemana").GetInt32()));
+        Assert.Equal(0, otra.GetProperty("horario").GetArrayLength());
+    }
+
     [Theory]
     [InlineData("08:00", "13:00", "12:00", "15:00")] // se superponen
     [InlineData("14:00", "17:00", "16:00", "18:00")] // se superponen en la tarde

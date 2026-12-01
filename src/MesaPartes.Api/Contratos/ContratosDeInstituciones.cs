@@ -3,6 +3,14 @@ using System.Text.Json.Serialization;
 
 namespace MesaPartes.Api.Contratos;
 
+/// <summary>
+/// Esquema <c>InstitucionPublica</c> de <c>GET /institucion/actual</c> (FR-004): la identidad y, desde P081, el horario de atención
+/// (información pública, sin datos personales), con los tramos ordenados por día y apertura.
+/// </summary>
+public sealed record InstitucionPublicaRespuesta(
+    string Nombre, string Tipo, string Subdominio, string? LogotipoUrl, string ColorInstitucional,
+    IReadOnlyList<TramoDeHorarioContrato> Horario);
+
 /// <summary>Primer administrador del esquema <c>RegistrarInstitucion</c>: solo nombres y correo (FR-001).</summary>
 public sealed record PrimerAdministradorSolicitud(
     [Required, StringLength(150)] string Nombres,

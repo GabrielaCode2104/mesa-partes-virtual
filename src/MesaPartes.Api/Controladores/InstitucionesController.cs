@@ -1,5 +1,7 @@
 using MesaPartes.Api.Contratos;
+using MesaPartes.Application.Administracion;
 using MesaPartes.Application.Instituciones;
+using MesaPartes.Application.Puertos;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -13,12 +15,24 @@ namespace MesaPartes.Api.Controladores;
 [ApiController]
 [Route("institucion")]
 [AllowAnonymous]
-public sealed class InstitucionesController(IInstituciones instituciones) : ControllerBase
+public sealed class InstitucionesController(IInstituciones instituciones, ICalendarioInstitucional calendario) : ControllerBase
 {
     [HttpGet("actual")]
     public async Task<IActionResult> Actual(CancellationToken cancelacion)
     {
         var resultado = await instituciones.ObtenerIdentidadActualAsync(cancelacion);
-        return resultado.EsFallo ? RespuestasDeError.De(resultado.Error!) : Ok(resultado.Valor);
+        if (resultado.EsFallo)
+        {
+            return RespuestasDeError.De(resultado.Error!);
+        }
+
+        // P081: el horario es información pública; se lee del calendario en caché, que se invalida al cambiarlo.
+        var identidad = resultado.Valor;
+        var datos = await calendario.ObtenerAsync(cancelacion);
+        var horario = datos.Horario.Tramos
+            .OrderBy(t => t.DiaSemana).ThenBy(t => t.Apertura)
+            .Select(t => new TramoDeHorarioContrato(t.DiaSemana, ReglasDeHorario.Formatear(t.Apertura), ReglasDeHorario.Formatear(t.Cierre)));
+        return Ok(new InstitucionPublicaRespuesta(
+            identidad.Nombre, identidad.Tipo, identidad.Subdominio, identidad.LogotipoUrl, identidad.ColorInstitucional, [.. horario]));
     }
 }
