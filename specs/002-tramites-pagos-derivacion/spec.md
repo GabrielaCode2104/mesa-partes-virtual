@@ -1,0 +1,467 @@
+# Especificación de funcionalidad: Módulo 2 — Trámites TUPA, pagos y derivación de expedientes
+
+**Rama de la funcionalidad**: `002-tramites-pagos-derivacion`
+
+**Creada**: 2026-12-01
+
+**Estado**: Borrador (pendiente de aprobación humana; hay preguntas abiertas)
+
+**Entrada**: Módulo 2: catálogo TUPA configurable por institución, presentación de trámites desde la casilla, pago con Mercado Pago Checkout Pro, hoja de ruta del expediente (derivación, observación, aprobación y firma), plazos en días hábiles, constancias con verificación pública y notificación de la respuesta en la casilla.
+
+**Requerimientos cubiertos**: los del catálogo TUPA, la presentación de trámites, el pago, la derivación, los plazos, la firma electrónica simple y la notificación en casilla del documento de requerimientos del proyecto; el encargado del proyecto completa la tabla de trazabilidad RF ↔ FR en la fase de plan (principio VIII). Hereda RNF-14, RNF-15, RNF-16 y RNF-17 del módulo 1.
+
+**Normas que afectan este módulo** (principio I de la constitución):
+
+- TUO de la Ley 27444, Ley del Procedimiento Administrativo General (D.S. 006-2026-JUS): presentación de escritos, observaciones y subsanación, cómputo de plazos en días hábiles, suspensión del plazo, resolución y notificación.
+- Ley 31736 (casilla electrónica): alertas por correo y SMS, notificación solo en días hábiles y dentro del horario, constancia de notificación y cinco días hábiles para confirmar la recepción.
+- Ley 29733 (protección de datos personales): cifrado, minimización y que la verificación pública no exponga datos personales.
+
+**Fuera de este módulo**: el asistente virtual (chatbot) y los reportes (módulo 4); la firma digital con certificado acreditado (trabajo futuro, FR-247); la validación del DNI contra el RENIEC; el cobro de varios pagos fraccionados por expediente; los pagos con otros proveedores distintos de Mercado Pago.
+
+**Reutiliza del módulo 1** (specs/001-instituciones-auth-casilla): instituciones y subdominios, cuentas, roles (administrado, mesa de partes, responsable de área, director, administrador de la institución), casilla electrónica, áreas, horario por tramos y días inhábiles (`ICalendarioInstitucional`), auditoría, aislamiento con filtros globales y RLS, cifrado de datos personales, segundo factor del personal, envío de correo y SMS (en desarrollo, al buzón `/dev/mensajes`), componente `CampoDeContrasena` y el estilo del lienzo de prototipos.
+
+## Clarificaciones
+
+### Sesión 2026-12-01 (decisiones de entrada)
+
+- Decisión: el catálogo TUPA es configurable por institución y público en su portada, sin iniciar sesión. Se entrega una semilla de demostración con el TUPA de un colegio (FR-201 a FR-206).
+- Decisión: el administrado presenta el trámite desde su casilla, recibe un número de expediente correlativo por institución y año (por ejemplo 2026-000123) y una constancia de presentación; si el trámite tiene costo, debe pagar antes de que el expediente pase a revisión (FR-207 a FR-215).
+- Decisión: el pago se hace solo con Mercado Pago Checkout Pro; el sistema nunca recibe datos de tarjeta, el monto lo fija el servidor, el pago se confirma solo por webhook con firma validada y consulta del pago a la API del proveedor, el procesamiento es idempotente y las credenciales son por institución y cifradas (FR-216 a FR-227).
+- Decisión: la hoja de ruta tiene diez estados y los movimientos derivar, observar, aprobar o denegar, firmar, devolver y archivar; cada movimiento queda registrado; cada trámite del TUPA trae una ruta sugerida que el personal puede desviar dejando registro (FR-228 a FR-240).
+- Decisión: los plazos se cuentan en días hábiles con el horario por tramos y los días inhábiles de `ICalendarioInstitucional`; una presentación fuera de horario cuenta desde el siguiente momento hábil (FR-241 a FR-245).
+- Decisión: la firma es electrónica simple (quién aprobó, cuándo y hash SHA-256 del documento de respuesta); la firma digital con certificado acreditado queda fuera y se documenta como trabajo futuro (FR-246, FR-247).
+- Decisión: la respuesta se deposita en la casilla con su constancia, se avisa por correo y SMS, y se registran el depósito y la lectura con fecha y hora (FR-248 a FR-252).
+- Decisión: **verificación del plazo de subsanación**. La búsqueda hecha el 2026-12-01 confirma que el TUO fija **dos días hábiles** como plazo máximo para subsanar las observaciones de requisitos, y que si se subsana a tiempo la solicitud conserva su fecha original y si no, se tiene por no presentada. **No se pudo confirmar el número del artículo en el texto oficial del D.S. 006-2026-JUS**: las fuentes lo citan como 125, 126, 134 o 136 según la versión del TUO. El valor por defecto es 2 días hábiles y la cita del artículo queda en la pregunta abierta PA-01, para verificarla en El Peruano antes de la fase de plan.
+
+## Escenarios de usuario y pruebas *(obligatorio)*
+
+### Historia de usuario 1 - El administrador de la institución configura su catálogo TUPA y el público lo consulta (Prioridad: P1)
+
+El administrador de la institución crea, edita, activa y desactiva los trámites de su TUPA: nombre, descripción, requisitos (lista, con indicación de qué documento adjuntar), costo en soles (0 si es gratuito), plazo de atención en días hábiles, área responsable y ruta sugerida. Cualquier persona ve en la portada de la institución los trámites activos, sin iniciar sesión. Una semilla de demostración carga el TUPA de ejemplo de un colegio.
+
+**Por qué esta prioridad**: sin catálogo no hay qué presentar; es la base de pago, plazos y derivación, y es lo primero que muestra la demostración.
+
+**Prueba independiente**: el administrador crea un trámite con dos requisitos, costo y ruta; se abre la portada sin sesión y se ve el trámite con su costo, plazo y requisitos; se desactiva y deja de verse.
+
+**Escenarios de aceptación**:
+
+1. **Dado** un administrador de la institución autenticado, **cuando** crea un trámite con nombre, descripción, al menos un requisito, costo (0 o más), plazo en días hábiles mayor que cero, área responsable y ruta sugerida, **entonces** el trámite queda guardado en su institución y activo.
+2. **Dado** una institución con trámites activos, **cuando** una persona abre su portada sin iniciar sesión, **entonces** ve el catálogo con nombre, descripción, requisitos, costo (o «Gratuito»), plazo y área de cada trámite activo, y ninguno de otra institución.
+3. **Dado** un trámite activo, **cuando** el administrador lo desactiva, **entonces** deja de aparecer en la portada y de poder presentarse, y los expedientes ya presentados conservan los datos del trámite tal como estaban al presentarse.
+4. **Dado** un trámite con expedientes presentados, **cuando** el administrador cambia su costo, plazo o requisitos, **entonces** el cambio rige solo para los expedientes nuevos; los existentes conservan el costo y el plazo con los que se presentaron.
+5. **Dado** un trámite en edición, **cuando** el administrador lo guarda con el costo negativo, el plazo en cero, sin requisitos, sin área o con una ruta que incluye un área inexistente o de otra institución, **entonces** el sistema lo rechaza con un mensaje que indica qué corregir.
+6. **Dado** una institución sin trámites activos, **cuando** una persona abre la portada, **entonces** ve un mensaje que indica que la institución aún no publicó trámites, sin error.
+7. **Dado** un usuario con rol distinto del administrador de la institución (administrado, mesa de partes, responsable de área, director), **cuando** intenta crear o editar un trámite, **entonces** el sistema lo rechaza por falta de permisos.
+8. **Dado** la ejecución de la semilla de demostración en una institución, **cuando** termina, **entonces** existen los cinco trámites de ejemplo (constancia de estudios, certificado de estudios, constancia de matrícula, traslado y duplicado de libreta de notas) con requisitos, costo, plazo y ruta sugerida, y ejecutarla otra vez no los duplica.
+
+---
+
+### Historia de usuario 2 - El administrado presenta un trámite desde su casilla y recibe su número de expediente (Prioridad: P1)
+
+El administrado elige un trámite del catálogo, ve los requisitos y el costo, adjunta los documentos requeridos (PDF, JPG o PNG, validados por su contenido y con límite de tamaño), declara bajo su responsabilidad la veracidad de lo presentado y envía. Recibe un número de expediente correlativo por institución y año y una constancia de presentación.
+
+**Por qué esta prioridad**: es el flujo principal del ciudadano y el origen de todo el módulo; es parte de los flujos críticos de la constitución (registro de trámite).
+
+**Prueba independiente**: un administrado con casilla presenta un trámite gratuito con sus documentos, recibe el número `AAAA-NNNNNN` y la constancia, y ve el expediente en su casilla.
+
+**Escenarios de aceptación**:
+
+1. **Dado** un administrado con sesión iniciada y casilla activa, **cuando** elige un trámite activo, adjunta un archivo por cada requisito de documento, marca la declaración de veracidad y envía, **entonces** el sistema crea el expediente con un número correlativo de su institución y año (por ejemplo 2026-000123), emite la constancia de presentación y lo muestra en la casilla; todo en no más de cinco pasos.
+2. **Dado** dos presentaciones simultáneas en la misma institución y año, **cuando** ambas se confirman, **entonces** reciben números distintos y consecutivos, sin repetir ni saltar números por la concurrencia.
+3. **Dado** que la institución A y la institución B presentan su primer expediente del año, **cuando** se crean, **entonces** ambos empiezan en `2026-000001` de forma independiente.
+4. **Dado** un archivo cuyo contenido real no es PDF, JPG ni PNG aunque su extensión o su tipo declarado lo sea, **cuando** se adjunta, **entonces** el sistema lo rechaza e indica los formatos permitidos y el límite de tamaño.
+5. **Dado** un archivo que supera el límite de tamaño, **cuando** se adjunta, **entonces** el sistema lo rechaza e indica el límite y cómo reducirlo.
+6. **Dado** un requisito de documento sin archivo adjunto, o la declaración de veracidad sin marcar, **cuando** el administrado intenta enviar, **entonces** el sistema no crea el expediente e indica qué falta, y le mueve el foco al primer campo con error (RNF-16).
+7. **Dado** un envío doble del mismo formulario (doble clic o reintento de red), **cuando** llega dos veces, **entonces** se crea un solo expediente.
+8. **Dado** un trámite con costo, **cuando** el administrado envía, **entonces** el expediente queda en estado «pendiente de pago», recibe su número y su constancia de presentación, y la casilla le ofrece pagar (historia 3); no pasa a revisión hasta que el pago se confirme.
+9. **Dado** un trámite gratuito, **cuando** el administrado envía, **entonces** el expediente pasa directamente a «en revisión» en la bandeja de mesa de partes, sin paso de pago.
+10. **Dado** un trámite desactivado entre que el administrado lo eligió y envió, **cuando** envía, **entonces** el sistema lo rechaza con un mensaje que explica que el trámite ya no está disponible.
+11. **Dado** una persona con perfil de personal y de administrado, **cuando** presenta un trámite, **entonces** puede hacerlo desde su casilla, y la regla heredada del módulo 1 le impide atender, derivar o resolver ese expediente (FR-240).
+12. **Dado** un administrado de la institución A, **cuando** intenta ver o presentar sobre un trámite o expediente de la institución B manipulando identificadores, **entonces** el sistema lo rechaza sin revelar si existe.
+13. **Dado** un documento adjunto, **cuando** se guarda, **entonces** queda cifrado en reposo y solo lo pueden descargar el titular del expediente y el personal con acceso a él según su rol y su bandeja.
+
+---
+
+### Historia de usuario 3 - El administrado paga el trámite con Mercado Pago de forma segura (Prioridad: P1)
+
+Si el trámite tiene costo, el administrado paga desde su casilla en la página de Mercado Pago (Checkout Pro). El sistema nunca recibe ni guarda datos de tarjeta. El pago solo se confirma por notificaciones (webhooks) validadas en el servidor; la redirección del navegador nunca confirma. Al aprobarse, el expediente pasa a revisión y la casilla muestra el comprobante.
+
+**Por qué esta prioridad**: es el punto crítico de seguridad que evalúa el docente y un flujo crítico de la constitución (pago); sin pago no avanzan los trámites con costo.
+
+**Prueba independiente**: con credenciales y una tarjeta de prueba, el administrado paga un expediente pendiente, el webhook llega, el sistema lo valida y consulta, el expediente pasa a «en revisión» y el comprobante aparece en la casilla.
+
+**Escenarios de aceptación**:
+
+1. **Dado** un expediente en «pendiente de pago», **cuando** el administrado elige pagar, **entonces** el sistema crea la preferencia de pago con el monto leído del TUPA guardado en el expediente (nunca de la solicitud del cliente), con `external_reference` ligado a ese expediente, y redirige a la página de Mercado Pago.
+2. **Dado** una solicitud de pago que trae un monto, una moneda o un trámite enviado por el cliente, **cuando** llega al servidor, **entonces** el sistema ignora esos valores y usa los del expediente.
+3. **Dado** que Mercado Pago envía un webhook con firma válida, **cuando** el servidor lo recibe, **entonces** consulta el pago a la API de Mercado Pago, comprueba que su `external_reference`, su monto y su moneda coinciden con los del expediente y su estado es aprobado, y recién entonces marca el pago como aprobado y pasa el expediente a «en revisión».
+4. **Dado** un webhook con firma ausente, inválida o con marca de tiempo fuera de tolerancia, **cuando** llega, **entonces** el sistema lo rechaza, no consulta ni modifica nada, y el intento queda en la auditoría sin datos sensibles.
+5. **Dado** un webhook con firma válida cuyo pago consultado a la API no coincide en referencia, monto o moneda con el expediente, **cuando** se procesa, **entonces** el sistema no aprueba el pago, lo marca para revisión y lo registra en la auditoría.
+6. **Dado** que el navegador del administrado regresa de Mercado Pago con el parámetro de estado «aprobado», **cuando** abre la página de retorno, **entonces** la pantalla solo informa «estamos confirmando su pago» y consulta el estado guardado en el servidor; la redirección nunca cambia el estado del pago ni del expediente.
+7. **Dado** el mismo webhook entregado varias veces o en paralelo, **cuando** se procesa, **entonces** el pago se aprueba una sola vez, el expediente pasa a revisión una sola vez, se emite un solo comprobante y se registra un solo efecto.
+8. **Dado** un webhook de un pago rechazado, **cuando** se procesa, **entonces** el pago queda «rechazado», el expediente sigue en «pendiente de pago», el administrado ve el motivo en lenguaje simple y puede pagar de nuevo sin crear otro expediente.
+9. **Dado** un pago aprobado, **cuando** se confirma, **entonces** la casilla muestra el comprobante de pago con el número de expediente, el monto, la fecha y hora, el medio de pago sin datos de tarjeta y un código de verificación.
+10. **Dado** que el sistema recibe un webhook de un pago cuya `external_reference` no corresponde a ningún expediente de la institución cuyas credenciales se usaron para validarlo, **cuando** se procesa, **entonces** lo ignora y lo registra, sin revelar datos.
+11. **Dado** que la API de Mercado Pago no responde al consultar el pago, **cuando** el webhook llega, **entonces** el sistema responde de modo que Mercado Pago reintente, no aprueba nada y el expediente sigue pendiente.
+12. **Dado** una institución sin credenciales de Mercado Pago configuradas, **cuando** un administrado intenta pagar un trámite con costo, **entonces** el sistema informa que la institución aún no habilitó pagos en línea e indica cómo comunicarse con ella, y no se crea ninguna preferencia.
+13. **Dado** el administrador de la institución, **cuando** configura las credenciales de Mercado Pago de su institución, **entonces** se guardan cifradas, nunca se muestran completas después de guardarlas, y el cambio queda en la auditoría.
+14. **Dado** que en desarrollo o en la presentación se usan credenciales de prueba, **cuando** se paga con una tarjeta de prueba, **entonces** el flujo completo funciona igual que en producción y la pantalla indica que el entorno es de prueba.
+
+---
+
+### Historia de usuario 4 - Mesa de partes recibe el expediente, verifica los requisitos y lo observa, lo deriva o lo rechaza (Prioridad: P1)
+
+La mesa de partes tiene una bandeja con los expedientes «en revisión». Verifica que se cumplan los requisitos. Si falta algo, observa el expediente y lo devuelve al administrado para subsanar dentro de un plazo, con el plazo del trámite suspendido. Si todo está bien, lo deriva al área indicada por la ruta sugerida.
+
+**Por qué esta prioridad**: es el primer filtro del expediente y el que habilita la derivación; sin él no hay hoja de ruta.
+
+**Prueba independiente**: una persona de mesa de partes abre su bandeja, observa un expediente con un comentario, el administrado lo ve y subsana, y mesa de partes lo deriva al área.
+
+**Escenarios de aceptación**:
+
+1. **Dado** una persona de mesa de partes autenticada (con segundo factor), **cuando** abre su bandeja, **entonces** ve solo los expedientes «en revisión» de su institución con número, trámite, fecha de presentación y plazo restante.
+2. **Dado** un expediente en revisión, **cuando** mesa de partes verifica los requisitos y lo deriva a un área (por defecto, la siguiente de la ruta sugerida) con una indicación, **entonces** pasa a «derivado», registra el movimiento (quién, cuándo, de dónde a dónde, la acción y el comentario) y aparece en la bandeja del área.
+3. **Dado** un expediente con requisitos incompletos o ilegibles, **cuando** mesa de partes lo observa indicando qué debe subsanar, **entonces** pasa a «observado», el administrado recibe la observación en su casilla con aviso por correo y SMS, se le fija el plazo de subsanación, y el plazo de atención del trámite queda suspendido.
+4. **Dado** un expediente observado, **cuando** el administrado subsana dentro del plazo adjuntando los documentos corregidos y un comentario, **entonces** el expediente vuelve a «en revisión», el plazo de atención se reanuda por los días que le quedaban y el plazo suspendido se registra en la hoja de ruta.
+5. **Dado** un expediente observado cuyo plazo de subsanación vence sin que el administrado subsane, **cuando** pasa el plazo, **entonces** el sistema lo marca como vencido para subsanar y la mesa de partes lo archiva como no presentado, con aviso al administrado y registro en la hoja de ruta; la decisión de archivar sigue siendo una acción de una persona.
+6. **Dado** que el plazo de subsanación es configurable por institución, **cuando** el administrador de la institución no lo cambia, **entonces** rige el valor por defecto de 2 días hábiles (PA-01).
+7. **Dado** un expediente que ya fue observado una vez, **cuando** mesa de partes vuelve a observarlo, **entonces** el sistema permite una nueva observación solo si el motivo es distinto del anterior o según lo resuelva PA-02, y deja registro.
+8. **Dado** una persona de mesa de partes que además es la titular del expediente, **cuando** intenta abrirlo para atenderlo, **entonces** el sistema lo rechaza (FR-240).
+9. **Dado** un usuario sin el rol de mesa de partes, **cuando** intenta acceder a su bandeja o ejecutar sus acciones, **entonces** el sistema lo rechaza por falta de permisos.
+
+---
+
+### Historia de usuario 5 - El expediente recorre su ruta: derivar, atender y devolver con hoja de ruta completa (Prioridad: P1)
+
+El responsable de área recibe en su bandeja los expedientes derivados a su área, los pone «en atención», prepara el documento de respuesta y los deriva al siguiente paso o los devuelve al área anterior. La hoja de ruta completa es visible para el personal y un resumen de estado para el administrado.
+
+**Por qué esta prioridad**: la hoja de ruta es el núcleo del módulo y su evidencia ante el docente: trazabilidad completa de quién hizo qué y cuándo.
+
+**Prueba independiente**: un expediente derivado a Secretaría se atiende, se prepara la respuesta, se deriva a Dirección y se devuelve una vez a Secretaría; la hoja de ruta lista cada movimiento en orden.
+
+**Escenarios de aceptación**:
+
+1. **Dado** un responsable de área autenticado, **cuando** abre su bandeja, **entonces** ve los expedientes derivados a su área (y no los de otras áreas ni de otras instituciones), ordenados por vencimiento más próximo.
+2. **Dado** un expediente derivado a su área, **cuando** lo toma, **entonces** pasa a «en atención», queda asignado a esa persona y el movimiento queda registrado.
+3. **Dado** un expediente en atención, **cuando** el responsable adjunta el documento de respuesta (PDF) y lo deriva al director para aprobación, **entonces** pasa a «para aprobación y firma», el documento queda cifrado con su hash SHA-256 calculado al adjuntarlo y el movimiento queda registrado.
+4. **Dado** un expediente en cualquier estado activo, **cuando** el personal autorizado lo devuelve al área anterior con un comentario obligatorio, **entonces** vuelve a la bandeja de esa área y el movimiento queda registrado con el motivo.
+5. **Dado** cualquier movimiento, **cuando** se registra, **entonces** guarda quién (persona y rol), cuándo, de qué área o persona a cuál, la acción y el comentario, no puede modificarse ni eliminarse, y el estado del expediente solo cambia por las transiciones permitidas (FR-232).
+6. **Dado** un intento de transición no permitida (por ejemplo, firmar un expediente «en revisión» o archivar uno «pendiente de pago»), **cuando** se solicita, **entonces** el sistema lo rechaza con un mensaje claro, no cambia nada y lo registra en la auditoría.
+7. **Dado** personal de la institución, **cuando** abre un expediente al que tiene acceso, **entonces** ve la hoja de ruta completa con todos los movimientos, los documentos y los plazos; **y dado** el administrado titular, **cuando** abre su expediente, **entonces** ve solo un resumen de estado (estado actual, fecha de presentación, plazo, observaciones pendientes y fecha de respuesta), sin comentarios internos ni nombres del personal.
+8. **Dado** dos personas que intentan tomar o mover el mismo expediente a la vez, **cuando** llegan las solicitudes, **entonces** solo una prospera y la otra recibe un mensaje claro de que el expediente ya cambió de estado.
+9. **Dado** una persona del área A, **cuando** intenta mover un expediente que está en el área B, **entonces** el sistema lo rechaza por falta de permisos.
+
+---
+
+### Historia de usuario 6 - El director aprueba o deniega y firma con firma electrónica simple (Prioridad: P1)
+
+El director recibe en su bandeja los expedientes «para aprobación y firma», revisa el documento de respuesta y decide aprobar o denegar. Al decidir, el sistema registra quién aprobó, cuándo y el hash SHA-256 del documento de respuesta. El expediente queda «resuelto».
+
+**Por qué esta prioridad**: es la decisión con efectos jurídicos y el cierre del ciclo de resolución; sin ella no hay respuesta que notificar.
+
+**Prueba independiente**: el director abre un expediente para aprobación, ve el documento, aprueba, y el expediente queda «resuelto (aprobado)» con la firma registrada; cambiar un byte del documento invalida la verificación del hash.
+
+**Escenarios de aceptación**:
+
+1. **Dado** un director autenticado (con segundo factor), **cuando** abre su bandeja, **entonces** ve solo los expedientes «para aprobación y firma» de su institución.
+2. **Dado** un expediente con documento de respuesta, **cuando** el director aprueba, **entonces** el expediente pasa a «resuelto (aprobado)», se registra la firma electrónica simple (persona, fecha y hora, hash SHA-256 del documento y el resultado) y el movimiento queda en la hoja de ruta.
+3. **Dado** un expediente con documento de respuesta, **cuando** el director deniega con un motivo obligatorio, **entonces** pasa a «resuelto (denegado)», se registra la firma del documento con el resultado «denegado» y el motivo, y el movimiento queda en la hoja de ruta.
+4. **Dado** un expediente cuyo documento de respuesta fue reemplazado después de calcular su hash, **cuando** el director intenta firmar, **entonces** el sistema recalcula el hash sobre el documento vigente y firma ese; la firma de un documento anterior nunca se aplica a uno nuevo.
+5. **Dado** un expediente ya firmado, **cuando** alguien intenta reemplazar su documento de respuesta, **entonces** el sistema lo rechaza; para corregir, el expediente debe devolverse según FR-234, generando una nueva firma y conservando la anterior en la hoja de ruta.
+6. **Dado** un expediente sin documento de respuesta adjunto, **cuando** el director intenta aprobar, **entonces** el sistema lo rechaza e indica que falta el documento.
+7. **Dado** un director que es además el titular del expediente, **cuando** intenta aprobarlo o denegarlo, **entonces** el sistema lo rechaza (FR-240).
+8. **Dado** un usuario que no es director, **cuando** intenta aprobar, denegar o firmar, **entonces** el sistema lo rechaza por falta de permisos.
+9. **Dado** una firma registrada, **cuando** se recalcula el hash del documento guardado, **entonces** coincide con el hash de la firma; si no coincide, el sistema lo informa como alteración y lo registra en la auditoría.
+
+---
+
+### Historia de usuario 7 - El administrado recibe la respuesta en su casilla con constancia y avisos (Prioridad: P1)
+
+La secretaría notifica la respuesta: el sistema la deposita en la casilla del administrado con su constancia de notificación, avisa por correo y SMS y registra el depósito y la lectura con fecha y hora. La notificación se emite solo en días hábiles y dentro del horario.
+
+**Por qué esta prioridad**: es el cierre del trámite y un flujo crítico de la constitución (notificación en casilla); la Ley 31736 condiciona su validez a las alertas por correo y SMS.
+
+**Prueba independiente**: con un expediente resuelto, la secretaría notifica; la respuesta aparece en la casilla, los avisos llegan al buzón `/dev/mensajes`, el administrado la abre y queda la lectura registrada.
+
+**Escenarios de aceptación**:
+
+1. **Dado** un expediente «resuelto», **cuando** el personal autorizado lo notifica dentro del horario de atención de un día hábil, **entonces** el expediente pasa a «notificado», el documento de respuesta se deposita en la casilla del administrado, se emite la constancia de notificación con fecha y hora y el sistema envía una alerta por correo y otra por SMS.
+2. **Dado** una notificación solicitada fuera del horario de atención o en un día inhábil, **cuando** se emite, **entonces** el sistema la deposita pero la constancia indica que surte efecto a primera hora del siguiente día hábil, según `ICalendarioInstitucional` (Ley 31736).
+3. **Dado** un depósito en la casilla, **cuando** se registra, **entonces** guarda la fecha y hora de depósito, y cuando el administrado abre la notificación por primera vez, guarda la fecha y hora de lectura (acuse de recibo); la lectura repetida no cambia la primera.
+4. **Dado** una notificación depositada, **cuando** el administrado no la lee, **entonces** el sistema le recuerda por correo y SMS cerca del vencimiento de los cinco días hábiles para confirmar la recepción, y la casilla muestra los días hábiles que le quedan.
+5. **Dado** el envío del correo o del SMS que falla, **cuando** ocurre, **entonces** el depósito en la casilla se mantiene, el fallo queda registrado, el sistema reintenta y el personal ve que el aviso no se entregó.
+6. **Dado** un administrado, **cuando** abre su casilla, **entonces** ve en «solicitudes» sus expedientes, en «notificaciones» las respuestas y avisos, y en «documentos» sus constancias y comprobantes, y descarga cada documento.
+7. **Dado** un expediente notificado, **cuando** el personal lo archiva, **entonces** pasa a «archivado» y deja de aparecer en las bandejas activas, conservando su hoja de ruta.
+8. **Dado** un expediente resuelto sin notificar, **cuando** alguien intenta archivarlo, **entonces** el sistema lo rechaza e indica que primero debe notificarse.
+9. **Dado** que los avisos se envían en desarrollo, **cuando** se emiten, **entonces** aparecen en el buzón `/dev/mensajes` y no salen a ningún destino real.
+
+---
+
+### Historia de usuario 8 - Los plazos se cuentan en días hábiles y el personal ve los expedientes por vencer y vencidos (Prioridad: P1)
+
+El sistema calcula el vencimiento de cada expediente en días hábiles con el horario por tramos y los días inhábiles de la institución. Una presentación fuera del horario cuenta desde el siguiente momento hábil. El plazo se suspende durante una observación. El personal ve alertas de expedientes por vencer y vencidos.
+
+**Por qué esta prioridad**: los plazos son una obligación legal de la entidad (TUO) y de ellos dependen la observación, la notificación y las alertas.
+
+**Prueba independiente**: se presenta un expediente un viernes a las 18:00 con un plazo de 3 días hábiles; el sistema calcula el vencimiento desde el lunes en el primer momento hábil, saltando un feriado cargado como inhábil.
+
+**Escenarios de aceptación**:
+
+1. **Dado** un expediente presentado dentro del horario de atención de un día hábil, **cuando** el sistema calcula su plazo, **entonces** el cómputo empieza en ese momento y el vencimiento cae al cierre del último día hábil del plazo.
+2. **Dado** una presentación fuera del horario (de noche, en fin de semana, en el refrigerio entre tramos o en un día inhábil), **cuando** se calcula el plazo, **entonces** cuenta desde el siguiente momento hábil de `ICalendarioInstitucional`.
+3. **Dado** un plazo que cruza un día inhábil cargado por la institución, **cuando** se calcula, **entonces** ese día no cuenta.
+4. **Dado** un expediente observado, **cuando** el administrado subsana, **entonces** el vencimiento se recalcula sumando solo los días hábiles que quedaban al momento de la observación, y el tiempo de suspensión no se descuenta.
+5. **Dado** un trámite con costo, **cuando** el pago se aprueba, **entonces** el plazo de atención empieza desde ese momento (PA-03) y no desde la presentación.
+6. **Dado** un expediente cuyo vencimiento está dentro de un umbral configurable (por defecto, el último día hábil), **cuando** el personal abre su bandeja, **entonces** el expediente aparece marcado «por vencer»; **y dado** un expediente pasado el vencimiento sin resolver, **entonces** aparece «vencido» y en las alertas de la institución.
+7. **Dado** que la institución cambia su horario o agrega un día inhábil futuro, **cuando** hay expedientes abiertos, **entonces** el sistema recalcula los vencimientos que no hayan pasado y conserva el valor anterior en el registro del expediente.
+8. **Dado** una institución sin horario configurado, **cuando** se calcula un plazo, **entonces** el sistema usa los días de lunes a viernes como hábiles, sin horario, y lo advierte al administrador de la institución (PA-07).
+
+---
+
+### Historia de usuario 9 - El administrado sigue su expediente y subsana las observaciones (Prioridad: P1)
+
+El administrado ve el estado de sus expedientes en su casilla y, si lo observaron, ve qué debe corregir y cuánto tiempo tiene, y adjunta lo corregido.
+
+**Por qué esta prioridad**: sin este seguimiento el administrado no puede reaccionar a una observación y el expediente se archivaría por falta de subsanación.
+
+**Prueba independiente**: tras una observación, el administrado abre su casilla, ve la observación y el plazo, adjunta un documento corregido y el expediente vuelve a revisión.
+
+**Escenarios de aceptación**:
+
+1. **Dado** un administrado con expedientes, **cuando** abre su casilla, **entonces** ve la lista de sus expedientes con número, trámite, estado en lenguaje simple y fecha de la última actualización.
+2. **Dado** un expediente observado, **cuando** el administrado lo abre, **entonces** ve el texto de la observación, la fecha límite de subsanación y los requisitos que debe reemplazar, y puede adjuntar los documentos corregidos con las mismas validaciones de la presentación (FR-209).
+3. **Dado** el plazo de subsanación que vence en un día hábil, **cuando** se acerca el cierre, **entonces** el administrado recibe un recordatorio por correo y SMS.
+4. **Dado** un administrado, **cuando** abre un expediente que no es suyo (otro administrado, otra institución), **entonces** el sistema lo rechaza sin revelar si existe.
+
+---
+
+### Historia de usuario 10 - Cualquier persona verifica una constancia por su código (Prioridad: P2)
+
+Las constancias de presentación, de pago y de notificación llevan un código de verificación. Una página pública permite comprobar que una constancia es auténtica, sin mostrar datos personales.
+
+**Por qué esta prioridad**: da valor a las constancias frente a terceros y es deseable, pero el trámite funciona sin ella.
+
+**Prueba independiente**: se ingresa el código de una constancia en la página pública y se ve su tipo, el número de expediente, la fecha y hora y la institución, sin nombres ni DNI.
+
+**Escenarios de aceptación**:
+
+1. **Dado** una constancia emitida, **cuando** una persona sin sesión ingresa su código en la página pública de verificación, **entonces** el sistema confirma que es válida y muestra el tipo, el número de expediente, la fecha y hora de emisión y el nombre de la institución, sin ningún dato personal.
+2. **Dado** un código inexistente o mal escrito, **cuando** se ingresa, **entonces** el sistema responde que no corresponde a ninguna constancia, igual en todos los casos, sin pistas sobre códigos parecidos.
+3. **Dado** varios intentos de adivinar códigos, **cuando** superan el límite de solicitudes, **entonces** el sistema los limita y registra el patrón en la auditoría.
+4. **Dado** un código de una institución desactivada, **cuando** se verifica, **entonces** el sistema responde que no está disponible.
+5. **Dado** un código con una constancia válida, **cuando** se consulta, **entonces** el código no permite deducir otros códigos ni números de expediente consecutivos (código no secuencial).
+
+---
+
+### Historia de usuario 11 - Conciliación de pagos y reembolsos (Prioridad: P2)
+
+El administrador de la institución revisa una conciliación auditable de los pagos de su institución (pendientes, aprobados, rechazados, reembolsados), puede contrastar cada pago con Mercado Pago y ordenar el reembolso de un pago aprobado cuando corresponda.
+
+**Por qué esta prioridad**: es deseable para el control financiero y para demostrar la seguridad del pago, pero la demostración funciona sin reembolsos.
+
+**Prueba independiente**: el administrador abre la conciliación, ve un pago aprobado, ordena el reembolso, el webhook lo confirma y el pago pasa a «reembolsado».
+
+**Escenarios de aceptación**:
+
+1. **Dado** el administrador de la institución, **cuando** abre la conciliación, **entonces** ve los pagos de su institución con expediente, monto, estado, fechas e identificador del proveedor, filtrados por estado y fecha, y ninguno de otra institución.
+2. **Dado** un pago, **cuando** el administrador pide contrastarlo, **entonces** el sistema lo consulta a la API del proveedor y muestra si el estado local coincide; si no coincide, lo señala sin corregirlo solo.
+3. **Dado** un pago aprobado, **cuando** el administrador ordena el reembolso con un motivo, **entonces** el sistema lo solicita al proveedor, el pago pasa a «reembolsado» solo cuando el webhook lo confirma y el movimiento queda en la auditoría.
+4. **Dado** un reembolso repetido o ya hecho, **cuando** se solicita de nuevo, **entonces** el sistema lo rechaza y no reembolsa dos veces.
+5. **Dado** un usuario que no es administrador de la institución, **cuando** intenta ver la conciliación o reembolsar, **entonces** el sistema lo rechaza por falta de permisos.
+
+---
+
+### Historia de usuario 12 - El personal desvía la ruta sugerida y deja registro (Prioridad: P2)
+
+La ruta sugerida de cada trámite guía la derivación, pero el personal autorizado puede derivar a un área o persona distinta de la sugerida, dejando el motivo registrado.
+
+**Por qué esta prioridad**: la flexibilidad es útil en la realidad de un colegio, pero la ruta sugerida ya resuelve la demostración.
+
+**Prueba independiente**: mesa de partes deriva un expediente a un área distinta de la sugerida indicando el motivo, y la hoja de ruta marca el movimiento como «desvío».
+
+**Escenarios de aceptación**:
+
+1. **Dado** un expediente con ruta sugerida, **cuando** el personal autorizado deriva a un área o persona distinta del siguiente paso sugerido, **entonces** el sistema exige un motivo, ejecuta la derivación y marca el movimiento como «desvío de la ruta sugerida».
+2. **Dado** un desvío, **cuando** se consulta la hoja de ruta, **entonces** muestra el paso sugerido y el paso real, con el motivo, y el administrado solo ve el estado resumido.
+3. **Dado** una derivación a una persona de baja, a un área inactiva o de otra institución, **cuando** se solicita, **entonces** el sistema la rechaza.
+
+---
+
+### Casos límite
+
+- Archivo con extensión `.pdf` pero con contenido ejecutable o de otro tipo (se rechaza por firma de bytes); archivo vacío, corrupto, con nombre con caracteres de ruta o con un nombre extremadamente largo.
+- Número de expediente: dos presentaciones simultáneas; reinicio del servicio entre la reserva y la confirmación; cambio de año a las 00:00 del 1 de enero (la zona horaria es la de la institución, no la del servidor).
+- Pago: webhook que llega antes de que la preferencia se guarde; webhook de un pago de un expediente de otra institución; pago aprobado tras haber archivado el expediente (PA-04); dos pagos aprobados para un mismo expediente (el segundo se marca para reembolso y se registra); monto de la API distinto del esperado; moneda distinta de soles; pago con estados intermedios (en proceso, pendiente) o contracargo.
+- Cambio de credenciales de Mercado Pago mientras hay pagos pendientes con las credenciales anteriores.
+- Relojes: webhook con marca de tiempo antigua (repetición de un mensaje capturado).
+- Expediente derivado a un área sin personal activo; persona dada de baja con expedientes asignados (el expediente vuelve a la bandeja del área).
+- Observar un expediente cuyo plazo de subsanación cae en un día inhábil que se agregó después.
+- Institución desactivada con expedientes abiertos y pagos pendientes: no se aceptan nuevas presentaciones ni pagos y los webhooks se procesan de forma segura (PA-08).
+- Administrado que pierde acceso a su casilla con una notificación depositada pero no leída: el plazo de cinco días hábiles sigue corriendo.
+- Trámite con ruta sugerida que referencia un área que luego se desactiva.
+- Un mismo administrado presenta el mismo trámite dos veces: se permite, con números distintos, salvo lo que resuelva PA-06.
+
+## Requerimientos *(obligatorio)*
+
+La numeración de este módulo empieza en FR-201 y RNF-18 para no chocar con la del módulo 1.
+
+### Requerimientos funcionales
+
+**Catálogo TUPA (historia 1)**
+
+- **FR-201**: El sistema DEBE permitir al administrador de la institución crear, editar, activar y desactivar los trámites del TUPA de su institución, con nombre, descripción, requisitos, costo en soles (0 si es gratuito), plazo de atención en días hábiles, área responsable y ruta sugerida.
+- **FR-202**: Cada requisito DEBE tener un texto, un indicador de si es obligatorio y un indicador de si se cumple adjuntando un documento (con el nombre del documento esperado) o solo declarándolo.
+- **FR-203**: El costo DEBE ser un monto en soles mayor o igual que cero con dos decimales; el plazo DEBE ser un entero mayor que cero de días hábiles; el nombre DEBE ser único entre los trámites de la institución.
+- **FR-204**: La ruta sugerida DEBE ser una lista ordenada de pasos, cada uno con un área y una acción (revisar requisitos, atender, aprobar y firmar, notificar), validada contra las áreas activas de la institución.
+- **FR-205**: El sistema DEBE publicar el catálogo de trámites activos en la portada de la institución, accesible sin iniciar sesión, mostrando nombre, descripción, requisitos, costo («Gratuito» si es 0), plazo y área; NO DEBE mostrar trámites inactivos ni datos de otra institución ni la ruta interna.
+- **FR-206**: El sistema DEBE incluir una semilla de demostración, idempotente, con el TUPA de ejemplo de un colegio: constancia de estudios, certificado de estudios, constancia de matrícula, traslado y duplicado de libreta de notas, con las áreas necesarias si no existen. Los costos y plazos de la semilla son de ejemplo (supuesto).
+- **FR-253**: Al presentarse un expediente, el sistema DEBE guardar una copia congelada de los datos del trámite (nombre, requisitos, costo, plazo y ruta) con los que se presentó; los cambios posteriores del TUPA NO DEBEN afectar a expedientes ya presentados.
+
+**Presentación del trámite (historias 2 y 9)**
+
+- **FR-207**: El sistema DEBE permitir al administrado con casilla activa elegir un trámite activo, adjuntar los documentos de sus requisitos, declarar la veracidad de lo presentado y enviarlo, en no más de cinco pasos (principio VII).
+- **FR-208**: La declaración de veracidad DEBE ser expresa, quedar registrada (versión del texto, fecha, hora y cuenta) y ser obligatoria para enviar.
+- **FR-209**: El sistema DEBE aceptar solo archivos PDF, JPG y PNG, identificados por su firma de bytes (no por la extensión ni por el tipo declarado), con un límite de tamaño por archivo y un total por expediente (PA-05); DEBE rechazar los demás con un mensaje que indique el formato y el límite.
+- **FR-210**: El sistema DEBE asignar a cada expediente un número correlativo por institución y año con el formato `AAAA-NNNNNN` (por ejemplo `2026-000123`), único, sin repetición por concurrencia y con el año calculado en la zona horaria de la institución.
+- **FR-211**: El sistema DEBE emitir una constancia de presentación al crear el expediente, con el número, la fecha y hora, la institución, el trámite y un código de verificación (FR-244), y depositarla en la casilla.
+- **FR-212**: El sistema DEBE crear un solo expediente por envío, aunque la solicitud se repita (idempotencia por clave de solicitud del cliente).
+- **FR-213**: Un expediente de un trámite con costo DEBE quedar en «pendiente de pago» y NO DEBE pasar a «en revisión» hasta que el pago esté aprobado (FR-221); uno gratuito DEBE pasar directamente a «en revisión».
+- **FR-214**: El sistema DEBE guardar los documentos adjuntos cifrados con AES-256-GCM, con su nombre original, tipo, tamaño y hash SHA-256, y permitir su descarga solo al titular y al personal autorizado de la institución.
+- **FR-215**: El sistema DEBE permitir al administrado ver sus expedientes con un resumen de estado en lenguaje simple y, si están observados, subsanar adjuntando los documentos corregidos dentro del plazo (FR-231).
+
+**Pago con Mercado Pago (historia 3)**
+
+- **FR-216**: El sistema DEBE procesar los pagos solo mediante Mercado Pago Checkout Pro: el administrado paga en la página de Mercado Pago y el sistema NO DEBE recibir, transmitir ni guardar datos de tarjeta (número, vencimiento, código de seguridad ni titular).
+- **FR-217**: El monto de cada pago DEBE determinarlo el servidor a partir del costo congelado del expediente (FR-253); el sistema NO DEBE aceptar ni usar monto, moneda o trámite enviados por el cliente (principio IV).
+- **FR-218**: La preferencia de pago DEBE llevar `external_reference` ligada de forma única al expediente de la institución, la moneda en soles y las URL de retorno y de notificación de esa institución.
+- **FR-219**: El sistema DEBE confirmar un pago únicamente por webhook: DEBE validar la firma del mensaje con el secreto de la institución y una marca de tiempo dentro de la tolerancia, y DEBE consultar el pago a la API de Mercado Pago con las credenciales de esa institución, comprobando que la referencia, el monto, la moneda y el estado coinciden con el expediente (principio IV).
+- **FR-220**: La redirección del navegador desde Mercado Pago NO DEBE confirmar, rechazar ni cambiar el estado de un pago ni de un expediente; solo DEBE mostrar el estado que el servidor ya tiene.
+- **FR-221**: El procesamiento de pagos y webhooks DEBE ser idempotente: un mismo evento o un mismo pago repetido o concurrente produce un solo cambio de estado, un solo paso del expediente a revisión y un solo comprobante.
+- **FR-222**: El pago DEBE tener los estados pendiente, aprobado, rechazado y reembolsado, con las transiciones permitidas y cada cambio registrado con su origen (webhook, conciliación) y su hora.
+- **FR-223**: El sistema DEBE guardar las credenciales de Mercado Pago (token de acceso y secreto del webhook) por institución, cifradas con AES-256-GCM, sin escribirlas en el código ni en el repositorio ni mostrarlas completas, y DEBE permitir al administrador de la institución registrarlas y rotarlas, con registro en la auditoría.
+- **FR-224**: En desarrollo y en la presentación, el sistema DEBE funcionar con credenciales y tarjetas de prueba de Mercado Pago, y DEBE señalar en pantalla que el entorno es de prueba cuando lo sea.
+- **FR-225**: El sistema DEBE emitir un comprobante de pago al aprobarse, depositarlo en la casilla y registrarlo en la hoja de ruta, con número de expediente, monto, fecha y hora, medio de pago sin datos de tarjeta y código de verificación.
+- **FR-226**: El sistema DEBE ofrecer al administrador de la institución una conciliación auditable de los pagos de su institución y la contrastación de un pago con la API del proveedor (historia 11, P2).
+- **FR-227**: El sistema DEBE permitir al administrador de la institución ordenar el reembolso de un pago aprobado, que pasa a «reembolsado» solo cuando el proveedor lo confirma por webhook (historia 11, P2).
+- **FR-254**: El sistema DEBE responder al webhook de manera que el proveedor reintente ante fallos transitorios, y NO DEBE revelar en la respuesta información sobre la existencia de expedientes o pagos.
+- **FR-255**: El sistema NO DEBE incluir en registros, trazas ni mensajes de error los tokens de acceso, los secretos de webhook ni los datos del pagador que el proveedor devuelva más allá de lo necesario para la conciliación (FR-035 del módulo 1).
+
+**Hoja de ruta del expediente (historias 4, 5, 6, 12)**
+
+- **FR-228**: El expediente DEBE tener estos estados: registrado, pendiente de pago, en revisión (mesa de partes), observado, derivado, en atención, para aprobación y firma, resuelto (aprobado o denegado), notificado y archivado.
+- **FR-229**: El sistema DEBE ofrecer los movimientos derivar (a un área o persona, con indicación), observar, aprobar o denegar, firmar, devolver al área anterior y archivar.
+- **FR-230**: Cada movimiento DEBE registrar quién lo hizo (persona y rol), cuándo, de qué área o persona a cuál, la acción y el comentario; los movimientos NO DEBEN poder modificarse ni eliminarse.
+- **FR-231**: Al observar, el sistema DEBE devolver el expediente al administrado para subsanar dentro de un plazo configurable por institución, con valor por defecto de 2 días hábiles según el TUO de la Ley 27444 (PA-01); DEBE suspender el plazo de atención del trámite durante la observación; si se subsana en plazo, el expediente vuelve a revisión conservando su fecha original de presentación; si el plazo vence sin subsanar, el expediente se puede archivar como no presentado.
+- **FR-232**: El sistema DEBE permitir solo las transiciones de estado definidas en una tabla de transiciones versionada con la especificación y rechazar toda otra con un mensaje claro y un evento de auditoría.
+- **FR-233**: El personal con acceso DEBE ver la hoja de ruta completa del expediente; el administrado DEBE ver solo un resumen de estado, sin comentarios internos ni nombres del personal.
+- **FR-234**: El sistema DEBE permitir al personal autorizado devolver un expediente al área anterior con un comentario obligatorio, incluida la devolución de un expediente firmado para su corrección, conservando la firma anterior en la hoja de ruta.
+- **FR-235**: Cada trámite DEBE traer una ruta sugerida (por ejemplo: mesa de partes → secretaría → dirección (aprueba y firma) → secretaría → notifica) que el sistema propone como siguiente paso en cada derivación.
+- **FR-236**: El personal autorizado DEBE poder desviar la ruta sugerida derivando a otra área o persona activa de su institución, con un motivo obligatorio y con el movimiento marcado como desvío (historia 12, P2).
+- **FR-237**: El sistema DEBE ofrecer bandejas por rol: mesa de partes (recibir y verificar requisitos), responsable de área (los expedientes de su área) y director (aprobar y firmar), cada una limitada a lo que su rol y su área permiten.
+- **FR-238**: El sistema DEBE controlar la concurrencia de los movimientos para que dos acciones simultáneas sobre un mismo expediente no produzcan un estado inconsistente: solo una prospera.
+- **FR-239**: El sistema DEBE permitir adjuntar el documento de respuesta (PDF) al responsable del expediente antes de pasarlo a aprobación, con las mismas validaciones de FR-209 y cifrado de FR-214.
+- **FR-240**: El sistema NO DEBE permitir que una persona con perfil de personal y de administrado atienda, derive, apruebe, firme ni notifique un expediente del que ella es la solicitante (regla heredada del módulo 1); el intento DEBE rechazarse y quedar en la auditoría.
+
+**Plazos en días hábiles (historia 8)**
+
+- **FR-241**: El sistema DEBE calcular los plazos de atención en días hábiles usando el horario por tramos y los días inhábiles de `ICalendarioInstitucional`.
+- **FR-242**: Una presentación realizada fuera del horario de atención o en un día inhábil DEBE contar desde el siguiente momento hábil.
+- **FR-243**: El sistema DEBE suspender el plazo durante la observación y reanudarlo, con los días hábiles restantes, al subsanar; DEBE registrar cada suspensión y reanudación en la hoja de ruta.
+- **FR-256**: El sistema DEBE marcar como «por vencer» y «vencido» los expedientes abiertos según su vencimiento y mostrar esas alertas al personal en su bandeja y al administrador de la institución en un resumen; el umbral de «por vencer» DEBE ser configurable (por defecto, el último día hábil).
+- **FR-257**: Ante un cambio del horario o de los días inhábiles, el sistema DEBE recalcular los vencimientos de los expedientes abiertos que no hayan vencido y conservar el valor anterior en la hoja de ruta.
+
+**Constancias y firma (historias 6 y 10)**
+
+- **FR-244**: Las constancias de presentación, de pago y de notificación DEBEN llevar el número de expediente, la fecha y hora, la institución y un código de verificación no secuencial, y DEBEN depositarse en la casilla del administrado.
+- **FR-245**: El sistema DEBE ofrecer una página pública de verificación por código, sin iniciar sesión, que confirme el tipo, el número de expediente, la fecha y hora y la institución, sin datos personales, con límite de solicitudes (historia 10, P2).
+- **FR-246**: La firma DEBE ser electrónica simple: el sistema DEBE registrar quién aprobó o denegó, cuándo y el hash SHA-256 del documento de respuesta vigente en ese momento, y DEBE poder verificar después que el documento guardado coincide con ese hash.
+- **FR-247**: La firma digital con certificado acreditado queda fuera del alcance de este módulo; el sistema NO DEBE presentarla como tal y DEBE documentarse como trabajo futuro.
+
+**Notificación en casilla (historia 7)**
+
+- **FR-248**: El sistema DEBE depositar la respuesta del expediente en la casilla del administrado y emitir su constancia de notificación; el estado del expediente pasa a «notificado».
+- **FR-249**: Toda notificación DEBE generar alertas por correo y SMS (en desarrollo, al buzón `/dev/mensajes`), como exige la Ley 31736; el fallo de un aviso NO DEBE deshacer el depósito y DEBE reintentarse y registrarse.
+- **FR-250**: El sistema DEBE emitir las notificaciones solo en días hábiles y dentro del horario de atención; si se emite fuera de ellos, el efecto DEBE comenzar a primera hora del siguiente día hábil y la constancia DEBE decirlo.
+- **FR-251**: El sistema DEBE registrar el depósito y la primera lectura en la casilla, con fecha y hora, como acuse de recibo, y DEBE contar los cinco días hábiles para confirmar la recepción, con recordatorios por correo y SMS.
+- **FR-252**: El sistema DEBE registrar en la auditoría cada acción de este módulo: creación y cambio de trámites, presentación, pagos y webhooks (aceptados y rechazados), movimientos, firmas, notificaciones, descargas de documentos y restablecimientos de credenciales de pago, sin datos personales innecesarios.
+
+### Requerimientos no funcionales
+
+Heredados del módulo 1 y aplicables a toda la interfaz y la API de este módulo: RNF-14 (identidad visual del lienzo), RNF-15 (`CampoDeContrasena` en todo campo de contraseña), RNF-16 (mensajes claros y foco en errores) y RNF-17 (encabezado institucional).
+
+- **RNF-18 (Aislamiento)**: toda tabla nueva DEBE llevar la institución y estar protegida por el filtro global de EF Core y por RLS de PostgreSQL; toda consulta DEBE filtrar por la institución activa; los webhooks DEBEN resolver la institución con el identificador propio de la URL de notificación y validar la firma con las credenciales de esa institución antes de tocar datos (principio II).
+- **RNF-19 (Seguridad de pagos)**: ningún dato de tarjeta DEBE tocar el sistema; la firma del webhook DEBE compararse en tiempo constante; ningún secreto DEBE estar en el código; los secretos de pago DEBEN cifrarse en reposo y no aparecer en registros (principio III y IV).
+- **RNF-20 (Protección de datos)**: los datos personales y los documentos adjuntos DEBEN cifrarse con AES-256-GCM; la verificación pública NO DEBE exponer datos personales; los registros NO DEBEN contener datos personales ni contenido de documentos (Ley 29733, FR-035 del módulo 1).
+- **RNF-21 (Pruebas y cobertura)**: cada regla de negocio DEBE tener prueba unitaria en xUnit; cada endpoint, prueba de integración con Testcontainers; los flujos críticos (presentar un trámite, pagar, notificar en la casilla) DEBEN tener pruebas Playwright en verde antes de la entrega; las reglas de capas DEBEN verificarse con NetArchTest; la cobertura de líneas DEBE ser de al menos 90 % en cada una de las dos puertas (Domain y Application; Infrastructure y Api).
+- **RNF-22 (Rendimiento)**: la bandeja de personal DEBE cargar en menos de 2 segundos con 5 000 expedientes de una institución, con paginación; la carga de un archivo de hasta el límite permitido no DEBE bloquear otras solicitudes.
+- **RNF-23 (Accesibilidad y adaptabilidad)**: la interfaz DEBE cumplir WCAG 2.1 AA, ser adaptable de celular a escritorio, usar el estilo del lienzo y presentar los sellos de estado con texto además del color.
+- **RNF-24 (Sin estado y arquitectura)**: el backend DEBE ser sin estado; la lógica de plazos, transiciones y firma DEBE estar en Domain y Application, y el acceso al proveedor de pagos, al almacenamiento de documentos y al envío de correo y SMS DEBE estar detrás de interfaces implementadas en Infrastructure; no se usan MediatR ni AutoMapper (principio VI).
+- **RNF-25 (Auditabilidad y trazabilidad)**: los movimientos, los pagos y las firmas DEBEN ser de solo anexar (sin modificación ni borrado) y cada requerimiento DEBE vincularse a sus tareas, pruebas y commits (principio VIII).
+- **RNF-26 (Fiabilidad de webhooks)**: el procesamiento de un webhook DEBE completarse o fallar de forma que el proveedor pueda reintentar sin riesgo de duplicar efectos, y los eventos recibidos DEBEN conservarse para conciliación.
+
+### Entidades clave
+
+- **Trámite TUPA**: procedimiento ofrecido por una institución. Atributos: nombre, descripción, costo, plazo en días hábiles, área responsable, estado (activo o inactivo) y ruta sugerida. Pertenece a una institución.
+- **Requisito**: condición de un trámite, con texto, obligatoriedad y, si corresponde, nombre del documento a adjuntar.
+- **Paso de ruta**: elemento ordenado de la ruta sugerida de un trámite: área y acción.
+- **Expediente**: solicitud de un administrado. Atributos: número `AAAA-NNNNNN`, trámite congelado (nombre, requisitos, costo, plazo, ruta), estado, titular, área y persona actuales, fecha de presentación, vencimiento y suspensiones.
+- **Documento adjunto**: archivo cifrado de un expediente, con tipo, tamaño y hash SHA-256; puede ser del administrado o el documento de respuesta.
+- **Pago**: intento de pago de un expediente, con monto, moneda, estado, `external_reference`, identificador del proveedor y fechas.
+- **Evento de pago**: webhook recibido, con su identificador, resultado de la validación de firma, resultado de la consulta y efecto aplicado (base de la idempotencia y la conciliación).
+- **Credencial de pago**: token de acceso y secreto de webhook de una institución, cifrados.
+- **Movimiento**: registro inmutable de un cambio del expediente (quién, cuándo, origen, destino, acción, comentario, desvío).
+- **Observación**: motivo, plazo de subsanación y estado (pendiente, subsanada o vencida) de un expediente.
+- **Firma**: registro de quién aprobó o denegó, cuándo, el resultado y el hash SHA-256 del documento de respuesta.
+- **Constancia**: de presentación, de pago o de notificación, con código de verificación no secuencial.
+- **Notificación en casilla**: depósito de un documento en la casilla, con fecha y hora de depósito, de efecto y de lectura, y el estado de los avisos por correo y SMS.
+- **Contador de expedientes**: correlativo por institución y año.
+
+## Criterios de éxito *(obligatorio)*
+
+### Resultados medibles
+
+- **SC-201**: Un administrado presenta un trámite gratuito, con sus documentos, en no más de 5 pasos y en menos de 5 minutos, y recibe su número de expediente y su constancia.
+- **SC-202**: El 100 % de los intentos de pagar con un monto, moneda o trámite modificado por el cliente usa el monto del servidor, y el 100 % de los webhooks con firma inválida o referencia que no coincide se rechaza sin cambiar ningún estado.
+- **SC-203**: Con el mismo webhook entregado 10 veces, incluso en paralelo, el resultado es un solo pago aprobado, un solo cambio de estado y un solo comprobante.
+- **SC-204**: Ningún dato de tarjeta aparece en la base de datos, los registros ni el tráfico de la aplicación en todas las pruebas; la redirección del navegador nunca cambia el estado de un pago.
+- **SC-205**: En un recorrido de demostración, un trámite con costo recorre presentación, pago, revisión, derivación, aprobación y firma, y notificación en la casilla, y su hoja de ruta lista todos los movimientos con persona, fecha y hora.
+- **SC-206**: El 100 % de los cálculos de plazo de las pruebas con horario por tramos, días inhábiles, presentaciones fuera de horario y suspensiones coincide con el resultado esperado.
+- **SC-207**: En las pruebas de aislamiento con dos o más instituciones, el 100 % de los intentos de leer o modificar trámites, expedientes, pagos, documentos y constancias de otra institución es rechazado o no devuelve datos.
+- **SC-208**: El 100 % de las notificaciones emitidas genera su constancia, su aviso por correo y su aviso por SMS (en desarrollo, en `/dev/mensajes`), y registra el depósito y la lectura.
+- **SC-209**: La página de verificación pública responde en menos de 1 segundo y en una revisión de sus respuestas no aparece ningún dato personal.
+- **SC-210**: La cobertura de líneas es de al menos 90 % en cada una de las dos puertas, y los flujos críticos (presentar, pagar, notificar) pasan en Playwright antes del 6 de diciembre de 2026.
+- **SC-211**: En una prueba de usabilidad con al menos 5 personas, el 90 % presenta un trámite con costo y comprende el estado de su expediente sin ayuda.
+
+## Preguntas abiertas
+
+Cada pregunta trae una propuesta por defecto; si no se decide otra cosa, se aplica la propuesta al pasar a plan.
+
+- **PA-01 (plazo y artículo de subsanación)**: la propuesta es 2 días hábiles por defecto, configurable por institución. El número del artículo del TUO (D.S. 006-2026-JUS) que regula las observaciones **no se pudo verificar** (aparece como 125, 126, 134 o 136 según la versión). Hay que confirmarlo en El Peruano antes de citarlo en el plan, en la interfaz o en la documentación. Mientras tanto no se cita número.
+- **PA-02 (observaciones repetidas)**: la propuesta es permitir una sola observación por expediente para los requisitos de forma, conforme a la práctica del TUO, y permitir otra solo si la mesa de partes la justifica con un motivo nuevo. Decidir si se limita a una.
+- **PA-03 (inicio del plazo con pago)**: la propuesta es que el plazo de atención de un trámite con costo empiece cuando el pago se aprueba, porque hasta entonces el expediente no está en revisión. Alternativa: contarlo desde la presentación. Afecta FR-241 y el escenario 5 de la historia 8.
+- **PA-04 (pago pendiente sin completar)**: la propuesta es que un expediente «pendiente de pago» sin pago aprobado se archive automáticamente tras un plazo configurable (por defecto 5 días hábiles) con aviso previo, y que un pago aprobado tardío de un expediente archivado se marque para reembolso. Decidir plazo y si el archivado es automático o manual.
+- **PA-05 (tamaños)**: la propuesta es 5 MB por archivo y 20 MB por expediente, y como máximo 10 archivos por expediente. Decidir los valores finales.
+- **PA-06 (duplicados)**: la propuesta es permitir presentar el mismo trámite varias veces, sin límite; alternativa: avisar al administrado cuando ya tiene uno abierto del mismo trámite.
+- **PA-07 (institución sin horario)**: la propuesta es calcular plazos solo por días hábiles de lunes a viernes y advertir al administrador de la institución; alternativa: no permitir presentar trámites hasta que exista un horario.
+- **PA-08 (institución desactivada)**: la propuesta es rechazar nuevas presentaciones y pagos, seguir procesando los webhooks de pagos ya iniciados y conservar los expedientes abiertos congelados hasta que se reactive.
+- **PA-09 (documento de respuesta)**: la propuesta es que el personal del área suba el documento de respuesta en PDF (no se genera en el sistema). Alternativa: generar el documento a partir de plantillas por trámite, lo que añade un alcance considerable.
+- **PA-10 (webhook en desarrollo y demostración)**: el webhook necesita una dirección pública para que Mercado Pago lo alcance; hay que decidir si se usa un túnel (por ejemplo, una herramienta de túnel con dirección fija) durante la demostración, o un simulador local de webhooks con firma válida para las pruebas y el recorrido sin conexión.
+- **PA-11 (reembolso por denegación)**: la propuesta es no reembolsar automáticamente cuando el trámite se deniega (el costo corresponde al servicio TUPA), y dejar el reembolso como acción manual del administrador de la institución (historia 11). Decidir si el reglamento de la institución exige otra cosa.
+- **PA-12 (acuse de recibo por el administrado)**: la propuesta es registrar la primera lectura como acuse y no pedir una confirmación aparte. La constitución habla de «confirmar la recepción» en cinco días hábiles; decidir si el administrado debe pulsar un botón de confirmación además de abrir.
+
+## Suposiciones
+
+- El módulo 1 está implementado y ofrece instituciones, áreas, personal, casilla, `ICalendarioInstitucional`, auditoría, cifrado y envío de correo y SMS.
+- Los costos y los plazos de la semilla de demostración son de ejemplo y no corresponden a ninguna institución real.
+- La moneda es soles peruanos (PEN); no hay otras monedas ni impuestos desglosados.
+- Cada institución usa su propia cuenta de Mercado Pago, con sus credenciales; la plataforma no recibe el dinero en nombre de las instituciones.
+- Mercado Pago opera en Perú con Checkout Pro y entrega webhooks firmados; el detalle de la firma y de la API se verifica en la fase de plan con la documentación oficial vigente.
+- Los documentos de respuesta los sube el personal en PDF (PA-09); la plataforma no los redacta ni los genera.
+- No se escanean los archivos con antivirus en esta entrega; la validación es por firma de bytes, tipo y tamaño. Queda como mejora futura.
+- La verificación pública y las constancias usan códigos no secuenciales y no contienen datos personales.
+- La firma electrónica simple es una constancia interna de la plataforma; no equivale a la firma digital con certificado acreditado (FR-247).
+- Los plazos y las notificaciones se calculan en la zona horaria de la institución (Perú, UTC−5), sin horario de verano.
+- El superadministrador no accede a expedientes, pagos ni documentos (FR-026 del módulo 1).
+- Las vistas de bandeja y de hoja de ruta usan el estilo del lienzo de prototipos y requieren pantallas nuevas en una versión posterior del lienzo, que se anotará con el procedimiento del proyecto.
+- El chatbot y los reportes pertenecen al módulo 4 y no se incluyen aquí.
+- Los usuarios cuentan con acceso a internet, un correo propio y un celular peruano.
