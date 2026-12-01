@@ -7,10 +7,9 @@ import { clienteDeApi } from '../../../api/cliente'
 import { useTramitesPublicos } from '../../../api/tramites'
 import { EstadoVacio, Tarjeta } from '../../../componentes'
 import { rutaDelTramite } from '../../../rutas/areas'
+import type { RotuloDelCatalogo } from '../../comun/rotulo'
 import { ErrorDeCarga } from '../../institucion/comunes'
 import { formatearCosto, formatearPlazo } from './formatos'
-
-export type RotuloDelCatalogo = 'TUPA' | 'Tarifario'
 
 export interface PropiedadesDelCatalogo {
   cliente?: typeof clienteDeApi

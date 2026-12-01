@@ -10,7 +10,7 @@ import { ErrorDeApi } from '../../../api/errores'
 import { Aviso, Boton, Tarjeta } from '../../../componentes'
 import { RUTAS } from '../../../rutas/areas'
 import { ErrorDeCarga } from '../../institucion/comunes'
-import type { RotuloDelCatalogo } from './PantallaDeCatalogo'
+import type { RotuloDelCatalogo } from '../../comun/rotulo'
 import { formatearCosto, formatearPlazo, textoDeLaCondicion } from './formatos'
 
 export interface PropiedadesDelDetalle {
