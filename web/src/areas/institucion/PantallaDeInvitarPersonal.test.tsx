@@ -52,7 +52,7 @@ describe('PantallaDeInvitarPersonal', () => {
     expect(screen.getByRole('link', { name: 'Cancelar' })).toHaveAttribute('href', '/institucion')
   })
 
-  it('envía la invitación con el rol y el área elegidos y confirma que queda como INVITADO', async () => {
+  it('envía la invitación con el rol y el área elegidos y vuelve a la lista de personal (T167)', async () => {
     const usuario = userEvent.setup()
     const api = mostrar()
     await llenar(usuario)
@@ -62,14 +62,14 @@ describe('PantallaDeInvitarPersonal', () => {
     await usuario.selectOptions(screen.getByLabelText('Área'), 'Dirección')
     await usuario.click(screen.getByRole('button', { name: 'Enviar invitación' }))
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Invitación enviada. Quedará como INVITADO en la lista de personal')
+    await waitFor(() => expect(screen.getByTestId('ruta')).toHaveTextContent('/institucion'))
+    expect(screen.getByTestId('ruta')).not.toHaveTextContent('/institucion/personal/invitar')
     expect(await api.cuerpoDe(INVITAR)).toEqual({
       nombres: 'Marco Quispe Salas',
       correo: 'marco.quispe@losandes.edu.pe',
       rol: 'director',
       areaId: ID_DIRECCION,
     })
-    expect(screen.getByLabelText('Nombres y apellidos')).toHaveValue('')
   })
 
   it('con nombres vacíos o un correo mal escrito no llama a la API y explica qué corregir', async () => {
@@ -124,6 +124,7 @@ describe('PantallaDeInvitarPersonal', () => {
     await usuario.click(screen.getByRole('button', { name: 'Enviar invitación' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Algunos datos no son válidos')
+    expect(screen.getByTestId('ruta')).toHaveTextContent('/institucion/personal/invitar')
   })
 
   it('explica qué ocurre después de invitar', async () => {

@@ -6,8 +6,8 @@
  * el sello «Usted» y sin acciones sobre sí misma (P079, T164, FR-028, FR-029).
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
-import { Link } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { clienteDeApi, resolver } from '../../api/cliente'
 import { ErrorDeApi } from '../../api/errores'
 import type { components } from '../../api/esquema'
@@ -32,6 +32,18 @@ type Personal = components['schemas']['PersonalResumen']
 export const CLAVE_DEL_PERSONAL = ['admin', 'personal'] as const
 export const CLAVE_DEL_HORARIO = ['admin', 'horario'] as const
 export const CLAVE_DE_LOS_DIAS = ['admin', 'dias-inhabiles'] as const
+
+/** Estado con el que la pantalla de invitar vuelve a la lista (T167): el correo al que se envió la invitación. */
+export interface EstadoDeLaLista {
+  invitacionEnviadaA?: string
+}
+
+function avisoDeInvitacion(estado: unknown): string | null {
+  const correo = (estado as EstadoDeLaLista | null)?.invitacionEnviadaA
+  return typeof correo === 'string' && correo !== ''
+    ? `Invitación enviada a ${correo}. Quedará como INVITADO en la lista hasta que active su cuenta y configure su segundo factor.`
+    : null
+}
 
 const ESTADOS: Record<Personal['estado'], { texto: string; tono: 'positivo' | 'aviso' }> = {
   activo: { texto: 'ACTIVO', tono: 'positivo' },
@@ -58,7 +70,15 @@ export function PantallaDePersonal({ cliente = clienteDeApi }: PropiedadesDelPer
   const [restablecer, setRestablecer] = useState<Personal | null>(null)
   const [cambiar, setCambiar] = useState<Personal | null>(null)
   const [darDeBaja, setDarDeBaja] = useState<Personal | null>(null)
-  const [aviso, setAviso] = useState<string | null>(null)
+  const ubicacion = useLocation()
+  const navegar = useNavigate()
+  const [aviso, setAviso] = useState<string | null>(() => avisoDeInvitacion(ubicacion.state))
+  // El aviso viaja en el estado de la navegación; se limpia del historial para que no reaparezca al recargar la página.
+  useEffect(() => {
+    if (avisoDeInvitacion(ubicacion.state) !== null) {
+      void navegar(ubicacion.pathname, { replace: true, state: null })
+    }
+  }, [navegar, ubicacion.pathname, ubicacion.state])
   const lista = useQuery({ queryKey: CLAVE_DEL_PERSONAL, queryFn: () => resolver(cliente.GET('/admin/personal')) })
 
   if (lista.isError) {

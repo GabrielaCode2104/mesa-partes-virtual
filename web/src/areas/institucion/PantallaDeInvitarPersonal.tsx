@@ -5,14 +5,14 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type SyntheticEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { z } from 'zod'
 import { clienteDeApi, resolver } from '../../api/cliente'
 import type { components } from '../../api/esquema'
 import { Aviso, Boton, CampoDeFormulario } from '../../componentes'
 import { RUTAS } from '../../rutas/areas'
 import { CasillaDeConfirmacion, CampoDeSeleccion, mensajeDe, ROLES } from './comunes'
-import { CLAVE_DEL_PERSONAL } from './PantallaDePersonal'
+import { CLAVE_DEL_PERSONAL, type EstadoDeLaLista } from './PantallaDePersonal'
 import { CLAVE_DE_LAS_AREAS } from './PantallaDeAreas'
 
 type RolDePersonal = components['schemas']['RolPersonal']
@@ -38,7 +38,7 @@ export function PantallaDeInvitarPersonal({ cliente = clienteDeApi }: Propiedade
   const [areaId, setAreaId] = useState('')
   const [confirmaAdministrador, setConfirmaAdministrador] = useState(false)
   const [errores, setErrores] = useState<Errores>({})
-  const [enviada, setEnviada] = useState(false)
+  const navegar = useNavigate()
 
   const areas = useQuery({ queryKey: CLAVE_DE_LAS_AREAS, queryFn: () => resolver(cliente.GET('/admin/areas')) })
   const areasActivas = (areas.data ?? []).filter((area) => area.activa)
@@ -54,11 +54,9 @@ export function PantallaDeInvitarPersonal({ cliente = clienteDeApi }: Propiedade
       ),
     onSuccess: async () => {
       await consultas.invalidateQueries({ queryKey: CLAVE_DEL_PERSONAL })
-      setEnviada(true)
-      setNombres('')
-      setCorreo('')
-      setRol('mesa_partes')
-      setConfirmaAdministrador(false)
+      // T167: se vuelve a la lista de personal, que muestra el aviso de éxito y a la persona nueva como INVITADA.
+      const estado: EstadoDeLaLista = { invitacionEnviadaA: correo.trim() }
+      void navegar(RUTAS.institucion.inicio, { state: estado })
     },
   })
 
@@ -75,7 +73,6 @@ export function PantallaDeInvitarPersonal({ cliente = clienteDeApi }: Propiedade
     if (Object.keys(encontrados).length > 0) {
       return
     }
-    setEnviada(false)
     invitar.mutate()
   }
 
@@ -91,11 +88,6 @@ export function PantallaDeInvitarPersonal({ cliente = clienteDeApi }: Propiedade
             La persona activa su cuenta con el enlace que recibe por correo y completa su DNI y su celular al aceptar.
           </p>
         </div>
-        {enviada ? (
-          <Aviso tono="exito">
-            <p>Invitación enviada. Quedará como INVITADO en la lista de personal hasta que active su cuenta y configure su segundo factor.</p>
-          </Aviso>
-        ) : null}
         {invitar.isError ? <Aviso tono="error">{mensajeDe(invitar.error)}</Aviso> : null}
         <CampoDeFormulario
           etiqueta="Nombres y apellidos"
