@@ -335,6 +335,20 @@ El tipo viene de la institución (`GET /institucion/actual`): el catálogo es un
 
 Solo en este lienzo, la pantalla 41 y las demás pantallas del módulo 2 que dicen «TUPA» (por ejemplo «monto del TUPA») no cambian: ven el rótulo de una institución pública. Si hace falta, se agregan con el mismo selector.
 
+## Versión 39 del lienzo: observaciones del recorrido del corte 1
+
+La versión 39 del lienzo (identificador `1796167995-002d`, 2026-12-01) recoge la enmienda 6 del spec del módulo 2, que sale del recorrido del corte 1 (T236):
+
+| Pantalla | Cambio |
+|----------|--------|
+| 50 | Cada requisito es un bloque con la leyenda «Requisito N» y las etiquetas «Descripción», «Cómo se cumple», «Cuándo se pide», «Documento esperado» y «Es obligatorio»; el número ya no se repite en cada etiqueta. El plazo lleva la ayuda «Se cuentan desde la presentación, o desde el pago si tiene costo» y la fila de costo y plazo se alinea por abajo. El marco crece a 1300 de alto |
+| 49 | Estados nuevos `creado` y `creadoConAdvertencia`: al crear un trámite se vuelve a la lista con el mensaje de éxito y, si un requisito menciona el DNI, la advertencia |
+| 38 | Selector nuevo `requisitos` (`sinDni` o `conDni`): el aviso «No necesita adjuntar copia de su DNI» solo aparece si ningún requisito menciona el DNI. Los requisitos no obligatorios llevan el sello «OPCIONAL» |
+| 37 | El enlace de cada trámite dice «Ver detalle y requisitos» |
+| 14 | Estados nuevos `registrada` y `registradaSinLogotipo`: al registrar una institución (pantalla 8) se vuelve a la lista con el mensaje y, si falló el logotipo, el aviso |
+
+Reglas generales de la interfaz (RNF-27): los campos de una misma fila se alinean por abajo, y al crear algo desde una pantalla propia se vuelve a la lista con el mensaje de éxito y la advertencia si la hay. La pantalla 26 no cambia: ya mostraba «Agregar tramo» deshabilitado en los días sin marcar; la implementación se corrige para seguirla.
+
 ## Identidad visual de los prototipos
 
 Paleta base (RNF-14): pergamino `#F3EBDD`, papel viejo `#E6D7B8`, tinta sepia `#3B2A1A`, lacre `#7A2E22`, cuero verde `#2F4A3A` y dorado `#A8823F` (solo decorativo). Tipografías: Libre Baskerville para títulos y Source Serif 4 para textos y formularios. Los estados se muestran como sellos y los separadores como filetes. El color y el logotipo de cada institución se aplican como acento. Los tokens quedan definidos en `specs/001-instituciones-auth-casilla/plan.md`.
