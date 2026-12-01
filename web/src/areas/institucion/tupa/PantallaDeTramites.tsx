@@ -4,8 +4,8 @@
  * ningún trámite, porque los plazos se cuentan con ese horario.
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
-import { Link } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { clienteDeApi, resolver } from '../../../api/cliente'
 import {
   CLAVE_DE_LOS_TRAMITES_DE_ADMINISTRACION,
@@ -29,6 +29,27 @@ export interface PropiedadesDeTramites {
   rotulo: RotuloDelCatalogo
 }
 
+/**
+ * Estado con que el formulario vuelve a esta lista al crear un trámite (RNF-27, enmienda 6): el nombre del trámite creado y los
+ * números de los requisitos que mencionan el DNI. Viaja en el estado de la navegación y se limpia al mostrarse.
+ */
+export interface EstadoDeLaListaDeTramites {
+  tramiteCreado: string
+  requisitosQueMencionanElDni: number[]
+}
+
+/** Advertencia, sin bloquear, de un requisito que menciona el DNI (FR-271); la usan la lista y el formulario al editar. */
+export function advertenciaDeDni(numeroDeRequisito: number | string): string {
+  return `El requisito ${numeroDeRequisito} menciona el DNI. Según el Decreto Legislativo 1246 no se debe exigir copia del DNI: el trámite se guardó igual, pero revise si de verdad la necesita.`
+}
+
+function leerEstado(estado: unknown): EstadoDeLaListaDeTramites | null {
+  const posible = estado as Partial<EstadoDeLaListaDeTramites> | null
+  return typeof posible?.tramiteCreado === 'string' && posible.tramiteCreado !== ''
+    ? { tramiteCreado: posible.tramiteCreado, requisitosQueMencionanElDni: posible.requisitosQueMencionanElDni ?? [] }
+    : null
+}
+
 /** Texto del aviso que sigue a cargar la semilla: cuántos trámites y si hubo que crear el horario. */
 function resumenDeLaSemilla(creados: number, horarioCreado: boolean): string {
   if (creados === 0 && !horarioCreado) {
@@ -40,8 +61,22 @@ function resumenDeLaSemilla(creados: number, horarioCreado: boolean): string {
 
 export function PantallaDeTramites({ cliente = clienteDeApi, rotulo }: PropiedadesDeTramites) {
   const consultas = useQueryClient()
-  const [aviso, setAviso] = useState<string | null>(null)
+  const ubicacion = useLocation()
+  const navegar = useNavigate()
+  const [creado] = useState(() => leerEstado(ubicacion.state))
+  const [aviso, setAviso] = useState<string | null>(creado === null ? null : `Trámite «${creado.tramiteCreado}» creado.`)
+  const [advertencias, setAdvertencias] = useState<number[]>(creado?.requisitosQueMencionanElDni ?? [])
+  // El aviso del alta viaja en el estado de la navegación; se limpia del historial para que no reaparezca al recargar.
+  useEffect(() => {
+    if (leerEstado(ubicacion.state) !== null) {
+      void navegar(ubicacion.pathname, { replace: true, state: null })
+    }
+  }, [navegar, ubicacion.pathname, ubicacion.state])
   const lista = useTramitesAdmin(cliente)
+  function limpiarAvisos() {
+    setAviso(null)
+    setAdvertencias([])
+  }
   const horario = useHorarioDeLaInstitucion(cliente)
   const sinHorario = horario.isSuccess && horario.data.tramos.length === 0
 
@@ -93,6 +128,11 @@ export function PantallaDeTramites({ cliente = clienteDeApi, rotulo }: Propiedad
         descripcion="Los trámites que atiende la institución. Un trámite desactivado deja de verse en el catálogo público, pero conserva su historial."
       />
       {aviso !== null ? <Aviso tono="exito">{aviso}</Aviso> : null}
+      {advertencias.map((numero) => (
+        <Aviso key={numero} tono="nota">
+          {advertenciaDeDni(numero)}
+        </Aviso>
+      ))}
       {error !== null ? <Aviso tono="error">{mensajeDe(error)}</Aviso> : null}
       {sinHorario ? (
         <Aviso tono="nota">
@@ -120,7 +160,7 @@ export function PantallaDeTramites({ cliente = clienteDeApi, rotulo }: Propiedad
             titulo="Aún no hay trámites"
             descripcion={`Cree el primero con «Nuevo trámite» o cargue el ${rotulo} de ejemplo de un colegio para probar el sistema.`}
             accion={
-              <Boton variante="secundario" cargando={semilla.isPending} onClick={() => { setAviso(null); semilla.mutate() }}>
+              <Boton variante="secundario" cargando={semilla.isPending} onClick={() => { limpiarAvisos();semilla.mutate() }}>
                 {`Cargar ${rotulo} de ejemplo`}
               </Boton>
             }
@@ -163,7 +203,7 @@ export function PantallaDeTramites({ cliente = clienteDeApi, rotulo }: Propiedad
                         className={ACCION_DE_LA_FILA}
                         aria-label={`Desactivar el trámite ${tramite.nombre}`}
                         disabled={desactivar.isPending}
-                        onClick={() => { setAviso(null); desactivar.mutate(tramite) }}
+                        onClick={() => { limpiarAvisos();desactivar.mutate(tramite) }}
                       >
                         Desactivar
                       </button>
@@ -173,7 +213,7 @@ export function PantallaDeTramites({ cliente = clienteDeApi, rotulo }: Propiedad
                         className={ACCION_DE_LA_FILA}
                         aria-label={`Activar el trámite ${tramite.nombre}`}
                         disabled={sinHorario || activar.isPending}
-                        onClick={() => { setAviso(null); activar.mutate(tramite) }}
+                        onClick={() => { limpiarAvisos();activar.mutate(tramite) }}
                       >
                         Activar
                       </button>

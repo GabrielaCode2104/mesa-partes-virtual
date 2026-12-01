@@ -2,13 +2,14 @@
  * Pantalla 8: registrar una institución con su primer administrador (T086, FR-001, FR-002, FR-006). Vista previa del
  * encabezado, comprobación de la disponibilidad del subdominio al salir del campo y subida del logotipo después de
  * registrar. El primer administrador se designa solo con nombres y correo: su DNI y su celular los completa la persona
- * al activar la invitación, así que la plataforma nunca los conoce.
+ * al activar la invitación, así que la plataforma nunca los conoce. Al registrar se vuelve a la lista (pantalla 14) con el
+ * mensaje de éxito y, si falló, el aviso del logotipo (RNF-27, enmienda 6 del módulo 2).
  */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { z } from 'zod'
 import { clienteDeApi, resolver } from '../../../api/cliente'
 import { ErrorDeApi, mensajeParaCodigo } from '../../../api/errores'
@@ -18,6 +19,7 @@ import { RUTAS } from '../../../rutas/areas'
 import { iniciales } from '../../comun/portada/PantallaDePortada'
 import { CamposDeIdentidad, esquemaDeIdentidad } from './CamposDeIdentidad'
 import { errorDelLogotipo, subirLogotipo } from './logotipo'
+import type { EstadoDeLaListaDeInstituciones } from './PantallaDeListaDeInstituciones'
 
 const FORMATO_DE_SUBDOMINIO = /^[a-z0-9]([a-z0-9-]{1,28}[a-z0-9])$/
 const MENSAJE_DE_FORMATO =
@@ -49,6 +51,7 @@ export function PantallaDeRegistroDeInstitucion({ cliente = clienteDeApi }: Prop
     resolver: zodResolver(esquema),
     defaultValues: { tipo: 'publica', colorInstitucional: '#1f4e79' },
   })
+  const navegar = useNavigate()
   const [archivo, setArchivo] = useState<File | null>(null)
   const [errorDeLogotipo, setErrorDeLogotipo] = useState<string | undefined>()
   const [disponibilidad, setDisponibilidad] = useState<Disponibilidad>('sin_comprobar')
@@ -125,27 +128,15 @@ export function PantallaDeRegistroDeInstitucion({ cliente = clienteDeApi }: Prop
       }
       return { institucion, fallaDelLogotipo }
     },
+    onSuccess: ({ fallaDelLogotipo }) => {
+      // RNF-27 (enmienda 6): al crear se vuelve a la lista, que muestra el éxito y, si falló, el aviso del logotipo.
+      const estado: EstadoDeLaListaDeInstituciones = {
+        institucionRegistrada: true,
+        ...(fallaDelLogotipo === undefined ? {} : { fallaDelLogotipo }),
+      }
+      void navegar(RUTAS.plataforma.inicio, { state: estado })
+    },
   })
-
-  if (registrar.data !== undefined) {
-    return (
-      <div className="flex max-w-2xl flex-col gap-4">
-        <h1 className="font-titulo text-2xl">Registrar institución</h1>
-        <Aviso tono="exito">Institución registrada. Enviamos la invitación al primer administrador.</Aviso>
-        {registrar.data.fallaDelLogotipo !== undefined ? (
-          <Aviso tono="error">
-            La institución quedó registrada, pero no se pudo subir el logotipo. {registrar.data.fallaDelLogotipo} Puede subirlo
-            después con «Editar» en la lista de instituciones.
-          </Aviso>
-        ) : null}
-        <div>
-          <Boton asChild>
-            <Link to={RUTAS.plataforma.inicio}>Ver instituciones</Link>
-          </Boton>
-        </div>
-      </div>
-    )
-  }
 
   const mensajeDeDisponibilidad =
     disponibilidad === 'sin_comprobar' ? undefined : disponibilidad === 'comprobando' ? 'Comprobando…' : MENSAJE_DE_DISPONIBILIDAD[disponibilidad]

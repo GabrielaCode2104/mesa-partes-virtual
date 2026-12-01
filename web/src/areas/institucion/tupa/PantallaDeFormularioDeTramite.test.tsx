@@ -58,7 +58,9 @@ describe('PantallaDeFormularioDeTramite', () => {
     await llenarLoBasico(usuario)
     await usuario.click(screen.getByRole('button', { name: 'Guardar trámite' }))
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Trámite «Constancia de estudios» guardado.')
+    // RNF-27: al crear vuelve a la lista (el mensaje lo muestra la pantalla 49, ver FlujoDeCrearTramite.test.tsx).
+    await waitFor(() => expect(screen.getByTestId('ruta')).toHaveTextContent('/institucion/tramites'))
+    expect(screen.getByTestId('ruta')).not.toHaveTextContent('/nuevo')
     expect(await api.cuerpoDe(CREAR)).toEqual({
       nombre: 'Constancia de estudios',
       descripcion: 'Documento que acredita los estudios.',
@@ -148,7 +150,7 @@ describe('PantallaDeFormularioDeTramite', () => {
     await usuario.selectOptions(requisito(2).getByLabelText('Cuándo se pide'), 'representante_no_padre_madre')
     await usuario.click(screen.getByRole('button', { name: 'Guardar trámite' }))
 
-    await screen.findByRole('status')
+    await waitFor(() => expect(api.veces(CREAR)).toBe(1))
     const cuerpo = (await api.cuerpoDe(CREAR)) as { requisitos: { condicion: string }[] }
     expect(cuerpo.requisitos.map((r) => r.condicion)).toEqual(['siempre', 'representante_no_padre_madre'])
   })
@@ -163,24 +165,30 @@ describe('PantallaDeFormularioDeTramite', () => {
 
     expect(await screen.findByText(/Según el Decreto Legislativo 1246 no se debe exigir copia del DNI/)).toBeInTheDocument()
     await usuario.click(screen.getByRole('button', { name: 'Guardar trámite' }))
-    expect(await screen.findByRole('status')).toHaveTextContent('guardado')
-    expect(api.veces(CREAR)).toBe(1)
+    await waitFor(() => expect(api.veces(CREAR)).toBe(1))
   })
 
-  it('si el servidor devuelve advertencias las muestra después de guardar', async () => {
+  it('al editar, si el servidor devuelve advertencias las muestra en el formulario después de guardar', async () => {
     const usuario = userEvent.setup()
-    mostrar({
-      [CREAR]: () =>
-        Response.json(
-          { ...GUARDADO, advertencias: [{ codigo: 'requisito_menciona_dni', mensaje: 'Este requisito menciona el DNI.', requisitoIndice: 1 }] },
-          { status: 201 },
-        ),
-    })
-    await llenarLoBasico(usuario)
+    mostrar(
+      {
+        [OBTENER]: () =>
+          Response.json({
+            ...GUARDADO.tramite,
+            requisitos: [{ id: 'r1', texto: 'Copia del DNI', obligatorio: true, modalidad: 'adjuntar', nombreDocumento: 'DNI', condicion: 'siempre' }],
+            ruta: [{ areaId: AREA, areaNombre: 'Secretaría', accion: 'atender' }],
+          }),
+        [EDITAR]: () =>
+          Response.json({ ...GUARDADO, advertencias: [{ codigo: 'requisito_menciona_dni', mensaje: 'Este requisito menciona el DNI.', requisitoIndice: 1 }] }),
+      },
+      ID,
+    )
+    await screen.findByDisplayValue('Constancia de estudios')
 
     await usuario.click(screen.getByRole('button', { name: 'Guardar trámite' }))
 
-    expect(await screen.findByText(/requisito 1 menciona el DNI/i)).toBeInTheDocument()
+    expect(await screen.findByText(/El requisito 1 menciona el DNI\. Según/)).toBeInTheDocument()
+    expect(screen.getByTestId('ruta')).toHaveTextContent('/institucion/tramites/nuevo')
   })
 
   it('un nombre repetido responde con un mensaje junto al nombre', async () => {

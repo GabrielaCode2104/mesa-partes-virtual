@@ -6,7 +6,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type SyntheticEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { clienteDeApi, resolver } from '../../../api/cliente'
 import { ErrorDeApi } from '../../../api/errores'
 import {
@@ -24,6 +24,7 @@ import type { RotuloDelCatalogo } from '../../comun/rotulo'
 import { CLAVE_DE_LAS_AREAS } from '../PantallaDeAreas'
 import { CabeceraDeSeccion, ErrorDeCarga, mensajeDe, SinSesion } from '../comunes'
 import { mencionaElDni } from './mencionaElDni'
+import { advertenciaDeDni, type EstadoDeLaListaDeTramites } from './PantallaDeTramites'
 
 type Requisito = TramiteEntrada['requisitos'][number]
 type Paso = TramiteEntrada['ruta'][number]
@@ -135,6 +136,7 @@ export function PantallaDeFormularioDeTramite({ cliente = clienteDeApi, rotulo, 
 
 function Editor({ cliente, rotulo, tramite }: { cliente: typeof clienteDeApi; rotulo: RotuloDelCatalogo; tramite: TramiteAdmin | undefined }) {
   const consultas = useQueryClient()
+  const navegar = useNavigate()
   const inicial = aEditable(tramite)
   const [nombre, setNombre] = useState(inicial.nombre)
   const [descripcion, setDescripcion] = useState(inicial.descripcion)
@@ -160,6 +162,15 @@ function Editor({ cliente, rotulo, tramite }: { cliente: typeof clienteDeApi; ro
     onSuccess: async (respuesta) => {
       await consultas.invalidateQueries({ queryKey: CLAVE_DE_LOS_TRAMITES_DE_ADMINISTRACION })
       await consultas.invalidateQueries({ queryKey: CLAVE_DE_LOS_TRAMITES_PUBLICOS })
+      if (tramite === undefined) {
+        // RNF-27: al crear se vuelve a la lista, que muestra el mensaje de éxito y la advertencia del DNI si la hay.
+        const estado: EstadoDeLaListaDeTramites = {
+          tramiteCreado: respuesta.tramite.nombre,
+          requisitosQueMencionanElDni: respuesta.advertencias.flatMap((a) => (a.requisitoIndice === undefined ? [] : [a.requisitoIndice])),
+        }
+        void navegar(RUTAS.institucion.tramites, { state: estado })
+        return
+      }
       setGuardado(respuesta)
     },
   })
@@ -273,7 +284,7 @@ function Editor({ cliente, rotulo, tramite }: { cliente: typeof clienteDeApi; ro
           <Aviso tono="exito">{`Trámite «${guardado.tramite.nombre}» guardado.`}</Aviso>
           {guardado.advertencias.map((advertencia) => (
             <Aviso key={advertencia.requisitoIndice ?? 0} tono="nota">
-              {`El requisito ${advertencia.requisitoIndice ?? ''} menciona el DNI. Según el Decreto Legislativo 1246 no se debe exigir copia del DNI: el trámite se guardó igual, pero revise si de verdad la necesita.`}
+              {advertenciaDeDni(advertencia.requisitoIndice ?? '')}
             </Aviso>
           ))}
         </>

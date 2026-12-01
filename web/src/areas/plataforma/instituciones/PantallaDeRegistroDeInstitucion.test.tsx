@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { problema, renderizar, simularApi } from '../../../pruebas/ayudas'
@@ -174,14 +174,15 @@ describe('PantallaDeRegistroDeInstitucion: subdominio y color', () => {
 })
 
 describe('PantallaDeRegistroDeInstitucion: registrar', () => {
-  it('registra la institución con su primer administrador y confirma el envío de la invitación', async () => {
+  it('registra la institución con su primer administrador y vuelve a la lista (el mensaje lo muestra la pantalla 14)', async () => {
     const api = mostrar()
     const usuario = userEvent.setup()
 
     await completar(usuario)
     await usuario.click(registrar())
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Institución registrada. Enviamos la invitación al primer administrador.')
+    // RNF-27: ver FlujoDeRegistrarInstitucion.test.tsx para el mensaje y el aviso del logotipo en la lista.
+    await waitFor(() => expect(screen.getByTestId('ruta')).toHaveTextContent(/^\/plataforma$/))
     expect(await api.cuerpoDe(REGISTRAR)).toEqual({
       nombre: 'I.E. Demo Los Andes',
       tipo: 'publica',
@@ -189,7 +190,6 @@ describe('PantallaDeRegistroDeInstitucion: registrar', () => {
       colorInstitucional: '#1f4e79',
       primerAdministrador: { nombres: 'Rosa Mendoza Tito', correo: 'direccion@losandes.edu.pe' },
     })
-    expect(screen.getByRole('link', { name: 'Ver instituciones' })).toHaveAttribute('href', '/plataforma')
   })
 
   it('envía el tipo privada cuando se elige', async () => {
@@ -200,7 +200,7 @@ describe('PantallaDeRegistroDeInstitucion: registrar', () => {
     await usuario.click(screen.getByLabelText('Privada (usa tarifario)'))
     await usuario.click(registrar())
 
-    await screen.findByRole('status')
+    await waitFor(() => expect(api.veces(REGISTRAR)).toBe(1))
     expect(await api.cuerpoDe(REGISTRAR)).toMatchObject({ tipo: 'privada' })
   })
 
@@ -215,7 +215,7 @@ describe('PantallaDeRegistroDeInstitucion: registrar', () => {
     await usuario.upload(screen.getByLabelText('Logotipo'), logotipo)
     await usuario.click(registrar())
 
-    await screen.findByRole('status')
+    await waitFor(() => expect(api.veces(LOGOTIPO)).toBe(1))
     expect(api.solicitudDe(LOGOTIPO).headers.get('content-type')).toMatch(/^multipart\/form-data; boundary=/)
     expect(adjuntar).toHaveBeenCalledWith('archivo', logotipo)
     adjuntar.mockRestore()
@@ -232,7 +232,7 @@ describe('PantallaDeRegistroDeInstitucion: registrar', () => {
     expect(await screen.findByText('El logotipo debe ser una imagen PNG, JPEG o WebP.')).toBeInTheDocument()
   })
 
-  it('si el logotipo falla, la institución ya quedó registrada y se avisa sin duplicarla', async () => {
+  it('si el logotipo falla, la institución ya quedó registrada: vuelve a la lista sin duplicarla', async () => {
     const api = mostrar({ [LOGOTIPO]: () => problema(422, 'logotipo_invalido') })
     const usuario = userEvent.setup()
 
@@ -240,8 +240,7 @@ describe('PantallaDeRegistroDeInstitucion: registrar', () => {
     await usuario.upload(screen.getByLabelText('Logotipo'), new File([new Uint8Array([1, 2, 3])], 'logo.png', { type: 'image/png' }))
     await usuario.click(registrar())
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Institución registrada')
-    expect(screen.getByRole('alert')).toHaveTextContent('no se pudo subir el logotipo')
+    await waitFor(() => expect(screen.getByTestId('ruta')).toHaveTextContent(/^\/plataforma$/))
     expect(api.veces(REGISTRAR)).toBe(1)
   })
 

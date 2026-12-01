@@ -5,8 +5,8 @@
  * diferida (FR-042) y no se ofrece.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
-import { Link, Navigate } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { clienteDeApi, resolver } from '../../../api/cliente'
 import { ErrorDeApi } from '../../../api/errores'
 import { Aviso, Boton, CampoDeFormulario, EstadoVacio, Sello } from '../../../componentes'
@@ -34,13 +34,41 @@ export interface PropiedadesDeLaLista {
   cliente?: typeof clienteDeApi
 }
 
+/**
+ * Estado con que la pantalla 8 vuelve a esta lista al registrar una institución (RNF-27, enmienda 6 del módulo 2): el éxito
+ * y, si la subida del logotipo falló, su motivo. Viaja en el estado de la navegación y se limpia al mostrarse.
+ */
+export interface EstadoDeLaListaDeInstituciones {
+  institucionRegistrada: true
+  fallaDelLogotipo?: string
+}
+
+function leerEstado(estado: unknown): EstadoDeLaListaDeInstituciones | null {
+  const posible = estado as Partial<EstadoDeLaListaDeInstituciones> | null
+  return posible?.institucionRegistrada === true
+    ? { institucionRegistrada: true, ...(typeof posible.fallaDelLogotipo === 'string' ? { fallaDelLogotipo: posible.fallaDelLogotipo } : {}) }
+    : null
+}
+
 export function PantallaDeListaDeInstituciones({ cliente = clienteDeApi }: PropiedadesDeLaLista) {
   const consultas = useQueryClient()
+  const ubicacion = useLocation()
+  const navegar = useNavigate()
+  const [registro] = useState(() => leerEstado(ubicacion.state))
   const [termino, setTermino] = useState<string | null>(null)
   const [texto, setTexto] = useState('')
   const [errorDeBusqueda, setErrorDeBusqueda] = useState<string | undefined>()
   const [accion, setAccion] = useState<Accion>(null)
-  const [aviso, setAviso] = useState<string | null>(null)
+  const [aviso, setAviso] = useState<string | null>(
+    registro === null ? null : 'Institución registrada. Enviamos la invitación al primer administrador.',
+  )
+  const [fallaDelLogotipo, setFallaDelLogotipo] = useState<string | undefined>(registro?.fallaDelLogotipo)
+  // El aviso del registro viaja en el estado de la navegación; se limpia del historial para que no reaparezca al recargar.
+  useEffect(() => {
+    if (leerEstado(ubicacion.state) !== null) {
+      void navegar(ubicacion.pathname, { replace: true, state: null })
+    }
+  }, [navegar, ubicacion.pathname, ubicacion.state])
 
   const lista = useQuery({
     queryKey: [...CLAVE_DE_LAS_INSTITUCIONES, termino],
@@ -53,6 +81,7 @@ export function PantallaDeListaDeInstituciones({ cliente = clienteDeApi }: Propi
   async function terminarAccion(mensaje: string) {
     await consultas.invalidateQueries({ queryKey: CLAVE_DE_LAS_INSTITUCIONES })
     setAccion(null)
+    setFallaDelLogotipo(undefined)
     setAviso(mensaje)
   }
 
@@ -117,6 +146,12 @@ export function PantallaDeListaDeInstituciones({ cliente = clienteDeApi }: Propi
       </form>
 
       {aviso !== null ? <Aviso tono="exito">{aviso}</Aviso> : null}
+      {fallaDelLogotipo !== undefined ? (
+        <Aviso tono="error">
+          La institución quedó registrada, pero no se pudo subir el logotipo. {fallaDelLogotipo} Puede subirlo después con «Editar» en
+          esta lista.
+        </Aviso>
+      ) : null}
 
       {lista.isPending ? (
         <p role="status" aria-busy="true" className="py-6 text-center text-base">
