@@ -66,6 +66,12 @@
 - Decisión: el editor de trámites **no bloquea** los requisitos que mencionan el DNI: muestra una advertencia (según el Decreto Legislativo 1246 no se debe exigir copia del DNI) y permite guardar el trámite; la responsabilidad del requisito es de la institución (FR-271).
 - Decisión: en la lista de verificación de mesa de partes (FR-266), cuando el trámite es en representación de un estudiante, hay una fila más: «Relación con el estudiante verificada con los registros de la institución». Si no está conforme, se observa como los demás requisitos. Por eso la relación ya no se acredita solo con la declaración: la declara el solicitante y la verifica mesa de partes (FR-270, FR-266).
 
+### Sesión 2026-12-01 (enmienda 5: aprobación del plan)
+
+- Decisión: **la entrega es el 11 de diciembre de 2026** (no el 6); el objetivo es tener todo listo el **9 de diciembre**. Con esta fecha entran todas las historias P1 (SC-210).
+- Decisión: el catálogo es **uno solo** y su rótulo depende del tipo de institución: «TUPA» en las públicas y «Tarifario» en las privadas (FR-274, research R-220).
+- Decisión: Checkout Pro de Mercado Pago Perú ofrece tarjeta de crédito o débito, cuenta de Mercado Pago y **Yape** sin integración adicional; el sistema no distingue el medio de pago y la pantalla de pago lo anuncia: «Puede pagar con tarjeta o Yape» (FR-216, pantalla 41, research R-221).
+
 ## Escenarios de usuario y pruebas *(obligatorio)*
 
 ### Historia de usuario 1 - El administrador de la institución configura su catálogo TUPA y el público lo consulta (Prioridad: P1)
@@ -408,7 +414,7 @@ La numeración de este módulo empieza en FR-201 y RNF-18 para no chocar con la 
 
 **Pago con Mercado Pago (historia 3)**
 
-- **FR-216**: El sistema DEBE procesar los pagos solo mediante Mercado Pago Checkout Pro: el administrado paga en la página de Mercado Pago y el sistema NO DEBE recibir, transmitir ni guardar datos de tarjeta (número, vencimiento, código de seguridad ni titular).
+- **FR-216**: El sistema DEBE procesar los pagos solo mediante Mercado Pago Checkout Pro: el administrado paga en la página de Mercado Pago y el sistema NO DEBE recibir, transmitir ni guardar datos de tarjeta (número, vencimiento, código de seguridad ni titular). Checkout Pro de Mercado Pago Perú ofrece al pagador tarjeta de crédito o débito, cuenta de Mercado Pago y Yape sin integración adicional; el sistema NO DEBE distinguir el medio de pago (solo guarda su tipo, sin datos de tarjeta ni el celular de Yape) y la pantalla previa al pago DEBE anunciar «Puede pagar con tarjeta o Yape». Un medio que no se acredita al instante deja el pago «pendiente» y se aprueba después por el mismo webhook (FR-219, FR-222).
 - **FR-217**: El monto de cada pago DEBE determinarlo el servidor a partir del costo congelado del expediente (FR-253); el sistema NO DEBE aceptar ni usar monto, moneda o trámite enviados por el cliente (principio IV).
 - **FR-218**: La preferencia de pago DEBE llevar `external_reference` ligada de forma única al expediente de la institución, la moneda en soles y las URL de retorno y de notificación de esa institución.
 - **FR-219**: El sistema DEBE confirmar un pago únicamente por webhook: DEBE validar la firma del mensaje con el secreto de la institución y una marca de tiempo dentro de la tolerancia, y DEBE consultar el pago a la API de Mercado Pago con las credenciales de esa institución, comprobando que la referencia, el monto, la moneda y el estado coinciden con el expediente (principio IV).
@@ -483,6 +489,7 @@ La numeración de este módulo empieza en FR-201 y RNF-18 para no chocar con la 
 - **FR-271**: El sistema NO DEBE pedir copia del DNI al administrado, ni del solicitante (cuya identidad ya está registrada desde la creación de su casilla, FR-012 del módulo 1) ni del beneficiario (cuyo número se escribe como dato), en cumplimiento del Decreto Legislativo 1246. Cuando un requisito mencione el DNI, el editor de trámites DEBE mostrar una advertencia clara según RNF-16 (según el Decreto Legislativo 1246 no se debe exigir copia del DNI) y DEBE permitir guardar el trámite de todos modos; la responsabilidad del requisito es de la institución. La interfaz no cita el número del artículo hasta confirmarlo.
 - **FR-272**: Los documentos de representación (la carta poder simple) DEBEN cumplir las mismas validaciones y el mismo cifrado que los demás adjuntos (FR-209, FR-214) y la lista de verificación de mesa de partes (FR-266) DEBE mostrar solo los requisitos que correspondan según la condición de cada uno.
 - **FR-273**: El expediente DEBE guardar por separado al solicitante y al beneficiario; la constancia de presentación, el seguimiento, la notificación y los avisos DEBEN llegar a la casilla del solicitante; el personal DEBE ver ambos en la hoja de ruta con el DNI parcialmente oculto; y cuando el trámite es para sí mismo, el beneficiario es el propio solicitante.
+- **FR-274**: El catálogo de trámites es único para todos los tipos de institución; el rótulo que ve la persona DEBE ser «TUPA» en las instituciones públicas y «Tarifario» en las privadas, según el tipo de la institución (módulo 1). El modelo y las reglas son los mismos; solo cambian los textos (research R-220).
 
 ### Requerimientos no funcionales
 
@@ -529,7 +536,7 @@ Heredados del módulo 1 y aplicables a toda la interfaz y la API de este módulo
 - **SC-207**: En las pruebas de aislamiento con dos o más instituciones, el 100 % de los intentos de leer o modificar trámites, expedientes, pagos, documentos y constancias de otra institución es rechazado o no devuelve datos.
 - **SC-208**: El 100 % de las notificaciones emitidas genera su constancia, su aviso por correo y su aviso por SMS (en desarrollo, en `/dev/mensajes`), y registra el depósito y la lectura.
 - **SC-209**: La página de verificación pública responde en menos de 1 segundo y en una revisión de sus respuestas no aparece ningún dato personal.
-- **SC-210**: La cobertura de líneas es de al menos 90 % en cada una de las dos puertas, y los flujos críticos (presentar, pagar, notificar) pasan en Playwright antes del 6 de diciembre de 2026.
+- **SC-210**: La cobertura de líneas es de al menos 90 % en cada una de las dos puertas, y los flujos críticos (presentar, pagar, notificar) pasan en Playwright antes del 9 de diciembre de 2026 (la entrega es el 11 de diciembre).
 - **SC-211**: En una prueba de usabilidad con al menos 5 personas, el 90 % presenta un trámite con costo y comprende el estado de su expediente sin ayuda.
 
 ## Preguntas abiertas (resueltas)
