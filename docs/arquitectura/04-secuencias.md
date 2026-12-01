@@ -154,3 +154,173 @@ sequenceDiagram
 ```
 
 **Explicación.** El aislamiento entre instituciones tiene dos capas independientes. La primera es el filtro global de EF Core, que agrega `institucion_id` a toda consulta de las entidades de institución. La segunda es la seguridad por filas de PostgreSQL: cada conexión que abre EF Core recibe, mediante un interceptor, las variables de sesión `app.institucion_id` y `app.contexto` fijadas con `set_config` y parámetros (nunca concatenadas); las políticas RLS, forzadas incluso para el propietario y aplicadas a un rol sin `BYPASSRLS`, solo dejan ver las filas cuyo `institucion_id` coincide con esa variable. Si no hay institución fijada, la base no devuelve filas, por lo que el sistema falla cerrado. Así, un olvido del filtro, el uso de `IgnoreQueryFilters` o una consulta SQL directa con otra institución siguen sin exponer datos ajenos. El interceptor rechaza además la opción `No Reset On Close`, que dejaría las variables vivas al reutilizar la conexión, y por esa razón la aplicación usa la conexión directa de Neon y no su pooler.
+
+---
+
+# Módulo 2 (planificado)
+
+Fuentes: [research.md del módulo 2](../../specs/002-tramites-pagos-derivacion/research.md) (R-202, R-204, R-205, R-208, R-209, R-211, R-212 y R-215), [data-model.md](../../specs/002-tramites-pagos-derivacion/data-model.md) y [contracts/openapi.yaml](../../specs/002-tramites-pagos-derivacion/contracts/openapi.yaml). **Los cinco flujos siguientes están planificados y no existen en el código**; reutilizan las piezas del módulo 1 ya implementadas (Worker, resolución de institución, RLS, cifrado de sobre, bandeja de salida).
+
+## 4.5 Presentación de un trámite (borrador, adjuntos y envío con número)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor C as Administrado
+    participant S as SPA
+    participant A as API
+    participant R as R2 (bucket privado)
+    participant P as PostgreSQL
+
+    C->>S: Elige el trámite y «¿para quién es?»
+    S->>A: POST /presentaciones/borradores (trámite, para quién, beneficiario y relación)
+    A->>P: Valida y guarda el borrador con el beneficiario cifrado (24 horas)
+    A-->>S: 201 con los requisitos que corresponden (la carta poder solo si es apoderado)
+    loop Por cada documento
+        C->>S: Elige un archivo
+        S->>A: POST /presentaciones/borradores/{id}/adjuntos (multipart)
+        A->>A: Firma de bytes (PDF, JPG o PNG), 5 MB, 10 archivos y 20 MB
+        A->>A: Cifra con AES-256-GCM (clave de la institución)
+        A->>R: Sube el objeto cifrado
+        A->>P: Guarda la fila del adjunto con su SHA-256
+    end
+    C->>S: Declara la veracidad y envía
+    S->>A: POST /presentaciones/borradores/{id}/enviar con Idempotency-Key
+    A->>P: Inicia la transacción corta
+    A->>P: Contador por institución y año: INSERT ... ON CONFLICT DO UPDATE RETURNING
+    A->>P: Inserta el expediente con la copia congelada del trámite, el beneficiario y los adjuntos
+    A->>P: Movimiento «presentado», constancia de presentación y mensajes de la bandeja de salida
+    A->>P: Confirma (si algo falla, el contador también se revierte: sin huecos)
+    A-->>S: 201 con el número AAAA-NNNNNN y la constancia (un reintento devuelve el mismo expediente)
+```
+
+**Explicación.** La presentación se divide para que la parte que bloquea sea mínima. Todo lo lento (validar la firma de bytes de cada archivo, cifrarlo y subirlo a R2) ocurre antes, contra un borrador que vive 24 horas. Cuando la persona declara y envía, una transacción corta toma el siguiente número del contador de la institución y el año, inserta el expediente con una copia congelada del trámite y mueve los adjuntos del borrador. Como el incremento del contador está en la misma transacción, si algo falla se revierte junto con todo lo demás y no quedan huecos; dos presentaciones simultáneas de la misma institución se serializan y reciben números consecutivos, mientras que las de otra institución o de otro año no se esperan. La clave de idempotencia hace que un doble clic o un reintento devuelvan el mismo expediente.
+
+## 4.6 Pago con Mercado Pago y confirmación por webhook
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor C as Administrado
+    participant S as SPA
+    participant W as Worker
+    participant A as API
+    participant M as Mercado Pago
+    participant P as PostgreSQL
+
+    C->>S: Pulsa «Pagar» en su expediente pendiente
+    S->>A: POST /expedientes/{id}/pagos (sin cuerpo: sin monto ni moneda)
+    A->>P: Lee el costo congelado del expediente y crea el intento de pago
+    A->>M: POST /checkout/preferences (monto del servidor, external_reference, notification_url)
+    M-->>A: Preferencia con la dirección de pago
+    A-->>S: 201 con la URL de pago
+    S->>M: Redirige al administrado a la página de Mercado Pago
+    C->>M: Paga con su tarjeta (el sistema nunca ve los datos de tarjeta)
+    M-->>S: Redirige a /pago/retorno (el navegador no confirma nada)
+    S->>A: GET /expedientes/{id}/pagos/estado (lee solo el estado guardado)
+    M->>W: POST /api/pagos/notificaciones/mercadopago (webhook firmado)
+    W->>A: Reenvía con X-Forwarded-Host de la institución
+    A->>A: Valida x-signature (HMAC-SHA256, tiempo constante, ±5 minutos)
+    A->>M: GET /v1/payments/{id} con el token de la institución
+    M-->>A: Pago con referencia, monto, moneda y estado
+    A->>A: Comprueba referencia, monto y moneda contra el intento guardado
+    A->>P: Transacción: evento único, bloqueo del pago y UPDATE estado = aprobado WHERE estado <> aprobado
+    A->>P: Solo si cambió una fila: expediente a revisión, inicio del plazo, comprobante, movimiento y avisos
+    A-->>W: 200 (también si ya estaba aplicado)
+    S->>A: GET /expedientes/{id}/pagos/estado (ahora «aprobado»)
+    A-->>S: Estado y comprobante
+```
+
+**Explicación.** El diagrama muestra las dos reglas centrales del principio de pagos seguros. La primera, que el monto lo fija el servidor: la solicitud para iniciar el pago no lleva cuerpo, y el importe sale del costo congelado en el expediente al presentarlo. La segunda, que el navegador nunca confirma un pago: cuando el administrado vuelve de Mercado Pago, la pantalla solo lee el estado que el servidor ya tiene. La confirmación llega por el webhook, que entra por el Worker de la institución (así el backend sabe de qué institución es sin confiar en el emisor), se acepta únicamente con una firma válida calculada con el secreto de esa institución y, aun así, el servidor no se fía del cuerpo: consulta el pago a la API de Mercado Pago con el token de la institución y verifica que la referencia, el monto y la moneda coincidan. La aprobación es una actualización condicionada dentro de una transacción con la fila bloqueada, de manera que una notificación repetida cambia cero filas y no vuelve a producir comprobantes, avisos ni cambios de estado. Si la API de Mercado Pago no responde, el servidor devuelve un error para que el proveedor reintente y no cambia nada.
+
+## 4.7 Observación, derivación, firma y notificación
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor MP as Mesa de partes
+    actor AR as Responsable de área
+    actor D as Director
+    participant A as API
+    participant P as PostgreSQL
+    participant H as Hangfire y bandeja de salida
+    actor C as Administrado
+
+    MP->>A: POST verificar-y-derivar (una fila por requisito y la relación con el estudiante)
+    A->>A: Comprueba rol, área y que no sea su propio expediente (solicitante o beneficiario)
+    alt Todo conforme
+        A->>P: UPDATE ... WHERE version = esperada; movimiento «verificado» y «derivado» (desvío con motivo si cambia la ruta)
+    else Algún requisito no conforme
+        MP->>A: POST observar (requisitos preseleccionados)
+        A->>P: Observación con plazo de subsanación, suspensión del plazo y aviso a la casilla
+        H-->>C: Correo y SMS
+        C->>A: POST subsanar (documentos corregidos)
+        A->>P: Reanuda el plazo con los días que quedaban y vuelve a revisión
+    end
+    AR->>A: Tomar, adjuntar la respuesta en PDF y enviar a aprobación
+    A->>P: SHA-256 de la respuesta guardado; estado «para aprobación»
+    D->>A: POST resolver (aprobar o denegar)
+    A->>A: Recalcula el SHA-256 del documento vigente descifrado
+    A->>P: Firma electrónica simple (quién, cuándo, resultado, SHA-256) y estado «resuelto»
+    AR->>A: POST notificar
+    A->>A: Calcula surte_efecto_en con el calendario (primera hora hábil si es fuera de horario)
+    A->>P: Depósito en la casilla, constancia de notificación y mensajes de correo y SMS, en una transacción
+    H-->>C: Alertas por correo y SMS (si una falla, el depósito se mantiene y se reintenta)
+    C->>A: POST abrir notificación
+    A->>P: Primera lectura registrada (acuse automático, sin botón de confirmación)
+```
+
+**Explicación.** El recorrido del expediente combina tres controles. El primero, de concurrencia: cada comando del personal lleva la versión del expediente que la persona vio y la actualización solo prospera si coincide, de modo que dos personas que actúan a la vez no producen un estado inconsistente. El segundo, de transparencia: antes de cada acción se comprueba que quien actúa no sea el solicitante ni el beneficiario del expediente. El tercero, de integridad: la firma electrónica simple no confía en el hash guardado al adjuntar la respuesta, sino que recalcula el SHA-256 del documento vigente al firmar, y la misma verificación puede repetirse después para detectar una alteración. La notificación cumple la Ley 31736 depositando la respuesta con su constancia, calculando el momento en que surte efecto según el horario de la institución y encargando los avisos por correo y SMS a la bandeja de salida en la misma transacción, de forma que un fallo del proveedor no deshace el depósito.
+
+## 4.8 Barrido de expedientes: aviso del tercer día y archivo por falta de pago
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant J as Hangfire (cada 10 minutos)
+    participant U as Caso de uso del barrido
+    participant P as PostgreSQL
+    participant H as Bandeja de salida
+    actor C as Administrado
+
+    J->>U: Barrido de una institución (solo recibe su identificador)
+    U->>P: Fija el contexto de institución y abre la conexión
+    U->>P: Expedientes pendiente_pago con aviso_pago_en vencido (FOR UPDATE SKIP LOCKED)
+    U->>P: Notificación de aviso en la casilla y marca aviso_pago_enviado_en
+    U->>H: Mensajes de correo y SMS con la fecha de archivo
+    H-->>C: Aviso del tercer día hábil
+    U->>P: Expedientes pendiente_pago con archivo_pago_en vencido (FOR UPDATE SKIP LOCKED)
+    U->>P: Movimiento «archivado» a nombre del sistema y estado archivado
+    Note over U,P: Si más tarde llega un pago de ese expediente, el webhook lo registra sin reabrir y lo deja en «Pagos por reembolsar»
+    Note over J,U: Con réplicas en cero el barrido corre al volver el tráfico (límite conocido de pruebas)
+```
+
+**Explicación.** Los avisos y el archivo automático no son un trabajo por expediente: el instante de cada uno se calcula al presentar (con la calculadora de plazos y el calendario de la institución) y queda guardado en columnas del expediente. Un barrido recurrente toma por institución las filas cuya hora ya venció, con bloqueo de filas para que dos ejecuciones no se pisen, y marca en la misma transacción lo que ya hizo, de modo que repetirlo no produce avisos ni archivos duplicados. Este diseño es el mismo patrón del barrido de la bandeja de salida del módulo 1 y soporta la escala a cero de la API: no se pierde nada, solo se retrasa hasta que vuelve el tráfico, y en producción una réplica mínima lo hace puntual.
+
+## 4.9 Horario sin tramos con trámites activos (enmienda cruzada al módulo 1)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor A as Administrador de la institución
+    participant API as API (módulo 1)
+    participant PT as Puerto IConsultaDeTramitesActivos
+    participant P as PostgreSQL
+    participant AU as Auditoría
+
+    A->>API: PUT /admin/horario (sin ningún tramo)
+    API->>P: Bloqueo consultivo por institución (el mismo que usa activar un trámite)
+    API->>PT: ¿Hay trámites activos?
+    PT->>P: Consulta con filtro global y RLS (implementada por el módulo 2)
+    P-->>PT: Trámites activos de la institución
+    PT-->>API: Lista de trámites activos
+    alt Hay trámites activos
+        API->>AU: horario.actualizacion_rechazada (resultado fallo, motivo horario_con_tramites_activos)
+        API-->>A: 409 con la lista de trámites afectados y qué hacer
+    else No hay ninguno
+        API->>P: Reemplaza el horario y registra horario.actualizado
+        API-->>A: 200
+    end
+```
+
+**Explicación.** La regla impide dejar a una institución sin horario mientras tenga trámites activos, porque los plazos de esos trámites se cuentan con el horario. El módulo 1 no conoce los trámites, así que consulta un puerto que declara él mismo y que el módulo 2 implementa; sin el módulo 2 el puerto devuelve una lista vacía y el horario se comporta como antes. Un bloqueo consultivo por institución, compartido con la activación de un trámite, evita la carrera en la que alguien activa un trámite al mismo tiempo que otra persona vacía el horario. Una operación rechazada no cambia nada y queda en la auditoría con el mismo patrón del código `ultimo_administrador` del módulo 1.
