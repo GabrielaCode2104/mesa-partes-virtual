@@ -31,6 +31,7 @@ import { PantallaDeListaDeInstituciones } from '../areas/plataforma/institucione
 import { PantallaDeRegistroDeInstitucion } from '../areas/plataforma/instituciones/PantallaDeRegistroDeInstitucion'
 import { EstadoVacio } from '../componentes'
 import { accesoDelAnfitrion, RUTAS, type Acceso } from './areas'
+import { ErrorInesperado } from './ErrorInesperado'
 import {
   DisenoDeAcceso,
   DisenoDeCelular,
@@ -48,6 +49,8 @@ function NoEncontrada() {
 function rutasDeInstitucion(cliente?: ClienteDeApi): RouteObject[] {
   return [
     {
+      // Si una pantalla falla, la persona ve el mensaje en español de la pantalla 34, no la pantalla técnica del router (T163).
+      errorElement: <ErrorInesperado inicio={RUTAS.administrado.portada} />,
       element: (
         <ProveedorDeInstitucion {...(cliente === undefined ? {} : { cliente })}>
           <RaizDeInstitucion />
@@ -117,7 +120,7 @@ function ColumnaDeAcceso({ children }: { children: ReactNode }) {
 
 function rutasDePlataforma(cliente?: ClienteDeApi): RouteObject[] {
   const conCliente = cliente === undefined ? {} : { cliente }
-  return [
+  const rutas: RouteObject[] = [
     { path: '/', element: <Navigate to={RUTAS.plataforma.inicio} replace /> },
     {
       element: <DisenoDeEscritorioDePlataforma conSesion />,
@@ -183,6 +186,8 @@ function rutasDePlataforma(cliente?: ClienteDeApi): RouteObject[] {
     },
     { path: '*', element: <NoEncontrada /> },
   ]
+  // Raíz sin ruta propia: solo da a todas las pantallas de la plataforma la pantalla de error en español (T163).
+  return [{ errorElement: <ErrorInesperado inicio={RUTAS.plataforma.inicio} />, children: rutas }]
 }
 
 /** Tabla de rutas del acceso indicado. */
