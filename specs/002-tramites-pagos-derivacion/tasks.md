@@ -17,7 +17,7 @@ description: "Lista de tareas del módulo 2: trámites TUPA, pagos y derivación
 
 ## Formato: `- [ ] T### [P] [Marca] [US#] Descripción`
 
-- **T###**: identificador permanente y continuo de las tareas de implementación; el módulo 1 llegó a T178 (T000 a T178 ya existen en el historial de commits), así que el módulo 2 va de **T201 a T345**, igual que sus requerimientos empiezan en FR-201. Una versión anterior de esta lista usaba T142 a T286 y chocaba con el módulo 1; se renumeró en el commit P110 y ninguna tarea cambió de contenido. Los commits del proceso (especificación, plan, tareas, enmiendas y cambios de contrato) usan el prefijo **P**, no T. Todo commit lleva su identificador y un mensaje en español, sin la palabra «push».
+- **T###**: identificador permanente y continuo de las tareas de implementación; el módulo 1 llegó a T178 (T000 a T178 ya existen en el historial de commits), así que el módulo 2 va de **T201 a T345**, igual que sus requerimientos empiezan en FR-201; las tareas que agregan las enmiendas durante la implementación siguen desde **T346** y llevan entre paréntesis el commit **P** que las aprobó. Una versión anterior de esta lista usaba T142 a T286 y chocaba con el módulo 1; se renumeró en el commit P110 y ninguna tarea cambió de contenido. Los commits del proceso (especificación, plan, tareas, enmiendas y cambios de contrato) usan el prefijo **P**, no T. Todo commit lleva su identificador y un mensaje en español, sin la palabra «push».
 - **[P]**: se puede ejecutar en paralelo (archivos distintos y sin depender de tareas incompletas).
 - **[PRUEBA]**: tarea de pruebas que se escribe antes de la implementación y debe fallar al principio.
 - **[US#]**: historia del spec a la que pertenece (US1 a US10, US12, US13). Los fundamentos y el cierre no llevan historia.
@@ -329,6 +329,12 @@ description: "Lista de tareas del módulo 2: trámites TUPA, pagos y derivación
 - [ ] T343 [MANUAL] Hacer la prueba de usabilidad con al menos 5 personas: presentar un trámite con costo y entender el estado del expediente sin ayuda; con guion y registro de resultados. Cubre: SC-211, SC-201. Archivos: `docs/usabilidad/modulo-2.md`. Depende de T342.
 - [ ] T344 [RECORRIDO] Recorrido final en el navegador, de punta a punta, con las tres personas (administrado, personal y administrador) y, si el Worker está desplegado, la demostración con el túnel de Cloudflare (T277). Cubre: SC-205, SC-210. Depende de T342.
 - [ ] T345 Cerrar el módulo: revisar la verificación contra la constitución del plan, marcar la lista de calidad de la especificación, confirmar las pruebas en verde y **publicar solo con `tools/dev/Publicar.ps1`** (nunca con `git push` directo). Cubre: principios V y IX. Archivos: `specs/002-tramites-pagos-derivacion/checklists/requirements.md`. Depende de T336 a T344.
+
+---
+
+## Tareas agregadas durante la implementación
+
+- [ ] T346 [PRUEBA] (P114) Hacer que las pruebas de integración no dependan de la fecha real en que se ejecutan. Desde el 1 de diciembre de 2026 a las 12:00 (UTC), `RlsCompletoTests`, `UnicidadYCasillaTests` y las demás pruebas que registran un administrado fallan: la migración siembra los textos legales con `now()` y la API, con el reloj simulado fijo en esa hora, ya no los encuentra vigentes. Se alinea esa vigencia al inicio del reloj simulado al preparar cada base de prueba, y se revisa el resto de la suite (backend y web) en busca de fechas fijas comparadas con el reloj real. Cubre: principio V. Archivos: `tests/MesaPartes.Api.IntegrationTests/Aislamiento/EsquemaInicial.cs`, `tests/MesaPartes.Api.IntegrationTests/Soporte/RelojSimulado.cs`.
 
 ---
 
