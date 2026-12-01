@@ -96,6 +96,48 @@ public sealed class HorarioTests
         Assert.False(horario.EstaEnHorario(2, Hora(hora)));
     }
 
+    /// <summary>T172 (FR-030, escenario 17): con el refrigerio de 13:00 a 14:00 hay dos tramos el mismo día; el cierre de cada tramo queda fuera.</summary>
+    [Theory]
+    [InlineData("07:59", false)]
+    [InlineData("08:00", true)]
+    [InlineData("12:59", true)]
+    [InlineData("13:00", false)] // cierre del tramo de la mañana
+    [InlineData("13:30", false)] // refrigerio
+    [InlineData("13:59", false)]
+    [InlineData("14:00", true)] // apertura del tramo de la tarde
+    [InlineData("16:59", true)]
+    [InlineData("17:00", false)] // cierre del tramo de la tarde
+    [InlineData("23:59", false)]
+    public void Con_dos_tramos_el_mismo_dia_el_refrigerio_y_los_cierres_quedan_fuera_del_horario(string hora, bool esperado)
+    {
+        var horario = HorarioDeAtencion.Crear([Tramo(1, "14:00", "17:00"), Tramo(1, "08:00", "13:00")]).Valor!;
+
+        Assert.Equal(esperado, horario.EstaEnHorario(1, Hora(hora)));
+        Assert.False(horario.EstaEnHorario(2, Hora(hora)));
+    }
+
+    [Fact]
+    public void Un_tramo_de_la_tarde_que_empieza_justo_al_cierre_de_la_manana_no_deja_hueco()
+    {
+        var horario = HorarioDeAtencion.Crear([Tramo(3, "08:00", "13:00"), Tramo(3, "13:00", "17:00")]).Valor!;
+
+        Assert.True(horario.EstaEnHorario(3, Hora("12:59")));
+        Assert.True(horario.EstaEnHorario(3, Hora("13:00")));
+        Assert.False(horario.EstaEnHorario(3, Hora("17:00")));
+    }
+
+    [Fact]
+    public void Tres_tramos_del_mismo_dia_se_validan_entre_si_y_quedan_ordenados()
+    {
+        var valido = HorarioDeAtencion.Crear([Tramo(4, "15:00", "17:00"), Tramo(4, "08:00", "10:00"), Tramo(4, "11:00", "13:00")]);
+        var cruzado = HorarioDeAtencion.Crear([Tramo(4, "08:00", "10:00"), Tramo(4, "11:00", "13:00"), Tramo(4, "12:00", "17:00")]);
+
+        Assert.True(valido.EsExito);
+        Assert.Equal(["08:00", "11:00", "15:00"], valido.Valor!.Tramos.Select(t => t.Apertura.ToString("HH:mm", CultureInfo.InvariantCulture)));
+        Assert.True(cruzado.EsFallo);
+        Assert.Equal("horario_invalido", cruzado.Error!.Codigo);
+    }
+
     [Theory]
     [InlineData(2026, 12, 7, 1)] // lunes
     [InlineData(2026, 12, 12, 6)] // sábado

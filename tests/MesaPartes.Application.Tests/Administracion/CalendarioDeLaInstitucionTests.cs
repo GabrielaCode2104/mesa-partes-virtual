@@ -48,6 +48,50 @@ public sealed class CalendarioDeLaInstitucionTests
         Assert.Equal(esperado, Calendario().EstaAbierto(UtcDeLima(horaDeLima)));
     }
 
+    /// <summary>Lunes a viernes de 08:00 a 13:00 y de 14:00 a 17:00 (refrigerio de 13:00 a 14:00): lo que usará el cómputo de plazos.</summary>
+    private static CalendarioDeLaInstitucion CalendarioConRefrigerio(params string[] diasInhabiles)
+        => new(
+            HorarioDeAtencion.Crear(Enumerable.Range(1, 5).SelectMany(dia => new[] { Tramo(dia, "08:00", "13:00"), Tramo(dia, "14:00", "17:00") })).Valor!,
+            diasInhabiles.Select(d => DateOnly.Parse(d, CultureInfo.InvariantCulture)).ToHashSet());
+
+    /// <summary>T172 (FR-030, FR-032, escenario 17): con varios tramos por día, la hora del refrigerio y los cierres están fuera del horario.</summary>
+    [Theory]
+    [InlineData("2026-12-07T07:59:00", false)]
+    [InlineData("2026-12-07T08:00:00", true)]
+    [InlineData("2026-12-07T12:59:00", true)]
+    [InlineData("2026-12-07T13:00:00", false)] // cierre de la mañana
+    [InlineData("2026-12-07T13:30:00", false)] // refrigerio
+    [InlineData("2026-12-07T14:00:00", true)] // apertura de la tarde
+    [InlineData("2026-12-07T16:59:00", true)]
+    [InlineData("2026-12-07T17:00:00", false)] // cierre de la tarde
+    [InlineData("2026-12-11T15:00:00", true)] // viernes por la tarde
+    [InlineData("2026-12-12T09:00:00", false)] // sábado sin tramos
+    [InlineData("2026-12-13T15:00:00", false)] // domingo sin tramos
+    public void Con_refrigerio_esta_abierto_solo_en_los_dos_tramos_segun_la_hora_de_Lima(string horaDeLima, bool esperado)
+    {
+        Assert.Equal(esperado, CalendarioConRefrigerio().EstaAbierto(UtcDeLima(horaDeLima)));
+    }
+
+    [Fact]
+    public void Con_refrigerio_un_dia_inhabil_no_esta_abierto_en_ninguno_de_los_dos_tramos_y_otro_lunes_si()
+    {
+        var calendario = CalendarioConRefrigerio("2026-12-08"); // martes inhábil
+
+        Assert.False(calendario.EstaAbierto(UtcDeLima("2026-12-08T09:00:00")));
+        Assert.False(calendario.EstaAbierto(UtcDeLima("2026-12-08T15:00:00")));
+        Assert.True(calendario.EstaAbierto(UtcDeLima("2026-12-15T15:00:00")));
+        Assert.True(calendario.HayAtencionEn(new DateOnly(2026, 12, 9)));
+        Assert.False(calendario.HayAtencionEn(new DateOnly(2026, 12, 8)));
+    }
+
+    [Fact]
+    public void Con_refrigerio_la_hora_de_la_tarde_se_lleva_a_Lima_y_no_se_decide_con_la_hora_UTC()
+    {
+        // 14:30 en Lima del lunes es 19:30 UTC; 13:30 en Lima es 18:30 UTC (refrigerio).
+        Assert.True(CalendarioConRefrigerio().EstaAbierto(DateTimeOffset.Parse("2026-12-07T19:30:00Z", CultureInfo.InvariantCulture)));
+        Assert.False(CalendarioConRefrigerio().EstaAbierto(DateTimeOffset.Parse("2026-12-07T18:30:00Z", CultureInfo.InvariantCulture)));
+    }
+
     [Fact]
     public void Un_instante_de_un_dia_inhabil_no_esta_abierto_y_se_decide_con_la_fecha_de_Lima_no_la_de_UTC()
     {

@@ -11,28 +11,39 @@ using Npgsql;
 namespace MesaPartes.Infrastructure.Persistencia;
 
 /// <summary>
+/// Datos del calendario que se guardan en la caché (T172): tramos y fechas simples. HybridCache serializa los valores también en
+/// su nivel de memoria, así que no se cachea el objeto de dominio (<see cref="CalendarioDeLaInstitucion"/>, que no se puede
+/// deserializar): se reconstruye a partir de estos datos en cada lectura.
+/// </summary>
+public sealed record DatosDelCalendario(TramoDeAtencion[] Tramos, DateOnly[] DiasInhabiles);
+
+/// <summary>
 /// Calendario de la institución del contexto para los demás módulos (T124, FR-032): horario de atención y días inhábiles, con
-/// caché por institución (en memoria, porque es un objeto de dominio) que se invalida al cambiarlos.
+/// caché por institución (solo en memoria) que se invalida al cambiarlos.
 /// </summary>
 public sealed class CalendarioInstitucional(MesaPartesDbContext db, IContextoDeInstitucion contexto, ICacheDeInstitucion cache) : ICalendarioInstitucional
 {
     public async Task<CalendarioDeLaInstitucion> ObtenerAsync(CancellationToken cancelacion)
     {
         var institucionId = contexto.InstitucionId;
-        return await cache.ObtenerOCrearAsync(
+        var datos = await cache.ObtenerOCrearAsync(
             institucionId,
             ClavesDeCache.Calendario(institucionId),
             async token =>
             {
                 var tramos = await db.Set<TramoDeHorario>().AsNoTracking().ToListAsync(token);
                 var dias = await db.Set<DiaInhabil>().AsNoTracking().Select(d => d.Fecha).ToListAsync(token);
-                var horario = HorarioDeAtencion.Crear(tramos.Select(t => new TramoDeAtencion(t.DiaSemana, t.HoraApertura, t.HoraCierre)));
-                return new CalendarioDeLaInstitucion(horario.EsExito ? horario.Valor : HorarioDeAtencion.Crear([]).Valor, dias.ToHashSet());
+                return new DatosDelCalendario(
+                    [.. tramos.Select(t => new TramoDeAtencion(t.DiaSemana, t.HoraApertura, t.HoraCierre))],
+                    [.. dias]);
             },
             ClavesDeCache.VigenciaDeCalendario,
             [ClavesDeCache.EtiquetaDeInstitucion(institucionId)],
             soloEnMemoria: true,
             cancelacion);
+
+        var horario = HorarioDeAtencion.Crear(datos.Tramos);
+        return new CalendarioDeLaInstitucion(horario.EsExito ? horario.Valor : HorarioDeAtencion.Crear([]).Valor, datos.DiasInhabiles.ToHashSet());
     }
 }
 

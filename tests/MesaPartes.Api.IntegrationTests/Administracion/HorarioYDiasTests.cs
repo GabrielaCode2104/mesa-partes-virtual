@@ -3,6 +3,7 @@ using MesaPartes.Api.IntegrationTests.Autenticacion;
 using MesaPartes.Api.IntegrationTests.Invitaciones;
 using MesaPartes.Api.IntegrationTests.Soporte;
 using MesaPartes.Domain.Seguridad;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MesaPartes.Api.IntegrationTests.Administracion;
 
@@ -56,8 +57,35 @@ public sealed class HorarioYDiasTests(AccesorioPostgres postgres) : IAsyncLifeti
         Assert.Equal(2, await _escenario.EventosDeAuditoriaAsync("horario.actualizado"));
     }
 
+    /// <summary>T172 (FR-030, FR-032, escenario 17): el horario con refrigerio se guarda con dos tramos por día y el calendario lo aplica.</summary>
+    [Fact]
+    public async Task El_horario_con_refrigerio_se_guarda_con_dos_tramos_por_dia_y_el_calendario_de_la_institucion_lo_aplica()
+    {
+        var cookie = await SesionDeAdministradorAsync();
+        var tramos = Enumerable.Range(1, 5).SelectMany(dia => new[] { Tramo(dia, "08:00", "13:00"), Tramo(dia, "14:00", "17:00") }).ToArray();
+
+        var guardado = await PedirAsync(HttpMethod.Put, "/admin/horario", cookie, new { tramos });
+        var leido = await EscenarioDeInvitaciones.JsonAsync(await PedirAsync(HttpMethod.Get, "/admin/horario", cookie));
+
+        Assert.Equal(HttpStatusCode.OK, guardado.StatusCode);
+        Assert.Equal(10, leido.GetProperty("tramos").GetArrayLength());
+        await using var ambito = _escenario.Ambito(_escenario.InstitucionA);
+        var calendario = await ambito.ServiceProvider
+            .GetRequiredService<MesaPartes.Application.Puertos.ICalendarioInstitucional>()
+            .ObtenerAsync(TestContext.Current.CancellationToken);
+        DateTimeOffset UtcDeLima(string hora) => DateTimeOffset.Parse(hora + "-05:00", System.Globalization.CultureInfo.InvariantCulture).ToUniversalTime();
+        Assert.True(calendario.EstaAbierto(UtcDeLima("2026-12-07T12:59:00")));
+        Assert.False(calendario.EstaAbierto(UtcDeLima("2026-12-07T13:00:00")));
+        Assert.False(calendario.EstaAbierto(UtcDeLima("2026-12-07T13:30:00")));
+        Assert.True(calendario.EstaAbierto(UtcDeLima("2026-12-07T14:00:00")));
+        Assert.False(calendario.EstaAbierto(UtcDeLima("2026-12-07T17:00:00")));
+        Assert.False(calendario.EstaAbierto(UtcDeLima("2026-12-12T09:00:00"))); // sábado sin tramos
+    }
+
     [Theory]
     [InlineData("08:00", "13:00", "12:00", "15:00")] // se superponen
+    [InlineData("14:00", "17:00", "16:00", "18:00")] // se superponen en la tarde
+    [InlineData("09:00", "10:00", "08:00", "13:00")] // uno contiene al otro
     [InlineData("13:00", "08:00", "14:00", "15:00")] // cierre anterior a la apertura
     public async Task Los_tramos_superpuestos_o_con_cierre_anterior_se_rechazan_y_no_cambia_el_horario(
         string apertura1, string cierre1, string apertura2, string cierre2)
