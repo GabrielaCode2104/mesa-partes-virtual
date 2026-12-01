@@ -184,12 +184,15 @@ Por el plazo de entrega, no se implementan en esta entrega las siguientes partes
 
 ## Versión 30 del lienzo: horario en la portada, navegación por rol y auditoría legible
 
-La versión 30 del lienzo cambia cuatro pantallas (P081, enmienda 10). El archivo del lienzo vive fuera del repositorio: al subirlo se anota aquí su identificador.
+La versión 30 del lienzo (identificador `1796091571-52e9`) cambia cuatro pantallas y agrega una (P081, enmienda 10):
 
-1. **Pantalla 9 (portada)**: el renglón de atención muestra el horario agrupado, por ejemplo «Atención: Lunes a viernes: 8:00 a 13:00 y 14:00 a 17:00»; si la institución no tiene horario, el renglón no aparece (T173, T174).
-2. **Pantalla 7 (panel)**: el menú lateral suma «Mi cuenta» como sexta sección, y el menú compacto del celular también (T176).
-3. **Pantallas 11 y 21 (Mi cuenta)**: se ven en el diseño del inicio de cada rol: dentro del panel para el administrador de la institución, en escritorio con «Volver a mi bienvenida» para mesa de partes, responsable de área y director (pantalla 35), y en la columna de celular con Casilla y Mi cuenta para el administrado; la pestaña Casilla solo existe si la cuenta tiene casilla activa (T175, T176).
-4. **Pantalla 28 (auditoría)**: el motivo se lee en texto claro («Verificado con segundo factor») y la entidad aparece como «Usted», el nombre o solo el tipo, nunca el identificador (T177, T178).
+1. **Pantalla 9 (portada)**: el renglón de atención muestra el horario agrupado, por ejemplo «Atención: Lunes a viernes: 8:00 a 13:00 y 14:00 a 17:00»; el selector `horario` en *Tweaks* alterna *conHorario* y *sinHorario*: sin horario, el renglón no aparece (T173, T174).
+2. **Pantalla 7 (panel)**: el menú lateral suma «Mi cuenta» como sexta sección; el mismo menú se apila en el celular (T176).
+3. **Pantalla 11 (Mi cuenta, celular)**: el administrado ve Casilla y Mi cuenta abajo; el selector `casilla` alterna *conCasilla* y *sinCasilla*, y sin casilla activa la pestaña Casilla no aparece y «Volver» lleva a la portada (T175, T176).
+4. **Pantalla 36 (nueva): Mi cuenta del personal**, escritorio. Con el selector `rolDeLaPersona`: el administrador de la institución la ve dentro del panel, con el menú de seis secciones; mesa de partes, responsable de área y director la ven en el diseño de su bienvenida con «Volver a mi bienvenida» (pantalla 35, cuyo botón «Mi cuenta» ahora lleva a esta pantalla) (T176).
+5. **Pantalla 28 (auditoría)**: el motivo se lee en texto claro («Verificado con segundo factor», «Contraseña o DNI incorrectos») y la entidad aparece como «Usted», el nombre o solo el tipo, nunca el identificador (T177, T178).
+
+Pendiente del lienzo: la pantalla 21 (cambiar contraseña desde Mi cuenta) no cambió en esta versión y sigue en el diseño del celular; las demás pantallas de administración (23 a 29) conservan su menú de cinco secciones, sin «Mi cuenta».
 
 ## Identidad visual de los prototipos
 
