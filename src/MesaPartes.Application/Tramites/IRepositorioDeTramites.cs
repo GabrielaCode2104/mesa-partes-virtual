@@ -29,6 +29,16 @@ public interface IRepositorioDeTramites
 
     void Agregar(Tramite tramite);
 
+    /// <summary>
+    /// Abre la transacción de la unidad de trabajo y toma el bloqueo consultivo del horario de la institución (FR-264, R-215):
+    /// el que vacía el horario toma el mismo, así que quien activa un trámite espera a que termine y después lee el horario ya
+    /// confirmado. Se confirma con <see cref="GuardarCambiosAsync"/>; si no se guarda, se revierte al terminar la solicitud.
+    /// </summary>
+    Task BloquearHorarioAsync(CancellationToken cancelacion);
+
+    /// <summary>Si la institución tiene al menos un tramo de horario, leído de la base (sin caché), para usarlo bajo el bloqueo.</summary>
+    Task<bool> InstitucionTieneHorarioAsync(CancellationToken cancelacion);
+
     /// <summary>Tipo de la institución activa: <c>publica</c> o <c>privada</c> (FR-274).</summary>
     Task<string> TipoDeInstitucionAsync(CancellationToken cancelacion);
 

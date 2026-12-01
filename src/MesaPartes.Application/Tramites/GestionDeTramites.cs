@@ -14,7 +14,6 @@ namespace MesaPartes.Application.Tramites;
 /// </summary>
 public sealed class GestionDeTramites(
     IRepositorioDeTramites repositorio,
-    ICalendarioInstitucional calendario,
     IRegistroDeAuditoria auditoria,
     IContextoDeInstitucion contexto) : ITramites
 {
@@ -97,7 +96,7 @@ public sealed class GestionDeTramites(
 
         if (entrada.Activo)
         {
-            var activado = tramite.Activar(await TieneHorarioAsync(cancelacion));
+            var activado = tramite.Activar(await TieneHorarioBajoBloqueoAsync(cancelacion));
             if (activado.EsFallo)
             {
                 return Resultado.Fallo<TramiteGuardado>(activado.Error!);
@@ -157,7 +156,7 @@ public sealed class GestionDeTramites(
         }
 
         var estabaActivo = tramite.Activo;
-        var activado = tramite.Activar(await TieneHorarioAsync(cancelacion));
+        var activado = tramite.Activar(estabaActivo || await TieneHorarioBajoBloqueoAsync(cancelacion));
         if (activado.EsFallo)
         {
             return Resultado.Fallo<TramiteAdminVista>(activado.Error!);
@@ -243,8 +242,12 @@ public sealed class GestionDeTramites(
         return Resultado.Exito(new TramiteGuardado(VistaAdmin(tramite, await NombresDeAreasAsync(cancelacion)), advertencias));
     }
 
-    private async Task<bool> TieneHorarioAsync(CancellationToken cancelacion)
-        => (await calendario.ObtenerAsync(cancelacion)).Horario.Tramos.Count > 0;
+    /// <summary>Toma el bloqueo del horario y lo lee de la base: quien vacía el horario toma el mismo bloqueo (FR-264, R-215).</summary>
+    private async Task<bool> TieneHorarioBajoBloqueoAsync(CancellationToken cancelacion)
+    {
+        await repositorio.BloquearHorarioAsync(cancelacion);
+        return await repositorio.InstitucionTieneHorarioAsync(cancelacion);
+    }
 
     private async Task<IReadOnlyDictionary<Guid, string>> NombresDeAreasAsync(CancellationToken cancelacion)
         => (await repositorio.AreasAsync(cancelacion)).ToDictionary(a => a.Id, a => a.Nombre);

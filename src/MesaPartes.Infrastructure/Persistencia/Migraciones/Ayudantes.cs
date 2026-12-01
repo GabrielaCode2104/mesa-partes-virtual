@@ -30,7 +30,7 @@ public static class AyudantesDeMigracion
     }
 
     /// <summary>Habilita el aislamiento por institución en una migración.</summary>
-    public static OperationBuilder<Microsoft.EntityFrameworkCore.Migrations.Operations.SqlOperation> HabilitarTablaConRls(
+    public static OperationBuilder<Microsoft.EntityFrameworkCore.Migrations.Operations.SqlOperation> HabilitarRlsDeTabla(
         this MigrationBuilder migrationBuilder, string tabla)
     {
         ArgumentNullException.ThrowIfNull(migrationBuilder);
@@ -38,7 +38,7 @@ public static class AyudantesDeMigracion
     }
 
     /// <summary>Habilita el aislamiento por institución y deja la tabla de solo inserción en una migración.</summary>
-    public static OperationBuilder<Microsoft.EntityFrameworkCore.Migrations.Operations.SqlOperation> HabilitarTablaDeSoloInsercion(
+    public static OperationBuilder<Microsoft.EntityFrameworkCore.Migrations.Operations.SqlOperation> HabilitarRlsDeTablaDeSoloInsercion(
         this MigrationBuilder migrationBuilder, string tabla)
     {
         ArgumentNullException.ThrowIfNull(migrationBuilder);

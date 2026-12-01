@@ -16,7 +16,6 @@ public sealed class GestionDeTramitesTests
 
     private readonly RepositorioFalso _repositorio = new();
     private readonly AuditoriaFalsa _auditoria = new();
-    private readonly HorarioFalso _horario = HorarioFalso.ConHorario();
     private readonly Guid _area;
 
     public GestionDeTramitesTests()
@@ -24,7 +23,7 @@ public sealed class GestionDeTramitesTests
         _area = _repositorio.AgregarArea("Secretaría académica");
     }
 
-    private GestionDeTramites Servicio() => new(_repositorio, _horario, _auditoria, new ContextoFalso(Institucion));
+    private GestionDeTramites Servicio() => new(_repositorio, _auditoria, new ContextoFalso(Institucion));
 
     private EntradaDeTramite Entrada(
         string nombre = "Constancia de estudios", string costo = "15.00", bool activo = false, IReadOnlyList<NuevoRequisito>? requisitos = null, Guid? area = null)
@@ -58,10 +57,9 @@ public sealed class GestionDeTramitesTests
     [Fact]
     public async Task Crear_activo_sin_horario_se_rechaza_con_horario_requerido_y_no_guarda_nada()
     {
-        var sinHorario = new HorarioFalso();
-        var servicio = new GestionDeTramites(_repositorio, sinHorario, _auditoria, new ContextoFalso(Institucion));
+        _repositorio.Horario.Vaciar();
 
-        var resultado = await servicio.CrearAsync(Actor, Entrada(activo: true), null, TestContext.Current.CancellationToken);
+        var resultado = await Servicio().CrearAsync(Actor, Entrada(activo: true), null, TestContext.Current.CancellationToken);
 
         Assert.Equal("horario_requerido", resultado.Error!.Codigo);
         Assert.Empty(_repositorio.Tramites);
@@ -189,13 +187,15 @@ public sealed class GestionDeTramitesTests
         var creado = (await Servicio().CrearAsync(Actor, Entrada(), null, TestContext.Current.CancellationToken)).Valor.Tramite;
         _auditoria.Eventos.Clear();
 
-        var sinHorario = new GestionDeTramites(_repositorio, new HorarioFalso(), _auditoria, new ContextoFalso(Institucion));
-        var rechazado = await sinHorario.ActivarAsync(Actor, creado.Id, null, TestContext.Current.CancellationToken);
+        _repositorio.Horario.Vaciar();
+        var rechazado = await Servicio().ActivarAsync(Actor, creado.Id, null, TestContext.Current.CancellationToken);
         Assert.Equal("horario_requerido", rechazado.Error!.Codigo);
         Assert.Empty(_auditoria.Eventos);
 
+        _repositorio.Horario = HorarioFalso.ConHorario();
         var activado = await Servicio().ActivarAsync(Actor, creado.Id, null, TestContext.Current.CancellationToken);
         Assert.True(activado.Valor.Activo);
+        Assert.True(_repositorio.Bloqueos >= 2); // cada activación toma el bloqueo del horario antes de leerlo
         Assert.Equal(CatalogoDeAcciones.TramiteActivado, Assert.Single(_auditoria.Eventos).Accion);
     }
 
@@ -204,10 +204,10 @@ public sealed class GestionDeTramitesTests
     {
         var creado = (await Servicio().CrearAsync(Actor, Entrada(activo: true), null, TestContext.Current.CancellationToken)).Valor.Tramite;
         _auditoria.Eventos.Clear();
-        var sinHorario = new GestionDeTramites(_repositorio, new HorarioFalso(), _auditoria, new ContextoFalso(Institucion));
+        _repositorio.Horario.Vaciar();
 
-        var primero = await sinHorario.DesactivarAsync(Actor, creado.Id, null, TestContext.Current.CancellationToken);
-        var segundo = await sinHorario.DesactivarAsync(Actor, creado.Id, null, TestContext.Current.CancellationToken);
+        var primero = await Servicio().DesactivarAsync(Actor, creado.Id, null, TestContext.Current.CancellationToken);
+        var segundo = await Servicio().DesactivarAsync(Actor, creado.Id, null, TestContext.Current.CancellationToken);
 
         Assert.False(primero.Valor.Activo);
         Assert.True(segundo.EsExito);

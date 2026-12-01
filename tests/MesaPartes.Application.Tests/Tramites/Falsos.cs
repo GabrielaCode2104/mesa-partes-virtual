@@ -16,6 +16,11 @@ internal sealed class RepositorioFalso : IRepositorioDeTramites
 
     public string Tipo { get; set; } = "publica";
 
+    /// <summary>Horario de la institución: lo que el repositorio lee «de la base» al activar un trámite.</summary>
+    public HorarioFalso Horario { get; set; } = HorarioFalso.ConHorario();
+
+    public int Bloqueos { get; private set; }
+
     public ConfiguracionDeTramites Configuracion { get; set; } = ConfiguracionDeTramites.PorDefecto;
 
     public int Guardados { get; private set; }
@@ -56,6 +61,14 @@ internal sealed class RepositorioFalso : IRepositorioDeTramites
         return Task.FromResult(AgregarArea(nombre));
     }
 
+    public Task BloquearHorarioAsync(CancellationToken cancelacion)
+    {
+        Bloqueos++;
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> InstitucionTieneHorarioAsync(CancellationToken cancelacion) => Task.FromResult(Horario.Tramos.Count > 0);
+
     public Task<string> TipoDeInstitucionAsync(CancellationToken cancelacion) => Task.FromResult(Tipo);
 
     public Task<ConfiguracionDeTramites> ObtenerConfiguracionAsync(CancellationToken cancelacion) => Task.FromResult(Configuracion);
@@ -85,8 +98,8 @@ internal sealed class ContextoFalso(Guid institucionId) : IContextoDeInstitucion
     public Guid InstitucionId { get; } = institucionId;
 }
 
-/// <summary>Calendario y servicio de horario en uno: el horario que se guarda es el que lee el calendario.</summary>
-internal sealed class HorarioFalso : ICalendarioInstitucional, IHorarioDeAtencion
+/// <summary>Servicio de horario en memoria: el horario que se guarda es el que lee el repositorio falso.</summary>
+internal sealed class HorarioFalso : IHorarioDeAtencion
 {
     private IReadOnlyList<TramoDeAtencion> _tramos = [];
 
@@ -101,8 +114,8 @@ internal sealed class HorarioFalso : ICalendarioInstitucional, IHorarioDeAtencio
         return horario;
     }
 
-    public Task<CalendarioDeLaInstitucion> ObtenerAsync(CancellationToken cancelacion)
-        => Task.FromResult(new CalendarioDeLaInstitucion(HorarioDeAtencion.Crear(_tramos).Valor, new HashSet<DateOnly>()));
+    /// <summary>Deja a la institución sin horario (para probar el rechazo de la activación).</summary>
+    public void Vaciar() => _tramos = [];
 
     Task<IReadOnlyList<TramoDeAtencion>> IHorarioDeAtencion.ObtenerAsync(CancellationToken cancelacion) => Task.FromResult(_tramos);
 

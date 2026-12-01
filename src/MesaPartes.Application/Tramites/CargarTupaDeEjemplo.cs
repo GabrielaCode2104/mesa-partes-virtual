@@ -17,7 +17,6 @@ namespace MesaPartes.Application.Tramites;
 /// </summary>
 public sealed class CargarTupaDeEjemplo(
     IRepositorioDeTramites repositorio,
-    ICalendarioInstitucional calendario,
     IHorarioDeAtencion horario,
     IRegistroDeAuditoria auditoria,
     IContextoDeInstitucion contexto)
@@ -54,7 +53,7 @@ public sealed class CargarTupaDeEjemplo(
     public async Task<Resultado<ResultadoDeSemilla>> EjecutarAsync(Guid actorId, string? direccionIp, CancellationToken cancelacion)
     {
         var horarioCreado = false;
-        if ((await calendario.ObtenerAsync(cancelacion)).Horario.Tramos.Count == 0)
+        if (!await repositorio.InstitucionTieneHorarioAsync(cancelacion))
         {
             var guardado = await horario.ReemplazarAsync(actorId, HorarioDeDemostracion(), direccionIp, cancelacion);
             if (guardado.EsFallo)
@@ -65,6 +64,8 @@ public sealed class CargarTupaDeEjemplo(
             horarioCreado = true;
         }
 
+        // Los trámites se activan con el horario ya confirmado, bajo el mismo bloqueo que usa el que vacía el horario.
+        await repositorio.BloquearHorarioAsync(cancelacion);
         var creados = 0;
         foreach (var ejemplo in Ejemplos)
         {
@@ -91,7 +92,7 @@ public sealed class CargarTupaDeEjemplo(
             }
 
             var tramite = creado.Valor;
-            tramite.Activar(institucionTieneHorario: true);
+            tramite.Activar(await repositorio.InstitucionTieneHorarioAsync(cancelacion));
             repositorio.Agregar(tramite);
             Auditar(CatalogoDeAcciones.TramiteCreado, actorId, tramite.Id, direccionIp);
             creados++;

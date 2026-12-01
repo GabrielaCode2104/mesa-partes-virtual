@@ -68,7 +68,13 @@ public static class IdentidadConfiguracion
         servicios.TryAddScoped<Application.Administracion.IHorarioDeAtencion, Persistencia.ServicioDeHorario>();
         servicios.TryAddScoped<Application.Administracion.IDiasInhabiles, Persistencia.ServicioDeDiasInhabiles>();
         servicios.TryAddScoped<Application.Puertos.ICalendarioInstitucional, Persistencia.CalendarioInstitucional>();
-        servicios.TryAddScoped<Application.Puertos.IConsultaDeTramitesActivos, Application.Puertos.SinTramitesActivos>(); // el módulo 2 la reemplaza (FR-264)
+        servicios.TryAddScoped<Application.Puertos.IConsultaDeTramitesActivos, Application.Puertos.SinTramitesActivos>();
+
+        // Módulo 2: trámites del TUPA (T228). La consulta real reemplaza a la que no encuentra trámites (FR-264).
+        servicios.AddScoped<Application.Puertos.IConsultaDeTramitesActivos, Persistencia.Tramites.ConsultaDeTramitesActivos>();
+        servicios.TryAddScoped<Application.Tramites.IRepositorioDeTramites, Persistencia.Tramites.RepositorioDeTramites>();
+        servicios.TryAddScoped<Application.Tramites.ITramites, Application.Tramites.GestionDeTramites>();
+        servicios.TryAddScoped<Application.Tramites.CargarTupaDeEjemplo>();
         servicios.TryAddScoped<Application.Auditoria.IConsultaDeAuditoria, Persistencia.ConsultaDeAuditoria>();
         return servicios;
     }

@@ -18,7 +18,10 @@ public sealed class CargarTupaDeEjemploTests
     private readonly AuditoriaFalsa _auditoria = new();
 
     private CargarTupaDeEjemplo Semilla(HorarioFalso horario)
-        => new(_repositorio, horario, horario, _auditoria, new ContextoFalso(Institucion));
+    {
+        _repositorio.Horario = horario;
+        return new CargarTupaDeEjemplo(_repositorio, horario, _auditoria, new ContextoFalso(Institucion));
+    }
 
     [Fact]
     public async Task Carga_los_cinco_tramites_con_los_costos_de_la_demostracion_y_los_deja_activos()
@@ -56,8 +59,8 @@ public sealed class CargarTupaDeEjemploTests
         Assert.Contains(sinHorario.Tramos, t => t.Apertura == new TimeOnly(14, 0) && t.Cierre == new TimeOnly(17, 0));
 
         var conHorario = HorarioFalso.ConHorario();
-        var otraBase = new RepositorioFalso();
-        var segunda = await new CargarTupaDeEjemplo(otraBase, conHorario, conHorario, new AuditoriaFalsa(), new ContextoFalso(Institucion))
+        var otraBase = new RepositorioFalso { Horario = conHorario };
+        var segunda = await new CargarTupaDeEjemplo(otraBase, conHorario, new AuditoriaFalsa(), new ContextoFalso(Institucion))
             .EjecutarAsync(Actor, null, TestContext.Current.CancellationToken);
 
         Assert.False(segunda.Valor.HorarioDeDemostracionCreado);

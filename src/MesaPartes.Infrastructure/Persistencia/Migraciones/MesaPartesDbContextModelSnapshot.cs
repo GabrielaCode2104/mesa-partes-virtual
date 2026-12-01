@@ -654,6 +654,193 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                         });
                 });
 
+            modelBuilder.Entity("MesaPartes.Domain.Tramites.ConfiguracionDeTramitesInstitucion", b =>
+                {
+                    b.Property<Guid>("InstitucionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("institucion_id");
+
+                    b.Property<int>("PlazoSubsanacionDias")
+                        .HasColumnType("integer")
+                        .HasColumnName("plazo_subsanacion_dias");
+
+                    b.Property<int>("UmbralPorVencerDias")
+                        .HasColumnType("integer")
+                        .HasColumnName("umbral_por_vencer_dias");
+
+                    b.HasKey("InstitucionId")
+                        .HasName("pk_configuracion_tramites");
+
+                    b.ToTable("configuracion_tramites", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_configuracion_tramites_subsanacion", "plazo_subsanacion_dias BETWEEN 1 AND 10");
+
+                            t.HasCheckConstraint("ck_configuracion_tramites_umbral", "umbral_por_vencer_dias BETWEEN 0 AND 10");
+                        });
+                });
+
+            modelBuilder.Entity("MesaPartes.Domain.Tramites.PasoDeRuta", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Accion")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("accion");
+
+                    b.Property<Guid>("AreaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("area_id");
+
+                    b.Property<Guid>("InstitucionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("institucion_id");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("integer")
+                        .HasColumnName("orden");
+
+                    b.Property<Guid>("TramiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tramite_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_pasos_ruta");
+
+                    b.HasIndex("TramiteId", "Orden")
+                        .IsUnique()
+                        .HasDatabaseName("ux_pasos_ruta_tramite_orden");
+
+                    b.ToTable("pasos_ruta", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_pasos_ruta_accion", "accion IN ('revisar_requisitos', 'atender', 'aprobar_firmar', 'notificar')");
+                        });
+                });
+
+            modelBuilder.Entity("MesaPartes.Domain.Tramites.Requisito", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Condicion")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("condicion");
+
+                    b.Property<Guid>("InstitucionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("institucion_id");
+
+                    b.Property<string>("Modalidad")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("modalidad");
+
+                    b.Property<string>("NombreDocumento")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("nombre_documento");
+
+                    b.Property<bool>("Obligatorio")
+                        .HasColumnType("boolean")
+                        .HasColumnName("obligatorio");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("integer")
+                        .HasColumnName("orden");
+
+                    b.Property<string>("Texto")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("texto");
+
+                    b.Property<Guid>("TramiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tramite_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_requisitos_tramite");
+
+                    b.HasIndex("TramiteId", "Orden")
+                        .IsUnique()
+                        .HasDatabaseName("ux_requisitos_tramite_orden");
+
+                    b.ToTable("requisitos_tramite", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_requisitos_condicion", "condicion IN ('siempre', 'representante_no_padre_madre')");
+
+                            t.HasCheckConstraint("ck_requisitos_modalidad", "modalidad IN ('adjuntar', 'declarar')");
+                        });
+                });
+
+            modelBuilder.Entity("MesaPartes.Domain.Tramites.Tramite", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("activo");
+
+                    b.Property<Guid>("AreaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("area_id");
+
+                    b.Property<decimal>("Costo")
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("costo");
+
+                    b.Property<string>("Descripcion")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("descripcion");
+
+                    b.Property<Guid>("InstitucionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("institucion_id");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("nombre");
+
+                    b.Property<int>("PlazoDiasHabiles")
+                        .HasColumnType("integer")
+                        .HasColumnName("plazo_dias_habiles");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tramites");
+
+                    b.HasIndex("InstitucionId", "Activo")
+                        .HasDatabaseName("ix_tramites_institucion_activo");
+
+                    b.ToTable("tramites", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_tramites_costo", "costo >= 0");
+
+                            t.HasCheckConstraint("ck_tramites_plazo", "plazo_dias_habiles > 0");
+
+                            t.HasCheckConstraint("ck_tramites_version", "version >= 1");
+                        });
+                });
+
             modelBuilder.Entity("MesaPartes.Domain.Verificacion.CodigoVerificacion", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1310,6 +1497,46 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                         .HasConstraintName("fk_claves_institucion_instituciones_institucion_id");
                 });
 
+            modelBuilder.Entity("MesaPartes.Domain.Tramites.ConfiguracionDeTramitesInstitucion", b =>
+                {
+                    b.HasOne("MesaPartes.Domain.Instituciones.Institucion", null)
+                        .WithMany()
+                        .HasForeignKey("InstitucionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_configuracion_tramites_instituciones_institucion_id");
+                });
+
+            modelBuilder.Entity("MesaPartes.Domain.Tramites.PasoDeRuta", b =>
+                {
+                    b.HasOne("MesaPartes.Domain.Tramites.Tramite", null)
+                        .WithMany("Ruta")
+                        .HasForeignKey("TramiteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_pasos_ruta_tramites_tramite_id");
+                });
+
+            modelBuilder.Entity("MesaPartes.Domain.Tramites.Requisito", b =>
+                {
+                    b.HasOne("MesaPartes.Domain.Tramites.Tramite", null)
+                        .WithMany("Requisitos")
+                        .HasForeignKey("TramiteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_requisitos_tramite_tramites_tramite_id");
+                });
+
+            modelBuilder.Entity("MesaPartes.Domain.Tramites.Tramite", b =>
+                {
+                    b.HasOne("MesaPartes.Domain.Instituciones.Institucion", null)
+                        .WithMany()
+                        .HasForeignKey("InstitucionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tramites_instituciones_institucion_id");
+                });
+
             modelBuilder.Entity("MesaPartes.Domain.Verificacion.CodigoVerificacion", b =>
                 {
                     b.HasOne("MesaPartes.Domain.Instituciones.Institucion", null)
@@ -1395,6 +1622,13 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_tokens_usuario_usuarios_usuario_id");
+                });
+
+            modelBuilder.Entity("MesaPartes.Domain.Tramites.Tramite", b =>
+                {
+                    b.Navigation("Requisitos");
+
+                    b.Navigation("Ruta");
                 });
 #pragma warning restore 612, 618
         }
