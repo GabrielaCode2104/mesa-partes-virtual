@@ -57,6 +57,21 @@ test('infraccion.yaml falla con el número exacto de infracciones de cada regla'
   assert.equal(resultados.length, 12)
 })
 
+// T203 (módulo 2): el linter revisa los dos contratos. El único parámetro de consulta con un nombre que podría
+// parecer un dato es `data.id` del webhook de Mercado Pago, que es un identificador de pago y no un dato personal ni un
+// token; las reglas no lo marcan, así que no hace falta ninguna excepción.
+const contratoDelModuloDos = join(raiz, '..', '..', 'specs', '002-tramites-pagos-derivacion', 'contracts', 'openapi.yaml')
+
+test('el contrato del módulo 2 no tiene infracciones', () => {
+  assert.deepEqual(revisar(contratoDelModuloDos), [])
+})
+
+test('el script lint de package.json revisa los contratos de los dos módulos', () => {
+  const paquete = JSON.parse(readFileSync(join(raiz, 'package.json'), 'utf8'))
+  assert.match(paquete.scripts.lint, /001-instituciones-auth-casilla\/contracts\/openapi\.yaml/)
+  assert.match(paquete.scripts.lint, /002-tramites-pagos-derivacion\/contracts\/openapi\.yaml/)
+})
+
 test('los filtros cerrados accion, pagina, desde, hasta y valor pasan', () => {
   const resultados = revisar(contratoReal)
   assert.equal(contar(resultados, 'mpv-sin-busqueda-libre-en-consulta'), 0)
