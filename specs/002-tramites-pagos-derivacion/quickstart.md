@@ -110,7 +110,7 @@ Si el Worker no está desplegado todavía, la demostración usa el modo `Simulad
 ## 10. Antes de la entrega
 
 - [ ] Verificar el número del artículo del TUO de la Ley 27444 sobre observaciones (PA-01) y el literal del Decreto Legislativo 1246 sobre la copia del DNI en El Peruano; hasta entonces la interfaz no cita número.
-- [ ] Confirmar en el sandbox de Mercado Pago de Perú: unidad de `ts` y alfanuméricos de `data.id` en la firma, la presencia de `metadata.pago_id` en el pago consultado y los medios de pago disponibles.
+- [ ] Confirmar en el sandbox de Mercado Pago de Perú: la plantilla exacta de la firma del webhook de órdenes (hoy es una suposición, R-222), la unidad de `ts`, los alfanuméricos de `data.id`, que la creación de la orden devuelva `checkout_url` y los medios de pago que ofrece la página de Checkout Pro Orders (¿aparece Yape?).
 - [ ] Confirmar en el sandbox que Yape aparece en Checkout Pro, su tope y si admite reembolso (research R-221).
 - [ ] Revisar que no hay secretos en el código ni en el repositorio y que ningún registro contiene datos personales (SC-007).
 - [ ] Validar con asesoría legal los plazos de conservación provisionales (research R-219) y la convención de cómputo de plazos (research R-208).

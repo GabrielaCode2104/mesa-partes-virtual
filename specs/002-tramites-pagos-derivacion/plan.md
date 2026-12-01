@@ -57,7 +57,7 @@ Igual que en el módulo 1: los commits del proceso de especificación (especific
 
 **Almacenamiento**: PostgreSQL (19 tablas nuevas, con RLS), Redis (caché de alertas y calendario), Cloudflare R2 (un **bucket privado nuevo** para documentos, además del de logotipos, que se crea en la fase de despliegue; en desarrollo y pruebas los documentos van cifrados en el almacén local `.dev-datos/documentos`, como los logotipos, R-205), Azure Key Vault (sin cambios; las credenciales de Mercado Pago van cifradas en la base, no en Key Vault).
 
-**Servicios externos nuevos**: Mercado Pago (API de preferencias, pagos y reembolsos; webhooks). Detrás del puerto `IPasarelaDePagos`; el simulador reemplaza al proveedor en desarrollo y pruebas. Checkout Pro de Perú ofrece tarjeta de crédito o débito, cuenta de Mercado Pago y Yape sin integración adicional; el sistema no distingue el medio (R-221).
+**Servicios externos nuevos**: Mercado Pago (API de **Orders** de Checkout Pro: crear, consultar y reembolsar la orden; webhooks del tópico de órdenes; enmienda P111, R-222: el panel de Mercado Pago advierte que la API de Preferences será descontinuada). Detrás del puerto `IPasarelaDePagos`; el simulador reemplaza al proveedor en desarrollo y pruebas. Checkout Pro de Perú ofrece tarjeta de crédito o débito, cuenta de Mercado Pago y Yape sin integración adicional; el sistema no distingue el medio (R-221).
 
 **Pruebas**: xUnit, integración con Testcontainers, NetArchTest, Playwright con axe, Coverlet con el umbral de 90 % por grupo (R-218). Los flujos críticos de la constitución para el módulo son **presentar un trámite, pagar y notificar en la casilla**.
 
@@ -118,7 +118,7 @@ Resultado de la evaluación inicial y de la posterior al diseño: **sin violacio
 El [modelo de datos](./data-model.md) y el [contrato](./contracts/openapi.yaml) mantienen todas las conclusiones:
 
 - Ninguna tabla de institución queda sin `institucion_id`, filtro y política RLS; las de solo inserción (`movimientos`, `firmas`, `constancias`, `eventos_pago`) no dan `UPDATE` ni `DELETE`.
-- Ningún endpoint recibe el identificador de institución del cliente, ni el webhook. Ningún token ni dato personal viaja en la ruta ni en la consulta: la única excepción documentada es `data.id` del webhook (identificador de pago de Mercado Pago, no es dato personal ni token).
+- Ningún endpoint recibe el identificador de institución del cliente, ni el webhook. Ningún token ni dato personal viaja en la ruta ni en la consulta: la única excepción documentada es `data.id` del webhook (identificador de la orden de Mercado Pago, no es dato personal ni token).
 - Ninguna respuesta devuelve credenciales de pago ni datos de tarjeta; el DNI del solicitante y del beneficiario se enmascaran en el personal.
 - La creación del pago no tiene campos de monto, moneda ni trámite.
 
@@ -266,7 +266,7 @@ Cada tarea de `tasks.md` citará su requerimiento y cada commit llevará el iden
 |-------------------|---------|-------------|
 | Plazo de entrega (11 de diciembre, objetivo el 9: unos 8 días de trabajo) frente al alcance (19 tablas, 48 operaciones, 24 pantallas) | Alto | Cortes verticales y orden de recorte (sección «Alcance»); todas las historias P1 entran; la verificación pública es un corte opcional y la conciliación completa queda fuera; las acciones manuales se hacen en paralelo |
 | Yape en Checkout Pro de Perú: disponibilidad en el sandbox, tope por transacción y reembolsos no documentados (R-221) | Medio | Se verifica en el sandbox en una tarea manual del corte 3 y del corte 7; el sistema no distingue el medio y solo guarda su tipo; si un medio no permite reembolso, la pantalla lo dice y el pago sigue en la lista |
-| Detalles de la firma `x-signature` de Perú sin confirmar (unidad de `ts`, `data.id` alfanumérico, `metadata.pago_id`, tolerancia) | Alto: bloquea el pago real | El simulador permite avanzar; la comprobación en el sandbox de Mercado Pago es una tarea explícita y el código acepta las variantes documentadas (R-202) |
+| La documentación de Orders **no publica la plantilla de la firma** (se usa la de pagos como suposición), y falta confirmar la unidad de `ts`, `data.id` alfanumérico y la tolerancia; Yape no aparece en Checkout Pro Orders (R-222) | Alto: bloquea el pago real | El simulador permite avanzar; la comprobación en el sandbox de Mercado Pago es una tarea explícita y el código acepta las variantes documentadas (R-202) |
 | Disponibilidad de medios de pago y tarjetas de prueba de Mercado Pago en Perú | Medio | Verificar al implementar el corte 3; el modo simulado cubre el recorrido de la demostración si hiciera falta |
 | Worker sin desplegar (T088) impide el túnel real | Medio | La demostración usa el modo simulado; el túnel se ensaya cuando el Worker esté desplegado (R-210) |
 | Escala a cero retrasa el barrido (aviso del tercer día, archivo) | Medio | Aceptado en pruebas; en producción, una réplica mínima (R-209) |

@@ -29,12 +29,15 @@ Este documento resuelve las incógnitas técnicas del plan del módulo 2. Cada d
 - R-219 Conservación de datos del módulo 2
 - R-220 Rótulo «TUPA» o «Tarifario» según el tipo de institución (confirmado)
 - R-221 Yape y medios de pago de Checkout Pro: cómo se prueban y qué limitaciones documenta Mercado Pago
+- R-222 **Enmienda P111**: migración de la API de Preferences a la API de Orders de Checkout Pro (vigente sobre R-201 a R-203 y R-221)
 
 ---
 
 ## R-201 Integración con Mercado Pago Checkout Pro: cliente propio o SDK oficial
 
-El sistema solo usa tres llamadas a la API de Mercado Pago: crear una preferencia (`POST /checkout/preferences`), consultar un pago (`GET /v1/payments/{id}`) y pedir un reembolso (`POST /v1/payments/{id}/refunds`), más la validación de credenciales al guardarlas (`GET /users/me`). El monto, la moneda (soles) y la referencia los fija el servidor (FR-216 a FR-218).
+> **Enmienda P111 (2026-12-01)**: la aplicación de Mercado Pago se creó con la API de **Orders** de Checkout Pro porque el panel advierte que la API de Preferences «será descontinuada pronto». Donde este documento habla de preferencias, `GET /v1/payments/{id}` o `POST /v1/payments/{id}/refunds`, **vale R-222**: crear una orden (`POST /v1/orders`), consultar la orden (`GET /v1/orders/{id}`) y reembolsarla (`POST /v1/orders/{id}/refund`). La comparación de cliente propio contra SDK no cambia.
+
+El sistema solo usa tres llamadas a la API de Mercado Pago: crear una **orden** (`POST /v1/orders`), consultar una **orden** (`GET /v1/orders/{id}`) y pedir un reembolso (`POST /v1/orders/{id}/refund`), más la validación de credenciales al guardarlas (`GET /users/me`, que R-222 deja por verificar). El monto, la moneda (soles) y la referencia los fija el servidor (FR-216 a FR-218).
 
 | Criterio | A: cliente HTTP tipado propio | B: SDK oficial `mercadopago-sdk` (NuGet) |
 |----------|-------------------------------|------------------------------------------|
@@ -50,10 +53,10 @@ El sistema solo usa tres llamadas a la API de Mercado Pago: crear una preferenci
 
 **Detalles del cliente**
 
-- `HttpClient` con `Microsoft.Extensions.Http.Resilience` (tiempo de espera de 8 s, reintentos con *jitter* solo en operaciones idempotentes, cortacircuitos). Los reembolsos y las preferencias se envían con el encabezado `X-Idempotency-Key` (el identificador interno del reembolso o del pago), para que un reintento no duplique el efecto.
-- La preferencia lleva: una sola partida con el nombre del trámite y el monto del expediente (`unit_price` con dos decimales, `currency_id = PEN`, cantidad 1), `external_reference`, `metadata` con el identificador interno del pago, `notification_url` de la institución, `back_urls` hacia la interfaz (`/pago/retorno`), `auto_return` en aprobado, y una expiración de 24 horas. **No lleva** datos personales del solicitante ni del beneficiario (minimización, Ley 29733): el pagador los escribe en la página de Mercado Pago.
+- `HttpClient` con `Microsoft.Extensions.Http.Resilience` (tiempo de espera de 8 s, reintentos con *jitter* solo en operaciones idempotentes, cortacircuitos). Los reembolsos y las órdenes se envían con el encabezado `X-Idempotency-Key` (el identificador interno del reembolso o del pago), para que un reintento no duplique el efecto.
+- La **orden** lleva: `type = online`, `processing_mode = manual`, `total_amount` con dos decimales, una sola partida (`items`: nombre del trámite, `unit_price` igual al total, cantidad 1), `external_reference` del intento de pago (R-222), `expiration_time` de 24 horas (`P1D`) y, en `config.online`, `success_url`, `failure_url` y `pending_url` hacia la interfaz (`/pago/retorno`) con `auto_return = approved`. La moneda **no viaja** en el cuerpo: la fija la cuenta y se comprueba al consultar (`currency = PEN`). La URL de notificación **no viaja** en la orden: se configura en el panel de Mercado Pago de cada institución (R-222). **No lleva** datos personales del solicitante ni del beneficiario (minimización, Ley 29733): el pagador los escribe en la página de Mercado Pago.
 - Para Perú, la moneda es el sol y se espera `site_id = MPE`; al guardar las credenciales se comprueba (R-203). La disponibilidad de medios de pago en Perú y las tarjetas de prueba se verifican en el sandbox al implementar (riesgo registrado en el plan).
-- Los códigos de estado de Mercado Pago se traducen a los cuatro estados del spec: `approved` a aprobado; `pending`, `in_process`, `authorized` e `in_mediation` a pendiente; `rejected` y `cancelled` a rechazado; `refunded` a reembolsado; `charged_back` se trata como aprobado con la marca `requiere_revision` (no hay un estado propio en el spec).
+- Los códigos de estado de Mercado Pago se traducen a los cuatro estados del spec: `approved` a aprobado; `pending`, `in_process`, `authorized` e `in_mediation` a pendiente; `rejected` y `cancelled` a rechazado; `refunded` a reembolsado; `charged_back` se trata como aprobado con la marca `requiere_revision` (no hay un estado propio en el spec). **Con Orders, la tabla vigente es la de R-222.**
 
 ---
 
@@ -61,7 +64,7 @@ El sistema solo usa tres llamadas a la API de Mercado Pago: crear una preferenci
 
 **Endpoint**: `POST /pagos/notificaciones/mercadopago`, en el mismo origen de cada institución. Mercado Pago llama a `https://{subdominio}.mesadepartesvirtual.win/api/pagos/notificaciones/mercadopago`; el Worker lo reenvía como cualquier otra ruta y la institución sale del `Host` (R-01, R-02), no de un dato que elija quien llama. Es público (sin sesión) y exento de la verificación CSRF de R-03 (no lo llama un navegador): su seguridad es la firma.
 
-**Validación de la firma** (según la documentación de Mercado Pago, consultada el 2026-12-01):
+**Validación de la firma** (**enmienda P111: la documentación de Orders no publica la plantilla; lo siguiente es la plantilla de Mercado Pago para pagos y queda por confirmar en el sandbox antes de usar el modo real, ver R-222**):
 
 1. Leer el encabezado `x-signature`, que trae `ts=<marca>,v1=<hash>`.
 2. Armar la plantilla `id:{data.id};request-id:{x-request-id};ts:{ts};`, donde `data.id` sale de la **cadena de consulta** (no del cuerpo) y `x-request-id` del encabezado. Si un valor falta, se omite de la plantilla; si `data.id` es alfanumérico se usa en minúsculas (según la documentación; se comprueba en el sandbox).
@@ -69,11 +72,11 @@ El sistema solo usa tres llamadas a la API de Mercado Pago: crear una preferenci
 4. Rechazar con `401` si falta algún encabezado, el formato no es el esperado o la firma no coincide. Si `ts` está fuera de una tolerancia de **±5 minutos** respecto del reloj del servidor, rechazar también (repetición de un mensaje capturado). *La documentación consultada no fija una tolerancia; los 5 minutos son una decisión del proyecto y la unidad de `ts` (segundos o milisegundos) se confirma en el sandbox; el código acepta ambas por su magnitud.*
 5. Un rechazo no consulta ni modifica nada y deja un evento de auditoría `pago.webhook_rechazado` sin datos del cuerpo, con límite de solicitudes por origen para que no se pueda llenar la tabla de auditoría.
 
-**Consulta del pago** (FR-219): con una firma válida, el servidor **no confía en el cuerpo** del mensaje. Con el `data.id` consulta `GET /v1/payments/{id}` usando el token de la institución y comprueba:
+**Consulta de la orden** (FR-219; enmienda P111): con una firma válida, el servidor **no confía en el cuerpo** del mensaje. Con el `data.id` (identificador de la **orden**) consulta `GET /v1/orders/{id}` usando el token de la institución y comprueba:
 
 - `external_reference` corresponde a un expediente de **esta** institución;
-- `transaction_amount` es igual al monto del pago pendiente guardado (comparación decimal exacta con dos decimales) y `currency_id` es `PEN`;
-- el modo coincide: un pago de producción (`live_mode`) no se aplica a credenciales de prueba ni al revés;
+- `total_amount` es igual al monto del pago pendiente guardado (comparación decimal exacta con dos decimales) y `currency` es `PEN`;
+- el modo coincide: la notificación trae `live_mode` y el pago guarda su modo; un pago de producción no se aplica a credenciales de prueba ni al revés (la consulta de la orden no documenta ese campo);
 - recién entonces se traduce el estado (R-201) y se aplica la transición.
 
 Si algo no coincide, el pago **no se aprueba**: se marca `requiere_revision`, se registra el evento con resultado `discrepancia` y se audita (escenario 5 de la historia 3).
@@ -82,15 +85,15 @@ Si algo no coincide, el pago **no se aprueba**: se marca `requiere_revision`, se
 
 **Idempotencia** (principio IV, FR-221), por capas:
 
-1. `eventos_pago` guarda cada notificación válida con una clave única `(institucion_id, proveedor_pago_id, x_request_id)`; la repetición exacta de un mensaje se detecta con `INSERT ... ON CONFLICT DO NOTHING` y responde `200` sin más.
+1. `eventos_pago` guarda cada notificación válida con una clave única `(institucion_id, orden_id, x_request_id)`; la repetición exacta de un mensaje se detecta con `INSERT ... ON CONFLICT DO NOTHING` y responde `200` sin más.
 2. La **transición del pago** es una actualización condicionada, `UPDATE pagos SET estado = 'aprobado' ... WHERE id = @id AND estado <> 'aprobado'`, dentro de una transacción con bloqueo de la fila del pago (`FOR UPDATE`). Solo la ejecución que cambia una fila (1 fila afectada) aplica los **efectos**: pasar el expediente a revisión y arrancar su plazo, emitir el comprobante, escribir el movimiento de la hoja de ruta y publicar los avisos en la bandeja de salida. Un mensaje distinto (otro `x-request-id`) para el mismo pago ya aprobado cambia 0 filas y no repite nada.
 3. Un **segundo pago aprobado** para un expediente que ya tiene uno (dos pagos distintos del mismo expediente) se registra como pago aprobado con `requiere_reembolso` y aparece en «Pagos por reembolsar» (caso límite del spec).
 4. Un pago aprobado de un expediente archivado se registra sin reabrirlo y dispara FR-265 (avisos y lista de reembolso).
 5. Una prueba de integración envía el mismo webhook 10 veces, en paralelo, y comprueba: un pago aprobado, un cambio de estado, un comprobante, un conjunto de avisos (SC-203).
 
-**`external_reference`** (FR-218): es el identificador del expediente en el formato `e{uuid sin guiones}` (33 caracteres, dentro del límite de 64 y del alfabeto permitido: letras, números, guion y guion bajo). Liga de forma única el pago con el expediente de la institución. Cada **intento de pago** crea una fila en `pagos` y una preferencia nueva; el identificador del intento viaja en `metadata.pago_id` y la consulta del pago lo confirma; si el pago no lo devolviera, se identifica por expediente, monto y estado pendiente más reciente (se comprueba en el sandbox).
+**`external_reference`** (FR-218; enmienda P111): identifica el **intento de pago** con el formato `p{uuid sin guiones}` (33 caracteres, dentro del límite de 64 de Orders). Cada intento crea una fila en `pagos` y una **orden** nueva; la fila de `pagos` apunta al expediente, así que la referencia queda ligada de forma única al expediente de la institución. Como Orders no tiene `metadata`, la referencia es lo único que viaja con la orden; la consulta debe devolverla igual y, si no coincide, el pago no se aprueba. La orden misma se guarda como `orden_id`.
 
-**Redirección del navegador** (FR-220): `back_urls` lleva a `/pago/retorno`; la pantalla ignora los parámetros de la consulta (`status`, `payment_id`) y pregunta al servidor `GET /expedientes/{id}/pagos/estado`, que solo lee el estado guardado.
+**Redirección del navegador** (FR-220): `config.online.success_url`, `failure_url` y `pending_url` llevan a `/pago/retorno`; la pantalla ignora los parámetros de la consulta (`status`, `payment_id`) y pregunta al servidor `GET /expedientes/{id}/pagos/estado`, que solo lee el estado guardado.
 
 **Red de seguridad sin aprobar fuera del webhook**: un trabajo (R-209) detecta pagos «pendiente» de más de 30 minutos y los marca `requiere_revision` para que el administrador de la institución los contraste (historia 11, P2). **No aprueba por sí mismo**: la confirmación sigue siendo solo por webhook (FR-219).
 
@@ -103,7 +106,7 @@ Si algo no coincide, el pago **no se aprueba**: se marca `requiere_revision`, se
 - Tabla `credenciales_pago` (una fila por institución): `access_token` y `webhook_secret` **cifrados** con el sobre de la institución (R-05), modo (`prueba` o `produccion`), `token_fin` (últimos 4 caracteres, para mostrar «termina en ····4f2a»; no es secreto útil), fecha de verificación y quién las cambió. Con RLS y filtro global como el resto.
 - **Nunca se devuelven**: la API solo informa si están configuradas, el modo y `token_fin` (pantalla 51). Los campos de la interfaz usan el mismo patrón de mostrar y ocultar de RNF-15 y no se guardan en el navegador.
 - **Verificación al guardar**: el servidor llama `GET /users/me` con el token, comprueba que responde y que `site_id` es `MPE`; si no, rechaza el guardado con `credenciales_pago_invalidas` sin guardar nada (pantalla 51, estado «credenciales inválidas»). El secreto del webhook solo se puede comprobar con un primer evento; se avisa que se valida al recibir el primero.
-- **Sin credenciales** (`pagos_no_habilitados`): crear un pago responde con un mensaje claro y no se crea ninguna preferencia (escenario 12).
+- **Sin credenciales** (`pagos_no_habilitados`): crear un pago responde con un mensaje claro y no se crea ninguna orden (escenario 12).
 - **Rotación**: guardar de nuevo reemplaza la fila. Los pagos pendientes con las credenciales anteriores pueden fallar al consultarse (caso límite del spec): quedan `requiere_revision` y se avisa al administrador. Todo cambio se audita (`credenciales_pago.actualizadas`) sin valores.
 - **Desarrollo y pruebas**: credenciales de prueba de Mercado Pago en User Secrets o en la tabla cifrada de la base de desarrollo; nunca en el código ni en el repositorio (principio III). En producción, la clave que cifra la tabla es la DEK de la institución protegida por Key Vault; el token no se guarda en Key Vault porque es por institución y cambia con ella.
 
@@ -243,7 +246,7 @@ Se reutiliza la infraestructura del módulo 1 (R-13): almacenamiento en el esque
 **Tres entornos** (PA-10, FR-224, FR-262):
 
 1. **Pruebas automatizadas y CI**: un adaptador **falso** del puerto (`PasarelaDePagosSimulada`) y un **firmador de webhooks** de prueba que genera mensajes con la firma válida (y también con firma inválida, repetidos, con `ts` antiguo y con referencia, monto o moneda distintos). No necesita red ni dirección pública. Las pruebas de integración con Testcontainers lo usan para ejercitar el endpoint real, desde la firma hasta los efectos (SC-203).
-2. **Desarrollo local sin conexión**: el mismo adaptador simulado más una **página de pago simulada** y un endpoint de simulación, **solo en `Development`** (mismo patrón del buzón `/dev/mensajes` del módulo 1): `GET /dev/mercadopago/checkout/{preferencia}` muestra una página con «Aprobar», «Rechazar» y «Dejar pendiente», y al elegir envía al propio endpoint de webhook un mensaje **con firma válida** firmado con el secreto de la institución de desarrollo. Así el recorrido completo (presentar, pagar, aprobar, comprobante) se ejecuta sin cuenta de Mercado Pago. El modo se elige con `MercadoPago:Modo` = `Simulado` | `Prueba` | `Produccion`.
+2. **Desarrollo local sin conexión**: el mismo adaptador simulado más una **página de pago simulada** y un endpoint de simulación, **solo en `Development`** (mismo patrón del buzón `/dev/mensajes` del módulo 1): `GET /dev/mercadopago/checkout/{ordenId}` muestra una página con «Aprobar», «Rechazar» y «Dejar pendiente», y al elegir envía al propio endpoint de webhook un mensaje **con firma válida** firmado con el secreto de la institución de desarrollo. Así el recorrido completo (presentar, pagar, aprobar, comprobante) se ejecuta sin cuenta de Mercado Pago. El modo se elige con `MercadoPago:Modo` = `Simulado` | `Prueba` | `Produccion`.
 3. **Demostración en vivo y despliegue**: Mercado Pago **real en modo de prueba** (credenciales y tarjetas de prueba) y un túnel de Cloudflare.
 
 **Garantía (FR-262)**: el adaptador simulado, los controladores `/dev/mercadopago/*` y el firmador solo se registran cuando el entorno es `Development` o `Testing`; si `MercadoPago:Modo` es `Simulado` en cualquier otro entorno, **la aplicación no arranca**. Una prueba de integración comprueba que en el entorno de producción esas rutas devuelven `404` y que el endpoint real rechaza todo mensaje sin firma válida. NetArchTest verifica que el simulado no es alcanzable desde el registro de producción.
@@ -412,6 +415,8 @@ El módulo 1 distingue instituciones públicas (que usan TUPA) y privadas (que u
 
 **Decisión de la persona responsable (2026-12-01)**: Checkout Pro de Mercado Pago Perú ya ofrece al pagador tarjeta de crédito o débito, cuenta de Mercado Pago y **Yape**, sin integración adicional. Por eso el sistema **no distingue el medio de pago** (FR-216): crea la misma preferencia, recibe el mismo webhook y consulta el mismo pago; solo guarda el tipo de medio que devuelve la consulta (`pagos.medio_pago`, por ejemplo `credit_card`, `debit_card` o `account_money`), **sin datos de tarjeta ni el celular o el código (OTP) de Yape**, que el pagador escribe en la página de Mercado Pago. La pantalla 41 anuncia «Puede pagar con tarjeta o Yape».
 
+> **Enmienda P111**: con la API de Orders, la documentación leída de Checkout Pro Orders **no menciona Yape**; Yape aparece solo bajo Checkout API (vía Orders), con otro flujo (token del celular y OTP). Si Yape no aparece en la página de pago de Checkout Pro Orders, el sistema ofrece tarjeta y cuenta de Mercado Pago y se registra como limitación (R-222, tarea T276).
+
 **Qué documenta Mercado Pago** (páginas de Mercado Pago Developers Perú consultadas el 2026-12-01; la lectura de la segunda página fue parcial y por eso lo que no se pudo verificar en el texto se marca como pendiente):
 
 - **Yape en Checkout Pro**: la página de configuración de pagos de Mercado Pago Perú para Adobe Commerce ([payment-configuration](https://www.mercadopago.com.pe/developers/es/docs/adobe-commerce/payment-configuration)) indica que, con Checkout Pro, se puede ofrecer pago con **tarjeta de crédito o débito, cuenta de Mercado Pago y Yape**, y que los clientes pueden pagar aunque no tengan cuenta de Mercado Pago. Es una página de la extensión para Adobe Commerce, no del flujo con preferencias que usa este módulo: respalda la decisión de la persona responsable pero **no sustituye la verificación en el sandbox** con nuestra propia preferencia (tarea manual del corte 3).
@@ -426,8 +431,63 @@ El módulo 1 distingue instituciones públicas (que usan TUPA) y privadas (que u
 1. **Modo simulado** (desarrollo y CI, R-210): la página de pago simulada deja elegir el medio (tarjeta, cuenta de Mercado Pago o Yape) y el resultado (aprobado, rechazado o pendiente). Solo sirve para ensayar el efecto de `medio_pago` y de los estados; no prueba nada de Yape real.
 2. **Modo `prueba` con Mercado Pago real**: credenciales de prueba de la aplicación y, según la guía de compras de prueba de Checkout Pro, **un usuario comprador de prueba distinto de la cuenta vendedora** (con su usuario y contraseña), y hacer la compra en una **pestaña de incógnito** para evitar errores por duplicidad de credenciales. Un medio de pago offline termina en estado pendiente, no aprobado.
 3. **Yape en modo de prueba**: la documentación de Yape indica que, para probar, se usan credenciales de prueba, un código de un solo uso y **números de celular de prueba** que simulan éxito y distintos rechazos. **Los valores exactos (código y celulares) no se pudieron confirmar en esta sesión**: se toman de la página oficial en el momento de probar y no se copian aquí. Una de las páginas indica además que las integraciones con Checkout Bricks no admiten cuentas de prueba (no es el caso de este módulo, que usa Checkout Pro).
-4. **Inconsistencia documentada**: algunas guías indican operar en el entorno de producción con credenciales ficticias y usar `init_point` (no `sandbox_init_point`); otras muestran el flujo con cuentas de prueba. Qué dirección de pago devuelve la preferencia en modo de prueba se confirma en el sandbox y se anota aquí.
+4. **Inconsistencia documentada**: algunas guías indican operar en el entorno de producción con credenciales ficticias y usar `init_point` (no `sandbox_init_point`); otras muestran el flujo con cuentas de prueba. Con Orders la dirección de pago es `checkout_url` (R-222); que se devuelva en modo de prueba se confirma en el sandbox y se anota aquí.
 
 **Limitaciones y riesgos**: (a) la disponibilidad de Yape en Checkout Pro, el tope por transacción y los reembolsos con Yape son datos por verificar en el sandbox; (b) el modo de prueba no cubre todo el comportamiento de producción; (c) el tope de Yape lo fija cada pagador, no la institución. Ninguna de estas limitaciones cambia el diseño: el flujo de pago, el webhook y los reembolsos son iguales para cualquier medio.
 
 **Fuentes consultadas**: [configuración de pagos de Mercado Pago Perú para Adobe Commerce (Checkout Pro con tarjeta, cuenta de Mercado Pago y Yape)](https://www.mercadopago.com.pe/developers/es/docs/adobe-commerce/payment-configuration), [Yape en Checkout API](https://www.mercadopago.com.pe/developers/es/docs/checkout-api-payments/integration-configuration/yape), [compras de prueba en Checkout Pro](https://www.mercadopago.com.pe/developers/es/docs/checkout-pro/integration-test/test-purchases) y [cuentas de prueba](https://www.mercadopago.com.pe/developers/es/guides/online-payments/checkout-pro/test-integration).
+
+---
+
+## R-222 Enmienda P111: API de Orders de Checkout Pro en lugar de Preferences
+
+**Contexto**: al crear la aplicación en Mercado Pago, el panel advierte que la API de Preferences «será descontinuada pronto». La aplicación se creó con la API de Orders de Checkout Pro. Esta enmienda sustituye en R-201, R-202, R-203 y R-221 lo referido a preferencias y a la API de pagos. Nota de honestidad: la documentación pública de Orders leída el 2026-12-01 **no declara descontinuada** la API de Preferences y las muestra como dos caminos paralelos sin fechas; la advertencia consta solo en el panel de la persona responsable.
+
+**Fuentes** (Mercado Pago Developers Perú, leídas el 2026-12-01; lo marcado «resumen» provino de un resumen de la página y no de su texto literal):
+[crear orden de Checkout Pro](https://www.mercadopago.com.pe/developers/es/reference/online-payments/checkout-pro/create-order/post), [obtener orden](https://www.mercadopago.com.pe/developers/es/reference/online-payments/checkout-pro/get-order/get), [reembolsar orden](https://www.mercadopago.com.pe/developers/es/reference/online-payments/checkout-pro/refund-order/post), [guía de creación](https://www.mercadopago.com.pe/developers/es/docs/checkout-pro-orders/create-order), [reembolsos y cancelaciones](https://www.mercadopago.com.pe/developers/es/docs/checkout-pro-orders/refunds-cancellations), [notificaciones](https://www.mercadopago.com.pe/developers/es/docs/checkout-pro-orders/notifications), [estados de la orden](https://www.mercadopago.com.pe/developers/es/docs/checkout-pro-orders/payment-management/status/order-status), [compra de prueba con tarjeta](https://www.mercadopago.com.pe/developers/es/docs/checkout-pro-orders/integration-test/test-purchase-with-card), [Yape con Checkout API](https://www.mercadopago.com.pe/developers/es/docs/checkout-api-orders/integration-test/yape).
+
+### Llamadas
+
+| Operación | Llamada | Detalles verificados |
+|-----------|---------|----------------------|
+| Crear la orden | `POST https://api.mercadopago.com/v1/orders` | Encabezados `Authorization` (token **de la institución**) y `X-Idempotency-Key` obligatorio (1 a 128 caracteres; el identificador interno del pago). Cuerpo: `type = online`, `processing_mode = manual`, `total_amount` (texto, igual a la suma de `unit_price × quantity` de `items`, no puede ser cero), `external_reference` (máx. 64), `items`, `expiration_time` (ISO 8601, por ejemplo `P1D`) y `config.online` (`success_url`, `failure_url`, `pending_url`, `auto_return`). Sin la clave de idempotencia: `400`; clave repetida: `409 idempotency_key_already_used` |
+| Respuesta de la creación | `201` | `id` (de la orden), `status`, `status_detail`, `external_reference`, `total_amount`, `currency` (`PEN`), `checkout_url` (**la dirección a la que se redirige al pagador**), `expiration_time`. El ejemplo de la guía mezcla `status = created` con `status_detail = accredited`: no se usa como regla |
+| Consultar la orden | `GET https://api.mercadopago.com/v1/orders/{id}` | `status`, `status_detail`, `external_reference`, `total_amount`, `total_paid_amount`, `currency`, `transactions.payments[]` (`id`, `amount`, `status`, `status_detail`, `payment_method.id` y `.type`) y `transactions.refunds[]`. Errores: `404 order_not_found`, `429` con `Retry-After`. La respuesta de ejemplo **no trae `checkout_url`** |
+| Reembolsar | `POST https://api.mercadopago.com/v1/orders/{id}/refund` | Total: cuerpo vacío; parcial: `transactions: [{id, amount}]` con el `id` del pago. Este sistema **solo reembolsa el total** (FR-227). `X-Idempotency-Key` obligatorio, respuesta `201`, plazo de **180 días** desde la aprobación. Errores útiles: `order_already_refunded`, `order_refund_already_in_process`, `refund_amount_exceeds`. Para medios que no son tarjeta, el dinero vuelve a la cuenta del pagador y hace falta saldo disponible. **No se confirma que Yape admita reembolsos** (queda para el sandbox) |
+| Credenciales | `GET /users/me` | **No se volvió a verificar** con la documentación de Orders; se mantiene la comprobación de `site_id = MPE` y se confirma en el sandbox (T276) |
+
+### Estados
+
+La orden tiene `status` y `status_detail` (resumen de la página de estados). Traducción a los cuatro estados del spec, **en el servidor**:
+
+| Orden (`status` / `status_detail`) | Estado del pago |
+|------------------------------------|-----------------|
+| `processed` / `accredited` | `aprobado` (único estado que hace avanzar el expediente) |
+| `processed` / `partially_refunded` | `aprobado` con `requiere_revision` (este sistema no hace reembolsos parciales) |
+| `created`, `action_required` (incluye `waiting_capture`), `processing` (`in_process`, `pending_review_manual`) | `pendiente` |
+| `failed` (cualquier `status_detail`: `rejected_by_issuer`, `insufficient_amount`, `high_risk`, `bad_filled_card_data`, etc.) | `rechazado`, con el motivo en lenguaje simple |
+| `canceled` (se escribe con una sola ele) | `rechazado` (cancelada o vencida sin pago) |
+| `refunded` | `reembolsado` |
+
+Un estado desconocido **no aprueba nada**: se trata como `pendiente` y se marca `requiere_revision`.
+
+### Webhooks de órdenes
+
+- **Configuración**: no hay `notification_url` en la orden. La URL se escribe en el panel de Mercado Pago, en **Webhooks** de la aplicación (entornos Prueba y Producción), con el tópico **«Order (Mercado Pago)»**. Cada institución tiene su propia aplicación, así que **la URL por institución** (`https://{subdominio}.mesadepartesvirtual.win/api/pagos/notificaciones/mercadopago`) se pega a mano en su panel; la pantalla «Pagos en línea» la muestra lista para copiar. Es una tarea manual de configuración por institución.
+- **Mensaje** (resumen): `type = order`, `action` (se documenta `order.processed`; las demás acciones no aparecen en lo leído), `data.id` (identificador de la orden), con `data.id` y `type` también en la cadena de consulta. Encabezados `x-signature` (`ts=<marca>,v1=<hash>`) y `x-request-id`. El servidor **ignora de forma segura** (200) los tipos que no sean de órdenes y, ante cualquier acción de orden válida, **siempre consulta la orden**: no decide por el nombre de la acción.
+- **Respuesta y reintentos** (resumen): `200` o `201` dentro de **22 segundos**; Mercado Pago reintenta con esperas crecientes (unos 15 minutos, luego horas y días). Un `503` nuestro provoca el reintento (escenario 11).
+- **Firma**: la documentación de Orders **no publica la plantilla del manifiesto ni nombra la función hash** (solo «basada en HMAC»); el secreto es la **firma secreta** de la configuración de Webhooks (se muestra con «Revelar firma secreta» y se puede restablecer). Hasta confirmarlo en el sandbox, el sistema usa la **plantilla de Mercado Pago para pagos**, `id:{data.id};request-id:{x-request-id};ts:{ts};` con `HMAC-SHA256` en hexadecimal, comparación en tiempo constante y tolerancia de ±5 minutos (decisión del proyecto). **Esa plantilla es una suposición documentada, no un dato verificado**: no se habilita el modo `prueba` real sin la verificación de T276, y si el sandbox la contradice se abre otra enmienda. Ni la tolerancia, ni la unidad de `ts`, ni si `data.id` va en minúsculas figuran en lo leído.
+
+### Cómo se prueba
+
+- **Credenciales**: la API responde `401 invalid_credentials` y la documentación dice que **no hay credenciales de prueba para Orders**: se usan **usuarios de prueba** (cuentas de prueba de la aplicación) con las credenciales de esas cuentas. Los usuarios se crean en Tus integraciones, Cuentas de prueba; el comprador usa una pestaña de incógnito. Esto confirma la «inconsistencia documentada» de R-221 y se anota en T275.
+- **Tarjetas**: el **nombre del titular** decide el resultado: `APRO` aprobado (documento 123456789), `OTHE` rechazo general (123456789), `CONT` pendiente, `FUND` importe insuficiente. Las tarjetas de la guía son Mastercard, Visa, American Express y débito Mastercard, **sin indicar el país**: se confirman en el sandbox de Perú. El resultado se verifica con `GET /v1/orders/{id}` o en Integraciones, Pagos de prueba.
+- **Yape**: la guía de pruebas de Yape es de **Checkout API (vía Orders)**: número `111111111` aprobado, `111111112` a `111111118` rechazos distintos y código de un solo uso `123456`, **sin escenario «pendiente»**. La documentación leída de **Checkout Pro Orders no menciona Yape**. Lo que se hará: verificar en el sandbox si la página de Checkout Pro lo ofrece. **Si no lo ofrece, queda registrado como limitación** y el sistema opera con tarjeta y cuenta de Mercado Pago; pasar a Checkout API para Yape cambiaría la integración (token del celular generado en el navegador) y exigiría otra enmienda.
+
+### Garantías que no cambian (principio IV)
+
+El monto, la moneda y la referencia los fija el servidor; el cuerpo de la creación no acepta monto ni trámite del cliente; el pago solo se confirma por **webhook firmado más consulta de la orden** con referencia, monto y moneda coincidentes; la redirección del navegador se ignora; todo es idempotente y la transición del pago es condicionada; las credenciales por institución siguen cifradas y nunca se devuelven; el sistema nunca recibe datos de tarjeta, ni el celular ni el OTP de Yape; los reembolsos solo salen por Mercado Pago.
+
+### Efectos en los artefactos
+
+`data-model.md` (`pagos.preferencia_id` pasa a `orden_id`, `proveedor_pago_id` a `pago_proveedor_id`, y la clave de `eventos_pago` usa `orden_id`), `contracts/openapi.yaml` (descripciones de `iniciarPago` y del webhook, `data.id` como identificador de la orden y rutas `/dev/mercadopago/*` con `ordenId`), `plan.md` y `tasks.md` (T258, T259, T270, T275, T276, T277 y T325), y `spec.md` (FR-218 y escenarios 1 y 12 de la historia 3, que dicen «preferencia» y pasan a «orden»).

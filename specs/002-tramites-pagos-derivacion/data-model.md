@@ -179,8 +179,8 @@ erDiagram
         text moneda "PEN"
         text estado "pendiente|aprobado|rechazado|reembolsado"
         text modo "simulado|prueba|produccion"
-        text preferencia_id
-        text proveedor_pago_id
+        text orden_id "orden de Mercado Pago (R-222)"
+        text pago_proveedor_id "transactions.payments[].id"
         text estado_proveedor
         text medio_pago "tipo, sin datos de tarjeta"
         bool requiere_revision
@@ -190,7 +190,7 @@ erDiagram
     EVENTOS_PAGO {
         uuid id PK
         uuid pago_id FK
-        text proveedor_pago_id
+        text orden_id
         text x_request_id
         text resultado "aplicado|duplicado|ignorado|discrepancia|error_consulta"
         timestamptz recibido_en
@@ -329,13 +329,13 @@ Una por observación (FR-231, FR-263). `motivo` **[C]**, `requisitos_observados`
 
 ### pagos *(Institución)*
 
-Un intento de pago de un expediente (FR-216 a FR-225). `monto` = `expedientes.costo_congelado` (**nunca** un valor del cliente), `moneda` siempre `PEN`, `estado` (`pendiente`, `aprobado`, `rechazado`, `reembolsado`), `modo` (`simulado`, `prueba`, `produccion`), `preferencia_id` único por institución, `proveedor_pago_id` (único por institución cuando existe), `estado_proveedor` (el estado de Mercado Pago tal cual, sin datos del pagador), `medio_pago` (tipo, por ejemplo `credit_card`, **sin ningún dato de tarjeta**, FR-216), `requiere_revision` y `requiere_reembolso`. Varios intentos por expediente; a lo sumo **un** pago `aprobado` que hace avanzar el expediente (los demás aprobados quedan con `requiere_reembolso`, R-202).
+Un intento de pago de un expediente (FR-216 a FR-225). `monto` = `expedientes.costo_congelado` (**nunca** un valor del cliente), `moneda` siempre `PEN`, `estado` (`pendiente`, `aprobado`, `rechazado`, `reembolsado`), `modo` (`simulado`, `prueba`, `produccion`), `orden_id` (la orden de Mercado Pago, único por institución; enmienda P111, R-222), `pago_proveedor_id` (el `id` de `transactions.payments[]` de la orden, único por institución cuando existe), `estado_proveedor` (el `status` y `status_detail` de la orden tal cual, sin datos del pagador), `medio_pago` (tipo, por ejemplo `credit_card`, **sin ningún dato de tarjeta**, FR-216), `requiere_revision` y `requiere_reembolso`. Varios intentos por expediente; a lo sumo **un** pago `aprobado` que hace avanzar el expediente (los demás aprobados quedan con `requiere_reembolso`, R-202).
 
 **Transiciones**: `pendiente → aprobado | rechazado`; `rechazado → aprobado` solo si el proveedor aprueba el mismo pago después (reintento del medio de pago); `aprobado → reembolsado` solo por confirmación del proveedor. No se retrocede. La transición a `aprobado` es una actualización condicionada (R-202).
 
 ### eventos_pago *(Institución, solo inserción)*
 
-Cada notificación válida recibida (R-202): `proveedor_pago_id`, `x_request_id`, `resultado` (`aplicado`, `duplicado`, `ignorado`, `discrepancia`, `error_consulta`) y la hora. **Único `(institucion_id, proveedor_pago_id, x_request_id)`**. No guarda el cuerpo del mensaje ni datos del pagador (R-20). Las notificaciones con firma inválida **no** generan fila: solo un evento de auditoría con límite de solicitudes.
+Cada notificación válida recibida (R-202, R-222): `orden_id`, `x_request_id`, `resultado` (`aplicado`, `duplicado`, `ignorado`, `discrepancia`, `error_consulta`) y la hora. **Único `(institucion_id, orden_id, x_request_id)`**. No guarda el cuerpo del mensaje ni datos del pagador (R-20). Las notificaciones con firma inválida **no** generan fila: solo un evento de auditoría con límite de solicitudes.
 
 ### reembolsos *(Institución)*
 
