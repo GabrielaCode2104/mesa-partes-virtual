@@ -244,7 +244,34 @@ Usan el mismo estilo (RNF-14, RNF-17), están pensadas primero para el celular l
 2. El menú del administrador de la institución suma «Trámites (TUPA)» y «Pagos en línea». Mesa de partes, responsable de área y director reemplazan su pantalla de bienvenida por su bandeja.
 3. La semilla de demostración crea un horario de demostración si la institución no tiene uno, porque sin horario no se puede activar ningún trámite (FR-206, FR-260). El lienzo muestra el aviso de «sin horario» en las pantallas 49 y 50.
 4. Los datos de ejemplo (costos, plazos, nombres y fechas) son de demostración y no corresponden a ninguna institución.
-5. Quedan sin pantalla, a propósito, por ser P2 en el spec: verificación pública de constancias (historia 10), conciliación y reembolsos (historia 11) y desvío de la ruta sugerida (historia 12). El desvío sí aparece como posibilidad en la hoja de ruta (pantalla 55) solo como lectura de la ruta sugerida.
+5. Quedan sin pantalla, a propósito, por ser P2 en el spec: la verificación pública de constancias (historia 10) y la conciliación completa con contrastación (historia 11). El desvío de la ruta (historia 12) y el reembolso manual (historia 13) pasaron a P1 en la enmienda 1 del spec y tienen pantalla desde la versión 33.
+
+## Versión 33 del lienzo: correcciones de coherencia con la enmienda 1 del módulo 2 (pendiente de aprobación)
+
+La versión 33 del lienzo (identificador `1796131042-dc0d`, 2026-12-01) corrige las desviaciones halladas al comparar la versión 32 con el spec (enmienda 1, P089). No cambia la numeración (pantallas 37 a 59) y completa lo siguiente. Sigue pendiente de aprobación antes del plan.
+
+| Pantalla | Cambio |
+|----------|--------|
+| 9 (portada, módulo 1) | El enlace «Ver trámites» lleva a la pantalla 37 |
+| 26 (horario, módulo 1) | Estado nuevo `errorTramitesActivos`: mensaje que lista los trámites activos y pide desactivarlos antes de vaciar el horario (FR-264, enmienda cruzada a FR-030); el menú suma Trámites (TUPA) y Pagos en línea |
+| 39 | Estados de límite: archivo de más de 5 MB y máximo de 10 archivos o 20 MB; contador de archivos y megabytes (FR-209) |
+| 40 | Estados `sinHorario` (la institución no puede recibir trámites), `tramiteRetirado` e `institucionDesactivada` (enlaza a la pantalla 12, FR-261) |
+| 43 | Estado `archivadoTardio`: «pago recibido con expediente archivado» (FR-265) |
+| 44 | Pestañas Solicitudes, Avisos y Documentos; estado ARCHIVADO; avisos del tercer día hábil y del pago tardío (FR-258, FR-265) |
+| 45 | Situaciones `archivado` y `archivadoPagoTardio` |
+| 46, 47, 48 | Datos de ejemplo coherentes: el 2026-000118 está observado el 1 dic hasta el 3 dic, 11:20; el 2026-000102 se notificó el 1 dic; la 47 muestra los días hábiles que le quedan al administrado |
+| 50 | Estado `sinRequisitos` con el mensaje visible «Agregue al menos un requisito» (FR-203) |
+| 51 | Sección «Pagos por reembolsar» con aviso al administrador, confirmación con motivo obligatorio y estados lista, confirmando, sin motivo, procesando, error, éxito y vacío (FR-265, FR-267, historia 13) |
+| 52 | Pestañas En revisión y Observados; «Archivar como no presentado» en las subsanaciones vencidas; el 2026-000118 sale de la lista de revisión |
+| 55 | «Verificar los requisitos» reemplaza a derivar y observar; «Devolver al área anterior» con motivo en derivado, para aprobación y resuelto; situaciones `observadoVencido` (archivar como no presentado) y `archivadoSinPago`; variante `desvio` en la hoja de ruta |
+| 56 | Los requisitos «no conformes» llegan preseleccionados desde la verificación (FR-266) |
+| 57 | Ahora es «Verificar los requisitos y derivar»: lista de verificación con una fila por requisito (conforme o no conforme), observar con los no conformes preseleccionados, y cambio de área destino con motivo obligatorio registrado como desvío (FR-236, FR-266) |
+
+**Notas**
+
+- El foco y el desplazamiento al mensaje de error (RNF-16) no se pueden mostrar en un lienzo estático: los verifican las pruebas de la interfaz, no el lienzo. Los mensajes de error usan `role="alert"` para los lectores de pantalla.
+- El menú ampliado (Trámites y Pagos en línea) está solo en las pantallas 26 y 49 a 51; las demás pantallas de administración del módulo 1 (7, 23 a 25, 27 a 29 y 33) conservan su menú de seis secciones hasta que se decida actualizarlas.
+- Siguen sin pantalla, por ser P2, la verificación pública de constancias y la conciliación completa.
 
 ## Identidad visual de los prototipos
 
