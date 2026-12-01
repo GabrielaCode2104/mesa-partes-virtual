@@ -32,6 +32,8 @@ export const RUTAS = {
     cuenta: '/cuenta',
     /** Pantalla 32 (T157): desactivar el segundo factor desde Mi cuenta (solo administrados). */
     desactivarSegundoFactor: '/cuenta/desactivar-segundo-factor',
+    /** Pantalla 37 (T232): catálogo público de trámites, sin sesión. */
+    tramites: '/tramites',
   },
   institucion: {
     /** Pantallas 7 y 25 (T126): personal de la institución, la sección con que abre el panel de administración. */
@@ -50,12 +52,26 @@ export const RUTAS = {
     auditoria: '/institucion/auditoria',
     /** Pantalla 29. */
     administrados: '/institucion/administrados',
+    /** Pantalla 49 (T233): lista de trámites de la administración. */
+    tramites: '/institucion/tramites',
+    /** Pantalla 50 (T233): formulario para crear un trámite. */
+    tramiteNuevo: '/institucion/tramites/nuevo',
   },
   plataforma: {
     inicio: '/plataforma',
     nuevaInstitucion: '/plataforma/instituciones/nueva',
   },
 } as const
+
+/** Ruta del detalle público de un trámite (pantalla 38, T232). */
+export function rutaDelTramite(tramiteId: string): string {
+  return `${RUTAS.administrado.tramites}/${tramiteId}`
+}
+
+/** Ruta del formulario de edición de un trámite en la administración (pantalla 50, T233). */
+export function rutaDeEdicionDelTramite(tramiteId: string): string {
+  return `${RUTAS.institucion.tramites}/${tramiteId}`
+}
 
 /**
  * Rutas cuya pantalla todavía no existe, con la tarea que la implementa. Los enlaces a estas rutas no se muestran (llevarían a
