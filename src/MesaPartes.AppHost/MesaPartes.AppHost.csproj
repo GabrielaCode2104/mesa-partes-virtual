@@ -1,0 +1,22 @@
+<Project Sdk="Aspire.AppHost.Sdk/13.6.5">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsAspireHost>true</IsAspireHost>
+    <AspireUseCliBundle>true</AspireUseCliBundle>
+    <!-- Necesario para que Aspire guarde los parámetros secretos (p. ej. la contraseña de PostgreSQL)
+         en los User Secrets; sin él se generaba una contraseña nueva en cada ejecución. -->
+    <UserSecretsId>d66b4c89-80e7-4415-b19e-d74b2400c190</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.PostgreSQL" />
+    <PackageReference Include="Aspire.Hosting.Redis" />
+    <PackageReference Include="Aspire.Hosting.JavaScript" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MesaPartes.Api\MesaPartes.Api.csproj" />
+  </ItemGroup>
+
+</Project>

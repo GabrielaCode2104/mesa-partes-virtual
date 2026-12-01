@@ -1,0 +1,61 @@
+root = true
+
+[*]
+charset = utf-8
+indent_style = space
+indent_size = 4
+end_of_line = crlf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{json,yml,yaml,csproj,props,targets,slnx,xml,ts,tsx,js,css,html}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+# Windows PowerShell 5.1 lee como ANSI los .ps1 sin BOM y deforma las tildes.
+[*.ps1]
+charset = utf-8-bom
+
+[*.cs]
+# Organización de using
+dotnet_sort_system_directives_first = true
+csharp_using_directive_placement = outside_namespace:warning
+
+# Espacios de nombres con ámbito de archivo
+csharp_style_namespace_declaration = file_scoped:warning
+
+# Preferencias de lenguaje
+dotnet_style_qualification_for_field = false:suggestion
+dotnet_style_qualification_for_property = false:suggestion
+dotnet_style_qualification_for_method = false:suggestion
+csharp_style_var_for_built_in_types = true:suggestion
+csharp_style_var_when_type_is_apparent = true:suggestion
+csharp_style_var_elsewhere = true:suggestion
+csharp_prefer_braces = true:warning
+dotnet_style_require_accessibility_modifiers = for_non_interface_members:warning
+
+# Nombres: interfaces con I, tipos y miembros en PascalCase, campos privados en _camelCase
+dotnet_naming_rule.interfaces_con_i.symbols = interfaces
+dotnet_naming_rule.interfaces_con_i.style = prefijo_i
+dotnet_naming_rule.interfaces_con_i.severity = warning
+dotnet_naming_symbols.interfaces.applicable_kinds = interface
+dotnet_naming_style.prefijo_i.required_prefix = I
+dotnet_naming_style.prefijo_i.capitalization = pascal_case
+
+dotnet_naming_rule.campos_privados.symbols = campos_privados
+dotnet_naming_rule.campos_privados.style = guion_bajo_camel
+dotnet_naming_rule.campos_privados.severity = suggestion
+dotnet_naming_symbols.campos_privados.applicable_kinds = field
+dotnet_naming_symbols.campos_privados.applicable_accessibilities = private
+dotnet_naming_style.guion_bajo_camel.required_prefix = _
+dotnet_naming_style.guion_bajo_camel.capitalization = camel_case
+
+# Las pruebas usan nombres descriptivos en español con guiones bajos
+[tests/**/*.cs]
+dotnet_diagnostic.CA1707.severity = none
+
+# Las migraciones de EF Core se generan con dotnet ef (T038): se tratan como código generado y no se analizan
+[src/MesaPartes.Infrastructure/Persistencia/Migraciones/**.cs]
+generated_code = true

@@ -1,0 +1,77 @@
+/*
+ * Clases de sello y filete de RNF-14. Sin texturas de imagen pesadas.
+ * Los componentes de React que las usan llegan en T071.
+ */
+
+@layer base {
+  html {
+    background-color: var(--color-pergamino);
+    color: var(--color-tinta-sepia);
+    font-family: var(--font-texto);
+    font-size: var(--text-base);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-titulo);
+  }
+}
+
+@layer components {
+  /*
+   * Sello: insignia circular con borde de 2 px, texto en mayúsculas con espaciado de
+   * letras y rotación leve. El color comunica el estado y siempre lleva texto.
+   */
+  .sello {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid currentColor;
+    border-radius: 9999px;
+    padding: 0.5rem 0.875rem;
+    font-family: var(--font-titulo);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    text-align: center;
+    transform: rotate(-3deg);
+  }
+
+  /* Estado positivo: cuero verde. */
+  .sello-positivo {
+    color: var(--color-cuero-verde);
+  }
+
+  /* Rechazo o aviso: lacre. */
+  .sello-aviso {
+    color: var(--color-lacre);
+  }
+
+  /*
+   * Filete: línea de 1 px en dorado con un rombo central. Solo decorativo:
+   * el dorado no se usa para texto ni para información esencial.
+   */
+  .filete {
+    position: relative;
+    height: 1px;
+    margin-block: 1rem;
+    border: 0;
+    background-color: var(--color-dorado);
+  }
+
+  .filete::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 0.5rem;
+    height: 0.5rem;
+    background-color: var(--color-dorado);
+    border: 2px solid var(--color-pergamino);
+    transform: translate(-50%, -50%) rotate(45deg);
+    box-sizing: content-box;
+  }
+}

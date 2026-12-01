@@ -1,0 +1,62 @@
+openapi: 3.1.0
+info:
+  title: Contrato de ejemplo sin infracciones
+  version: 1.0.0
+paths:
+  /registro/{registroId}/verificar:
+    post:
+      parameters:
+        - name: registroId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Verificado
+  /admin/auditoria:
+    get:
+      # Solo filtros cerrados en query: acción, fechas y página.
+      parameters:
+        - name: accion
+          in: query
+          schema:
+            type: string
+            enum: [inicio-sesion, alta-personal, baja-personal]
+        - name: desde
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: hasta
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: pagina
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Lista
+  /admin/administrados/buscar:
+    post:
+      # La búsqueda libre es un POST: el término (puede ser un DNI, un nombre o un correo)
+      # viaja en el cuerpo, no en la URL.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                termino:
+                  type: string
+                dni:
+                  type: string
+                correo:
+                  type: string
+      responses:
+        "200":
+          description: Resultado

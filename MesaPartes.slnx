@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MesaPartes.Api/MesaPartes.Api.csproj" />
+    <Project Path="src/MesaPartes.AppHost/MesaPartes.AppHost.csproj" />
+    <Project Path="src/MesaPartes.Application/MesaPartes.Application.csproj" />
+    <Project Path="src/MesaPartes.Domain/MesaPartes.Domain.csproj" />
+    <Project Path="src/MesaPartes.Infrastructure/MesaPartes.Infrastructure.csproj" />
+    <Project Path="src/MesaPartes.ServiceDefaults/MesaPartes.ServiceDefaults.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MesaPartes.Api.IntegrationTests/MesaPartes.Api.IntegrationTests.csproj" />
+    <Project Path="tests/MesaPartes.Application.Tests/MesaPartes.Application.Tests.csproj" />
+    <Project Path="tests/MesaPartes.Architecture.Tests/MesaPartes.Architecture.Tests.csproj" />
+    <Project Path="tests/MesaPartes.Domain.Tests/MesaPartes.Domain.Tests.csproj" />
+  </Folder>
+</Solution>

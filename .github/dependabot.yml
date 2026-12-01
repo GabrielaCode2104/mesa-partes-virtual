@@ -1,0 +1,64 @@
+# Dependabot (T023): NuGet, npm (frontend y linter de OpenAPI) y acciones de GitHub.
+# - cooldown: no propone versiones publicadas hace menos de 7 días (las de seguridad no se retrasan).
+# - groups: agrupa las actualizaciones menores y de parche de cada ecosistema en un solo Pull Request;
+#   las mayores llegan por separado para revisarlas una a una.
+# - github-actions también actualiza los hashes de commit fijados en los flujos (con su comentario de versión).
+version: 2
+
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      nuget-menores-y-parches:
+        update-types: [minor, patch]
+    # Las reglas ignore solo afectan a las actualizaciones de versión: las actualizaciones de
+    # seguridad de Dependabot las gestiona aparte y no se bloquean.
+    ignore:
+      # Seguimos en Aspire 13: no se propone la siguiente versión mayor.
+      - dependency-name: "Aspire.*"
+        update-types: ["version-update:semver-major"]
+      # Se queda la línea 10 de .NET: no se pasa a la línea 11 de .NET 11 al salir.
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.EntityFrameworkCore.*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      web-menores-y-parches:
+        update-types: [minor, patch]
+    ignore:
+      # openapi-typescript solo admite typescript ^5.x: no se propone TypeScript 6 ni superior.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: npm
+    directory: /tools/openapi-lint
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      openapi-lint-menores-y-parches:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      acciones-menores-y-parches:
+        update-types: [minor, patch]

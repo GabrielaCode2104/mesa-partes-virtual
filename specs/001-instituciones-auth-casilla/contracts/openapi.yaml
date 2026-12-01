@@ -1,0 +1,2149 @@
+openapi: 3.1.0
+info:
+  title: Mesa de Partes Virtual — API del módulo 1
+  version: 1.0.0
+  description: |
+    Contrato de la API del módulo 1 (instituciones, autenticación y casilla electrónica).
+
+    **Contexto de institución**: la API se sirve en el mismo origen de cada institución
+    (`https://{institucion}.mesadepartesvirtual.win/api`, ver research.md R-01). La institución la
+    determina el servidor a partir del subdominio; ningún endpoint recibe el identificador de
+    institución del cliente. Las rutas `/api/plataforma/*` solo existen en `admin.mesadepartesvirtual.win`.
+
+    **Sesión**: cookie `__Host-mpv_sesion` (HttpOnly, Secure, SameSite=Strict). Todas las solicitudes
+    que modifican datos DEBEN enviar el encabezado `X-Requested-With: mpv`.
+
+    **Errores**: `application/problem+json` (RFC 9457) con un campo `codigo` estable. Los mensajes
+    no incluyen datos personales.
+
+    **Mensajes de seguridad**: las respuestas de inicio de sesión y recuperación no revelan si un
+    DNI o un correo existen.
+
+    **Tokens de un solo uso**: ningún endpoint recibe un token ni un dato personal en la ruta ni en la
+    consulta; viajan siempre en el cuerpo (RNF-12). Los enlaces que se envían por correo y SMS llevan el
+    token en el fragmento de la URL (`#`), que el navegador no envía al servidor ni a Cloudflare:
+
+    | Enlace | Ruta de la interfaz | Endpoint que recibe el token en el cuerpo |
+    |--------|---------------------|-------------------------------------------|
+    | Activar invitación | `/invitacion#token=...` | `POST /invitaciones/consultar`, `/invitaciones/codigos`, `/invitaciones/activar` |
+    | Restablecer contraseña | `/restablecer-contrasena#token=...` | `POST /auth/contrasena/restablecer` |
+
+    La interfaz lee el fragmento, lo borra de la barra de direcciones (`history.replaceState`) y no lo
+    guarda; las páginas se sirven con `Referrer-Policy: no-referrer`.
+
+    **Alcance de la entrega (enmienda 3)**: este contrato no incluye los requerimientos diferidos:
+    recuperación del segundo factor por autoservicio con espera de 24 horas (FR-023 parcial), cambio de
+    correo o celular (FR-041), corrección de subdominio con redirección (FR-042), gestión de
+    superadministradores y restablecimiento entre ellos (FR-044 parcial), corrección de DNI y nombres
+    (FR-046) e identidad visual editable por el administrador de la institución (FR-047). Sus endpoints
+    se agregarán en la fase posterior que los implemente.
+servers:
+  - url: https://{institucion}.mesadepartesvirtual.win/api
+    description: Institución (el subdominio identifica la institución)
+    variables:
+      institucion:
+        default: losandes
+  - url: https://admin.mesadepartesvirtual.win/api
+    description: Plataforma (superadministradores)
+tags:
+  - name: Institución
+    description: Identidad visual y estado de la institución del subdominio
+  - name: Registro
+    description: Registro del administrado y verificación de correo y celular
+  - name: Autenticación
+    description: Inicio de sesión, segundo factor y recuperación de contraseña
+  - name: Cuenta
+    description: Datos y seguridad de la cuenta propia
+  - name: Casilla
+    description: Casilla electrónica del administrado
+  - name: Invitaciones
+    description: Activación de cuentas de personal y administradores
+  - name: Administración de la institución
+    description: Áreas, personal, horario, días inhábiles y auditoría
+  - name: Plataforma
+    description: Gestión de instituciones y restablecimiento del segundo factor de su administrador
+security:
+  - sesion: []
+paths:
+  /institucion/actual:
+    get:
+      tags: [Institución]
+      summary: Identidad pública de la institución del subdominio
+      description: FR-004 y FR-005. No requiere sesión.
+      operationId: obtenerInstitucionActual
+      security: []
+      responses:
+        '200':
+          description: Institución activa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstitucionPublica'
+        '403':
+          description: Institución desactivada (`institucion_no_disponible`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '404':
+          description: Subdominio inexistente (`institucion_no_encontrada`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /textos-legales:
+    get:
+      tags: [Registro]
+      summary: Textos legales vigentes del registro
+      description: Términos de notificación electrónica, tratamiento de datos personales y declaración jurada (FR-015).
+      operationId: listarTextosLegales
+      security: []
+      responses:
+        '200':
+          description: Textos vigentes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TextoLegal'
+  /registro/validar-datos:
+    post:
+      tags: [Registro]
+      summary: Comprobar los datos del primer paso del registro
+      description: |
+        FR-049 (P070). Se llama al presionar «Continuar» en el primer paso. Valida el formato del DNI, los nombres, el
+        correo y el celular y comprueba que el DNI y el correo no tengan ya una cuenta en la institución, sin crear nada.
+        Si el DNI ya tiene cuenta responde `409 dni_ya_registrado`, envía al correo del titular un aviso del intento (como
+        máximo uno por hora por titular) y registra `usuario.registro_rechazado_por_dni` en la auditoría sin el DNI. Si el
+        correo ya lo usa otra cuenta responde `409 correo_no_disponible` y registra `usuario.registro_rechazado_por_correo`.
+        Ninguna respuesta incluye datos del titular. `POST /registro` repite la comprobación.
+      operationId: validarDatosDeRegistro
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ValidarDatosDeRegistro'
+      responses:
+        '204':
+          description: Los datos son válidos y están disponibles
+        '409':
+          description: DNI o correo ya registrado en la institución (`dni_ya_registrado`, `correo_no_disponible`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '422':
+          description: Datos inválidos (`validacion`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '429':
+          $ref: '#/components/responses/DemasiadasSolicitudes'
+  /registro:
+    post:
+      tags: [Registro]
+      summary: Iniciar el registro de un administrado
+      description: |
+        FR-007 a FR-015 y FR-039. Valida los datos, registra una solicitud pendiente y envía un código por
+        correo y otro por SMS. No revela si el DNI o el correo ya existen más allá de lo necesario para
+        permitir iniciar sesión (FR-010, FR-038).
+      operationId: iniciarRegistro
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IniciarRegistro'
+      responses:
+        '202':
+          description: Códigos enviados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistroIniciado'
+        '409':
+          description: DNI o correo ya registrado en la institución (`dni_ya_registrado`, `correo_no_disponible`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '422':
+          description: Datos inválidos o aceptaciones incompletas (`validacion`, `aceptacion_requerida`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '429':
+          $ref: '#/components/responses/DemasiadasSolicitudes'
+  /registro/{registroId}/verificar:
+    post:
+      tags: [Registro]
+      summary: Verificar correo y celular y abrir la casilla
+      description: FR-009, FR-013, FR-014. Ambos códigos se envían en una misma solicitud.
+      operationId: verificarRegistro
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/RegistroId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerificarRegistro'
+      responses:
+        '201':
+          description: Cuenta y casilla creadas; sesión iniciada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SesionActual'
+        '409':
+          description: Otra solicitud creó antes la cuenta con ese DNI (`dni_ya_registrado`); no revela quién es el titular
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '422':
+          description: >-
+            Código incorrecto o vencido (`codigo_invalido`, `codigo_vencido`, `intentos_agotados`). Un registro desconocido o ya
+            verificado responde también `codigo_invalido`, nunca 404, para no revelar qué registros existen.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '429':
+          $ref: '#/components/responses/DemasiadasSolicitudes'
+  /registro/{registroId}/reenviar:
+    post:
+      tags: [Registro]
+      summary: Reenviar el código de un canal
+      description: Invalida el código anterior del canal; espera mínima de 45 segundos entre reenvíos.
+      operationId: reenviarCodigoRegistro
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/RegistroId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [canal]
+              properties:
+                canal:
+                  $ref: '#/components/schemas/Canal'
+      responses:
+        '202':
+          description: Código reenviado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EsperaReenvio'
+        '422':
+          description: Canal inválido (`validacion`) o registro desconocido, ya verificado o vencido (`codigo_invalido`, nunca 404)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '429':
+          $ref: '#/components/responses/DemasiadasSolicitudes'
+  /auth/iniciar-sesion:
+    post:
+      tags: [Autenticación]
+      summary: Iniciar sesión con DNI y contraseña
+      description: FR-018 y FR-020. El superadministrador solo puede iniciar sesión en el acceso de plataforma (FR-043).
+      operationId: iniciarSesion
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IniciarSesion'
+      responses:
+        '200':
+          description: Credenciales correctas; indica el paso siguiente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SesionActual'
+        '401':
+          description: Credenciales inválidas (`credenciales_invalidas`); mensaje genérico
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '423':
+          description: Cuenta bloqueada temporalmente (`cuenta_bloqueada`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '429':
+          $ref: '#/components/responses/DemasiadasSolicitudes'
+  /auth/segundo-factor:
+    post:
+      tags: [Autenticación]
+      summary: Completar el inicio de sesión con el código de la aplicación autenticadora
+      operationId: verificarSegundoFactor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [codigo]
+              properties:
+                codigo:
+                  type: string
+                  pattern: '^[0-9]{6}$'
+      responses:
+        '200':
+          description: Sesión activa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SesionActual'
+        '401':
+          description: Código inválido (`codigo_invalido`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '429':
+          $ref: '#/components/responses/DemasiadasSolicitudes'
+  /auth/segundo-factor/recuperacion:
+    post:
+      tags: [Autenticación]
+      summary: Completar el inicio de sesión con un código de recuperación
+      description: FR-023. El código queda invalidado y se pide configurar el segundo factor de nuevo.
+      operationId: usarCodigoDeRecuperacion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [codigoRecuperacion]
+              properties:
+                codigoRecuperacion:
+                  type: string
+                  minLength: 8
+                  maxLength: 16
+      responses:
+        '200':
+          description: Sesión que debe configurar el segundo factor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SesionActual'
+        '401':
+          description: Código inválido (`codigo_invalido`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /auth/cerrar-sesion:
+    post:
+      tags: [Autenticación]
+      summary: Cerrar la sesión actual
+      operationId: cerrarSesion
+      responses:
+        '204':
+          description: Sesión cerrada
+  /auth/sesion:
+    get:
+      tags: [Autenticación]
+      summary: Estado de la sesión actual
+      operationId: obtenerSesion
+      responses:
+        '200':
+          description: Sesión vigente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SesionActual'
+        '401':
+          description: Sin sesión (`no_autenticado`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /auth/contrasena/olvide:
+    post:
+      tags: [Autenticación]
+      summary: Solicitar el enlace de recuperación de contraseña
+      description: FR-019. Responde igual exista o no el correo.
+      operationId: olvideContrasena
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [correo]
+              properties:
+                correo:
+                  type: string
+                  format: email
+      responses:
+        '202':
+          description: Solicitud recibida
+        '429':
+          $ref: '#/components/responses/DemasiadasSolicitudes'
+  /auth/contrasena/restablecer:
+    post:
+      tags: [Autenticación]
+      summary: Crear una contraseña nueva con el enlace recibido
+      description: |
+        La contraseña anterior deja de funcionar y se cierran las sesiones abiertas. El enlace del correo
+        (`/restablecer-contrasena#token=...`) lleva el token en el fragmento de la URL y la interfaz lo envía
+        en el cuerpo.
+      operationId: restablecerContrasena
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, contrasenaNueva]
+              properties:
+                token:
+                  type: string
+                contrasenaNueva:
+                  $ref: '#/components/schemas/Contrasena'
+      responses:
+        '204':
+          description: Contraseña actualizada
+        '422':
+          description: Token inválido o vencido, o contraseña no válida (`token_invalido`, `contrasena_insegura`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /cuenta:
+    get:
+      tags: [Cuenta]
+      summary: Datos de la cuenta propia
+      description: Los datos de contacto se devuelven enmascarados.
+      operationId: obtenerCuenta
+      responses:
+        '200':
+          description: Cuenta
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cuenta'
+  /cuenta/contrasena:
+    put:
+      tags: [Cuenta]
+      summary: Cambiar la contraseña
+      description: |
+        FR-045. Exige la contraseña actual y, si el segundo factor está activo, el código de la
+        aplicación autenticadora. Cierra las demás sesiones y avisa por correo.
+      operationId: cambiarContrasena
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [contrasenaActual, contrasenaNueva]
+              properties:
+                contrasenaActual:
+                  type: string
+                  format: password
+                contrasenaNueva:
+                  $ref: '#/components/schemas/Contrasena'
+                codigoSegundoFactor:
+                  type: string
+                  pattern: '^[0-9]{6}$'
+      responses:
+        '204':
+          description: Contraseña cambiada; las demás sesiones se cerraron
+        '422':
+          description: Contraseña actual o código incorrectos (`credenciales_invalidas`, `codigo_invalido`) o contraseña nueva no válida (`contrasena_insegura`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '429':
+          $ref: '#/components/responses/DemasiadasSolicitudes'
+  /cuenta/segundo-factor:
+    post:
+      tags: [Cuenta]
+      summary: Iniciar la configuración del segundo factor
+      description: FR-021 a FR-023. Devuelve la clave y el URI para el código QR.
+      operationId: iniciarConfiguracionSegundoFactor
+      responses:
+        '200':
+          description: Datos de configuración
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [claveManual, uriOtpauth]
+                properties:
+                  claveManual:
+                    type: string
+                    description: |
+                      Clave en base32 para teclearla en la aplicación autenticadora, ya agrupada de a 4 caracteres separados por
+                      un espacio (por ejemplo `VNGO RMLP C4QX RLMN CDB7 GQGP SA5Z O6Y6`). La interfaz NO debe volver a agruparla
+                      tal cual: quita los espacios y la presenta en una cuadrícula de grupos de 4.
+                  uriOtpauth:
+                    type: string
+                    description: |
+                      URI `otpauth://totp/{emisor}:{correo}?secret=…&issuer={emisor}&…` que codifica el código QR (FR-023, P063).
+                      El emisor es `Mesa de Partes Virtual · {subdominio de la institución}` (`Mesa de Partes Virtual · Plataforma`
+                      para el superadministrador) y el nombre de la cuenta es el correo de la persona; nunca lleva el DNI. Así la
+                      aplicación autenticadora muestra cuentas distintas para la plataforma y para cada institución.
+    delete:
+      tags: [Cuenta]
+      summary: Desactivar el segundo factor (solo administrados sin perfil de personal)
+      description: |
+        FR-021. Exige la contraseña actual y un código de la aplicación; borra la clave y los códigos de recuperación,
+        queda en la auditoría y envía un aviso al correo de la persona (P074).
+      operationId: desactivarSegundoFactor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [contrasenaActual, codigo]
+              properties:
+                contrasenaActual:
+                  type: string
+                  format: password
+                codigo:
+                  type: string
+                  pattern: '^[0-9]{6}$'
+      responses:
+        '204':
+          description: Segundo factor desactivado
+        '403':
+          description: El personal y los superadministradores no pueden desactivarlo (`segundo_factor_obligatorio`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '422':
+          description: Contraseña actual o código incorrectos (`credenciales_invalidas`, `codigo_invalido`); el segundo factor sigue activo
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '429':
+          $ref: '#/components/responses/DemasiadasSolicitudes'
+  /cuenta/segundo-factor/confirmar:
+    post:
+      tags: [Cuenta]
+      summary: Confirmar el segundo factor y recibir los códigos de recuperación
+      description: Los códigos de recuperación se muestran una sola vez.
+      operationId: confirmarSegundoFactor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [codigo]
+              properties:
+                codigo:
+                  type: string
+                  pattern: '^[0-9]{6}$'
+      responses:
+        '200':
+          description: Segundo factor activo
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [codigosRecuperacion]
+                properties:
+                  codigosRecuperacion:
+                    type: array
+                    minItems: 10
+                    maxItems: 10
+                    items:
+                      type: string
+        '422':
+          description: Código inválido (`codigo_invalido`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /cuenta/casilla/activar:
+    post:
+      tags: [Cuenta]
+      summary: Activar el perfil de administrado de una cuenta de personal
+      description: FR-010 y clarificación 1. Exige aceptar los tres textos legales.
+      operationId: activarPerfilAdministrado
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [aceptaciones]
+              properties:
+                aceptaciones:
+                  $ref: '#/components/schemas/Aceptaciones'
+      responses:
+        '201':
+          description: Casilla creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Casilla'
+        '409':
+          description: Ya tiene casilla (`casilla_existente`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /casilla:
+    get:
+      tags: [Casilla]
+      summary: Bandeja de la casilla electrónica
+      description: FR-016 y FR-017. En este módulo la bandeja está vacía; el contenido llega en módulos posteriores.
+      operationId: obtenerCasilla
+      responses:
+        '200':
+          description: Casilla
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Casilla'
+        '403':
+          description: La cuenta no tiene perfil de administrado (`sin_casilla`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /invitaciones/consultar:
+    post:
+      tags: [Invitaciones]
+      summary: Consultar una invitación
+      description: |
+        El token llega en el cuerpo, nunca en la ruta ni en la consulta. El enlace del correo lo lleva en el
+        fragmento de la URL (`/invitacion#token=...`), que el navegador no envía al servidor. La consulta no
+        modifica datos. Indica si la persona debe crear una cuenta o autenticarse con la que ya tiene.
+      operationId: consultarInvitacion
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenEnCuerpo'
+      responses:
+        '200':
+          description: Datos mínimos de la invitación
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invitacion'
+        '404':
+          description: Invitación inexistente, usada o vencida (`invitacion_invalida`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /invitaciones/codigos:
+    post:
+      tags: [Invitaciones]
+      summary: Enviar los códigos de verificación de la activación
+      description: |
+        FR-001, FR-009, FR-013 y FR-028. Paso intermedio de la activación: la persona informa su DNI y su
+        celular, el sistema los valida y envía un código al correo de la invitación y otro por SMS al
+        celular informado. Los códigos se ingresan después en `POST /invitaciones/activar`. El token va en
+        el cuerpo.
+        Solo se usa cuando la persona aún no tiene cuenta en la institución (`requiereDatosPersonales`
+        es verdadero en la invitación). Sirve también para reenviar: el código anterior de cada canal
+        queda invalidado y se exige una espera mínima de 45 segundos entre envíos. Tiene límite de
+        solicitudes por invitación, por celular y por IP (máximo 5 envíos por hora por destino).
+      operationId: enviarCodigosDeInvitacion
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SolicitarCodigosDeInvitacion'
+      responses:
+        '202':
+          description: Códigos enviados al correo de la invitación y al celular informado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodigosDeInvitacionEnviados'
+        '404':
+          description: Invitación inexistente, usada o vencida (`invitacion_invalida`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '409':
+          description: El DNI ya tiene una cuenta en la institución (`dni_ya_registrado`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '422':
+          description: DNI o celular inválidos, o la invitación no requiere datos personales (`validacion`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '429':
+          $ref: '#/components/responses/DemasiadasSolicitudes'
+  /invitaciones/activar:
+    post:
+      tags: [Invitaciones]
+      summary: Activar la cuenta o el perfil de personal
+      description: |
+        FR-001 y FR-028. El token va en el cuerpo, nunca en la ruta ni en la consulta.
+
+        **Persona sin cuenta en la institución** (sin sesión): primero llama a `POST /invitaciones/codigos`
+        con su DNI y su celular, y aquí informa los mismos datos junto con los dos códigos recibidos y crea
+        su contraseña; queda con una sesión que debe configurar el segundo factor.
+
+        **Persona que ya tiene cuenta en la institución** (requiere sesión): el token de la invitación por
+        sí solo no basta. La persona DEBE estar autenticada con esa misma cuenta (contraseña y, si lo tiene
+        activo, segundo factor, es decir, una sesión en estado `activa`), y el correo de la invitación DEBE
+        coincidir con el correo verificado de la cuenta. Con la sesión válida, solo se agrega el perfil de
+        personal y no se piden códigos, DNI ni celular. La cuenta y el perfil de personal exigen segundo
+        factor (FR-022): si aún no lo tiene configurado, la sesión queda pendiente de configurarlo.
+      operationId: activarInvitacion
+      security:
+        - {}
+        - sesion: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActivarInvitacion'
+      responses:
+        '201':
+          description: Cuenta o perfil de personal activo; si falta el segundo factor, sesión pendiente de configurarlo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SesionActual'
+        '401':
+          description: La invitación corresponde a una cuenta existente y no hay sesión activa (`no_autenticado`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '403':
+          description: La sesión es de otra cuenta, o el correo de la invitación no coincide con el correo verificado de la cuenta (`invitacion_no_corresponde`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '409':
+          description: DNI ya registrado con otra cuenta (`dni_ya_registrado`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '422':
+          description: Datos o códigos inválidos
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /admin/areas:
+    get:
+      tags: [Administración de la institución]
+      summary: Listar áreas
+      operationId: listarAreas
+      responses:
+        '200':
+          description: Áreas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Area'
+    post:
+      tags: [Administración de la institución]
+      summary: Crear un área
+      operationId: crearArea
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AreaEntrada'
+      responses:
+        '201':
+          description: Área creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Area'
+        '409':
+          description: Nombre repetido en la institución (`area_duplicada`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /admin/areas/{areaId}:
+    put:
+      tags: [Administración de la institución]
+      summary: Editar un área
+      operationId: editarArea
+      parameters:
+        - $ref: '#/components/parameters/AreaId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AreaEntrada'
+      responses:
+        '200':
+          description: Área actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Area'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+  /admin/areas/{areaId}/desactivar:
+    post:
+      tags: [Administración de la institución]
+      summary: Desactivar un área
+      operationId: desactivarArea
+      parameters:
+        - $ref: '#/components/parameters/AreaId'
+      responses:
+        '204':
+          description: Área desactivada
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+  /admin/personal:
+    get:
+      tags: [Administración de la institución]
+      summary: Listar personal
+      operationId: listarPersonal
+      responses:
+        '200':
+          description: Personal de la institución
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PersonalResumen'
+    post:
+      tags: [Administración de la institución]
+      summary: Invitar a un miembro del personal
+      description: FR-028. Si la persona ya tiene cuenta como administrado, la activación agrega el perfil sin duplicarla.
+      operationId: invitarPersonal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitarPersonal'
+      responses:
+        '201':
+          description: Invitación enviada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonalResumen'
+        '422':
+          description: Datos inválidos (`validacion`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /admin/personal/{usuarioId}:
+    put:
+      tags: [Administración de la institución]
+      summary: Modificar el rol o el área de un miembro del personal
+      description: |
+        FR-028. Si cambia el rol, revoca las sesiones de la persona (con el mismo rol solo cambia el área y no las
+        revoca). Queda en la auditoría. La interfaz (P076, pantalla 33) no ofrece asignar el rol de administrador
+        de la institución desde esta acción.
+      operationId: modificarPersonal
+      parameters:
+        - $ref: '#/components/parameters/UsuarioId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rol]
+              properties:
+                rol:
+                  $ref: '#/components/schemas/RolPersonal'
+                areaId:
+                  type: string
+                  format: uuid
+      responses:
+        '200':
+          description: Personal actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonalResumen'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          description: |
+            P077: no se aplica (`no_puede_actuar_sobre_si_mismo`: la persona es quien hace la solicitud;
+            `ultimo_administrador`: la institución se quedaría sin un administrador activo). No cambia nada y
+            el intento queda en la auditoría con resultado `fallo`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /admin/personal/{usuarioId}/baja:
+    post:
+      tags: [Administración de la institución]
+      summary: Dar de baja a un miembro del personal
+      description: FR-029. Conserva el historial y el perfil de administrado; revoca sus sesiones.
+      operationId: darDeBajaPersonal
+      parameters:
+        - $ref: '#/components/parameters/UsuarioId'
+      responses:
+        '204':
+          description: Baja registrada
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          description: |
+            P077: no se aplica (`no_puede_actuar_sobre_si_mismo`, `ultimo_administrador`). No cambia nada, no
+            cierra sesiones y el intento queda en la auditoría con resultado `fallo`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /admin/personal/{usuarioId}/restablecer-segundo-factor:
+    post:
+      tags: [Administración de la institución]
+      summary: Restablecer el segundo factor del personal o de un administrado
+      description: |
+        FR-023. Aplica al personal y también a un administrado que lo solicita personalmente (en ese caso
+        la referencia de la solicitud es obligatoria). No aplica al administrador de la institución (lo
+        restablece la plataforma, FR-040). La persona debe configurar el segundo factor de nuevo
+        (obligatoriamente en el siguiente inicio de sesión si es personal). Queda en la auditoría.
+      operationId: restablecerSegundoFactorPersonal
+      parameters:
+        - $ref: '#/components/parameters/UsuarioId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                referenciaSolicitud:
+                  type: string
+                  maxLength: 200
+                  description: Referencia de la solicitud de la persona (obligatoria para un administrado)
+      responses:
+        '204':
+          description: Segundo factor restablecido
+        '403':
+          description: No permitido para este rol (`accion_no_permitida`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '422':
+          description: Falta la referencia de la solicitud de un administrado (`validacion`) o la persona no tiene el segundo factor activo (`sin_segundo_factor`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /admin/administrados/buscar:
+    post:
+      tags: [Administración de la institución]
+      summary: Buscar a un administrado por DNI para restablecerle el segundo factor
+      description: |
+        FR-023. Solo para el administrador de la institución y solo con el fin de restablecer el segundo
+        factor de un administrado que lo solicitó. El DNI viaja en el cuerpo y no en la ruta ni en la
+        consulta, para que no quede en los registros del servidor ni de Cloudflare (RNF-12, FR-035). No
+        modifica datos, tiene límite de solicitudes y cada búsqueda queda en la auditoría. Devuelve el
+        identificador, los nombres y el estado del segundo factor; el DNI se devuelve enmascarado.
+      operationId: buscarAdministradoPorDni
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BuscarAdministrado'
+      responses:
+        '200':
+          description: Administrado encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdministradoEncontrado'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '429':
+          $ref: '#/components/responses/DemasiadasSolicitudes'
+  /admin/horario:
+    get:
+      tags: [Administración de la institución]
+      summary: Obtener el horario de atención
+      operationId: obtenerHorario
+      responses:
+        '200':
+          description: Horario
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Horario'
+    put:
+      tags: [Administración de la institución]
+      summary: Reemplazar el horario de atención
+      description: FR-030. Sin tramos superpuestos y con cierre posterior a la apertura.
+      operationId: actualizarHorario
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Horario'
+      responses:
+        '200':
+          description: Horario guardado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Horario'
+        '422':
+          description: Tramos inválidos (`horario_invalido`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /admin/dias-inhabiles:
+    get:
+      tags: [Administración de la institución]
+      summary: Listar días inhábiles
+      operationId: listarDiasInhabiles
+      parameters:
+        - name: desde
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Días inhábiles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DiaInhabil'
+    post:
+      tags: [Administración de la institución]
+      summary: Registrar un día inhábil
+      description: FR-031. No se admiten fechas pasadas.
+      operationId: crearDiaInhabil
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DiaInhabilEntrada'
+      responses:
+        '201':
+          description: Día registrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiaInhabil'
+        '409':
+          description: Fecha repetida (`dia_inhabil_duplicado`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '422':
+          description: Fecha pasada (`fecha_pasada`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /admin/dias-inhabiles/{diaId}:
+    put:
+      tags: [Administración de la institución]
+      summary: Editar un día inhábil
+      operationId: editarDiaInhabil
+      parameters:
+        - $ref: '#/components/parameters/DiaId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DiaInhabilEntrada'
+      responses:
+        '200':
+          description: Día actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiaInhabil'
+        '422':
+          description: Fecha pasada (`fecha_pasada`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+    delete:
+      tags: [Administración de la institución]
+      summary: Eliminar un día inhábil
+      operationId: eliminarDiaInhabil
+      parameters:
+        - $ref: '#/components/parameters/DiaId'
+      responses:
+        '204':
+          description: Día eliminado
+        '422':
+          description: Fecha pasada (`fecha_pasada`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /admin/auditoria:
+    get:
+      tags: [Administración de la institución]
+      summary: Consultar la auditoría de la institución
+      operationId: listarAuditoria
+      parameters:
+        - name: accion
+          in: query
+          schema:
+            type: string
+        - name: desde
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: hasta
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: pagina
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+      responses:
+        '200':
+          description: Eventos de auditoría
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaAuditoria'
+  /plataforma/instituciones:
+    get:
+      tags: [Plataforma]
+      summary: Listar instituciones
+      description: |
+        Lista sin parámetros de consulta. La búsqueda por texto es `POST /plataforma/instituciones/buscar`,
+        con el término en el cuerpo (RNF-12, FR-035).
+      operationId: listarInstituciones
+      responses:
+        '200':
+          description: Instituciones y cantidad de superadministradores activos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListaInstituciones'
+    post:
+      tags: [Plataforma]
+      summary: Registrar una institución y su primer administrador
+      description: |
+        FR-001 y FR-002. El primer administrador se designa con solo nombres y correo; recibe una invitación
+        y completa su DNI y celular al activar. El logotipo se sube después con
+        `PUT /plataforma/instituciones/{institucionId}/logotipo`.
+      operationId: registrarInstitucion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegistrarInstitucion'
+      responses:
+        '201':
+          description: Institución registrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstitucionPlataforma'
+        '409':
+          description: Subdominio en uso (`subdominio_en_uso`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '422':
+          description: Subdominio reservado o inválido, o color con contraste insuficiente (`subdominio_reservado`, `validacion`, `contraste_insuficiente`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /plataforma/instituciones/buscar:
+    post:
+      tags: [Plataforma]
+      summary: Buscar instituciones por texto
+      description: |
+        Búsqueda libre por nombre o subdominio. El término y la página viajan en el cuerpo, nunca en la
+        ruta ni en la consulta (RNF-12, FR-035). Responde con el mismo esquema que el listado.
+      operationId: buscarInstituciones
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BuscarInstituciones'
+      responses:
+        '200':
+          description: Instituciones que coinciden y cantidad de superadministradores activos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListaInstituciones'
+        '422':
+          description: Término ausente, demasiado corto o propiedades no permitidas (`validacion`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '401':
+          description: Sin sesión (`no_autenticado`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '403':
+          description: Solo el superadministrador puede buscar instituciones (`prohibido`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /plataforma/subdominios/disponibilidad:
+    get:
+      tags: [Plataforma]
+      summary: Comprobar si un subdominio está disponible
+      operationId: comprobarSubdominio
+      parameters:
+        - name: valor
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [disponible]
+                properties:
+                  disponible:
+                    type: boolean
+                  motivo:
+                    type: string
+                    enum: [en_uso, reservado, formato_invalido]
+  /plataforma/instituciones/{institucionId}:
+    get:
+      tags: [Plataforma]
+      summary: Detalle de una institución
+      operationId: obtenerInstitucionPlataforma
+      parameters:
+        - $ref: '#/components/parameters/InstitucionId'
+      responses:
+        '200':
+          description: Institución
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstitucionPlataforma'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+    put:
+      tags: [Plataforma]
+      summary: Editar nombre, tipo o color
+      description: El logotipo se gestiona con `PUT /plataforma/instituciones/{institucionId}/logotipo`.
+      operationId: editarInstitucion
+      parameters:
+        - $ref: '#/components/parameters/InstitucionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditarInstitucion'
+      responses:
+        '200':
+          description: Institución actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstitucionPlataforma'
+  /plataforma/instituciones/{institucionId}/logotipo:
+    put:
+      tags: [Plataforma]
+      summary: Subir o reemplazar el logotipo de una institución
+      description: |
+        FR-001 y FR-003. Se usa después de registrar la institución (pantalla 8 del prototipo) y para
+        reemplazarlo luego (en esta entrega solo lo hace el superadministrador; FR-047 diferido). PNG, JPEG o WebP, máximo 1 MB. El
+        formato se identifica por la firma de bytes del archivo, no por su extensión ni por el `Content-Type`; no se
+        aceptan SVG (FR-006).
+      operationId: reemplazarLogotipoInstitucion
+      parameters:
+        - $ref: '#/components/parameters/InstitucionId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [archivo]
+              properties:
+                archivo:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Logotipo actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstitucionPlataforma'
+        '413':
+          description: Archivo demasiado grande (`logotipo_demasiado_grande`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '422':
+          description: Formato no permitido (`logotipo_invalido`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /plataforma/instituciones/{institucionId}/desactivar:
+    post:
+      tags: [Plataforma]
+      summary: Desactivar una institución
+      description: Revoca las sesiones de la institución; los datos se conservan.
+      operationId: desactivarInstitucion
+      parameters:
+        - $ref: '#/components/parameters/InstitucionId'
+      responses:
+        '204':
+          description: Institución desactivada
+  /plataforma/instituciones/{institucionId}/reactivar:
+    post:
+      tags: [Plataforma]
+      summary: Reactivar una institución
+      operationId: reactivarInstitucion
+      parameters:
+        - $ref: '#/components/parameters/InstitucionId'
+      responses:
+        '204':
+          description: Institución reactivada
+  /plataforma/instituciones/{institucionId}/administrador/restablecer-segundo-factor:
+    post:
+      tags: [Plataforma]
+      summary: Restablecer el segundo factor del administrador de la institución
+      description: |
+        FR-040. Solo restablece el segundo factor, sin acceder a datos de la institución; exige la
+        referencia de la solicitud formal y queda en la auditoría. Solo aplica cuando la institución tiene
+        un único administrador activo: si tiene varios responde `409` (`varios_administradores`) sin cambiar
+        nada, porque debe hacerlo otro administrador de la institución desde su panel (P074).
+      operationId: restablecerSegundoFactorAdministrador
+      parameters:
+        - $ref: '#/components/parameters/InstitucionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [referenciaSolicitud]
+              properties:
+                referenciaSolicitud:
+                  type: string
+                  maxLength: 200
+      responses:
+        '204':
+          description: Segundo factor restablecido
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          description: La institución tiene varios administradores activos (`varios_administradores`); lo debe restablecer otro administrador de la institución desde su panel
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '422':
+          description: Falta la referencia de la solicitud (`validacion`) o la institución no tiene administrador con segundo factor activo (`sin_segundo_factor`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /plataforma/instituciones/{institucionId}/administrador/reenviar-invitacion:
+    post:
+      tags: [Plataforma]
+      summary: Reenviar la invitación del primer administrador de una institución que aún no tiene administrador
+      description: |
+        FR-001 (P042). Sirve cuando la invitación del primer administrador no llegó, venció o se envió a un correo equivocado,
+        o cuando el registro de la institución quedó incompleto. El superadministrador vuelve a indicar solo nombres y correo
+        (nunca DNI ni celular). La invitación anterior sin usar queda invalidada y se envía una nueva, con vigencia de 72 horas.
+        No se puede usar si la institución ya tiene un administrador (`institucion_con_administrador`) ni si está desactivada
+        (`institucion_no_disponible`). Queda en la auditoría.
+      operationId: reenviarInvitacionPrimerAdministrador
+      parameters:
+        - $ref: '#/components/parameters/InstitucionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReenviarInvitacionAdministrador'
+      responses:
+        '204':
+          description: Invitación enviada
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          description: La institución ya tiene administrador o está desactivada (`institucion_con_administrador`, `institucion_no_disponible`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '422':
+          description: Nombres o correo inválidos (`validacion`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+components:
+  securitySchemes:
+    sesion:
+      type: apiKey
+      in: cookie
+      name: __Host-mpv_sesion
+      description: Cookie de sesión de servidor, HttpOnly, Secure y SameSite=Strict
+  parameters:
+    RegistroId:
+      name: registroId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    AreaId:
+      name: areaId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    UsuarioId:
+      name: usuarioId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    DiaId:
+      name: diaId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    InstitucionId:
+      name: institucionId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  responses:
+    DemasiadasSolicitudes:
+      description: Límite de solicitudes superado (`demasiadas_solicitudes`)
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+    NoEncontrado:
+      description: Recurso inexistente o de otra institución (`no_encontrado`); no se distingue entre ambos casos
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+  schemas:
+    Problema:
+      type: object
+      required: [type, title, status, codigo]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        codigo:
+          type: string
+          description: |
+            Código estable que la interfaz traduce a un mensaje en español.
+
+            Dos códigos no los emite la API sino el Worker de Cloudflare (research.md R-01), en este mismo formato, cuando no
+            puede reenviar la solicitud:
+            - `worker_no_configurado` (503): el Worker no tiene configurados la dirección del backend o el secreto de origen.
+              Mensaje: «El servicio no está disponible por ahora. Inténtelo de nuevo en unos minutos.»
+            - `origen_no_disponible` (502): el Worker no logró comunicarse con la API.
+              Mensaje: «No pudimos comunicarnos con el servicio. Inténtelo de nuevo en unos minutos.»
+        errores:
+          type: array
+          items:
+            type: object
+            properties:
+              campo:
+                type: string
+              codigo:
+                type: string
+    Dni:
+      type: string
+      pattern: '^[0-9]{8}$'
+    Celular:
+      type: string
+      pattern: '^9[0-9]{8}$'
+      description: Celular peruano de 9 dígitos
+    CodigoVerificacion:
+      type: string
+      pattern: '^[0-9]{6}$'
+    Contrasena:
+      type: string
+      format: password
+      minLength: 12
+      maxLength: 128
+    ColorHex:
+      type: string
+      pattern: '^#[0-9A-Fa-f]{6}$'
+    Subdominio:
+      type: string
+      pattern: '^[a-z0-9]([a-z0-9-]{1,28}[a-z0-9])$'
+    Canal:
+      type: string
+      enum: [correo, sms]
+    TipoInstitucion:
+      type: string
+      enum: [publica, privada]
+    RolPersonal:
+      type: string
+      enum: [mesa_partes, responsable_area, director, administrador_institucion]
+    Rol:
+      type: string
+      enum: [administrado, mesa_partes, responsable_area, director, administrador_institucion, superadministrador]
+    TextoLegal:
+      type: object
+      required: [id, tipo, version, titulo, contenido]
+      properties:
+        id:
+          type: string
+          format: uuid
+        tipo:
+          type: string
+          enum: [terminos_notificacion, datos_personales, declaracion_jurada]
+        version:
+          type: integer
+        titulo:
+          type: string
+        contenido:
+          type: string
+    Aceptaciones:
+      type: object
+      required: [terminosNotificacionId, datosPersonalesId, declaracionJuradaId]
+      description: Identificadores de las versiones vigentes aceptadas de los tres textos
+      properties:
+        terminosNotificacionId:
+          type: string
+          format: uuid
+        datosPersonalesId:
+          type: string
+          format: uuid
+        declaracionJuradaId:
+          type: string
+          format: uuid
+    InstitucionPublica:
+      type: object
+      required: [nombre, tipo, subdominio, colorInstitucional]
+      properties:
+        nombre:
+          type: string
+        tipo:
+          $ref: '#/components/schemas/TipoInstitucion'
+        subdominio:
+          type: string
+        logotipoUrl:
+          type: string
+          format: uri-reference
+          description: |
+            Dirección del logotipo. En producción es absoluta, en el dominio estático de la plataforma
+            (`https://static.{dominio base}/instituciones/{institucion_id}/logotipo/{hash}.{ext}`, research.md R-09). En
+            desarrollo, con el almacén falso, es relativa al mismo origen de la interfaz y pasa por el Worker, igual que
+            `/api` (`/api/dev/logotipos/{clave}`): el dominio estático no existe en local y la política de contenido solo
+            permite imágenes del propio origen y de ese dominio.
+        colorInstitucional:
+          $ref: '#/components/schemas/ColorHex'
+        horario:
+          type: array
+          description: >-
+            Horario de atención (P081): los mismos tramos de `GET /admin/horario`. Es información pública, sin datos
+            personales. Ausente o vacío si la institución no tiene horario configurado; la portada entonces no muestra el
+            renglón de atención.
+          items:
+            type: object
+            required: [diaSemana, horaApertura, horaCierre]
+            properties:
+              diaSemana:
+                type: integer
+                minimum: 1
+                maximum: 7
+                description: 1 lunes a 7 domingo
+              horaApertura:
+                type: string
+                pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+              horaCierre:
+                type: string
+                pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+    IniciarRegistro:
+      type: object
+      required: [dni, nombres, correo, celular, contrasena, aceptaciones]
+      properties:
+        dni:
+          $ref: '#/components/schemas/Dni'
+        nombres:
+          type: string
+          minLength: 3
+          maxLength: 150
+        correo:
+          type: string
+          format: email
+        celular:
+          $ref: '#/components/schemas/Celular'
+        contrasena:
+          $ref: '#/components/schemas/Contrasena'
+        aceptaciones:
+          $ref: '#/components/schemas/Aceptaciones'
+    ValidarDatosDeRegistro:
+      type: object
+      required: [dni, nombres, correo, celular]
+      properties:
+        dni:
+          $ref: '#/components/schemas/Dni'
+        nombres:
+          type: string
+          minLength: 3
+          maxLength: 150
+        correo:
+          type: string
+          format: email
+        celular:
+          $ref: '#/components/schemas/Celular'
+    RegistroIniciado:
+      type: object
+      required: [registroId, correoEnmascarado, celularEnmascarado, reenviarEnSegundos]
+      properties:
+        registroId:
+          type: string
+          format: uuid
+        correoEnmascarado:
+          type: string
+        celularEnmascarado:
+          type: string
+        reenviarEnSegundos:
+          type: integer
+    VerificarRegistro:
+      type: object
+      required: [codigoCorreo, codigoCelular]
+      properties:
+        codigoCorreo:
+          $ref: '#/components/schemas/CodigoVerificacion'
+        codigoCelular:
+          $ref: '#/components/schemas/CodigoVerificacion'
+    EsperaReenvio:
+      type: object
+      required: [reenviarEnSegundos]
+      properties:
+        reenviarEnSegundos:
+          type: integer
+    IniciarSesion:
+      type: object
+      required: [dni, contrasena]
+      properties:
+        dni:
+          $ref: '#/components/schemas/Dni'
+        contrasena:
+          type: string
+          format: password
+    SesionActual:
+      type: object
+      required: [estado, roles]
+      properties:
+        estado:
+          type: string
+          enum: [pendiente_segundo_factor, pendiente_configurar_segundo_factor, activa]
+        nombres:
+          type: string
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/Rol'
+        tieneCasilla:
+          type: boolean
+        expiraPorInactividadEn:
+          type: string
+          format: date-time
+    Cuenta:
+      type: object
+      required: [dniEnmascarado, nombres, correoEnmascarado, celularEnmascarado, segundoFactorActivo, roles]
+      properties:
+        dniEnmascarado:
+          type: string
+        nombres:
+          type: string
+        areaNombre:
+          type: string
+          nullable: true
+          description: >-
+            Nombre del área del perfil de personal activo de la persona en la institución (P080); ausente o nulo si la
+            persona no es personal o no tiene área. La interfaz lo muestra en la bienvenida del personal.
+        tieneCasilla:
+          type: boolean
+          description: >-
+            Verdadero si la persona tiene una casilla de administrado en estado activa en la institución (P081). La
+            interfaz muestra la pestaña Casilla solo en ese caso.
+        correoEnmascarado:
+          type: string
+        celularEnmascarado:
+          type: string
+        correoVerificado:
+          type: boolean
+        celularVerificado:
+          type: boolean
+        contrasenaCambiadaEn:
+          type: string
+          format: date-time
+        segundoFactorActivo:
+          type: boolean
+        segundoFactorObligatorio:
+          type: boolean
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/Rol'
+    Casilla:
+      type: object
+      required: [estado, activadaEn, contadores, elementos]
+      properties:
+        estado:
+          type: string
+          enum: [activa, cerrada]
+        activadaEn:
+          type: string
+          format: date-time
+        contadores:
+          type: object
+          required: [notificaciones, solicitudes, documentos]
+          properties:
+            notificaciones:
+              type: integer
+              minimum: 0
+            solicitudes:
+              type: integer
+              minimum: 0
+            documentos:
+              type: integer
+              minimum: 0
+        elementos:
+          type: array
+          description: Vacío en el módulo 1; módulos posteriores añaden notificaciones, solicitudes y documentos
+          maxItems: 0
+          items:
+            type: object
+    Invitacion:
+      type: object
+      required: [institucion, rol, nombres, correoEnmascarado, requiereDatosPersonales]
+      properties:
+        institucion:
+          description: Nulo en la invitación de un superadministrador, que se activa en el acceso de plataforma (`admin`) y no pertenece a una institución (P052)
+          oneOf:
+            - $ref: '#/components/schemas/InstitucionPublica'
+            - type: 'null'
+        rol:
+          description: Rol de personal de la institución, o `superadministrador` en el acceso de plataforma (P052)
+          $ref: '#/components/schemas/Rol'
+        nombres:
+          type: string
+        correoEnmascarado:
+          type: string
+        requiereDatosPersonales:
+          type: boolean
+          description: Verdadero si la persona aún no tiene cuenta y debe informar DNI y celular
+        requiereSesion:
+          type: boolean
+          description: |
+            Verdadero si el correo de la invitación coincide con el de una cuenta existente de la institución:
+            la persona debe iniciar sesión con esa cuenta (y su segundo factor, si lo tiene activo) antes de
+            activar el perfil de personal
+    TokenEnCuerpo:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+          description: Token de un solo uso recibido en el enlace (se lee del fragmento de la URL)
+    SolicitarCodigosDeInvitacion:
+      type: object
+      required: [token, dni, celular]
+      properties:
+        token:
+          type: string
+        dni:
+          $ref: '#/components/schemas/Dni'
+        celular:
+          $ref: '#/components/schemas/Celular'
+    CodigosDeInvitacionEnviados:
+      type: object
+      required: [correoEnmascarado, celularEnmascarado, reenviarEnSegundos]
+      properties:
+        correoEnmascarado:
+          type: string
+        celularEnmascarado:
+          type: string
+        reenviarEnSegundos:
+          type: integer
+    ActivarInvitacion:
+      type: object
+      required: [token]
+      description: |
+        Persona sin cuenta: `dni`, `celular`, `contrasena`, `codigoCorreo` y `codigoCelular` son obligatorios.
+        Persona con cuenta existente: solo `token`, con una sesión activa de esa cuenta.
+      properties:
+        token:
+          type: string
+        dni:
+          $ref: '#/components/schemas/Dni'
+        celular:
+          $ref: '#/components/schemas/Celular'
+        contrasena:
+          $ref: '#/components/schemas/Contrasena'
+        codigoCorreo:
+          $ref: '#/components/schemas/CodigoVerificacion'
+        codigoCelular:
+          $ref: '#/components/schemas/CodigoVerificacion'
+    AreaEntrada:
+      type: object
+      required: [nombre]
+      properties:
+        nombre:
+          type: string
+          minLength: 2
+          maxLength: 100
+        descripcion:
+          type: string
+          maxLength: 300
+    Area:
+      allOf:
+        - $ref: '#/components/schemas/AreaEntrada'
+        - type: object
+          required: [id, activa]
+          properties:
+            id:
+              type: string
+              format: uuid
+            activa:
+              type: boolean
+    InvitarPersonal:
+      type: object
+      required: [nombres, correo, rol]
+      properties:
+        nombres:
+          type: string
+        correo:
+          type: string
+          format: email
+        rol:
+          $ref: '#/components/schemas/RolPersonal'
+        areaId:
+          type: string
+          format: uuid
+    PersonalResumen:
+      type: object
+      required: [usuarioId, nombres, rol, estado, segundoFactorActivo, esUsted]
+      properties:
+        esUsted:
+          type: boolean
+          description: |
+            P079 (enmienda 8): `true` en la fila de la persona que hace la solicitud. La interfaz la marca «Usted» y no le
+            ofrece acciones sobre sí misma (FR-028, FR-029).
+        segundoFactorActivo:
+          type: boolean
+          description: |
+            P076 (FR-023): `true` si la persona tiene activo el segundo factor. Solo informa el estado: nunca
+            expone la clave ni los códigos de recuperación. Una invitación sin activar informa `false`.
+        usuarioId:
+          type: string
+          format: uuid
+        nombres:
+          type: string
+        rol:
+          $ref: '#/components/schemas/RolPersonal'
+        areaId:
+          type: [string, 'null']
+          format: uuid
+        areaNombre:
+          type: [string, 'null']
+        estado:
+          type: string
+          enum: [invitado, activo, de_baja]
+    BuscarAdministrado:
+      type: object
+      required: [dni]
+      properties:
+        dni:
+          $ref: '#/components/schemas/Dni'
+    AdministradoEncontrado:
+      type: object
+      required: [usuarioId, nombres, dniEnmascarado, segundoFactorActivo]
+      properties:
+        usuarioId:
+          type: string
+          format: uuid
+        nombres:
+          type: string
+        dniEnmascarado:
+          type: string
+        segundoFactorActivo:
+          type: boolean
+    Horario:
+      type: object
+      required: [tramos]
+      properties:
+        tramos:
+          type: array
+          items:
+            type: object
+            required: [diaSemana, horaApertura, horaCierre]
+            properties:
+              diaSemana:
+                type: integer
+                minimum: 1
+                maximum: 7
+                description: 1 lunes a 7 domingo
+              horaApertura:
+                type: string
+                pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+              horaCierre:
+                type: string
+                pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+    DiaInhabilEntrada:
+      type: object
+      required: [fecha, motivo]
+      properties:
+        fecha:
+          type: string
+          format: date
+        motivo:
+          type: string
+          minLength: 3
+          maxLength: 150
+    DiaInhabil:
+      allOf:
+        - $ref: '#/components/schemas/DiaInhabilEntrada'
+        - type: object
+          required: [id]
+          properties:
+            id:
+              type: string
+              format: uuid
+    EventoAuditoria:
+      type: object
+      required: [id, ocurrioEn, accion, resultado]
+      properties:
+        id:
+          type: string
+          format: uuid
+        ocurrioEn:
+          type: string
+          format: date-time
+        accion:
+          type: string
+        # P079 (enmienda 8): los cuatro campos siguientes admiten nulo (eventos del sistema, de la plataforma o sin sesión).
+        actorRol:
+          type: [string, 'null']
+        entidadTipo:
+          type: [string, 'null']
+        entidadId:
+          type: [string, 'null']
+          format: uuid
+        entidadNombre:
+          type: [string, 'null']
+          description: >-
+            Nombre de la persona (con perfil de personal en la institución, o la propia cuenta) o del área a la que se
+            refiere el evento (P081); nulo si la entidad no es de esos tipos o no se puede resolver. Nunca trae DNI, correo
+            ni celular.
+        entidadEsUsted:
+          type: boolean
+          description: Verdadero si la entidad es la cuenta que consulta la auditoría (P081).
+        resultado:
+          type: string
+          enum: [correcto, rechazado]
+        motivo:
+          type: [string, 'null']
+    PaginaAuditoria:
+      type: object
+      required: [pagina, totalPaginas, eventos]
+      properties:
+        pagina:
+          type: integer
+        totalPaginas:
+          type: integer
+        eventos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventoAuditoria'
+    RegistrarInstitucion:
+      type: object
+      required: [nombre, tipo, subdominio, colorInstitucional, primerAdministrador]
+      properties:
+        nombre:
+          type: string
+          minLength: 3
+          maxLength: 150
+        tipo:
+          $ref: '#/components/schemas/TipoInstitucion'
+        subdominio:
+          $ref: '#/components/schemas/Subdominio'
+        colorInstitucional:
+          $ref: '#/components/schemas/ColorHex'
+        primerAdministrador:
+          type: object
+          required: [nombres, correo]
+          description: Solo nombres y correo; el DNI y el celular los completa la persona al activar
+          properties:
+            nombres:
+              type: string
+            correo:
+              type: string
+              format: email
+    ReenviarInvitacionAdministrador:
+      type: object
+      required: [nombres, correo]
+      description: Solo nombres y correo; el DNI y el celular los completa la persona al activar
+      properties:
+        nombres:
+          type: string
+          minLength: 2
+          maxLength: 150
+        correo:
+          type: string
+          format: email
+    EditarInstitucion:
+      type: object
+      properties:
+        nombre:
+          type: string
+        tipo:
+          $ref: '#/components/schemas/TipoInstitucion'
+        colorInstitucional:
+          $ref: '#/components/schemas/ColorHex'
+    InstitucionPlataforma:
+      type: object
+      required: [id, nombre, tipo, subdominio, estado, tieneAdministrador, colorInstitucional]
+      properties:
+        id:
+          type: string
+          format: uuid
+        nombre:
+          type: string
+        tipo:
+          $ref: '#/components/schemas/TipoInstitucion'
+        subdominio:
+          type: string
+        estado:
+          type: string
+          enum: [activa, desactivada]
+        tieneAdministrador:
+          type: boolean
+          description: |
+            `true` si la invitación del primer administrador ya fue activada (P064). Es el mismo criterio con el que
+            `POST /plataforma/instituciones/{institucionId}/administrador/reenviar-invitacion` responde `409`
+            (`institucion_con_administrador`): la interfaz solo ofrece reenviar la invitación cuando es `false`. No revela ningún
+            dato de la persona (FR-026).
+        logotipoUrl:
+          type: string
+          format: uri-reference
+          description: |
+            Dirección del logotipo. En producción es absoluta, en el dominio estático de la plataforma
+            (`https://static.{dominio base}/instituciones/{institucion_id}/logotipo/{hash}.{ext}`, research.md R-09). En
+            desarrollo, con el almacén falso, es relativa al mismo origen de la interfaz y pasa por el Worker, igual que
+            `/api` (`/api/dev/logotipos/{clave}`): el dominio estático no existe en local y la política de contenido solo
+            permite imágenes del propio origen y de ese dominio.
+        colorInstitucional:
+          $ref: '#/components/schemas/ColorHex'
+    BuscarInstituciones:
+      type: object
+      additionalProperties: false
+      required: [termino]
+      properties:
+        termino:
+          type: string
+          minLength: 2
+          maxLength: 100
+        pagina:
+          type: integer
+          minimum: 1
+          default: 1
+    ListaInstituciones:
+      type: object
+      required: [instituciones, superadministradoresActivos]
+      properties:
+        superadministradoresActivos:
+          type: integer
+        instituciones:
+          type: array
+          items:
+            $ref: '#/components/schemas/InstitucionPlataforma'

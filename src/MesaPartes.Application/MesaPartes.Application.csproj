@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="FluentValidation" />
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
+  </ItemGroup>
+
+  <!-- T059/T063: lista de contraseñas comunes (SecLists, MIT) como recurso del ensamblado. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Recursos\contrasenas-comunes.txt" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MesaPartes.Domain\MesaPartes.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

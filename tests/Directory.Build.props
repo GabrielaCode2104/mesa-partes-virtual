@@ -1,0 +1,11 @@
+<Project>
+
+  <!-- Hereda las opciones comunes de la raíz (un Directory.Build.props anidado reemplaza al superior). -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <!-- xunit v3 ya no agrega el using de Xunit de forma implícita. -->
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

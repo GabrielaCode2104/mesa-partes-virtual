@@ -65,10 +65,14 @@ ante reintentos.*
 - Cada endpoint DEBE tener prueba de integración con Testcontainers (PostgreSQL real).
 - Los flujos críticos DEBEN cubrirse con pruebas end-to-end en Playwright.
 - Las reglas de dependencia entre capas DEBEN verificarse con NetArchTest.
-- La cobertura mínima DEBE ser del 70 %; un cambio que la reduzca por debajo de ese umbral DEBE
-  bloquearse.
+- La cobertura mínima DEBE ser del 90 % de líneas, medida por separado en dos grupos: (a) Domain y
+  Application, y (b) Infrastructure y Api, con las pruebas unitarias y de integración, sin código
+  generado, migraciones ni `Program.cs`. Un cambio que reduzca cualquiera de los dos grupos por
+  debajo de ese umbral DEBE bloquearse.
+- La cobertura de ramas DEBE medirse y reportarse, sin umbral bloqueante.
 
-*Razón: es la evidencia objetiva de que se cumplen los demás principios.*
+*Razón: es la evidencia objetiva de que se cumplen los demás principios; el umbral del 90 % es un
+requisito del docente del curso.*
 
 ### VI. Arquitectura
 - Monolito modular en capas con puertos y adaptadores: Domain no depende de ninguna capa;
@@ -94,8 +98,10 @@ plataforma, no cumple su propósito.*
 
 ### VIII. Trazabilidad
 Cada requerimiento (RF/RNF) DEBE vincularse a su especificación, sus tareas, sus pruebas y sus
-commits. Cada commit DEBE incluir el identificador de su tarea (por ejemplo, T012) y un mensaje en
-español.
+commits. Cada commit DEBE citar su identificador de tres dígitos y llevar un mensaje en español: con
+el prefijo T y el identificador de su tarea (por ejemplo, T012) en los commits de implementación, o
+con el prefijo P (por ejemplo, P009) en los commits del proceso SDD (especificación, plan, tareas y
+enmiendas).
 
 *Razón: permite auditar qué se construyó, por qué y cómo se verificó.*
 
@@ -126,8 +132,8 @@ español.
 1. Especificación → plan → tareas → implementación, con aprobación humana en cada fase.
 2. Cada tarea se implementa en commits que citan su identificador.
 3. Antes de integrar un cambio DEBE cumplirse: compilación sin errores, pruebas unitarias, de
-   integración y de arquitectura en verde, cobertura ≥ 70 % y revisión de que no hay secretos en
-   el código.
+   integración y de arquitectura en verde, cobertura de líneas ≥ 90 % en cada uno de los dos
+   grupos del principio V y revisión de que no hay secretos en el código.
 4. Los flujos críticos (registro de trámite, pago, notificación en casilla electrónica) DEBEN
    tener pruebas Playwright en verde antes de cada entrega.
 
@@ -142,4 +148,4 @@ de código y de fase DEBE verificar el cumplimiento de estos principios; las des
 justificarse por escrito y aprobarse antes de aplicarse. La guía operativa para el agente se
 encuentra en `CLAUDE.md`.
 
-**Versión**: 1.0.0 | **Ratificada**: 2026-11-22 | **Última enmienda**: 2026-11-22
+**Versión**: 1.1.0 | **Ratificada**: 2026-11-22 | **Última enmienda**: 2026-11-23

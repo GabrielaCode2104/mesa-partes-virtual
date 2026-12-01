@@ -1,0 +1,45 @@
+# Reglas de Spectral del contrato OpenAPI (RNF-12, FR-035).
+# Los datos personales y los tokens no deben viajar en la URL: las rutas y los parámetros de
+# consulta se guardan en registros de acceso, historiales y cabeceras Referer. Deben ir en el
+# cuerpo de la petición o en cabeceras protegidas.
+#
+# Términos prohibidos (sin distinguir mayúsculas; el contrato no lleva tildes en los nombres):
+# dni, correo, email, celular, telefono, nombre(s), apellido(s), token y jwt, y además los
+# nombres de búsqueda libre en query: "q" solo como nombre exacto y, como parte del nombre (para que
+# no se eluda con nombres compuestos como terminoBusqueda): busc, search, query, texto, termino, filtro.
+
+rules:
+  mpv-sin-datos-personales-en-rutas:
+    description: Las rutas no deben contener datos personales ni tokens (RNF-12, FR-035).
+    message: "La ruta '{{property}}' incluye un dato personal o un token; envíelo en el cuerpo de la petición."
+    severity: error
+    given: "$.paths"
+    then:
+      field: "@key"
+      function: pattern
+      functionOptions:
+        notMatch: "/(dni|correo|email|celular|telefono|nombres?|apellidos?|token|jwt)/i"
+
+  mpv-sin-datos-personales-en-parametros:
+    description: Los parámetros de ruta y de consulta no deben ser datos personales ni tokens (RNF-12, FR-035).
+    message: "El parámetro '{{value}}' es un dato personal o un token y no puede ir en la URL; envíelo en el cuerpo."
+    severity: error
+    given: "$..parameters[?(@ && (@.in == 'query' || @.in == 'path'))].name"
+    then:
+      function: pattern
+      functionOptions:
+        notMatch: "/(dni|correo|email|celular|telefono|nombres?|apellidos?|token|jwt)/i"
+
+  # Una búsqueda de texto libre puede contener un DNI, un nombre o un correo, y terminaría en
+  # registros de acceso, historial y Referer igual que un parámetro llamado "dni". Las búsquedas
+  # por texto deben ser POST con el término en el cuerpo (por ejemplo /admin/administrados/buscar).
+  # Solo se admiten filtros cerrados en query (accion, pagina, desde, hasta...).
+  mpv-sin-busqueda-libre-en-consulta:
+    description: Los parámetros de consulta no pueden ser de búsqueda de texto libre (RNF-12, FR-035).
+    message: "El parámetro de consulta '{{value}}' es de búsqueda libre; use un POST con el término en el cuerpo."
+    severity: error
+    given: "$..parameters[?(@ && @.in == 'query')].name"
+    then:
+      function: pattern
+      functionOptions:
+        notMatch: "/^q$|busc|search|query|texto|termino|filtro/i"

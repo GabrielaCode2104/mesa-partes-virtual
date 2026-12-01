@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="coverlet.collector" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\MesaPartes.Application\MesaPartes.Application.csproj" />
+    <!-- Las pruebas del cifrado (T041) y del adaptador de Key Vault (T047) ejercen las implementaciones de Infrastructure. -->
+    <ProjectReference Include="..\..\src\MesaPartes.Infrastructure\MesaPartes.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

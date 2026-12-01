@@ -1,0 +1,108 @@
+using MesaPartes.Application.Mensajeria;
+
+namespace MesaPartes.Infrastructure.Mensajeria;
+
+/// <summary>Asunto (solo correo) y texto de un mensaje ya renderizado.</summary>
+public sealed record MensajeRenderizado(string Asunto, string Texto);
+
+/// <summary>
+/// Plantillas de mensajes en español (T052, R-08, FR-035). Solo llevan los datos indispensables: un código o un enlace y
+/// su vigencia, nunca nombres, DNI ni correos. Los enlaces llevan el token en el fragmento de la URL
+/// (<c>IConstructorDeEnlaces</c>, T053). Las plantillas de contenido propio de cada historia se agregan con ella.
+/// </summary>
+public static class PlantillasDeMensajes
+{
+    public const string CodigoDeVerificacion = "codigo_verificacion";
+    public const string Invitacion = "invitacion";
+    public const string RestablecerContrasena = "restablecer_contrasena";
+
+    /// <summary>Aviso al titular de un DNI de que alguien intentó crear una casilla con él (FR-049); no lleva datos de nadie.</summary>
+    public const string IntentoDeRegistro = "intento_de_registro";
+
+    /// <summary>Aviso de que se cambió la contraseña desde «Mi cuenta» (FR-045); no lleva ni la contraseña ni datos de la persona.</summary>
+    public const string ContrasenaCambiada = "contrasena_cambiada";
+
+    /// <summary>Aviso de que se desactivó la verificación en dos pasos desde «Mi cuenta» (T157, FR-021); no lleva datos de la persona.</summary>
+    public const string SegundoFactorDesactivado = "segundo_factor_desactivado";
+
+    private static readonly Dictionary<string, string[]> ParametrosObligatorios = new(StringComparer.Ordinal)
+    {
+        [ContrasenaCambiada] = ["institucion"],
+        [SegundoFactorDesactivado] = ["institucion"],
+        [IntentoDeRegistro] = ["institucion"],
+        [CodigoDeVerificacion] = ["codigo", "minutos"],
+        [Invitacion] = ["enlace", "institucion", "horas"],
+        [RestablecerContrasena] = ["enlace", "minutos"],
+    };
+
+    /// <summary>Indica si la plantilla existe.</summary>
+    public static bool Existe(string plantilla) => ParametrosObligatorios.ContainsKey(plantilla);
+
+    /// <summary>Lanza <see cref="ArgumentException"/> si la plantilla no existe o falta un parámetro obligatorio.</summary>
+    public static void Validar(string plantilla, IReadOnlyDictionary<string, string> parametros)
+    {
+        ArgumentNullException.ThrowIfNull(parametros);
+        if (!ParametrosObligatorios.TryGetValue(plantilla, out var obligatorios))
+        {
+            throw new ArgumentException($"La plantilla '{plantilla}' no existe.", nameof(plantilla));
+        }
+
+        var faltantes = obligatorios.Where(p => !parametros.TryGetValue(p, out var valor) || string.IsNullOrWhiteSpace(valor)).ToList();
+        if (faltantes.Count > 0)
+        {
+            throw new ArgumentException(
+                $"Faltan parámetros de la plantilla '{plantilla}': {string.Join(", ", faltantes)}.", nameof(parametros));
+        }
+    }
+
+    /// <summary>Renderiza la plantilla para un canal.</summary>
+    public static MensajeRenderizado Renderizar(string plantilla, CanalDeMensaje canal, IReadOnlyDictionary<string, string> parametros)
+    {
+        Validar(plantilla, parametros);
+        var esSms = canal == CanalDeMensaje.Sms;
+
+        return plantilla switch
+        {
+            CodigoDeVerificacion => new MensajeRenderizado(
+                "Su código de verificación",
+                esSms
+                    ? $"Mesa de Partes Virtual: su código es {parametros["codigo"]}. Vence en {parametros["minutos"]} minutos. No lo comparta."
+                    : $"Su código de verificación es {parametros["codigo"]}. Vence en {parametros["minutos"]} minutos. " +
+                      "Si usted no lo solicitó, ignore este mensaje y no comparta el código con nadie."),
+            Invitacion => new MensajeRenderizado(
+                $"Invitación a {parametros["institucion"]}",
+                esSms
+                    ? $"Mesa de Partes Virtual: {parametros["institucion"]} le invita a activar su cuenta: {parametros["enlace"]}"
+                    : $"{parametros["institucion"]} le invita a activar su cuenta en Mesa de Partes Virtual. " +
+                      $"Ingrese a este enlace en las próximas {parametros["horas"]} horas: {parametros["enlace"]}"),
+            RestablecerContrasena => new MensajeRenderizado(
+                "Restablezca su contraseña",
+                esSms
+                    ? $"Mesa de Partes Virtual: restablezca su contraseña aquí: {parametros["enlace"]}"
+                    : $"Para restablecer su contraseña ingrese a este enlace en los próximos {parametros["minutos"]} minutos: " +
+                      $"{parametros["enlace"]}. Si usted no lo solicitó, ignore este mensaje."),
+            ContrasenaCambiada => new MensajeRenderizado(
+                "Se cambió su contraseña",
+                esSms
+                    ? $"Mesa de Partes Virtual: se cambió la contraseña de su cuenta en {parametros["institucion"]}. Si no fue usted, use «¿Olvidó su contraseña?»."
+                    : $"La contraseña de su cuenta en {parametros["institucion"]} se cambió y se cerraron sus demás sesiones. " +
+                      "Si fue usted, no tiene que hacer nada. Si no fue usted, use «¿Olvidó su contraseña?» en la página de la " +
+                      "institución para crear una contraseña nueva y comuníquese con la institución."),
+            SegundoFactorDesactivado => new MensajeRenderizado(
+                "Se desactivó su verificación en dos pasos",
+                esSms
+                    ? $"Mesa de Partes Virtual: se desactivó la verificación en dos pasos de su cuenta en {parametros["institucion"]}. Si no fue usted, use «¿Olvidó su contraseña?»."
+                    : $"La verificación en dos pasos de su cuenta en {parametros["institucion"]} se desactivó, y se borraron la clave de su " +
+                      "aplicación autenticadora y sus códigos de recuperación. Si fue usted, no tiene que hacer nada; puede volver a " +
+                      "activarla cuando quiera desde «Mi cuenta». Si no fue usted, use «¿Olvidó su contraseña?» en la página de la " +
+                      "institución para crear una contraseña nueva y comuníquese con la institución."),
+            IntentoDeRegistro => new MensajeRenderizado(
+                "Alguien intentó crear una casilla con su DNI",
+                $"Alguien intentó crear una casilla en {parametros["institucion"]} con su DNI, que ya tiene una casilla. " +
+                "No se creó nada y su casilla sigue como estaba. Si fue usted, inicie sesión o use «¿Olvidó su contraseña?» " +
+                "en la página de la institución. Si no fue usted, no tiene que hacer nada: su contraseña sigue siendo la misma, " +
+                "pero puede comunicárselo a la institución."),
+            _ => throw new ArgumentException($"La plantilla '{plantilla}' no existe.", nameof(plantilla)),
+        };
+    }
+}

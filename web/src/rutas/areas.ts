@@ -1,0 +1,70 @@
+/*
+ * Áreas de la interfaz (T070, research.md R-01). El subdominio determina el acceso: `admin.` es la plataforma
+ * (superadministradores) y cualquier otro es una institución, donde conviven el área del administrado (celular) y la del
+ * personal de la institución (escritorio, bajo /institucion).
+ */
+
+/** Acceso de la interfaz: la plataforma o una institución. */
+export type Acceso = 'plataforma' | 'institucion'
+
+/** Primer segmento del anfitrión de la plataforma (`admin.mesadepartesvirtual.win`). */
+export const SUBDOMINIO_DE_PLATAFORMA = 'admin'
+
+/** Determina el acceso a partir del anfitrión del navegador. Solo mira el primer segmento. */
+export function accesoDelAnfitrion(anfitrion: string): Acceso {
+  const primerSegmento = anfitrion.trim().toLowerCase().split('.')[0]
+  return primerSegmento === SUBDOMINIO_DE_PLATAFORMA ? 'plataforma' : 'institucion'
+}
+
+/** Rutas de cada área. Las pantallas de cada ruta llegan en las tareas de las historias de usuario. */
+export const RUTAS = {
+  administrado: {
+    portada: '/',
+    ingresar: '/ingresar',
+    verificacion: '/ingresar/verificacion',
+    configurarSegundoFactor: '/seguridad/segundo-factor',
+    registro: '/registro',
+    olvideContrasena: '/olvide-contrasena',
+    /** Destino del enlace del correo de recuperación (`IConstructorDeEnlaces.EnlaceDeRestablecimiento`); el token va en el fragmento. */
+    restablecerContrasena: '/restablecer-contrasena',
+    invitacion: '/invitacion',
+    casilla: '/casilla',
+    cuenta: '/cuenta',
+    /** Pantalla 32 (T157): desactivar el segundo factor desde Mi cuenta (solo administrados). */
+    desactivarSegundoFactor: '/cuenta/desactivar-segundo-factor',
+  },
+  institucion: {
+    /** Pantallas 7 y 25 (T126): personal de la institución, la sección con que abre el panel de administración. */
+    inicio: '/institucion',
+    /** Pantalla 35 (T169): bienvenida de mesa de partes, responsable de área y director, que aún no tienen bandeja. */
+    bienvenida: '/institucion/bienvenida',
+    /** Pantalla 23. */
+    areas: '/institucion/areas',
+    /** Pantalla 24. */
+    invitarPersonal: '/institucion/personal/invitar',
+    /** Pantalla 26. */
+    horario: '/institucion/horario',
+    /** Pantalla 27. */
+    diasInhabiles: '/institucion/dias-inhabiles',
+    /** Pantalla 28. */
+    auditoria: '/institucion/auditoria',
+    /** Pantalla 29. */
+    administrados: '/institucion/administrados',
+  },
+  plataforma: {
+    inicio: '/plataforma',
+    nuevaInstitucion: '/plataforma/instituciones/nueva',
+  },
+} as const
+
+/**
+ * Rutas cuya pantalla todavía no existe, con la tarea que la implementa. Los enlaces a estas rutas no se muestran (llevarían a
+ * «No encontramos esta página» o a un marcador). Al implementar la pantalla se quita la ruta de aquí; la prueba
+ * `rutasPendientes.test.tsx` falla si una ruta ya tiene pantalla y sigue anotada, y con ello los enlaces vuelven a mostrarse.
+ */
+export const RUTAS_PENDIENTES: Readonly<Record<string, string>> = {}
+
+/** Indica si una ruta ya tiene su pantalla y, por tanto, puede mostrarse un enlace hacia ella. */
+export function enlaceDisponible(ruta: string): boolean {
+  return !Object.hasOwn(RUTAS_PENDIENTES, ruta)
+}

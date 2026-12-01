@@ -1,0 +1,221 @@
+/*
+ * Router por áreas (T070). Cada acceso tiene su propia tabla de rutas: en el de una institución conviven el administrado
+ * (celular) y el personal (escritorio, bajo /institucion); en el de la plataforma solo los superadministradores. Las
+ * pantallas de cada ruta llegan con las tareas de las historias (T073, T087, T115...): por ahora cada ruta muestra un
+ * marcador para que el router, los diseños y el contexto de institución ya funcionen de punta a punta.
+ */
+import type { ReactNode } from 'react'
+import { createBrowserRouter, createMemoryRouter, Navigate, type RouteObject } from 'react-router'
+import type { crearClienteDeApi } from '../api/cliente'
+import { PantallaDeCasilla } from '../areas/administrado/casilla/PantallaDeCasilla'
+import { PantallaDeDesactivarSegundoFactor } from '../areas/administrado/cuenta/PantallaDeDesactivarSegundoFactor'
+import { PantallaDeMiCuenta } from '../areas/administrado/cuenta/PantallaDeMiCuenta'
+import { PantallaDeRegistro } from '../areas/administrado/registro/PantallaDeRegistro'
+import { PantallaDeConfiguracionDelSegundoFactor } from '../areas/comun/acceso/PantallaDeConfiguracionDelSegundoFactor'
+import { PantallaDeInicioDeSesion } from '../areas/comun/acceso/PantallaDeInicioDeSesion'
+import { PantallaDeVerificacion } from '../areas/comun/acceso/PantallaDeVerificacion'
+import { ProveedorDeInstitucion } from '../areas/comun/ContextoDeInstitucion'
+import { PantallaDeActivacionDeInvitacion } from '../areas/comun/invitacion/PantallaDeActivacionDeInvitacion'
+import { PantallaDePortada } from '../areas/comun/portada/PantallaDePortada'
+import { PantallaDeContrasenaNueva } from '../areas/comun/recuperacion/PantallaDeContrasenaNueva'
+import { PantallaDeOlvideContrasena } from '../areas/comun/recuperacion/PantallaDeOlvideContrasena'
+import { DisenoDeAdministracion } from '../areas/institucion/DisenoDeAdministracion'
+import { PantallaDeAreas } from '../areas/institucion/PantallaDeAreas'
+import { PantallaDeAuditoria } from '../areas/institucion/PantallaDeAuditoria'
+import { GuardiaDelPanel } from '../areas/institucion/GuardiaDelPanel'
+import { PantallaDeBienvenida } from '../areas/institucion/PantallaDeBienvenida'
+import { PantallaDeBuscarAdministrado } from '../areas/institucion/PantallaDeBuscarAdministrado'
+import { PantallaDeDiasInhabiles } from '../areas/institucion/PantallaDeDiasInhabiles'
+import { PantallaDeHorario } from '../areas/institucion/PantallaDeHorario'
+import { PantallaDeInvitarPersonal } from '../areas/institucion/PantallaDeInvitarPersonal'
+import { PantallaDePersonal } from '../areas/institucion/PantallaDePersonal'
+import { PantallaDeListaDeInstituciones } from '../areas/plataforma/instituciones/PantallaDeListaDeInstituciones'
+import { PantallaDeRegistroDeInstitucion } from '../areas/plataforma/instituciones/PantallaDeRegistroDeInstitucion'
+import { EstadoVacio } from '../componentes'
+import { accesoDelAnfitrion, RUTAS, type Acceso } from './areas'
+import { ErrorInesperado } from './ErrorInesperado'
+import {
+  DisenoDeAcceso,
+  DisenoDeCelular,
+  DisenoDeEscritorioDeInstitucion,
+  DisenoDeEscritorioDePlataforma,
+  DisenoDeMiCuenta,
+  RaizDeInstitucion,
+} from './disenos'
+
+type ClienteDeApi = ReturnType<typeof crearClienteDeApi>
+
+function NoEncontrada() {
+  return <EstadoVacio titulo="No encontramos esta página" descripcion="Revise la dirección o vuelva al inicio." />
+}
+
+function rutasDeInstitucion(cliente?: ClienteDeApi): RouteObject[] {
+  return [
+    {
+      // Si una pantalla falla, la persona ve el mensaje en español de la pantalla 34, no la pantalla técnica del router (T163).
+      errorElement: <ErrorInesperado inicio={RUTAS.administrado.portada} />,
+      element: (
+        <ProveedorDeInstitucion {...(cliente === undefined ? {} : { cliente })}>
+          <RaizDeInstitucion />
+        </ProveedorDeInstitucion>
+      ),
+      children: [
+        {
+          element: <DisenoDeAcceso />,
+          children: [
+            { path: RUTAS.administrado.portada, element: <PantallaDePortada /> },
+            { path: RUTAS.administrado.ingresar, element: <PantallaDeInicioDeSesion {...(cliente === undefined ? {} : { cliente })} /> },
+            { path: RUTAS.administrado.verificacion, element: <PantallaDeVerificacion {...(cliente === undefined ? {} : { cliente })} /> },
+            {
+              path: RUTAS.administrado.configurarSegundoFactor,
+              element: <PantallaDeConfiguracionDelSegundoFactor {...(cliente === undefined ? {} : { cliente })} />,
+            },
+            { path: RUTAS.administrado.invitacion, element: <PantallaDeActivacionDeInvitacion {...(cliente === undefined ? {} : { cliente })} /> },
+            { path: RUTAS.administrado.registro, element: <PantallaDeRegistro {...(cliente === undefined ? {} : { cliente })} /> },
+            { path: RUTAS.administrado.olvideContrasena, element: <PantallaDeOlvideContrasena {...(cliente === undefined ? {} : { cliente })} /> },
+            // El enlace del correo de recuperación llega aquí con el token en el fragmento (T115, FR-019).
+            { path: RUTAS.administrado.restablecerContrasena, element: <PantallaDeContrasenaNueva {...(cliente === undefined ? {} : { cliente })} /> },
+          ],
+        },
+        {
+          element: <DisenoDeCelular {...(cliente === undefined ? {} : { cliente })} />,
+          children: [
+            { path: RUTAS.administrado.casilla, element: <PantallaDeCasilla {...(cliente === undefined ? {} : { cliente })} /> },
+            {
+              path: RUTAS.administrado.desactivarSegundoFactor,
+              element: <PantallaDeDesactivarSegundoFactor {...(cliente === undefined ? {} : { cliente })} />,
+            },
+          ],
+        },
+        {
+          // T176: Mi cuenta se ve en el diseño del inicio de cada rol. «Cerrar sesión» ya está en el encabezado de cada diseño
+          // con sesión (T146, T098): Mi cuenta no lo repite.
+          element: <DisenoDeMiCuenta {...(cliente === undefined ? {} : { cliente })} />,
+          children: [{ path: RUTAS.administrado.cuenta, element: <PantallaDeMiCuenta {...(cliente === undefined ? {} : { cliente })} /> }],
+        },
+        {
+          element: <DisenoDeEscritorioDeInstitucion />,
+          children: [
+            // Pantalla 35 (T169): mesa de partes, responsable de área y director; sin el menú del administrador.
+            { path: RUTAS.institucion.bienvenida, element: <PantallaDeBienvenida {...(cliente === undefined ? {} : { cliente })} /> },
+            {
+              // Solo el administrador de la institución ve el panel; el resto del personal vuelve a su bienvenida (T169).
+              element: <GuardiaDelPanel {...(cliente === undefined ? {} : { cliente })} />,
+              children: [
+                {
+                  // Panel de administración de la institución (T126, pantallas 7 y 23 a 29): navegación de secciones y su contenido.
+                  element: <DisenoDeAdministracion />,
+                  children: [
+                    { path: RUTAS.institucion.inicio, element: <PantallaDePersonal {...(cliente === undefined ? {} : { cliente })} /> },
+                    { path: RUTAS.institucion.areas, element: <PantallaDeAreas {...(cliente === undefined ? {} : { cliente })} /> },
+                    { path: RUTAS.institucion.invitarPersonal, element: <PantallaDeInvitarPersonal {...(cliente === undefined ? {} : { cliente })} /> },
+                    { path: RUTAS.institucion.horario, element: <PantallaDeHorario {...(cliente === undefined ? {} : { cliente })} /> },
+                    { path: RUTAS.institucion.diasInhabiles, element: <PantallaDeDiasInhabiles {...(cliente === undefined ? {} : { cliente })} /> },
+                    { path: RUTAS.institucion.auditoria, element: <PantallaDeAuditoria {...(cliente === undefined ? {} : { cliente })} /> },
+                    {
+                      path: RUTAS.institucion.administrados,
+                      element: <PantallaDeBuscarAdministrado {...(cliente === undefined ? {} : { cliente })} />,
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+        { path: '*', element: <NoEncontrada /> },
+      ],
+    },
+  ]
+}
+
+/** Columna centrada de ancho máximo para las pantallas de acceso en el escritorio de la plataforma. */
+function ColumnaDeAcceso({ children }: { children: ReactNode }) {
+  return <div className="mx-auto w-full max-w-md py-6">{children}</div>
+}
+
+function rutasDePlataforma(cliente?: ClienteDeApi): RouteObject[] {
+  const conCliente = cliente === undefined ? {} : { cliente }
+  const rutas: RouteObject[] = [
+    { path: '/', element: <Navigate to={RUTAS.plataforma.inicio} replace /> },
+    {
+      element: <DisenoDeEscritorioDePlataforma conSesion />,
+      children: [
+        { path: RUTAS.plataforma.inicio, element: <PantallaDeListaDeInstituciones {...conCliente} /> },
+        { path: RUTAS.plataforma.nuevaInstitucion, element: <PantallaDeRegistroDeInstitucion {...conCliente} /> },
+      ],
+    },
+    {
+      element: <DisenoDeEscritorioDePlataforma />,
+      children: [
+        {
+          path: RUTAS.administrado.ingresar,
+          element: (
+            <ColumnaDeAcceso>
+              <PantallaDeInicioDeSesion {...conCliente} titulo="Ingrese a la plataforma" conRegistro={false} />
+            </ColumnaDeAcceso>
+          ),
+        },
+        {
+          path: RUTAS.administrado.verificacion,
+          element: (
+            <ColumnaDeAcceso>
+              <PantallaDeVerificacion {...conCliente} />
+            </ColumnaDeAcceso>
+          ),
+        },
+        {
+          path: RUTAS.administrado.configurarSegundoFactor,
+          element: (
+            <ColumnaDeAcceso>
+              <PantallaDeConfiguracionDelSegundoFactor {...conCliente} />
+            </ColumnaDeAcceso>
+          ),
+        },
+        // La recuperación de contraseña también sirve a la plataforma: su enlace apunta a admin.<dominio>/restablecer-contrasena.
+        {
+          path: RUTAS.administrado.olvideContrasena,
+          element: (
+            <ColumnaDeAcceso>
+              <PantallaDeOlvideContrasena {...conCliente} />
+            </ColumnaDeAcceso>
+          ),
+        },
+        {
+          path: RUTAS.administrado.restablecerContrasena,
+          element: (
+            <ColumnaDeAcceso>
+              <PantallaDeContrasenaNueva {...conCliente} />
+            </ColumnaDeAcceso>
+          ),
+        },
+        // El enlace de invitación de un superadministrador apunta a admin.<dominio>/invitacion (ConstructorDeEnlaces).
+        {
+          path: RUTAS.administrado.invitacion,
+          element: (
+            <ColumnaDeAcceso>
+              <PantallaDeActivacionDeInvitacion {...conCliente} />
+            </ColumnaDeAcceso>
+          ),
+        },
+      ],
+    },
+    { path: '*', element: <NoEncontrada /> },
+  ]
+  // Raíz sin ruta propia: solo da a todas las pantallas de la plataforma la pantalla de error en español (T163).
+  return [{ errorElement: <ErrorInesperado inicio={RUTAS.plataforma.inicio} />, children: rutas }]
+}
+
+/** Tabla de rutas del acceso indicado. */
+export function crearRutas(acceso: Acceso, cliente?: ClienteDeApi): RouteObject[] {
+  return acceso === 'plataforma' ? rutasDePlataforma(cliente) : rutasDeInstitucion(cliente)
+}
+
+/** Router del navegador para el anfitrión actual. */
+export function crearEnrutadorDelNavegador(anfitrion: string = window.location.hostname) {
+  return createBrowserRouter(crearRutas(accesoDelAnfitrion(anfitrion)))
+}
+
+/** Router en memoria para pruebas. */
+export function crearEnrutadorEnMemoria(acceso: Acceso, rutaInicial: string, cliente?: ClienteDeApi) {
+  return createMemoryRouter(crearRutas(acceso, cliente), { initialEntries: [rutaInicial] })
+}
