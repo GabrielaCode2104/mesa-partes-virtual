@@ -229,3 +229,172 @@ erDiagram
 ```
 
 **Explicación.** El modelo gira en torno a `instituciones`, de la que depende toda tabla de institución mediante `institucion_id`; esa columna alimenta tanto el filtro global de EF Core como las políticas RLS de PostgreSQL. Las cuentas (`usuarios`) pertenecen a una institución, salvo las de los superadministradores, que tienen `institucion_id` nulo y solo son visibles en el contexto de plataforma. Una cuenta puede ser titular de una casilla electrónica (`casillas`, única por persona), tener un perfil de personal con un único rol y a lo sumo un área (`perfiles_personal`), o ambos. Los datos personales (DNI, nombres, correo y celular) se guardan cifrados, y las búsquedas y la unicidad se resuelven con índices ciegos. `claves_institucion` conserva las claves de datos y de índice envueltas con la clave maestra de Key Vault, una fila por versión. Los textos legales están versionados y cada `aceptaciones` apunta a la versión exacta que la persona aceptó, como constancia de la Ley 31736. `registros_pendientes`, `codigos_verificacion` e `invitaciones` sostienen la verificación del registro y la activación del personal; `sesiones` guarda las sesiones de servidor; `mensajes_salientes` es la bandeja de salida que Hangfire entrega por correo y SMS; y `auditoria` es un historial de solo inserción sin datos personales en claro.
+
+---
+
+# Módulo 2 (planificado)
+
+Fuente: [data-model.md del módulo 2](../../specs/002-tramites-pagos-derivacion/data-model.md). **Estado**: las 19 tablas de esta sección están **planificadas**; no tienen migración ni código. Mismas convenciones del módulo 1 (`uuid` v7, `timestamptz` en UTC, `snake_case` en español, `C` columna cifrada, `I` índice ciego). Las entidades del módulo 1 que se referencian aparecen sin atributos.
+
+## 5.2 Trámites, expedientes, pagos y notificaciones
+
+```mermaid
+erDiagram
+    INSTITUCIONES ||--o{ TRAMITES : "publica"
+    INSTITUCIONES ||--|| CONFIGURACION_TRAMITES : "configura"
+    INSTITUCIONES ||--o| CREDENCIALES_PAGO : "conecta con Mercado Pago"
+    INSTITUCIONES ||--o{ CONTADORES_EXPEDIENTE : "numera por año"
+    AREAS ||--o{ TRAMITES : "es responsable de"
+    TRAMITES ||--o{ REQUISITOS_TRAMITE : "exige"
+    TRAMITES ||--o{ PASOS_RUTA : "sugiere"
+    AREAS ||--o{ PASOS_RUTA : "interviene en"
+    TRAMITES ||--o{ BORRADORES_PRESENTACION : "se prepara en"
+    USUARIOS ||--o{ BORRADORES_PRESENTACION : "prepara"
+    TRAMITES ||--o{ EXPEDIENTES : "origina"
+    USUARIOS ||--o{ EXPEDIENTES : "presenta como solicitante"
+    EXPEDIENTES ||--|| BENEFICIARIOS : "se refiere a"
+    EXPEDIENTES ||--o{ ADJUNTOS : "contiene"
+    BORRADORES_PRESENTACION ||--o{ ADJUNTOS : "contiene antes de enviarse"
+    EXPEDIENTES ||--o{ MOVIMIENTOS : "registra la hoja de ruta"
+    MOVIMIENTOS ||--o{ VERIFICACIONES_REQUISITO : "resulta en"
+    EXPEDIENTES ||--o{ OBSERVACIONES : "recibe"
+    EXPEDIENTES ||--o{ PAGOS : "se paga con"
+    PAGOS ||--o{ EVENTOS_PAGO : "recibe notificaciones"
+    PAGOS ||--o{ REEMBOLSOS : "se devuelve con"
+    EXPEDIENTES ||--o{ FIRMAS : "se resuelve con"
+    ADJUNTOS ||--o{ FIRMAS : "es el documento firmado"
+    EXPEDIENTES ||--o{ CONSTANCIAS : "emite"
+    EXPEDIENTES ||--o{ NOTIFICACIONES_CASILLA : "notifica"
+    CASILLAS ||--o{ NOTIFICACIONES_CASILLA : "recibe"
+    NOTIFICACIONES_CASILLA |o--o{ MENSAJES_SALIENTES : "avisa por correo y SMS"
+    USUARIOS ||--o{ MOVIMIENTOS : "actúa (nulo es el sistema)"
+    USUARIOS ||--o{ AUDITORIA : "actúa en"
+
+    TRAMITES {
+        uuid id PK
+        text nombre "único por institución"
+        numeric costo "S/, 0 si es gratuito"
+        int plazo_dias_habiles
+        uuid area_id FK
+        bool activo
+    }
+    REQUISITOS_TRAMITE {
+        uuid id PK
+        text texto
+        text modalidad "adjuntar o declarar"
+        text condicion "siempre o representante_no_padre_madre"
+    }
+    PASOS_RUTA {
+        uuid id PK
+        int orden
+        text accion "revisar, atender, aprobar_firmar, notificar"
+    }
+    CONFIGURACION_TRAMITES {
+        uuid institucion_id PK
+        int plazo_subsanacion_dias "por defecto 2"
+    }
+    CONTADORES_EXPEDIENTE {
+        uuid institucion_id PK
+        int anio PK
+        int ultimo
+    }
+    BORRADORES_PRESENTACION {
+        uuid id PK
+        text para_quien "propio o representacion"
+        text beneficiario_nombres "C"
+        text beneficiario_dni "C"
+        text beneficiario_dni_idx "I"
+        timestamptz expira_en
+    }
+    EXPEDIENTES {
+        uuid id PK
+        int anio
+        int numero "AAAA-NNNNNN único"
+        text estado
+        jsonb tramite_congelado
+        numeric costo_congelado
+        timestamptz vence_en
+        timestamptz por_vencer_desde
+        uuid clave_solicitud "idempotencia"
+        int version "control optimista"
+    }
+    BENEFICIARIOS {
+        uuid expediente_id PK
+        text nombres "C"
+        text dni "C"
+        text dni_idx "I"
+        text relacion "propio, padre, madre, apoderado"
+    }
+    ADJUNTOS {
+        uuid id PK
+        text rol "requisito, subsanacion, respuesta"
+        text nombre_original "C"
+        text sha256
+        text clave_objeto "R2, contenido cifrado"
+    }
+    MOVIMIENTOS {
+        uuid id PK
+        int secuencia
+        text accion
+        uuid actor_id FK "nulo es el sistema"
+        text comentario "C"
+        bool es_desvio
+    }
+    VERIFICACIONES_REQUISITO {
+        uuid movimiento_id PK
+        text requisito_clave PK
+        bool conforme
+    }
+    OBSERVACIONES {
+        uuid id PK
+        text motivo "C"
+        timestamptz plazo_subsanacion_hasta
+        text estado "pendiente, subsanada, vencida"
+    }
+    PAGOS {
+        uuid id PK
+        numeric monto "el costo congelado"
+        text estado "pendiente, aprobado, rechazado, reembolsado"
+        text preferencia_id
+        text proveedor_pago_id
+        bool requiere_revision
+    }
+    EVENTOS_PAGO {
+        uuid id PK
+        text x_request_id
+        text resultado "aplicado, duplicado, ignorado, discrepancia"
+    }
+    REEMBOLSOS {
+        uuid id PK
+        text motivo "C"
+        uuid clave_idempotencia
+        text estado "solicitado, confirmado, fallido"
+    }
+    CREDENCIALES_PAGO {
+        uuid institucion_id PK
+        text access_token "C"
+        text webhook_secret "C"
+        text token_fin
+    }
+    FIRMAS {
+        uuid id PK
+        text resultado "aprobado o denegado"
+        text sha256 "del documento al firmar"
+        timestamptz firmado_en
+    }
+    CONSTANCIAS {
+        uuid id PK
+        text tipo "presentacion, pago, notificacion"
+        text codigo "único por institución"
+        text contenido_hash
+    }
+    NOTIFICACIONES_CASILLA {
+        uuid id PK
+        text tipo "respuesta o aviso"
+        timestamptz depositada_en
+        timestamptz surte_efecto_en
+        timestamptz primera_lectura_en
+    }
+```
+
+**Explicación.** El centro del módulo es `expedientes`, que nace de un `tramites` pero guarda una **copia congelada** (`tramite_congelado` y `costo_congelado`), de modo que cambiar el TUPA después no altera lo ya presentado, y que lleva el número `AAAA-NNNNNN` tomado de `contadores_expediente` en la misma transacción. El solicitante es la cuenta dueña de la casilla; el beneficiario (el estudiante o exalumno) vive en su propia tabla con nombres y DNI cifrados y un índice ciego del DNI, que permite comprobar sin descifrar que el personal no atiende un expediente propio. La hoja de ruta es `movimientos`, de solo inserción, junto con `verificaciones_requisito` (la lista de verificación, incluida la relación con el estudiante) y `observaciones` (con su plazo de subsanación). Los pagos cuelgan del expediente: cada intento es un `pagos` con el monto del servidor, `eventos_pago` guarda las notificaciones válidas con una clave única que sostiene la idempotencia, `reembolsos` registra los reembolsos manuales por Mercado Pago y `credenciales_pago` guarda cifradas las credenciales de cada institución. Los documentos están en `adjuntos` (el contenido cifrado en R2, no en la base) y `firmas` apunta al adjunto de respuesta con el SHA-256 calculado al firmar. `constancias` y `notificaciones_casilla` cierran el ciclo hacia la casilla del solicitante, con las fechas que exige la Ley 31736 (`depositada_en`, `surte_efecto_en`, `primera_lectura_en`). Todas las tablas llevan `institucion_id`, filtro global y RLS; `movimientos`, `firmas`, `constancias` y `eventos_pago` no admiten `UPDATE` ni `DELETE`.
