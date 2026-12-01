@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 using MesaPartes.Api.Contratos;
-using MesaPartes.Application.Recursos;
+using MesaPartes.Application.Tramites;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MesaPartes.Api.IntegrationTests.Errores;

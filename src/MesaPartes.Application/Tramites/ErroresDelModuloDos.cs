@@ -1,7 +1,7 @@
 using MesaPartes.Domain.Compartido;
 using MesaPartes.Domain.Tramites;
 
-namespace MesaPartes.Application.Recursos;
+namespace MesaPartes.Application.Tramites;
 
 /// <summary>
 /// Catálogo cerrado de los códigos de error nuevos del módulo 2 (<c>specs/002-.../contracts/openapi.yaml</c>, «Códigos de error
