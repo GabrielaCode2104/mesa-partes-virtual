@@ -10,6 +10,13 @@
 import createClient, { type Middleware } from 'openapi-fetch'
 import { aErrorDeApi, errorSinConexion } from './errores'
 import type { paths } from './esquema'
+import type { paths as rutasDelModulo2 } from './esquema-modulo2'
+
+/**
+ * Rutas de la API de los dos módulos (T231). `/admin/horario` está en ambos contratos: el del módulo 2 solo agrega el 409
+ * `horario_con_tramites_activos` (FR-264), así que se usa la definición del módulo 1 y el 409 se lee del error.
+ */
+export type RutasDeLaApi = paths & Omit<rutasDelModulo2, keyof paths>
 
 /** Ruta base de la API en el mismo origen que la interfaz. */
 export const RUTA_BASE_DE_LA_API = '/api'
@@ -37,7 +44,7 @@ export interface OpcionesDelCliente {
 
 /** Crea el cliente tipado de la API. */
 export function crearClienteDeApi(opciones: OpcionesDelCliente = {}) {
-  const cliente = createClient<paths>({
+  const cliente = createClient<RutasDeLaApi>({
     baseUrl: opciones.baseUrl ?? RUTA_BASE_DE_LA_API,
     credentials: 'same-origin',
     ...(opciones.fetch === undefined ? {} : { fetch: opciones.fetch }),
