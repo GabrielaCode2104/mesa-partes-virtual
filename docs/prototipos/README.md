@@ -192,7 +192,12 @@ La versión 30 del lienzo (identificador `1796091571-52e9`) cambia cuatro pantal
 4. **Pantalla 36 (nueva): Mi cuenta del personal**, escritorio. Con el selector `rolDeLaPersona`: el administrador de la institución la ve dentro del panel, con el menú de seis secciones; mesa de partes, responsable de área y director la ven en el diseño de su bienvenida con «Volver a mi bienvenida» (pantalla 35, cuyo botón «Mi cuenta» ahora lleva a esta pantalla) (T176).
 5. **Pantalla 28 (auditoría)**: el motivo se lee en texto claro («Verificado con segundo factor», «Contraseña o DNI incorrectos») y la entidad aparece como «Usted», el nombre o solo el tipo, nunca el identificador (T177, T178).
 
-Pendiente del lienzo: la pantalla 21 (cambiar contraseña desde Mi cuenta) no cambió en esta versión y sigue en el diseño del celular; las demás pantallas de administración (23 a 29) conservan su menú de cinco secciones, sin «Mi cuenta».
+## Versión 31 del lienzo: cambiar la contraseña detrás del botón y «Mi cuenta» en todo el menú de administración
+
+La versión 31 del lienzo (identificador `1796092065-36e3`) cambia una pantalla y el menú de otras ocho, para que el lienzo coincida con lo implementado (P084):
+
+1. **Pantalla 21 (cambiar la contraseña)**: el estado inicial (`cerrado`, por omisión) muestra solo el botón «Cambiar la contraseña»; el formulario se abre al pulsarlo, con los tres campos vacíos, y trae «Cancelar». Con la verificación en dos pasos activa pide el «Código de la aplicación autenticadora» (6 dígitos); sin ella no aparece el campo (`sinSegundoFactor`). Los textos son los de la interfaz: el aviso «Al cambiarla se cerrarán sus demás sesiones abiertas…», la ayuda de la contraseña nueva y el error «La contraseña actual no es correcta. Revísela e inténtelo de nuevo.». Al terminar (`exito`) el formulario se cierra y queda el aviso de contraseña cambiada sobre el botón. El encabezado dice «Mi cuenta», porque la implementación lo muestra como una sección de esa pantalla.
+2. **Pantallas 23 a 29 y 33**: el menú lateral de administración suma «Mi cuenta» como sexta sección, igual que la pantalla 7 y la 36.
 
 ## Identidad visual de los prototipos
 
