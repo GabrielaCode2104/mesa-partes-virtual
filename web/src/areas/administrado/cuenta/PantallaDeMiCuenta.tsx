@@ -7,6 +7,7 @@
  */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, Navigate } from 'react-router'
 import { z } from 'zod'
@@ -147,7 +148,58 @@ const SEIS_DIGITOS = /^[0-9]{6}$/
 
 type Datos = z.infer<typeof esquemaBase>
 
+/**
+ * Cambiar la contraseña (pantallas 11 y 21, versión 28 del lienzo, P079, T165). Al cargar solo se ve el botón: el formulario se
+ * monta al pulsarlo, con los tres campos vacíos, para que el navegador no autocomplete la contraseña actual al abrir la página ni
+ * parezca que el sistema la muestra. Al terminar con éxito el formulario se desmonta y queda el aviso.
+ */
 function CambiarContrasena({ cuenta, cliente }: { cuenta: Cuenta; cliente: typeof clienteDeApi }) {
+  const [abierto, setAbierto] = useState(false)
+  const [cambiada, setCambiada] = useState(false)
+
+  if (abierto) {
+    return (
+      <FormularioDeContrasena
+        cuenta={cuenta}
+        cliente={cliente}
+        alCancelar={() => setAbierto(false)}
+        alTerminar={() => {
+          setAbierto(false)
+          setCambiada(true)
+        }}
+      />
+    )
+  }
+
+  return (
+    <Seccion titulo="Contraseña">
+      {cambiada ? (
+        <p role="status" className="text-base font-semibold text-cuero-verde">
+          Contraseña cambiada. Cerramos sus demás sesiones y le enviamos un aviso a su correo.
+        </p>
+      ) : null}
+      <Boton
+        variante="secundario"
+        anchoCompleto
+        onClick={() => {
+          setCambiada(false)
+          setAbierto(true)
+        }}
+      >
+        Cambiar la contraseña
+      </Boton>
+    </Seccion>
+  )
+}
+
+interface PropiedadesDelFormulario {
+  cuenta: Cuenta
+  cliente: typeof clienteDeApi
+  alCancelar: () => void
+  alTerminar: () => void
+}
+
+function FormularioDeContrasena({ cuenta, cliente, alCancelar, alTerminar }: PropiedadesDelFormulario) {
   const pideCodigo = cuenta.segundoFactorActivo
   const esquema = esquemaBase
     .refine((datos) => datos.contrasenaNueva === datos.repetir, { path: ['repetir'], message: 'Las contraseñas no coinciden.' })
@@ -155,7 +207,10 @@ function CambiarContrasena({ cuenta, cliente }: { cuenta: Cuenta; cliente: typeo
       path: ['codigo'],
       message: 'El código debe tener 6 dígitos.',
     })
-  const { register, handleSubmit, formState, setError, reset } = useForm<Datos>({ resolver: zodResolver(esquema) })
+  const { register, handleSubmit, formState, setError } = useForm<Datos>({
+    resolver: zodResolver(esquema),
+    defaultValues: { contrasenaActual: '', contrasenaNueva: '', repetir: '', codigo: '' },
+  })
   const cambiar = useMutation({
     mutationFn: (datos: Datos) =>
       resolver(
@@ -167,7 +222,7 @@ function CambiarContrasena({ cuenta, cliente }: { cuenta: Cuenta; cliente: typeo
           },
         }),
       ),
-    onSuccess: () => reset({ contrasenaActual: '', contrasenaNueva: '', repetir: '', codigo: '' }),
+    onSuccess: alTerminar,
     onError: (error) => {
       if (!(error instanceof ErrorDeApi)) {
         return
@@ -195,17 +250,12 @@ function CambiarContrasena({ cuenta, cliente }: { cuenta: Cuenta; cliente: typeo
             Al cambiarla se cerrarán sus demás sesiones abiertas y le enviaremos un aviso a su correo. Esta sesión sigue abierta.
           </p>
         </Aviso>
-        {cambiar.isSuccess ? (
-          <p role="status" className="text-base font-semibold text-cuero-verde">
-            Contraseña cambiada. Cerramos sus demás sesiones y le enviamos un aviso a su correo.
-          </p>
-        ) : null}
         {errorGeneral ? (
           <Aviso tono="error">{cambiar.error instanceof ErrorDeApi ? cambiar.error.message : mensajeParaCodigo(undefined)}</Aviso>
         ) : null}
         <CampoDeContrasena
           etiqueta="Contraseña actual"
-          autoComplete="current-password"
+          autoComplete="off"
           error={formState.errors.contrasenaActual?.message}
           {...register('contrasenaActual')}
         />
@@ -235,6 +285,9 @@ function CambiarContrasena({ cuenta, cliente }: { cuenta: Cuenta; cliente: typeo
         ) : null}
         <Boton type="submit" anchoCompleto cargando={cambiar.isPending}>
           Cambiar contraseña
+        </Boton>
+        <Boton type="button" variante="secundario" anchoCompleto onClick={alCancelar}>
+          Cancelar
         </Boton>
       </form>
     </Seccion>

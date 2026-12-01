@@ -37,6 +37,8 @@ function mostrar(cuenta: Cuenta = CUENTA, respuestas: Parameters<typeof simularA
 async function cambiar(opciones: { actual?: string; nueva?: string; repetida?: string; codigo?: string } = {}) {
   const usuario = userEvent.setup()
   const { actual = FRASE_ACTUAL, nueva = FRASE_NUEVA, repetida = nueva, codigo } = opciones
+  // El formulario no está en pantalla hasta pulsar el botón (P079, T165, pantalla 11 versión 28).
+  await usuario.click(await screen.findByRole('button', { name: 'Cambiar la contraseña' }))
   await usuario.type(await screen.findByLabelText('Contraseña actual'), actual)
   await usuario.type(screen.getByLabelText('Contraseña nueva'), nueva)
   await usuario.type(screen.getByLabelText('Repita la contraseña nueva'), repetida)
@@ -126,13 +128,49 @@ describe('PantallaDeMiCuenta: verificación en dos pasos', () => {
 })
 
 describe('PantallaDeMiCuenta: cambiar la contraseña', () => {
+  /** P079 (T165, RNF-12, RNF-15): el navegador no debe autocompletar ni parecer que el sistema muestra la contraseña actual. */
+  it('al cargar solo muestra el botón «Cambiar la contraseña», sin ningún campo de contraseña', async () => {
+    mostrar()
+
+    expect(await screen.findByRole('button', { name: 'Cambiar la contraseña' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Contraseña actual')).toBeNull()
+    expect(screen.queryByLabelText('Contraseña nueva')).toBeNull()
+    expect(screen.queryByLabelText('Repita la contraseña nueva')).toBeNull()
+    expect(document.querySelector('input[type="password"]')).toBeNull()
+  })
+
+  it('al pulsar el botón abre el formulario con los tres campos vacíos', async () => {
+    mostrar()
+
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Cambiar la contraseña' }))
+
+    expect(await screen.findByLabelText('Contraseña actual')).toHaveValue('')
+    expect(screen.getByLabelText('Contraseña nueva')).toHaveValue('')
+    expect(screen.getByLabelText('Repita la contraseña nueva')).toHaveValue('')
+  })
+
+  it('«Cancelar» cierra el formulario y descarta lo escrito', async () => {
+    mostrar()
+    const usuario = userEvent.setup()
+    await usuario.click(await screen.findByRole('button', { name: 'Cambiar la contraseña' }))
+    await usuario.type(await screen.findByLabelText('Contraseña nueva'), FRASE_NUEVA)
+
+    await usuario.click(screen.getByRole('button', { name: 'Cancelar' }))
+
+    expect(screen.queryByLabelText('Contraseña nueva')).toBeNull()
+    await usuario.click(screen.getByRole('button', { name: 'Cambiar la contraseña' }))
+    expect(await screen.findByLabelText('Contraseña nueva')).toHaveValue('')
+  })
+
   it('advierte que se cerrarán las demás sesiones y que se avisará por correo', async () => {
     mostrar()
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Cambiar la contraseña' }))
 
     const seccion = await screen.findByRole('region', { name: 'Cambiar la contraseña' })
     expect(within(seccion).getByText(/se cerrarán sus demás sesiones/i)).toBeInTheDocument()
     expect(within(seccion).getByText(/aviso a su correo/i)).toBeInTheDocument()
-    expect(within(seccion).getByLabelText('Contraseña actual')).toHaveAttribute('autocomplete', 'current-password')
+    // La contraseña actual no usa «current-password»: así Chrome no la autocompleta con una guardada.
+    expect(within(seccion).getByLabelText('Contraseña actual')).not.toHaveAttribute('autocomplete', 'current-password')
     expect(within(seccion).getByLabelText('Contraseña nueva')).toHaveAttribute('autocomplete', 'new-password')
   })
 
@@ -159,14 +197,16 @@ describe('PantallaDeMiCuenta: cambiar la contraseña', () => {
     })
   })
 
-  it('tras cambiarla limpia los campos para no dejar contraseñas en pantalla', async () => {
+  it('tras cambiarla cierra el formulario y deja solo el botón, sin contraseñas en pantalla', async () => {
     mostrar()
 
     await cambiar()
     await screen.findByRole('status')
 
-    expect(screen.getByLabelText('Contraseña actual')).toHaveValue('')
-    expect(screen.getByLabelText('Contraseña nueva')).toHaveValue('')
+    expect(screen.queryByLabelText('Contraseña actual')).toBeNull()
+    expect(screen.queryByLabelText('Contraseña nueva')).toBeNull()
+    expect(document.querySelector('input[type="password"]')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Cambiar la contraseña' })).toBeInTheDocument()
   })
 
   it('valida longitud, coincidencia y código antes de llamar a la API', async () => {

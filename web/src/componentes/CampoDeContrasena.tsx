@@ -5,9 +5,10 @@ import { cn } from './cn'
 export interface PropiedadesDelCampoDeContrasena extends Omit<PropiedadesDelCampo, 'type' | 'accion' | 'autoComplete'> {
   /**
    * Autocompletado obligatorio: `current-password` para la contraseña que la persona ya tiene (inicio de sesión,
-   * contraseña actual) y `new-password` para una nueva y su repetición.
+   * contraseña actual) y `new-password` para una nueva y su repetición. `off` (P079, T165) se usa solo en la contraseña actual
+   * de *Mi cuenta*, para que el navegador no la autocomplete al abrir el formulario.
    */
-  autoComplete: 'current-password' | 'new-password'
+  autoComplete: 'current-password' | 'new-password' | 'off'
 }
 
 /**
