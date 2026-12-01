@@ -270,8 +270,16 @@ La versión 33 del lienzo (identificador `1796131042-dc0d`, 2026-12-01) corrige 
 **Notas**
 
 - El foco y el desplazamiento al mensaje de error (RNF-16) no se pueden mostrar en un lienzo estático: los verifican las pruebas de la interfaz, no el lienzo. Los mensajes de error usan `role="alert"` para los lectores de pantalla.
-- El menú ampliado (Trámites y Pagos en línea) está solo en las pantallas 26 y 49 a 51; las demás pantallas de administración del módulo 1 (7, 23 a 25, 27 a 29 y 33) conservan su menú de seis secciones hasta que se decida actualizarlas.
+- El menú ampliado (Trámites y Pagos en línea) estaba solo en las pantallas 26 y 49 a 51; la versión 34 lo extiende a todas las de administración (ver la sección siguiente).
 - Siguen sin pantalla, por ser P2, la verificación pública de constancias y la conciliación completa.
+
+## Versión 34 del lienzo: menú de administración unificado
+
+La versión 34 del lienzo (identificador `1796132040-ee1b`, 2026-12-01) unifica el menú lateral de todas las pantallas del administrador de la institución. Ahora todas muestran las mismas ocho secciones, en este orden, con su enlace y la sección activa marcada: Áreas, Personal, Horario de atención, Días inhábiles, Trámites (TUPA), Pagos en línea, Auditoría y Mi cuenta.
+
+Pantallas actualizadas: 7 (Personal), 23 (Áreas), 24 (invitar personal), 25 (personal, segundo factor), 26 (horario), 27 (días inhábiles), 28 (auditoría), 29 (restablecer segundo factor de un administrado), 33 (cambiar rol o área y dar de baja), 36 (Mi cuenta del administrador) y 49, 50 y 51 (TUPA y pagos). No cambia ninguna otra pantalla ni la numeración. Los estados de las pantallas 49 a 51 y 55 a 57 quedan como en la versión 33.
+
+El reembolso se hace solo a través de Mercado Pago (spec, enmienda 2): la pantalla 51 no ofrece ninguna acción para marcar un pago como devuelto por otro medio.
 
 ## Identidad visual de los prototipos
 

@@ -47,6 +47,11 @@
 - Decisión: al derivar se puede cambiar el área destino respecto de la ruta sugerida, con motivo obligatorio, y queda en la hoja de ruta como desvío; por eso la historia 12 pasa a P1 (FR-236).
 - Decisión: la lista de requisitos de un trámite exige al menos uno y el mensaje «Agregue al menos un requisito» debe verse (FR-203). El aviso de institución no disponible para presentar o pagar reutiliza la pantalla 12 del módulo 1 (FR-261).
 
+### Sesión 2026-12-01 (enmienda 2: el reembolso se hace solo por Mercado Pago)
+
+- Decisión: todo reembolso se solicita y se confirma **únicamente a través de Mercado Pago**. El sistema NO registra devoluciones hechas por otros medios (efectivo, transferencia, ventanilla): si la institución devuelve el dinero fuera de Mercado Pago, el pago sigue figurando en «Pagos por reembolsar» y no hay forma de marcarlo como devuelto. Afecta FR-227, FR-267 y la historia 13; el plan documenta cómo la institución debe proceder en ese caso (devolver desde su cuenta de Mercado Pago).
+- Decisión: el contrato de `horario_con_tramites_activos` para el horario del módulo 1 (FR-264) se detalla en el plan del módulo 2.
+
 ## Escenarios de usuario y pruebas *(obligatorio)*
 
 ### Historia de usuario 1 - El administrador de la institución configura su catálogo TUPA y el público lo consulta (Prioridad: P1)
@@ -333,7 +338,8 @@ El administrador de la institución ve una lista de «Pagos por reembolsar» (po
 4. **Dado** un reembolso ya solicitado o hecho, **cuando** el administrador intenta registrarlo otra vez, **entonces** el sistema lo rechaza y no reembolsa dos veces.
 5. **Dado** que Mercado Pago rechaza o no responde a la solicitud de reembolso, **cuando** ocurre, **entonces** el pago sigue en la lista, el sistema le dice al administrador qué pasó y que puede reintentar, y no se pierde el motivo escrito.
 6. **Dado** un usuario que no es administrador de la institución, **cuando** intenta ver la lista o registrar un reembolso, **entonces** el sistema lo rechaza por falta de permisos.
-7. **Dado** una lista sin pagos por reembolsar, **cuando** el administrador la abre, **entonces** ve un mensaje que indica que no hay pagos pendientes de devolución, sin error.
+7. **Dado** un pago de la lista que la institución devolvió por fuera de Mercado Pago (por ejemplo, en efectivo), **cuando** el administrador abre la lista, **entonces** el pago sigue apareciendo y la pantalla no ofrece ninguna acción para marcarlo como devuelto; el único camino es el reembolso por Mercado Pago (FR-267).
+8. **Dado** una lista sin pagos por reembolsar, **cuando** el administrador la abre, **entonces** ve un mensaje que indica que no hay pagos pendientes de devolución, sin error.
 
 ---
 
@@ -446,7 +452,7 @@ La numeración de este módulo empieza en FR-201 y RNF-18 para no chocar con la 
 - **FR-264** *(enmienda cruzada a FR-030 del módulo 1)*: El sistema NO DEBE permitir que el administrador de la institución deje a la institución sin horario de atención (guardar un horario sin ningún tramo) mientras tenga al menos un trámite del TUPA activo. La API DEBE responder `409` con el código `horario_con_tramites_activos` y un mensaje claro según RNF-16 que liste los trámites activos afectados y diga qué hacer (desactivarlos antes); una operación rechazada NO DEBE cambiar nada y DEBE quedar en la auditoría con resultado `fallo` y el código como motivo, con el mismo patrón que `ultimo_administrador` del módulo 1. La pantalla de horario (pantalla 26 del lienzo) DEBE mostrar ese mensaje.
 - **FR-265**: Cuando se aprueba el pago de un expediente ya archivado (FR-258), el sistema DEBE: (a) avisar al administrado, en su casilla, por correo y por SMS, que recibió su pago pero el expediente ya estaba archivado y que la institución evaluará la devolución; (b) avisar al administrador de la institución (aviso en su panel y por correo) y agregar el pago a «Pagos por reembolsar» (FR-267); (c) mostrar al administrado el estado «pago recibido con expediente archivado» en el resultado del pago y en el seguimiento del expediente. Los avisos DEBEN enviarse una sola vez aunque el webhook se repita (FR-221) y cada paso DEBE quedar en la auditoría.
 - **FR-266**: La verificación de requisitos por mesa de partes DEBE hacerse con una lista de verificación con una fila por cada requisito del trámite congelado (FR-253), con la opción «conforme» o «no conforme» y el documento adjunto a la vista. Si todos están conformes, el expediente se admite y se deriva (por defecto, al siguiente paso de la ruta sugerida). Si alguno no está conforme, el sistema NO DEBE permitir derivar y DEBE llevar a observar con esos requisitos preseleccionados. Si falta marcar alguno, DEBE indicar cuál. El resultado por requisito DEBE quedar en la hoja de ruta.
-- **FR-267**: El administrador de la institución DEBE poder ver la lista «Pagos por reembolsar» de su institución y registrar el reembolso manual de cada pago con un motivo obligatorio y una confirmación explícita. El sistema DEBE solicitar el reembolso a Mercado Pago; el pago pasa a «reembolsado» solo cuando el proveedor lo confirma por webhook (FR-227); el reembolso DEBE ser idempotente (no se reembolsa dos veces) y DEBE quedar en la auditoría con quién, cuándo y el motivo (historia 13, P1).
+- **FR-267**: El administrador de la institución DEBE poder ver la lista «Pagos por reembolsar» de su institución y registrar el reembolso manual de cada pago con un motivo obligatorio y una confirmación explícita. El sistema DEBE solicitar el reembolso a Mercado Pago; el pago pasa a «reembolsado» solo cuando el proveedor lo confirma por webhook (FR-227); el reembolso DEBE ser idempotente (no se reembolsa dos veces) y DEBE quedar en la auditoría con quién, cuándo y el motivo (historia 13, P1). El reembolso se hace **solo a través de Mercado Pago**: el sistema NO DEBE ofrecer registrar ni marcar como devuelto un pago por una devolución hecha por otro medio, y un pago solo sale de «Pagos por reembolsar» cuando el proveedor confirma el reembolso.
 
 ### Requerimientos no funcionales
 
