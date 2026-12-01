@@ -50,6 +50,27 @@ public sealed record ErrorDeDominio
 
     public TipoDeError Tipo { get; }
 
+    /// <summary>
+    /// Datos adicionales que la API agrega al problema (por ejemplo la lista de trámites activos de <c>horario_con_tramites_activos</c>).
+    /// Nulo si el error no lleva ninguno. Nunca contienen datos personales.
+    /// </summary>
+    public IReadOnlyDictionary<string, object>? Extensiones { get; private init; }
+
+    private static readonly string[] CamposReservados = ["type", "title", "status", "codigo", "detail", "errores"];
+
+    /// <summary>Copia del error con datos adicionales; no se permiten los nombres de los campos estándar del problema.</summary>
+    public ErrorDeDominio ConExtensiones(IReadOnlyDictionary<string, object> extensiones)
+    {
+        ArgumentNullException.ThrowIfNull(extensiones);
+        var pisado = extensiones.Keys.FirstOrDefault(k => CamposReservados.Contains(k, StringComparer.OrdinalIgnoreCase));
+        if (pisado is not null)
+        {
+            throw new ArgumentException($"La extensión '{pisado}' es un campo estándar del problema.", nameof(extensiones));
+        }
+
+        return this with { Extensiones = extensiones };
+    }
+
     public static ErrorDeDominio Validacion(string codigo, string mensaje) => Crear(codigo, mensaje, TipoDeError.Validacion);
 
     public static ErrorDeDominio NoAutenticado(string codigo, string mensaje) => Crear(codigo, mensaje, TipoDeError.NoAutenticado);

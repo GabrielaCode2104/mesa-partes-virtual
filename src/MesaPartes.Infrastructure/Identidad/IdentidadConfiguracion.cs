@@ -68,6 +68,7 @@ public static class IdentidadConfiguracion
         servicios.TryAddScoped<Application.Administracion.IHorarioDeAtencion, Persistencia.ServicioDeHorario>();
         servicios.TryAddScoped<Application.Administracion.IDiasInhabiles, Persistencia.ServicioDeDiasInhabiles>();
         servicios.TryAddScoped<Application.Puertos.ICalendarioInstitucional, Persistencia.CalendarioInstitucional>();
+        servicios.TryAddScoped<Application.Puertos.IConsultaDeTramitesActivos, Application.Puertos.SinTramitesActivos>(); // el módulo 2 la reemplaza (FR-264)
         servicios.TryAddScoped<Application.Auditoria.IConsultaDeAuditoria, Persistencia.ConsultaDeAuditoria>();
         return servicios;
     }

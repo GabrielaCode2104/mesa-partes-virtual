@@ -49,7 +49,8 @@ public sealed class CalendarioInstitucional(MesaPartesDbContext db, IContextoDeI
 
 /// <summary>Horario de atención de la institución del contexto (T124, FR-030).</summary>
 public sealed class ServicioDeHorario(
-    MesaPartesDbContext db, IContextoDeInstitucion contexto, IRegistroDeAuditoria auditoria, ICacheDeInstitucion cache) : IHorarioDeAtencion
+    MesaPartesDbContext db, IContextoDeInstitucion contexto, IRegistroDeAuditoria auditoria, ICacheDeInstitucion cache,
+    IConsultaDeTramitesActivos tramitesActivos) : IHorarioDeAtencion
 {
     public async Task<IReadOnlyList<TramoDeAtencion>> ObtenerAsync(CancellationToken cancelacion)
     {
@@ -66,6 +67,29 @@ public sealed class ServicioDeHorario(
         if (horario.EsFallo)
         {
             return Resultado.Fallo<IReadOnlyList<TramoDeAtencion>>(horario.Error!);
+        }
+
+        // FR-264 (enmienda 11): un horario sin tramos solo se acepta si la institución no tiene trámites activos. La comprobación y el
+        // cambio van en una transacción con el bloqueo compartido con la activación de un trámite (R-215).
+        await using var transaccion = horario.Valor.Tramos.Count == 0 ? await db.Database.BeginTransactionAsync(cancelacion) : null;
+        if (transaccion is not null)
+        {
+            await BloqueoDeHorario.TomarAsync(db, contexto.InstitucionId, cancelacion);
+            var activos = await tramitesActivos.ConsultarAsync(HorarioConTramitesActivos.MaximoEnLaLista, cancelacion);
+            if (activos.Total > 0)
+            {
+                auditoria.Registrar(new SolicitudDeAuditoria(CatalogoDeAcciones.HorarioActualizacionRechazada, ResultadoDeAuditoria.Fallo)
+                {
+                    ActorUsuarioId = actorId,
+                    ActorRol = Roles.AdministradorDeInstitucion,
+                    EntidadTipo = "horario",
+                    Motivo = HorarioConTramitesActivos.Codigo,
+                    DireccionIp = direccionIp,
+                });
+                await db.SaveChangesAsync(cancelacion);
+                await transaccion.CommitAsync(cancelacion);
+                return Resultado.Fallo<IReadOnlyList<TramoDeAtencion>>(HorarioConTramitesActivos.Con(activos));
+            }
         }
 
         // Todo en una sola transacción de SaveChanges: se quita el horario anterior y se agrega el nuevo.
@@ -90,6 +114,11 @@ public sealed class ServicioDeHorario(
             DireccionIp = direccionIp,
         });
         await db.SaveChangesAsync(cancelacion);
+        if (transaccion is not null)
+        {
+            await transaccion.CommitAsync(cancelacion);
+        }
+
         await cache.InvalidarAsync(contexto.InstitucionId, ClavesDeCache.Calendario(contexto.InstitucionId), cancelacion);
         return Resultado.Exito<IReadOnlyList<TramoDeAtencion>>(horario.Valor.Tramos);
     }

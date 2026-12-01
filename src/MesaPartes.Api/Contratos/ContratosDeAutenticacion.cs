@@ -111,6 +111,14 @@ public static class RespuestasDeError
             ["status"] = estado,
             ["codigo"] = error.Codigo,
         };
+        if (error.Extensiones is not null)
+        {
+            foreach (var (nombre, valor) in error.Extensiones)
+            {
+                cuerpo[nombre] = valor;
+            }
+        }
+
         var resultado = new ObjectResult(cuerpo) { StatusCode = estado };
         resultado.ContentTypes.Add("application/problem+json");
         return resultado;

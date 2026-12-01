@@ -16,8 +16,7 @@ public static class ErroresDelModuloDos
         ErrorDeDominio.Conflicto("tramite_no_disponible",
             "El trámite ya no está disponible para presentar. Elija otro trámite de la lista o consulte con la institución."),
         Tramite.ErrorDeHorarioRequerido, // una sola fuente: lo devuelve el dominio al activar un trámite sin horario
-        ErrorDeDominio.Conflicto("horario_con_tramites_activos",
-            "No se puede dejar a la institución sin horario de atención mientras tenga trámites activos. Desactive esos trámites antes de quitar el horario."),
+        MesaPartes.Application.Administracion.HorarioConTramitesActivos.Error, // lo devuelve el horario del módulo 1 (FR-264)
         ErrorDeDominio.TipoDeContenidoNoSoportado("archivo_no_permitido",
             "El archivo no tiene un formato permitido. Revise los formatos que acepta el requisito y vuelva a intentarlo."),
         ErrorDeDominio.ContenidoDemasiadoGrande("archivo_demasiado_grande",

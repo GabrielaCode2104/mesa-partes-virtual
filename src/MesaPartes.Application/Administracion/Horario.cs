@@ -46,6 +46,35 @@ public interface IHorarioDeAtencion
         Guid actorId, IReadOnlyList<TramoDeAtencion> tramos, string? direccionIp, CancellationToken cancelacion);
 }
 
+/// <summary>
+/// Rechazo de un horario sin tramos cuando la institución tiene trámites activos (FR-264, enmienda 11 del módulo 1): sin horario no
+/// hay con qué contar los plazos. El error lleva el total y la lista (hasta <see cref="MaximoEnLaLista"/>) para que la persona sepa
+/// cuáles desactivar.
+/// </summary>
+public static class HorarioConTramitesActivos
+{
+    public const string Codigo = "horario_con_tramites_activos";
+
+    /// <summary>Cantidad máxima de trámites que se listan en el rechazo.</summary>
+    public const int MaximoEnLaLista = 20;
+
+    /// <summary>Error base, sin la lista.</summary>
+    public static ErrorDeDominio Error { get; } = ErrorDeDominio.Conflicto(
+        Codigo,
+        "No se puede dejar a la institución sin horario de atención mientras tenga trámites activos. Desactive esos trámites antes de quitar el horario.");
+
+    /// <summary>Error con el total y los trámites activos que deben desactivarse.</summary>
+    public static ErrorDeDominio Con(MesaPartes.Application.Puertos.TramitesActivos activos)
+    {
+        ArgumentNullException.ThrowIfNull(activos);
+        return Error.ConExtensiones(new Dictionary<string, object>
+        {
+            ["totalTramitesActivos"] = activos.Total,
+            ["tramitesActivos"] = activos.Primeros.Take(MaximoEnLaLista).Select(t => new { id = t.Id, nombre = t.Nombre }).ToList(),
+        });
+    }
+}
+
 /// <summary>Lectura de las horas del contrato (<c>HH:mm</c>).</summary>
 public static class ReglasDeHorario
 {
