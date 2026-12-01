@@ -1,4 +1,5 @@
 using MesaPartes.Domain.Compartido;
+using MesaPartes.Domain.Tramites;
 
 namespace MesaPartes.Application.Recursos;
 
@@ -14,8 +15,7 @@ public static class ErroresDelModuloDos
     [
         ErrorDeDominio.Conflicto("tramite_no_disponible",
             "El trámite ya no está disponible para presentar. Elija otro trámite de la lista o consulte con la institución."),
-        ErrorDeDominio.Conflicto("horario_requerido",
-            "La institución aún no tiene un horario de atención y los plazos se cuentan con ese horario. Configure el horario de atención antes de continuar."),
+        Tramite.ErrorDeHorarioRequerido, // una sola fuente: lo devuelve el dominio al activar un trámite sin horario
         ErrorDeDominio.Conflicto("horario_con_tramites_activos",
             "No se puede dejar a la institución sin horario de atención mientras tenga trámites activos. Desactive esos trámites antes de quitar el horario."),
         ErrorDeDominio.TipoDeContenidoNoSoportado("archivo_no_permitido",
