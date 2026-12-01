@@ -47,7 +47,7 @@ El módulo 2 convierte la plataforma en una mesa de partes que funciona de punta
 
 ## Convención de identificadores de commit
 
-Igual que en el módulo 1: los commits del proceso de especificación (especificación, plan, tareas y enmiendas) usan el prefijo **P** y los de implementación el prefijo **T** con el identificador de su tarea de `tasks.md`; la numeración de cada prefijo es continua y no se reutiliza. Los artefactos de este plan se confirmaron como P093 (`research.md`), P094 (`data-model.md`), P095 (`contracts/openapi.yaml`), P096 (`quickstart.md`), este plan y la documentación de arquitectura, cada uno por separado.
+Igual que en el módulo 1: los commits del proceso de especificación (especificación, plan, tareas y enmiendas) usan el prefijo **P** y los de implementación el prefijo **T** con el identificador de su tarea de `tasks.md`; la numeración de cada prefijo es continua y no se reutiliza. Las tareas del módulo 2 se numeran **T201 a T345** (el módulo 1 llegó a T178; la primera versión de la lista, T142 a T286, chocaba y se corrigió en P110). Los artefactos de este plan se confirmaron como P093 (`research.md`), P094 (`data-model.md`), P095 (`contracts/openapi.yaml`), P096 (`quickstart.md`), este plan y la documentación de arquitectura, cada uno por separado.
 
 ## Contexto técnico
 
@@ -55,7 +55,7 @@ Igual que en el módulo 1: los commits del proceso de especificación (especific
 
 **Dependencias principales**: **todas las del módulo 1; ninguna nueva** (ver R-216). El módulo usa, ya aprobadas y presentes en `Directory.Packages.props` y `web/package.json`: EF Core 10 con Npgsql, FluentValidation, `Microsoft.Extensions.Http.Resilience`, HybridCache con Redis, Hangfire con `Hangfire.PostgreSql`, `AWSSDK.S3`, y en el frontend React, React Router, TanStack Query, React Hook Form, Zod y `openapi-fetch`/`openapi-typescript`. Sin MediatR ni AutoMapper (principio VI).
 
-**Almacenamiento**: PostgreSQL (19 tablas nuevas, con RLS), Redis (caché de alertas y calendario), Cloudflare R2 (un **bucket privado nuevo** para documentos, además del de logotipos), Azure Key Vault (sin cambios; las credenciales de Mercado Pago van cifradas en la base, no en Key Vault).
+**Almacenamiento**: PostgreSQL (19 tablas nuevas, con RLS), Redis (caché de alertas y calendario), Cloudflare R2 (un **bucket privado nuevo** para documentos, además del de logotipos, que se crea en la fase de despliegue; en desarrollo y pruebas los documentos van cifrados en el almacén local `.dev-datos/documentos`, como los logotipos, R-205), Azure Key Vault (sin cambios; las credenciales de Mercado Pago van cifradas en la base, no en Key Vault).
 
 **Servicios externos nuevos**: Mercado Pago (API de preferencias, pagos y reembolsos; webhooks). Detrás del puerto `IPasarelaDePagos`; el simulador reemplaza al proveedor en desarrollo y pruebas. Checkout Pro de Perú ofrece tarjeta de crédito o débito, cuenta de Mercado Pago y Yape sin integración adicional; el sistema no distingue el medio (R-221).
 
@@ -167,7 +167,7 @@ src/
 │   └── Puertos/             # IPasarelaDePagos, IAlmacenDeDocumentos, IConsultaDeTramitesActivos, IGeneradorDeCodigos
 ├── MesaPartes.Infrastructure/
 │   ├── Pagos/               # ClienteMercadoPago (HttpClient tipado), PasarelaSimulada (solo Development y Testing)
-│   ├── Almacenamiento/      # AlmacenDeDocumentosR2 (bucket privado, cifrado en la aplicación)
+│   ├── Almacenamiento/      # AlmacenDeDocumentosLocal (desarrollo y pruebas, cifrado, en .dev-datos) y AlmacenDeDocumentosR2 (bucket privado, cifrado en la aplicación, despliegue)
 │   ├── Persistencia/        # Configuraciones EF, migraciones y políticas RLS de las 19 tablas nuevas, consulta de trámites activos
 │   └── TareasEnSegundoPlano/# BarridoDeExpedientes, RecalcularVencimientos, RevisarPagosPendientes, LimpiarBorradores
 ├── MesaPartes.Api/

@@ -17,7 +17,7 @@ description: "Lista de tareas del módulo 1: instituciones, autenticación y cas
 
 ## Formato: `- [ ] T### [P] [Marca] [US#] Descripción`
 
-- **T###**: identificador permanente y continuo de las **tareas de implementación**, desde T007. Los commits T000 a T006 ya existentes se conservan. Los commits del proceso de especificación, plan, tareas y enmiendas usan el prefijo **P** (P007, P008, ...), según la convención de `plan.md`. El módulo 2 continuará en **T142**. Todo commit lleva su identificador y un mensaje en español.
+- **T###**: identificador permanente y continuo de las **tareas de implementación**, desde T007. Los commits T000 a T006 ya existentes se conservan. Los commits del proceso de especificación, plan, tareas y enmiendas usan el prefijo **P** (P007, P008, ...), según la convención de `plan.md`. El módulo 2 usa **T201 a T345** (corrección de P110: este módulo llegó a T178). Todo commit lleva su identificador y un mensaje en español.
 - **[P]**: se puede ejecutar en paralelo (archivos distintos y sin depender de tareas incompletas).
 - **[US#]**: historia de la especificación a la que pertenece (US1 a US5). Solo en las fases de historias.
 - **[APROBACIÓN]**: instala paquetes o herramientas nuevas. Se consulta y se aprueba antes de ejecutarla (`CLAUDE.md`). Va siempre en una tarea propia.
@@ -608,4 +608,4 @@ Si el tiempo no alcanza, se recortan los puntos 1 a 3 de arriba o se difieren m�
 - Cada commit incluye su identificador (T### para la implementación, P### para el proceso) y un mensaje en español; el flujo de integración continua lo valida (T020).
 - Ninguna tarea instala paquetes o herramientas por su cuenta: toda instalación está en una tarea [APROBACIÓN] y toda acción externa en una tarea [MANUAL].
 - Si una prueba de una historia no falla antes de implementar, se revisa la prueba antes de continuar.
-- Lo diferido por la enmienda 3 vuelve a entrar en una fase posterior con una nueva lista de tareas; el módulo 2 continuará la numeración de implementación en **T142**.
+- Lo diferido por la enmienda 3 vuelve a entrar en una fase posterior con una nueva lista de tareas; el módulo 2 usa la numeración de implementación **T201 a T345** (corrección de P110: este módulo llegó a T178).
