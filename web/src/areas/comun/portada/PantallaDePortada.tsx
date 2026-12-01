@@ -1,7 +1,7 @@
 /*
  * Pantalla 9: portada de la institución (T085, FR-004). Presenta la institución con su logotipo y su color, y ofrece crear
- * la casilla o ingresar. Los accesos a trámites y expedientes y el asistente virtual del prototipo pertenecen a módulos
- * posteriores y no se muestran en el módulo 1.
+ * la casilla, ingresar o ver los trámites (T234). El acceso a expedientes y el asistente virtual del prototipo pertenecen a
+ * módulos posteriores y no se muestran.
  */
 import { Link } from 'react-router'
 import { Boton, Filete } from '../../../componentes'
@@ -65,6 +65,10 @@ export function PantallaDePortada() {
       ) : null}
       <Boton asChild anchoCompleto variante={enlaceDisponible(RUTAS.administrado.registro) ? 'secundario' : 'principal'}>
         <Link to={RUTAS.administrado.ingresar}>Ingresar</Link>
+      </Boton>
+      {/* T234, FR-205: el catálogo de trámites es público; se puede ver sin crear la casilla. */}
+      <Boton asChild anchoCompleto variante="secundario">
+        <Link to={RUTAS.administrado.tramites}>Ver trámites</Link>
       </Boton>
     </div>
   )

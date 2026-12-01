@@ -41,11 +41,11 @@ describe('PantallaDePortada', () => {
     expect(screen.getByRole('link', { name: 'Ingresar' })).toHaveAttribute('href', '/ingresar')
   })
 
-  it('oculta lo que no pertenece al módulo 1: trámites, expedientes y asistente virtual', async () => {
+  it('ofrece «Ver trámites» hacia el catálogo público (pantalla 37, T234) y oculta expedientes y asistente virtual', async () => {
     mostrar()
     await screen.findByRole('heading', { level: 1 })
 
-    expect(screen.queryByText(/trámite/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ver trámites' })).toHaveAttribute('href', '/tramites')
     expect(screen.queryByText(/expediente/i)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /asistente/i })).not.toBeInTheDocument()
     expect(screen.queryByText(/asistente/i)).not.toBeInTheDocument()

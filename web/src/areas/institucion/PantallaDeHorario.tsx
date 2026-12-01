@@ -7,9 +7,12 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type SyntheticEvent } from 'react'
+import { Link } from 'react-router'
 import { clienteDeApi, resolver } from '../../api/cliente'
+import { ErrorDeApi } from '../../api/errores'
 import type { components } from '../../api/esquema'
 import { Aviso, Boton, cn } from '../../componentes'
+import { RUTAS } from '../../rutas/areas'
 import { CAJA_DE_TABLA, CabeceraDeSeccion, CELDA, CELDA_DE_ENCABEZADO, ErrorDeCarga, mensajeDe, SinSesion } from './comunes'
 import { DIAS_DE_LA_SEMANA } from './formatos'
 import { CLAVE_DEL_HORARIO } from './PantallaDePersonal'
@@ -33,6 +36,44 @@ const MENSAJE_SIN_CAMBIOS = 'No se guardó ningún cambio.'
 
 const CAMPO_DE_HORA =
   'w-32 min-h-11 rounded-control border-2 border-borde-campo bg-papel-claro px-2.5 py-2 font-texto text-campo text-tinta-sepia disabled:bg-papel-viejo disabled:text-tinta-suave aria-invalid:border-lacre focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta-sepia'
+
+interface TramiteActivo {
+  id: string
+  nombre: string
+}
+
+/** Trámites activos que impiden vaciar el horario (FR-264): el 409 los trae en `tramitesActivos` y su total en `totalTramitesActivos`. */
+function tramitesActivosDelError(error: unknown): { lista: TramiteActivo[]; total: number } | null {
+  if (!(error instanceof ErrorDeApi) || error.codigo !== 'horario_con_tramites_activos') {
+    return null
+  }
+  const lista = Array.isArray(error.extensiones['tramitesActivos']) ? (error.extensiones['tramitesActivos'] as TramiteActivo[]) : []
+  const total = typeof error.extensiones['totalTramitesActivos'] === 'number' ? error.extensiones['totalTramitesActivos'] : lista.length
+  return { lista, total }
+}
+
+/** Error al guardar el horario; con trámites activos lista cuáles son y lleva a desactivarlos (RNF-16). */
+function ErrorAlGuardar({ error }: { error: unknown }) {
+  const activos = tramitesActivosDelError(error)
+  if (activos === null) {
+    return <Aviso tono="error">{mensajeDe(error)}</Aviso>
+  }
+  const restantes = activos.total - activos.lista.length
+  return (
+    <Aviso tono="error">
+      <p>{mensajeDe(error)}</p>
+      <ul className="my-2 list-disc pl-5">
+        {activos.lista.map((tramite) => (
+          <li key={tramite.id}>{tramite.nombre}</li>
+        ))}
+      </ul>
+      {restantes > 0 ? <p>{`y ${restantes} más`}</p> : null}
+      <Link to={RUTAS.institucion.tramites} className="mt-2 inline-block min-h-11 py-2 text-lacre underline">
+        Ir a Trámites para desactivarlos
+      </Link>
+    </Aviso>
+  )
+}
 
 function ordinal(numero: number): string {
   return ORDINALES[numero - 1] ?? `tramo ${numero}`
@@ -224,7 +265,7 @@ function EditorDeHorario({ cliente, inicial }: { cliente: typeof clienteDeApi; i
   return (
     <form noValidate onSubmit={enviar} className="flex flex-col gap-4">
       {mensajeDelCliente !== null ? <Aviso tono="error">{mensajeDelCliente}</Aviso> : null}
-      {guardar.isError ? <Aviso tono="error">{mensajeDe(guardar.error)}</Aviso> : null}
+      {guardar.isError ? <ErrorAlGuardar error={guardar.error} /> : null}
       {aviso !== null ? <Aviso tono="exito">{aviso}</Aviso> : null}
       {guardado ? <Aviso tono="exito">Horario guardado. Los cambios quedan registrados en la auditoría.</Aviso> : null}
       <div className={CAJA_DE_TABLA}>
