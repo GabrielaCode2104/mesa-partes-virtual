@@ -101,6 +101,7 @@ public static class RespuestasDeError
             TipoDeError.DemasiadasSolicitudes => StatusCodes.Status429TooManyRequests,
             TipoDeError.Bloqueado => StatusCodes.Status423Locked,
             TipoDeError.ContenidoDemasiadoGrande => StatusCodes.Status413PayloadTooLarge,
+            TipoDeError.TipoDeContenidoNoSoportado => StatusCodes.Status415UnsupportedMediaType,
             _ => StatusCodes.Status422UnprocessableEntity,
         };
         var cuerpo = new Dictionary<string, object>

@@ -63,6 +63,73 @@ public static class CatalogoDeAcciones
     public const string DiaInhabilEditado = "dia_inhabil.editado";
     public const string DiaInhabilEliminado = "dia_inhabil.eliminado";
 
+    // ---------- Módulo 2 (data-model.md, «Catálogo de acciones de auditoría (nuevas)»; FR-252) ----------
+
+    // Trámites del TUPA (FR-201, FR-206, FR-271). La advertencia del DNI no lleva el valor.
+    public const string TramiteCreado = "tramite.creado";
+    public const string TramiteEditado = "tramite.editado";
+    public const string TramiteActivado = "tramite.activado";
+    public const string TramiteDesactivado = "tramite.desactivado";
+    public const string TramiteSemillaCargada = "tramite.semilla_cargada";
+    public const string TramiteAdvertenciaDni = "tramite.advertencia_dni";
+
+    /// <summary>Horario rechazado por tener trámites activos; el motivo es <c>horario_con_tramites_activos</c> (FR-264).</summary>
+    public const string HorarioActualizacionRechazada = "horario.actualizacion_rechazada";
+
+    // Presentación y adjuntos (FR-207, FR-209, FR-214, FR-260, FR-261).
+    public const string ExpedientePresentado = "expediente.presentado";
+    public const string ExpedientePresentacionRechazada = "expediente.presentacion_rechazada";
+    public const string AdjuntoSubido = "adjunto.subido";
+    public const string AdjuntoDescargado = "adjunto.descargado";
+    public const string AdjuntoRechazado = "adjunto.rechazado";
+
+    // Pagos y webhooks (FR-216 a FR-223, FR-265).
+    public const string PagoIniciado = "pago.iniciado";
+    public const string PagoAprobado = "pago.aprobado";
+    public const string PagoRechazado = "pago.rechazado";
+    public const string PagoPendiente = "pago.pendiente";
+    public const string PagoRequiereRevision = "pago.requiere_revision";
+    public const string PagoTardioRegistrado = "pago.tardio_registrado";
+
+    /// <summary>Firma inválida o fuera de tolerancia; se registra sin el cuerpo del mensaje (FR-219).</summary>
+    public const string PagoWebhookRechazado = "pago.webhook_rechazado";
+
+    /// <summary>Referencia, monto o moneda distintos entre el expediente y Mercado Pago (FR-219).</summary>
+    public const string PagoWebhookDiscrepancia = "pago.webhook_discrepancia";
+
+    /// <summary>Cambio de las credenciales de pago; nunca registra los valores (FR-223).</summary>
+    public const string CredencialesPagoActualizadas = "credenciales_pago.actualizadas";
+
+    // Reembolsos (FR-227, FR-267).
+    public const string ReembolsoSolicitado = "reembolso.solicitado";
+    public const string ReembolsoConfirmado = "reembolso.confirmado";
+    public const string ReembolsoFallido = "reembolso.fallido";
+
+    // Derivación del expediente (FR-228 a FR-240).
+    public const string ExpedienteVerificado = "expediente.verificado";
+    public const string ExpedienteDerivado = "expediente.derivado";
+    public const string ExpedienteDesvio = "expediente.desvio";
+    public const string ExpedienteTomado = "expediente.tomado";
+    public const string ExpedienteDevuelto = "expediente.devuelto";
+    public const string ExpedienteObservado = "expediente.observado";
+    public const string ExpedienteSubsanado = "expediente.subsanado";
+    public const string ExpedienteResuelto = "expediente.resuelto";
+    public const string ExpedienteNotificado = "expediente.notificado";
+    public const string ExpedienteArchivado = "expediente.archivado";
+    public const string ExpedienteArchivadoAutomatico = "expediente.archivado_automatico";
+    public const string ExpedienteTransicionRechazada = "expediente.transicion_rechazada";
+    public const string ExpedienteConflictoDeEstado = "expediente.conflicto_de_estado";
+    public const string ExpedienteAccesoDenegadoPropio = "expediente.acceso_denegado_propio";
+
+    // Firma, constancias, notificaciones y plazos (FR-244 a FR-251, FR-257).
+    public const string FirmaRegistrada = "firma.registrada";
+    public const string FirmaAlteracionDetectada = "firma.alteracion_detectada";
+    public const string ConstanciaEmitida = "constancia.emitida";
+    public const string NotificacionDepositada = "notificacion.depositada";
+    public const string NotificacionLeida = "notificacion.leida";
+    public const string NotificacionAvisoFallido = "notificacion.aviso_fallido";
+    public const string PlazoRecalculado = "plazo.recalculado";
+
     /// <summary>Todas las acciones del catálogo.</summary>
     public static IReadOnlyList<string> Todas { get; } =
     [
@@ -78,6 +145,19 @@ public static class CatalogoDeAcciones
         PersonalAlta, PersonalModificado, PersonalBaja, PersonalRolCambiado,
         AreaCreada, AreaEditada, AreaDesactivada,
         HorarioActualizado, DiaInhabilCreado, DiaInhabilEditado, DiaInhabilEliminado,
+
+        // Módulo 2.
+        TramiteCreado, TramiteEditado, TramiteActivado, TramiteDesactivado, TramiteSemillaCargada, TramiteAdvertenciaDni,
+        HorarioActualizacionRechazada,
+        ExpedientePresentado, ExpedientePresentacionRechazada, AdjuntoSubido, AdjuntoDescargado, AdjuntoRechazado,
+        PagoIniciado, PagoAprobado, PagoRechazado, PagoPendiente, PagoRequiereRevision, PagoTardioRegistrado,
+        PagoWebhookRechazado, PagoWebhookDiscrepancia, CredencialesPagoActualizadas,
+        ReembolsoSolicitado, ReembolsoConfirmado, ReembolsoFallido,
+        ExpedienteVerificado, ExpedienteDerivado, ExpedienteDesvio, ExpedienteTomado, ExpedienteDevuelto, ExpedienteObservado,
+        ExpedienteSubsanado, ExpedienteResuelto, ExpedienteNotificado, ExpedienteArchivado, ExpedienteArchivadoAutomatico,
+        ExpedienteTransicionRechazada, ExpedienteConflictoDeEstado, ExpedienteAccesoDenegadoPropio,
+        FirmaRegistrada, FirmaAlteracionDetectada, ConstanciaEmitida,
+        NotificacionDepositada, NotificacionLeida, NotificacionAvisoFallido, PlazoRecalculado,
     ];
 
     private static readonly HashSet<string> Conjunto = new(Todas, StringComparer.Ordinal);

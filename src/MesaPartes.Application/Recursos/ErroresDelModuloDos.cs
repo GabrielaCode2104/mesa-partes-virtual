@@ -1,0 +1,62 @@
+using MesaPartes.Domain.Compartido;
+
+namespace MesaPartes.Application.Recursos;
+
+/// <summary>
+/// Catálogo cerrado de los códigos de error nuevos del módulo 2 (<c>specs/002-.../contracts/openapi.yaml</c>, «Códigos de error
+/// estables») con su mensaje en español (RNF-16) y la clase de error que la API traduce al estado HTTP del contrato. Los mensajes
+/// dicen qué falló y qué hacer, sin datos personales ni términos técnicos. Los códigos heredados del módulo 1 (<c>validacion</c>,
+/// <c>no_encontrado</c>, <c>sin_permiso</c>, <c>institucion_no_disponible</c>, <c>demasiadas_solicitudes</c>) no se repiten aquí.
+/// </summary>
+public static class ErroresDelModuloDos
+{
+    private static readonly ErrorDeDominio[] Lista =
+    [
+        ErrorDeDominio.Conflicto("tramite_no_disponible",
+            "El trámite ya no está disponible para presentar. Elija otro trámite de la lista o consulte con la institución."),
+        ErrorDeDominio.Conflicto("horario_requerido",
+            "La institución aún no tiene un horario de atención y los plazos se cuentan con ese horario. Configure el horario de atención antes de continuar."),
+        ErrorDeDominio.Conflicto("horario_con_tramites_activos",
+            "No se puede dejar a la institución sin horario de atención mientras tenga trámites activos. Desactive esos trámites antes de quitar el horario."),
+        ErrorDeDominio.TipoDeContenidoNoSoportado("archivo_no_permitido",
+            "El archivo no tiene un formato permitido. Revise los formatos que acepta el requisito y vuelva a intentarlo."),
+        ErrorDeDominio.ContenidoDemasiadoGrande("archivo_demasiado_grande",
+            "El archivo supera el tamaño máximo permitido. Reduzca su tamaño y vuelva a intentarlo."),
+        ErrorDeDominio.ContenidoDemasiadoGrande("limite_de_archivos",
+            "Se alcanzó el número máximo de archivos para este requisito. Quite uno antes de agregar otro."),
+        ErrorDeDominio.Validacion("requisito_faltante",
+            "Falta adjuntar un documento obligatorio. Adjunte todos los documentos que pide el trámite y vuelva a intentarlo."),
+        ErrorDeDominio.Validacion("beneficiario_invalido",
+            "Los datos del estudiante están incompletos o no son válidos. Revise el número de documento y los nombres."),
+        ErrorDeDominio.Validacion("dni_igual_al_solicitante",
+            "El documento del estudiante es el mismo que el suyo. Elija la opción «Para mí» si el trámite es para usted."),
+        ErrorDeDominio.Validacion("declaracion_requerida",
+            "Debe aceptar la declaración de veracidad para continuar. Marque la casilla de la declaración y vuelva a intentarlo."),
+        ErrorDeDominio.Validacion("pagos_no_habilitados",
+            "La institución aún no habilitó el pago en línea. Intente de nuevo más tarde o consulte con la institución."),
+        ErrorDeDominio.Conflicto("pago_no_pendiente",
+            "Este expediente no tiene un pago pendiente. Revise el estado de su expediente en la casilla."),
+        ErrorDeDominio.Validacion("credenciales_pago_invalidas",
+            "Mercado Pago no reconoció las credenciales ingresadas. Revise los datos y vuelva a intentarlo."),
+        ErrorDeDominio.NoAutenticado("firma_invalida",
+            "La notificación de pago no se pudo verificar y se descartó. No se cambió ningún dato."),
+        ErrorDeDominio.Conflicto("transicion_no_permitida",
+            "Esa acción no está permitida para el estado actual del expediente. Actualice la pantalla y revise su estado."),
+        ErrorDeDominio.Conflicto("conflicto_de_estado",
+            "Otra persona cambió este expediente mientras usted lo revisaba. Actualice la pantalla y vuelva a intentarlo."),
+        ErrorDeDominio.Prohibido("expediente_propio",
+            "No puede gestionar un expediente propio ni uno presentado para usted. Pida a otra persona del personal que lo atienda."),
+        ErrorDeDominio.Validacion("documento_de_respuesta_requerido",
+            "Falta el documento de respuesta. Adjunte el documento antes de continuar."),
+        ErrorDeDominio.Conflicto("reembolso_no_permitido",
+            "No se puede solicitar este reembolso porque ya se solicitó o ya se realizó. Revise el estado del pago."),
+    ];
+
+    /// <summary>Los 19 errores del módulo 2.</summary>
+    public static IReadOnlyList<ErrorDeDominio> Todos { get; } = Lista;
+
+    /// <summary>Error del catálogo por su código; <see cref="ArgumentException"/> si el código no existe.</summary>
+    public static ErrorDeDominio Obtener(string codigo)
+        => Lista.FirstOrDefault(e => string.Equals(e.Codigo, codigo, StringComparison.Ordinal))
+            ?? throw new ArgumentException($"El código de error «{codigo}» no pertenece al módulo 2.", nameof(codigo));
+}

@@ -26,6 +26,9 @@ public enum TipoDeError
 
     /// <summary>El contenido enviado supera el tamaño permitido, por ejemplo un logotipo de más de 1 MB (413).</summary>
     ContenidoDemasiadoGrande,
+
+    /// <summary>El tipo de archivo enviado no está permitido, por ejemplo un formato que el trámite no admite (415).</summary>
+    TipoDeContenidoNoSoportado,
 }
 
 /// <summary>
@@ -64,6 +67,9 @@ public sealed record ErrorDeDominio
 
     public static ErrorDeDominio ContenidoDemasiadoGrande(string codigo, string mensaje)
         => Crear(codigo, mensaje, TipoDeError.ContenidoDemasiadoGrande);
+
+    public static ErrorDeDominio TipoDeContenidoNoSoportado(string codigo, string mensaje)
+        => Crear(codigo, mensaje, TipoDeError.TipoDeContenidoNoSoportado);
 
     private static ErrorDeDominio Crear(string codigo, string mensaje, TipoDeError tipo)
     {
