@@ -6,12 +6,13 @@ import { DisenoDeAdministracion, SECCIONES_DE_ADMINISTRACION } from './DisenoDeA
 
 /** Navegación del panel de administración (T126; pantallas 7 y 23 a 29, RNF-14, RNF-17). */
 describe('DisenoDeAdministracion', () => {
-  it('ofrece las cinco secciones del lienzo y Mi cuenta (T176), con enlaces a sus rutas', () => {
+  it('ofrece las secciones del lienzo, Trámites (T233) y Mi cuenta (T176), con enlaces a sus rutas', () => {
     expect(SECCIONES_DE_ADMINISTRACION.map((s) => s.etiqueta)).toEqual([
       'Personal',
       'Áreas',
       'Horario de atención',
       'Días inhábiles',
+      'Trámites',
       'Auditoría',
       'Mi cuenta',
     ])
@@ -24,9 +25,19 @@ describe('DisenoDeAdministracion', () => {
       '/institucion/areas',
       '/institucion/horario',
       '/institucion/dias-inhabiles',
+      '/institucion/tramites',
       '/institucion/auditoria',
       '/cuenta',
     ])
+  })
+
+  it('Trámites sigue marcada en el formulario de un trámite nuevo y en el de edición (T233)', () => {
+    const { unmount } = renderizar(<DisenoDeAdministracion />, { ruta: '/institucion/tramites/nuevo' })
+    expect(screen.getByRole('link', { name: 'Trámites' })).toHaveAttribute('aria-current', 'page')
+    unmount()
+
+    renderizar(<DisenoDeAdministracion />, { ruta: '/institucion/tramites/0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b61' })
+    expect(screen.getByRole('link', { name: 'Trámites' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('Mi cuenta queda marcada cuando se está en la cuenta (T176)', () => {

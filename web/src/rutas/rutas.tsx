@@ -35,6 +35,12 @@ import { EstadoVacio } from '../componentes'
 import { accesoDelAnfitrion, RUTAS, type Acceso } from './areas'
 import { ErrorInesperado } from './ErrorInesperado'
 import {
+  CatalogoDeLaInstitucion,
+  DetalleDelTramiteDeLaRuta,
+  FormularioDeTramiteDeLaRuta,
+  TramitesDeLaAdministracion,
+} from './pantallasDeTramites'
+import {
   DisenoDeAcceso,
   DisenoDeCelular,
   DisenoDeEscritorioDeInstitucion,
@@ -64,6 +70,9 @@ function rutasDeInstitucion(cliente?: ClienteDeApi): RouteObject[] {
           element: <DisenoDeAcceso />,
           children: [
             { path: RUTAS.administrado.portada, element: <PantallaDePortada /> },
+            // Pantallas 37 y 38 (T232): el catálogo público no necesita sesión.
+            { path: RUTAS.administrado.tramites, element: <CatalogoDeLaInstitucion {...(cliente === undefined ? {} : { cliente })} /> },
+            { path: `${RUTAS.administrado.tramites}/:tramiteId`, element: <DetalleDelTramiteDeLaRuta {...(cliente === undefined ? {} : { cliente })} /> },
             { path: RUTAS.administrado.ingresar, element: <PantallaDeInicioDeSesion {...(cliente === undefined ? {} : { cliente })} /> },
             { path: RUTAS.administrado.verificacion, element: <PantallaDeVerificacion {...(cliente === undefined ? {} : { cliente })} /> },
             {
@@ -111,6 +120,13 @@ function rutasDeInstitucion(cliente?: ClienteDeApi): RouteObject[] {
                     { path: RUTAS.institucion.invitarPersonal, element: <PantallaDeInvitarPersonal {...(cliente === undefined ? {} : { cliente })} /> },
                     { path: RUTAS.institucion.horario, element: <PantallaDeHorario {...(cliente === undefined ? {} : { cliente })} /> },
                     { path: RUTAS.institucion.diasInhabiles, element: <PantallaDeDiasInhabiles {...(cliente === undefined ? {} : { cliente })} /> },
+                    // Pantallas 49 y 50 (T233): lista de trámites y su formulario (nuevo o edición).
+                    { path: RUTAS.institucion.tramites, element: <TramitesDeLaAdministracion {...(cliente === undefined ? {} : { cliente })} /> },
+                    { path: RUTAS.institucion.tramiteNuevo, element: <FormularioDeTramiteDeLaRuta {...(cliente === undefined ? {} : { cliente })} /> },
+                    {
+                      path: `${RUTAS.institucion.tramites}/:tramiteId`,
+                      element: <FormularioDeTramiteDeLaRuta {...(cliente === undefined ? {} : { cliente })} />,
+                    },
                     { path: RUTAS.institucion.auditoria, element: <PantallaDeAuditoria {...(cliente === undefined ? {} : { cliente })} /> },
                     {
                       path: RUTAS.institucion.administrados,

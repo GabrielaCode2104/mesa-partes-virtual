@@ -82,6 +82,41 @@ export const MENSAJES_POR_CODIGO: Readonly<Record<string, string>> = {
   horario_invalido: 'El horario no es válido. Revise que los tramos no se solapen y que el cierre sea posterior a la apertura.',
   dia_inhabil_duplicado: 'Ese día inhábil ya está registrado. Elija otra fecha.',
   fecha_pasada: 'La fecha no puede ser anterior a hoy. Elija hoy o una fecha futura.',
+
+  // Trámites del TUPA y presentación (módulo 2, FR-201 a FR-264). Los mismos textos que entrega la API.
+  tramite_no_disponible: 'El trámite ya no está disponible para presentar. Elija otro trámite de la lista o consulte con la institución.',
+  horario_requerido:
+    'La institución aún no tiene un horario de atención y los plazos se cuentan con ese horario. Configure el horario de atención antes de continuar.',
+  horario_con_tramites_activos:
+    'No se puede dejar a la institución sin horario de atención mientras tenga trámites activos. Desactive esos trámites antes de quitar el horario.',
+  archivo_no_permitido: 'El archivo no tiene un formato permitido. Revise los formatos que acepta el requisito y vuelva a intentarlo.',
+  archivo_demasiado_grande: 'El archivo supera el tamaño máximo permitido. Reduzca su tamaño y vuelva a intentarlo.',
+  limite_de_archivos: 'Se alcanzó el número máximo de archivos para este requisito. Quite uno antes de agregar otro.',
+  requisito_faltante: 'Falta adjuntar un documento obligatorio. Adjunte todos los documentos que pide el trámite y vuelva a intentarlo.',
+  beneficiario_invalido: 'Los datos del estudiante están incompletos o no son válidos. Revise el número de documento y los nombres.',
+  dni_igual_al_solicitante: 'El documento del estudiante es el mismo que el suyo. Elija la opción «Para mí» si el trámite es para usted.',
+  declaracion_requerida: 'Debe aceptar la declaración de veracidad para continuar. Marque la casilla de la declaración y vuelva a intentarlo.',
+  pagos_no_habilitados: 'La institución aún no habilitó el pago en línea. Intente de nuevo más tarde o consulte con la institución.',
+  pago_no_pendiente: 'Este expediente no tiene un pago pendiente. Revise el estado de su expediente en la casilla.',
+  credenciales_pago_invalidas: 'Mercado Pago no reconoció las credenciales ingresadas. Revise los datos y vuelva a intentarlo.',
+  firma_invalida: 'La notificación de pago no se pudo verificar y se descartó. No se cambió ningún dato.',
+  transicion_no_permitida: 'Esa acción no está permitida para el estado actual del expediente. Actualice la pantalla y revise su estado.',
+  conflicto_de_estado: 'Otra persona cambió este expediente mientras usted lo revisaba. Actualice la pantalla y vuelva a intentarlo.',
+  expediente_propio: 'No puede gestionar un expediente propio ni uno presentado para usted. Pida a otra persona del personal que lo atienda.',
+  documento_de_respuesta_requerido: 'Falta el documento de respuesta. Adjunte el documento antes de continuar.',
+  reembolso_no_permitido: 'No se puede solicitar este reembolso porque ya se solicitó o ya se realizó. Revise el estado del pago.',
+  tramite_duplicado: 'Ya existe un trámite con ese nombre en la institución. Elija otro nombre.',
+  area_invalida: 'Elija un área activa de la institución. Hágalo para el trámite y para cada paso de la ruta.',
+  nombre_invalido: 'El nombre del trámite no es válido. Use un nombre de al menos 3 letras y no demasiado largo.',
+  descripcion_invalida: 'Falta la descripción o es demasiado larga. Escriba una descripción breve del trámite.',
+  plazo_invalido: 'El plazo no es válido. Escriba un número entero de días hábiles mayor que cero.',
+  sin_requisitos: 'El trámite no tiene requisitos. Agregue al menos un requisito.',
+  requisito_invalido: 'Un requisito no está completo. Escriba su texto y, si se adjunta, el nombre del documento.',
+  sin_ruta: 'El trámite no tiene ruta. Agregue al menos un paso a la ruta del trámite.',
+  paso_invalido: 'Un paso de la ruta no está completo. Elija un área y una acción para cada paso.',
+  monto_negativo: 'El costo no puede ser negativo. Escriba un costo de cero o más.',
+  monto_con_mas_de_dos_decimales: 'El costo tiene demasiados decimales. Escriba el costo con hasta dos decimales.',
+  monto_demasiado_grande: 'El costo supera el máximo permitido. Escriba un costo menor.',
 }
 
 /** Mensaje en español para un código de error; si no se conoce, un mensaje genérico. */
@@ -100,14 +135,23 @@ export class ErrorDeApi extends Error {
   readonly errores: readonly { campo?: string; codigo?: string }[]
   /** Segundos de espera indicados por `Retry-After` en una respuesta 429. */
   readonly reintentarEnSegundos: number | undefined
+  /** Datos adicionales del problema, como la lista de trámites activos del 409 `horario_con_tramites_activos` (FR-264). */
+  readonly extensiones: Readonly<Record<string, unknown>>
 
-  constructor(estado: number, codigo: string, errores: Problema['errores'] = [], reintentarEnSegundos?: number) {
+  constructor(
+    estado: number,
+    codigo: string,
+    errores: Problema['errores'] = [],
+    reintentarEnSegundos?: number,
+    extensiones: Readonly<Record<string, unknown>> = {},
+  ) {
     super(mensajeParaCodigo(codigo))
     this.name = 'ErrorDeApi'
     this.estado = estado
     this.codigo = codigo
     this.errores = errores
     this.reintentarEnSegundos = reintentarEnSegundos
+    this.extensiones = extensiones
   }
 
   /** Mensaje en español de un error de un campo concreto, si la API lo informó. */
@@ -137,7 +181,8 @@ export function aErrorDeApi(respuesta: Response, cuerpo: unknown): ErrorDeApi {
   const espera = Number(respuesta.headers.get('Retry-After'))
   const reintentar = Number.isFinite(espera) && espera > 0 ? espera : undefined
   if (esProblema(cuerpo)) {
-    return new ErrorDeApi(respuesta.status, cuerpo.codigo, cuerpo.errores, reintentar)
+    const { type: _tipo, title: _titulo, status: _estado, detail: _detalle, codigo: _codigo, errores: _errores, ...extensiones } = cuerpo
+    return new ErrorDeApi(respuesta.status, cuerpo.codigo, cuerpo.errores, reintentar, extensiones)
   }
   return new ErrorDeApi(respuesta.status, respuesta.status === 429 ? 'demasiadas_solicitudes' : 'desconocido', [], reintentar)
 }

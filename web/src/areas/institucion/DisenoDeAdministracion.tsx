@@ -12,6 +12,8 @@ export interface SeccionDeAdministracion {
   ruta: string
   /** Rutas que cuelgan de la sección y la mantienen marcada (por ejemplo, invitar personal cuelga de Personal). */
   incluye?: readonly string[]
+  /** Prefijo de rutas con identificador (por ejemplo, editar un trámite cuelga de Trámites). */
+  prefijo?: string
 }
 
 export const SECCIONES_DE_ADMINISTRACION: readonly SeccionDeAdministracion[] = [
@@ -19,6 +21,8 @@ export const SECCIONES_DE_ADMINISTRACION: readonly SeccionDeAdministracion[] = [
   { etiqueta: 'Áreas', ruta: RUTAS.institucion.areas },
   { etiqueta: 'Horario de atención', ruta: RUTAS.institucion.horario },
   { etiqueta: 'Días inhábiles', ruta: RUTAS.institucion.diasInhabiles },
+  // T233: el rótulo (TUPA o Tarifario) lo muestra el título de la pantalla; el menú usa el nombre común.
+  { etiqueta: 'Trámites', ruta: RUTAS.institucion.tramites, prefijo: `${RUTAS.institucion.tramites}/` },
   { etiqueta: 'Auditoría', ruta: RUTAS.institucion.auditoria },
   // T176: el administrador también llega a su cuenta desde el panel (pantallas 7 y 11, versión 30).
   { etiqueta: 'Mi cuenta', ruta: RUTAS.administrado.cuenta },
@@ -31,7 +35,10 @@ export function DisenoDeAdministracion() {
     <div className="flex flex-wrap gap-x-7 gap-y-4">
       <nav aria-label="Secciones de administración" className="flex flex-[1_1_12rem] flex-row flex-wrap gap-1 md:flex-col md:flex-nowrap">
         {SECCIONES_DE_ADMINISTRACION.map((seccion) => {
-          const actual = pathname === seccion.ruta || (seccion.incluye?.includes(pathname) ?? false)
+          const actual =
+            pathname === seccion.ruta ||
+            (seccion.incluye?.includes(pathname) ?? false) ||
+            (seccion.prefijo !== undefined && pathname.startsWith(seccion.prefijo))
           return (
             <Link
               key={seccion.ruta}

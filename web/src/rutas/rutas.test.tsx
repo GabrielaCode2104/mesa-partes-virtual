@@ -42,6 +42,8 @@ function clienteDelPanel(cuenta: () => Response = () => Response.json(cuentaDe('
     '/admin/personal': () => Response.json([]),
     '/admin/areas': () => Response.json([]),
     '/admin/horario': () => Response.json({ tramos: [] }),
+    '/tramites': () => Response.json({ tramites: [] }),
+    '/admin/tramites': () => Response.json({ tramites: [] }),
     '/admin/dias-inhabiles': () => Response.json([]),
     '/admin/auditoria': () => Response.json({ pagina: 1, totalPaginas: 0, eventos: [] }),
   }
@@ -252,7 +254,7 @@ describe('rutas de una institución', () => {
       },
     )
 
-    it('el administrador de la institución sigue viendo el panel completo con sus cinco secciones y Mi cuenta', async () => {
+    it('el administrador de la institución sigue viendo el panel completo con sus secciones, Trámites y Mi cuenta', async () => {
       mostrar('institucion', '/institucion', clienteDelPanel())
 
       expect(await screen.findByRole('heading', { name: 'Personal de la institución' })).toBeInTheDocument()
@@ -262,9 +264,30 @@ describe('rutas de una institución', () => {
         'Áreas',
         'Horario de atención',
         'Días inhábiles',
+        'Trámites',
         'Auditoría',
         'Mi cuenta',
       ])
+    })
+
+    it('el administrador de una institución privada ve la lista de trámites con el rótulo Tarifario (T233, T235)', async () => {
+      mostrar('institucion', '/institucion/tramites', clienteDelPanel())
+
+      expect(await screen.findByRole('heading', { name: 'Trámites (Tarifario)' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Trámites' })).toHaveAttribute('aria-current', 'page')
+    })
+
+    it('el administrador abre el formulario de un trámite nuevo (T233)', async () => {
+      mostrar('institucion', '/institucion/tramites/nuevo', clienteDelPanel())
+
+      expect(await screen.findByRole('heading', { name: 'Nuevo trámite del Tarifario' })).toBeInTheDocument()
+    })
+
+    it('el administrador de la institución sin sesión, las rutas de trámites llevan a iniciar sesión (T233)', async () => {
+      const cliente = clienteDelPanel(() => problema(401, 'no_autenticado'))
+      mostrar('institucion', '/institucion/tramites', cliente)
+
+      expect(await screen.findByRole('heading', { name: /Ingrese|Ingresar/ })).toBeInTheDocument()
     })
 
     it('el administrador que abre la bienvenida vuelve al panel', async () => {
@@ -283,6 +306,12 @@ describe('rutas de una institución', () => {
 
       expect(await screen.findByRole('heading', { name: 'Ingrese a su casilla' })).toBeInTheDocument()
     })
+  })
+
+  it('el catálogo público de trámites se ve sin sesión, con el rótulo de la institución (T232, T235)', async () => {
+    mostrar('institucion', '/tramites', clienteDelPanel(() => problema(401, 'no_autenticado')))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Trámites · Tarifario' })).toBeInTheDocument()
   })
 
   it('un subdominio desconocido muestra la pantalla 12 con el mensaje en español (T085)', async () => {
