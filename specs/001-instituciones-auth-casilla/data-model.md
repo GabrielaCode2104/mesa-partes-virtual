@@ -296,7 +296,7 @@ Perfil de personal de una cuenta (FR-024, FR-028, FR-029). Un único rol y a lo 
 
 ### horarios_tramos *(Institución)*
 
-Tramos de atención por día de la semana (FR-030). Reglas: `hora_cierre > hora_apertura`; sin tramos superpuestos en el mismo día; un día sin tramos es un día sin atención. Se reemplaza el horario completo en una sola operación.
+Tramos de atención por día de la semana (FR-030). Reglas: `hora_cierre > hora_apertura`; sin tramos superpuestos en el mismo día; un día sin tramos es un día sin atención. Se reemplaza el horario completo en una sola operación. Un día puede tener **varios tramos** (por ejemplo, 08:00 a 13:00 y 14:00 a 17:00 por el refrigerio): hay una fila por tramo y la hora de apertura entra en el horario mientras que la de cierre no (P080; sin cambios en las tablas).
 
 ### dias_inhabiles *(Institución)*
 

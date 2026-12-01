@@ -1723,6 +1723,12 @@ components:
           type: string
         nombres:
           type: string
+        areaNombre:
+          type: string
+          nullable: true
+          description: >-
+            Nombre del área del perfil de personal activo de la persona en la institución (P080); ausente o nulo si la
+            persona no es personal o no tiene área. La interfaz lo muestra en la bienvenida del personal.
         correoEnmascarado:
           type: string
         celularEnmascarado:

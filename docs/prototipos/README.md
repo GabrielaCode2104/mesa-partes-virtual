@@ -149,6 +149,16 @@ La versión 28 del lienzo (identificador `1796083008-cb05`) cambia tres pantalla
 3. **Pantalla 21 (cambiar contraseña)**: el estado inicial (`vacio`, por omisión) muestra los tres campos vacíos; la contraseña actual no lleva autocompletado (T165).
 4. **Pantalla 34 (nueva): error inesperado**, celular. «Algo salió mal», qué pasó y qué hacer, con «Intentar de nuevo» y «Volver al inicio»; sin pila ni detalles técnicos. La usan los tres accesos (administrado, institución y plataforma; en escritorio es la misma columna centrada) (T163).
 
+## Versión 29 del lienzo: varios tramos, bienvenida del personal y aviso al invitar
+
+La versión 29 del lienzo (identificador `1796085159-aa8c`) cambia cuatro pantallas y agrega una (P080, enmienda 9):
+
+1. **Pantalla 7 (panel)**: la tabla de personal ya no fuerza un ancho mínimo en escritorio (solo se desplaza dentro de su caja en anchos de celular) (T166); el resumen del horario dice «Lunes a viernes: 8:00 a 13:00 y 14:00 a 17:00» (T171); el selector `aviso` en *Tweaks* muestra el estado «invitación enviada» con el aviso de éxito y la persona nueva como INVITADA (T167).
+2. **Pantalla 24 (invitar personal)**: ya no tiene el estado `exito` dentro del formulario; al enviar se vuelve a la pantalla 7 con el aviso, y la columna «Qué ocurre después» lo dice (T167).
+3. **Pantalla 26 (horario)**: cada día admite varios tramos, con «Agregar tramo», «Quitar tramo» y «Copiar este horario a los demás días marcados»; el selector `estado` suma *errorCierre* (cierre anterior a la apertura), *errorCruce* (tramos que se cruzan), *copiado*, *guardando* y *exito* (T170).
+4. **Pantalla 9 (portada)**: el renglón de atención usa el mismo formato agrupado. La portada de la interfaz todavía no muestra el horario (queda pendiente de decisión, ver la enmienda 9 de `spec.md`).
+5. **Pantalla 35 (nueva): bienvenida del personal**, escritorio. Para mesa de partes, responsable de área y director: nombre, rol y área, qué recibirá cada uno (la bandeja llega con el módulo 2), con Mi cuenta y Cerrar sesión y sin el menú del administrador; el selector `rolDeLaPersona` en *Tweaks* alterna los tres roles (T169).
+
 ## Pantallas del administrado adaptables
 
 Todas las pantallas del administrado (las del celular) son **adaptables**: se diseñaron a 390 px de ancho y, en una pantalla más ancha, el contenido se muestra en una **columna centrada con ancho máximo** (480 px en formularios y 640 px en la casilla) sobre un fondo de papel viejo, sin estirarse. Las pantallas 30 y 31 muestran cómo queda en una laptop; el resto sigue la misma regla. Las pantallas del personal y de la plataforma son de escritorio y se adaptan hasta el ancho del celular (los menús se apilan y las tablas se desplazan dentro de su caja).
