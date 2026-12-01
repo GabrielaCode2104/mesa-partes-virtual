@@ -21,8 +21,7 @@ public sealed class GestionDeTramites(
 
     private static readonly ErrorDeDominio NoExiste = ErrorDeDominio.NoEncontrado("no_encontrado", "El trámite no existe en esta institución.");
 
-    private static readonly ErrorDeDominio Duplicado = ErrorDeDominio.Conflicto(
-        "tramite_duplicado", "Ya existe un trámite con ese nombre en la institución. Elija otro nombre.");
+    private static readonly ErrorDeDominio Duplicado = ErroresDelModuloDos.TramiteDuplicado;
 
     private static readonly ErrorDeDominio AreaInvalida = ErrorDeDominio.Validacion(
         "area_invalida", "Elija un área activa de la institución para el trámite y para cada paso de la ruta.");

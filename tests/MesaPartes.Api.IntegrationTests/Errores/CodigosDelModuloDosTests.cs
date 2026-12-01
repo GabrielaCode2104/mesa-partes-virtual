@@ -34,6 +34,7 @@ public sealed partial class CodigosDelModuloDosTests
         ["expediente_propio"] = 403,
         ["documento_de_respuesta_requerido"] = 422,
         ["reembolso_no_permitido"] = 409,
+        ["tramite_duplicado"] = 409, // P112: crear y editar trámite con un nombre que ya existe en la institución
     };
 
     private static readonly string[] TerminosTecnicos =
@@ -42,9 +43,9 @@ public sealed partial class CodigosDelModuloDosTests
     private static readonly string[] PalabrasEnEspanol = [" el ", " la ", " los ", " de ", " no ", " su ", " un ", " una ", " para ", " con ", " que ", " se ", " en "];
 
     [Fact]
-    public void El_catalogo_tiene_exactamente_los_19_codigos_del_contrato()
+    public void El_catalogo_tiene_exactamente_los_20_codigos_del_contrato()
     {
-        Assert.Equal(19, EstadosDelContrato.Count);
+        Assert.Equal(20, EstadosDelContrato.Count);
         Assert.Equal(EstadosDelContrato.Keys.Order(StringComparer.Ordinal), ErroresDelModuloDos.Todos.Select(e => e.Codigo).Order(StringComparer.Ordinal));
     }
 
@@ -85,7 +86,7 @@ public sealed partial class CodigosDelModuloDosTests
     public void Los_mensajes_indican_que_hacer_cuando_la_persona_puede_corregirlo()
     {
         // Los errores de validación y de configuración (422 y 409 de horario) dicen cómo corregir, no solo qué falló.
-        var corregibles = new[] { "horario_requerido", "horario_con_tramites_activos", "dni_igual_al_solicitante", "declaracion_requerida", "requisito_faltante" };
+        var corregibles = new[] { "horario_requerido", "horario_con_tramites_activos", "dni_igual_al_solicitante", "declaracion_requerida", "requisito_faltante", "tramite_duplicado" };
 
         foreach (var codigo in corregibles)
         {

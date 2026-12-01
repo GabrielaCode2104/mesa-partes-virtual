@@ -310,7 +310,8 @@ export interface paths {
         /**
          * Iniciar el pago de un expediente
          * @description FR-216 a FR-218. **No recibe cuerpo**: el monto, la moneda y el trámite salen del expediente. Crea una
-         *     preferencia de Checkout Pro con `external_reference` ligada al expediente y devuelve la dirección de la
+         *     orden de Checkout Pro (API de Orders, `POST /v1/orders`, research R-222) con `external_reference` ligada al intento de pago
+         *     y, por él, al expediente, y devuelve la dirección de la
          *     página de pago de Mercado Pago. La institución debe tener credenciales (`pagos_no_habilitados`).
          */
         post: operations["iniciarPago"];
@@ -353,10 +354,12 @@ export interface paths {
         /**
          * Webhook de Mercado Pago
          * @description FR-219, FR-221, FR-254. Lo llama Mercado Pago, no un navegador: sin sesión y sin `X-Requested-With`.
-         *     La institución sale del `Host`. El servidor valida `x-signature` (HMAC-SHA256 de
-         *     `id:{data.id};request-id:{x-request-id};ts:{ts};` con el secreto de esa institución, comparación en
-         *     tiempo constante y tolerancia de ±5 minutos), consulta el pago a la API de Mercado Pago y comprueba
-         *     referencia, monto y moneda antes de aplicar nada (research R-202). Idempotente.
+         *     Notificación del tópico «Order (Mercado Pago)» (`type = order`). La institución sale del `Host`. El servidor
+         *     valida `x-signature` (HMAC-SHA256 de `id:{data.id};request-id:{x-request-id};ts:{ts};` con la firma secreta
+         *     de esa institución, comparación en tiempo constante y tolerancia de ±5 minutos; **la plantilla es la de
+         *     pagos y está por confirmar en el sandbox, research R-222**), consulta la **orden** (`GET /v1/orders/{id}`)
+         *     y comprueba referencia, monto y moneda antes de aplicar nada (research R-202). Idempotente. La URL se
+         *     registra a mano en el panel de Webhooks de la aplicación de cada institución.
          *     Respuestas: `200` aplicado, duplicado o ignorado de forma segura (sin revelar si existe un expediente);
          *     `401` firma inválida; `503` la API de Mercado Pago no respondió (el proveedor reintenta).
          */
@@ -857,7 +860,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/dev/mercadopago/checkout/{preferenciaId}": {
+    "/dev/mercadopago/checkout/{ordenId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1966,7 +1969,7 @@ export interface operations {
     recibirNotificacionDeMercadoPago: {
         parameters: {
             query: {
-                /** @description Identificador del pago en Mercado Pago (no es dato personal ni token) */
+                /** @description Identificador de la orden en Mercado Pago (no es dato personal ni token) */
                 "data.id": string;
                 type?: string;
             };
@@ -2481,7 +2484,7 @@ export interface operations {
                     "application/json": components["schemas"]["TramiteGuardado"];
                 };
             };
-            /** @description Nombre duplicado o institución sin horario al crearlo activo (`horario_requerido`) */
+            /** @description Nombre duplicado (`tramite_duplicado`) o institución sin horario al crearlo activo (`horario_requerido`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2548,7 +2551,7 @@ export interface operations {
                     "application/json": components["schemas"]["TramiteGuardado"];
                 };
             };
-            /** @description Nombre duplicado o institución sin horario (`horario_requerido`) */
+            /** @description Nombre duplicado (`tramite_duplicado`) o institución sin horario (`horario_requerido`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2865,7 +2868,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                preferenciaId: string;
+                ordenId: string;
             };
             cookie?: never;
         };
@@ -2899,7 +2902,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    preferenciaId: string;
+                    ordenId: string;
                     /** @enum {string} */
                     resultado: "aprobado" | "rechazado" | "pendiente" | "reembolsado";
                     /** @enum {string} */

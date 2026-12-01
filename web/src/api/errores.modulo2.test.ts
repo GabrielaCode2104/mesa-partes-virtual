@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { aErrorDeApi, MENSAJE_GENERICO, mensajeParaCodigo } from './errores'
 
-/** Los 19 códigos nuevos del contrato del módulo 2 más los del dominio de trámites que la API puede devolver (T233, RNF-16). */
+/** Los 20 códigos nuevos del contrato del módulo 2 (con `tramite_duplicado`, P112) más los del dominio de trámites que la API puede devolver (T233, RNF-16). */
 const CODIGOS_DEL_MODULO_2 = [
   'tramite_no_disponible', 'horario_requerido', 'horario_con_tramites_activos', 'archivo_no_permitido', 'archivo_demasiado_grande',
   'limite_de_archivos', 'requisito_faltante', 'beneficiario_invalido', 'dni_igual_al_solicitante', 'declaracion_requerida',
   'pagos_no_habilitados', 'pago_no_pendiente', 'credenciales_pago_invalidas', 'firma_invalida', 'transicion_no_permitida',
-  'conflicto_de_estado', 'expediente_propio', 'documento_de_respuesta_requerido', 'reembolso_no_permitido',
-  'tramite_duplicado', 'area_invalida', 'nombre_invalido', 'descripcion_invalida', 'plazo_invalido', 'sin_requisitos', 'requisito_invalido',
+  'conflicto_de_estado', 'expediente_propio', 'documento_de_respuesta_requerido', 'reembolso_no_permitido', 'tramite_duplicado',
+  'area_invalida', 'nombre_invalido', 'descripcion_invalida', 'plazo_invalido', 'sin_requisitos', 'requisito_invalido',
   'sin_ruta', 'paso_invalido', 'monto_negativo', 'monto_con_mas_de_dos_decimales', 'monto_demasiado_grande',
 ]
 

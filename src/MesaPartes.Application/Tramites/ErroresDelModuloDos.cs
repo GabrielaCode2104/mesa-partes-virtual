@@ -11,6 +11,13 @@ namespace MesaPartes.Application.Tramites;
 /// </summary>
 public static class ErroresDelModuloDos
 {
+    /// <summary>
+    /// Crear o editar un trámite con un nombre que ya existe en la institución, sin distinguir mayúsculas (P112). Va antes de
+    /// <see cref="Lista"/> porque los campos estáticos se inicializan en el orden en que se declaran.
+    /// </summary>
+    public static ErrorDeDominio TramiteDuplicado { get; } = ErrorDeDominio.Conflicto(
+        "tramite_duplicado", "Ya existe un trámite con ese nombre en la institución. Elija otro nombre.");
+
     private static readonly ErrorDeDominio[] Lista =
     [
         ErrorDeDominio.Conflicto("tramite_no_disponible",
@@ -49,9 +56,10 @@ public static class ErroresDelModuloDos
             "Falta el documento de respuesta. Adjunte el documento antes de continuar."),
         ErrorDeDominio.Conflicto("reembolso_no_permitido",
             "No se puede solicitar este reembolso porque ya se solicitó o ya se realizó. Revise el estado del pago."),
+        TramiteDuplicado,
     ];
 
-    /// <summary>Los 19 errores del módulo 2.</summary>
+    /// <summary>Los 20 errores del módulo 2.</summary>
     public static IReadOnlyList<ErrorDeDominio> Todos { get; } = Lista;
 
     /// <summary>Error del catálogo por su código; <see cref="ArgumentException"/> si el código no existe.</summary>
