@@ -151,13 +151,13 @@ La versión 28 del lienzo (identificador `1796083008-cb05`) cambia tres pantalla
 
 ## Versión 29 del lienzo: varios tramos, bienvenida del personal y aviso al invitar
 
-La versión 29 del lienzo (identificador `1796085159-aa8c`) cambia cuatro pantallas y agrega una (P080, enmienda 9):
+La versión 29 del lienzo (identificador `1796085792-8b88`) cambia cuatro pantallas y agrega una (P080, enmienda 9):
 
 1. **Pantalla 7 (panel)**: la tabla de personal ya no fuerza un ancho mínimo en escritorio (solo se desplaza dentro de su caja en anchos de celular) (T166); el resumen del horario dice «Lunes a viernes: 8:00 a 13:00 y 14:00 a 17:00» (T171); el selector `aviso` en *Tweaks* muestra el estado «invitación enviada» con el aviso de éxito y la persona nueva como INVITADA (T167).
 2. **Pantalla 24 (invitar personal)**: ya no tiene el estado `exito` dentro del formulario; al enviar se vuelve a la pantalla 7 con el aviso, y la columna «Qué ocurre después» lo dice (T167).
 3. **Pantalla 26 (horario)**: cada día admite varios tramos, con «Agregar tramo», «Quitar tramo» y «Copiar este horario a los demás días marcados»; el selector `estado` suma *errorCierre* (cierre anterior a la apertura), *errorCruce* (tramos que se cruzan), *copiado*, *guardando* y *exito* (T170).
 4. **Pantalla 9 (portada)**: el renglón de atención usa el mismo formato agrupado. La portada de la interfaz todavía no muestra el horario (queda pendiente de decisión, ver la enmienda 9 de `spec.md`).
-5. **Pantalla 35 (nueva): bienvenida del personal**, escritorio. Para mesa de partes, responsable de área y director: nombre, rol y área, qué recibirá cada uno (la bandeja llega con el módulo 2), con Mi cuenta y Cerrar sesión y sin el menú del administrador; el selector `rolDeLaPersona` en *Tweaks* alterna los tres roles (T169).
+5. **Pantalla 35 (nueva): bienvenida del personal**, escritorio. Para mesa de partes, responsable de área y director: saludo «Hola, {nombre}» (sin género), rol y área, qué recibirá cada uno (la bandeja llega con el módulo 2), con Mi cuenta y, en el encabezado, Cerrar sesión, y sin el menú del administrador; el selector `rolDeLaPersona` en *Tweaks* alterna los tres roles (T169).
 
 ## Pantallas del administrado adaptables
 

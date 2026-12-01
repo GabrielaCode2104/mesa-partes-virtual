@@ -22,6 +22,8 @@ import { PantallaDeOlvideContrasena } from '../areas/comun/recuperacion/Pantalla
 import { DisenoDeAdministracion } from '../areas/institucion/DisenoDeAdministracion'
 import { PantallaDeAreas } from '../areas/institucion/PantallaDeAreas'
 import { PantallaDeAuditoria } from '../areas/institucion/PantallaDeAuditoria'
+import { GuardiaDelPanel } from '../areas/institucion/GuardiaDelPanel'
+import { PantallaDeBienvenida } from '../areas/institucion/PantallaDeBienvenida'
 import { PantallaDeBuscarAdministrado } from '../areas/institucion/PantallaDeBuscarAdministrado'
 import { PantallaDeDiasInhabiles } from '../areas/institucion/PantallaDeDiasInhabiles'
 import { PantallaDeHorario } from '../areas/institucion/PantallaDeHorario'
@@ -89,19 +91,27 @@ function rutasDeInstitucion(cliente?: ClienteDeApi): RouteObject[] {
         {
           element: <DisenoDeEscritorioDeInstitucion />,
           children: [
+            // Pantalla 35 (T169): mesa de partes, responsable de área y director; sin el menú del administrador.
+            { path: RUTAS.institucion.bienvenida, element: <PantallaDeBienvenida {...(cliente === undefined ? {} : { cliente })} /> },
             {
-              // Panel de administración de la institución (T126, pantallas 7 y 23 a 29): navegación de secciones y su contenido.
-              element: <DisenoDeAdministracion />,
+              // Solo el administrador de la institución ve el panel; el resto del personal vuelve a su bienvenida (T169).
+              element: <GuardiaDelPanel {...(cliente === undefined ? {} : { cliente })} />,
               children: [
-                { path: RUTAS.institucion.inicio, element: <PantallaDePersonal {...(cliente === undefined ? {} : { cliente })} /> },
-                { path: RUTAS.institucion.areas, element: <PantallaDeAreas {...(cliente === undefined ? {} : { cliente })} /> },
-                { path: RUTAS.institucion.invitarPersonal, element: <PantallaDeInvitarPersonal {...(cliente === undefined ? {} : { cliente })} /> },
-                { path: RUTAS.institucion.horario, element: <PantallaDeHorario {...(cliente === undefined ? {} : { cliente })} /> },
-                { path: RUTAS.institucion.diasInhabiles, element: <PantallaDeDiasInhabiles {...(cliente === undefined ? {} : { cliente })} /> },
-                { path: RUTAS.institucion.auditoria, element: <PantallaDeAuditoria {...(cliente === undefined ? {} : { cliente })} /> },
                 {
-                  path: RUTAS.institucion.administrados,
-                  element: <PantallaDeBuscarAdministrado {...(cliente === undefined ? {} : { cliente })} />,
+                  // Panel de administración de la institución (T126, pantallas 7 y 23 a 29): navegación de secciones y su contenido.
+                  element: <DisenoDeAdministracion />,
+                  children: [
+                    { path: RUTAS.institucion.inicio, element: <PantallaDePersonal {...(cliente === undefined ? {} : { cliente })} /> },
+                    { path: RUTAS.institucion.areas, element: <PantallaDeAreas {...(cliente === undefined ? {} : { cliente })} /> },
+                    { path: RUTAS.institucion.invitarPersonal, element: <PantallaDeInvitarPersonal {...(cliente === undefined ? {} : { cliente })} /> },
+                    { path: RUTAS.institucion.horario, element: <PantallaDeHorario {...(cliente === undefined ? {} : { cliente })} /> },
+                    { path: RUTAS.institucion.diasInhabiles, element: <PantallaDeDiasInhabiles {...(cliente === undefined ? {} : { cliente })} /> },
+                    { path: RUTAS.institucion.auditoria, element: <PantallaDeAuditoria {...(cliente === undefined ? {} : { cliente })} /> },
+                    {
+                      path: RUTAS.institucion.administrados,
+                      element: <PantallaDeBuscarAdministrado {...(cliente === undefined ? {} : { cliente })} />,
+                    },
+                  ],
                 },
               ],
             },

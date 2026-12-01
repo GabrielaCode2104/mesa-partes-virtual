@@ -36,6 +36,8 @@ export const RUTAS = {
   institucion: {
     /** Pantallas 7 y 25 (T126): personal de la institución, la sección con que abre el panel de administración. */
     inicio: '/institucion',
+    /** Pantalla 35 (T169): bienvenida de mesa de partes, responsable de área y director, que aún no tienen bandeja. */
+    bienvenida: '/institucion/bienvenida',
     /** Pantalla 23. */
     areas: '/institucion/areas',
     /** Pantalla 24. */

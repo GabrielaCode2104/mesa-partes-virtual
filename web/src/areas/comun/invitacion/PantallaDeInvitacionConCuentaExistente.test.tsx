@@ -97,7 +97,7 @@ describe('PantallaDeActivacionDeInvitacion: persona con cuenta existente', () =>
 
     await usuario.click(await screen.findByRole('button', { name: 'Activar perfil de personal' }))
 
-    await waitFor(() => expect(screen.getByTestId('ruta')).toHaveTextContent('/institucion'))
+    await waitFor(() => expect(screen.getByTestId('ruta')).toHaveTextContent('/institucion/bienvenida'))
   })
 
   it('mientras activa, el botón queda ocupado para evitar envíos dobles', async () => {
@@ -198,7 +198,7 @@ describe('PantallaDeActivacionDeInvitacion: regreso automático tras iniciar ses
 
     await usuario.click(await screen.findByRole('button', { name: 'Activar perfil de personal' }))
 
-    await waitFor(() => expect(screen.getByTestId('ruta')).toHaveTextContent('/institucion'))
+    await waitFor(() => expect(screen.getByTestId('ruta')).toHaveTextContent('/institucion/bienvenida'))
     expect(window.sessionStorage.length).toBe(0)
   })
 

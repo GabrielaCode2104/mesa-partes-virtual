@@ -63,7 +63,8 @@ describe('PantallaDeInicioDeSesion', () => {
 
   it.each<[SesionActual, string]>([
     [{ estado: 'activa', roles: ['administrado'] }, '/casilla'],
-    [{ estado: 'activa', roles: ['director'] }, '/institucion'],
+    [{ estado: 'activa', roles: ['director'] }, '/institucion/bienvenida'],
+    [{ estado: 'activa', roles: ['administrador_institucion'] }, '/institucion'],
     [{ estado: 'activa', roles: ['superadministrador'] }, '/plataforma'],
     [{ estado: 'pendiente_configurar_segundo_factor', roles: ['mesa_partes'] }, '/seguridad/segundo-factor'],
   ])('con la sesión %j lleva a %s', async (sesion, destino) => {
