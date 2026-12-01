@@ -319,6 +319,22 @@ La versión 37 del lienzo (identificador `1796144558-3df2`, 2026-12-01) cambia u
 
 Checkout Pro de Mercado Pago Perú ofrece tarjeta de crédito o débito, cuenta de Mercado Pago y Yape sin integración adicional; el sistema no distingue el medio de pago. El lienzo no cambia por el rótulo del catálogo: sigue diciendo «TUPA», y en la implementación el rótulo es «TUPA» en las instituciones públicas y «Tarifario» en las privadas (FR-274). Las pantallas 1 a 60 restantes no cambian.
 
+## Versión 38 del lienzo: menú «Trámites» y rótulo TUPA o Tarifario (según lo implementado)
+
+La versión 38 del lienzo (identificador `1796151126-55ef`, 2026-12-01) alinea los prototipos con el corte 1 ya implementado (T232 a T235):
+
+| Pantalla | Cambio |
+|----------|--------|
+| 7, 22 a 29, 33, 36, 49, 50 y 51 (menú de administración) | La sección se llama «Trámites» a secas, no «Trámites (TUPA)». El rótulo lo lleva el título de cada pantalla |
+| 37 | Nuevo selector `tipo` (`publica` o `privada`). El título dice «Trámites · TUPA» o «Trámites · Tarifario» |
+| 38 | El rótulo en mayúsculas (TUPA o TARIFARIO) sobre el nombre del trámite, y el aviso de «no disponible» lo nombra |
+| 49 | Título «Trámites (TUPA)» o «Trámites (Tarifario)» y el botón del estado vacío «Cargar TUPA de ejemplo» o «Cargar Tarifario de ejemplo» |
+| 50 | «Editar trámite del TUPA» o «del Tarifario» |
+
+El tipo viene de la institución (`GET /institucion/actual`): el catálogo es uno solo y solo cambian los textos (FR-274, research R-220). Esto sustituye lo dicho en la versión 37, donde el lienzo seguía mostrando solo «TUPA». El menú no lleva el rótulo para que el panel no dependa del tipo de institución al dibujarse; los títulos de las pantallas sí.
+
+Solo en este lienzo, la pantalla 41 y las demás pantallas del módulo 2 que dicen «TUPA» (por ejemplo «monto del TUPA») no cambian: ven el rótulo de una institución pública. Si hace falta, se agregan con el mismo selector.
+
 ## Identidad visual de los prototipos
 
 Paleta base (RNF-14): pergamino `#F3EBDD`, papel viejo `#E6D7B8`, tinta sepia `#3B2A1A`, lacre `#7A2E22`, cuero verde `#2F4A3A` y dorado `#A8823F` (solo decorativo). Tipografías: Libre Baskerville para títulos y Source Serif 4 para textos y formularios. Los estados se muestran como sellos y los separadores como filetes. El color y el logotipo de cada institución se aplican como acento. Los tokens quedan definidos en `specs/001-instituciones-auth-casilla/plan.md`.
