@@ -47,6 +47,100 @@ function consultaDe(api: ReturnType<typeof simularApi>, indice = 0) {
   return new URL(api.solicitudDe(AUDITORIA, indice).url).searchParams
 }
 
+type EventoDeAuditoria = Pagina['eventos'][number]
+
+function conEventos(...eventos: EventoDeAuditoria[]): Pagina {
+  return { pagina: 1, totalPaginas: 1, eventos }
+}
+
+function evento(extra: Partial<EventoDeAuditoria>): EventoDeAuditoria {
+  return { id: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b90', ocurrioEn: '2026-11-26T14:42:00Z', accion: 'sesion.iniciada', resultado: 'correcto', ...extra }
+}
+
+/** T178 (RNF-16, escenario 21, pantalla 28 versión 30): motivo en texto claro y entidad sin identificador. */
+describe('PantallaDeAuditoria legible', () => {
+  it.each([
+    ['segundo_factor', 'Verificado con segundo factor'],
+    ['recuperacion', 'Ingreso con un código de recuperación'],
+    ['credenciales_invalidas', 'Contraseña o DNI incorrectos'],
+    ['cuenta_bloqueada', 'Cuenta bloqueada temporalmente'],
+    ['intentos_agotados', 'Se agotaron los intentos del código'],
+    ['personal_de_baja', 'La persona está de baja'],
+    ['ultimo_administrador', 'La institución no puede quedarse sin administrador'],
+    ['no_puede_actuar_sobre_si_mismo', 'El administrador no puede actuar sobre su propia cuenta'],
+    ['invitacion_no_corresponde', 'La invitación no corresponde a esta cuenta'],
+    ['desactivado_por_la_persona', 'Desactivado por la propia persona'],
+    ['reenvio_invitacion_administrador', 'Reenvío de la invitación del administrador'],
+    ['logotipo', 'Cambio del logotipo'],
+  ])('el motivo %s se muestra como «%s»', async (codigo, texto) => {
+    mostrar({ [AUDITORIA]: () => Response.json(conEventos(evento({ motivo: codigo }))) })
+
+    const fila = within(await screen.findByRole('table')).getAllByRole('row')[1]!
+    expect(within(fila).getByText(texto)).toBeInTheDocument()
+    expect(fila).not.toHaveTextContent('_')
+  })
+
+  it('un motivo que la pantalla no conoce nunca se muestra con guiones bajos', async () => {
+    mostrar({ [AUDITORIA]: () => Response.json(conEventos(evento({ motivo: 'motivo_nuevo_del_servidor' }))) })
+
+    const fila = within(await screen.findByRole('table')).getAllByRole('row')[1]!
+    expect(within(fila).getByText('Motivo nuevo del servidor')).toBeInTheDocument()
+    expect(fila).not.toHaveTextContent('_')
+  })
+
+  it('un motivo escrito como texto libre (una referencia) se muestra tal cual', async () => {
+    mostrar({ [AUDITORIA]: () => Response.json(conEventos(evento({ motivo: 'Solicitud 2026-114' }))) })
+
+    expect(await screen.findByText('Solicitud 2026-114')).toBeInTheDocument()
+  })
+
+  const ID = '7c1e9b20-7c1d-7a35-9d2b-3f6a1c8e5b80'
+
+  it('la entidad de la cuenta que consulta se muestra como «Usted»', async () => {
+    mostrar({ [AUDITORIA]: () => Response.json(conEventos(evento({ entidadTipo: 'usuario', entidadId: ID, entidadEsUsted: true, entidadNombre: 'Rosa Quispe' }))) })
+
+    const fila = within(await screen.findByRole('table')).getAllByRole('row')[1]!
+    expect(within(fila).getByText('Usted')).toBeInTheDocument()
+    expect(fila).not.toHaveTextContent('Rosa Quispe')
+  })
+
+  it('la entidad con nombre muestra el tipo y el nombre de la persona o del área', async () => {
+    mostrar({
+      [AUDITORIA]: () =>
+        Response.json(
+          conEventos(
+            evento({ id: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b91', entidadTipo: 'usuario', entidadId: ID, entidadNombre: 'Lucía Ayala Pariona' }),
+            evento({ id: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b92', entidadTipo: 'area', entidadId: ID, entidadNombre: 'Secretaría Académica' }),
+          ),
+        ),
+    })
+
+    const filas = within(await screen.findByRole('table')).getAllByRole('row').slice(1)
+    expect(within(filas[0]!).getByText('Usuario · Lucía Ayala Pariona')).toBeInTheDocument()
+    expect(within(filas[1]!).getByText('Área · Secretaría Académica')).toBeInTheDocument()
+  })
+
+  it('si no se puede resolver el nombre muestra solo el tipo de entidad, nunca el identificador', async () => {
+    mostrar({ [AUDITORIA]: () => Response.json(conEventos(evento({ entidadTipo: 'usuario', entidadId: ID, entidadNombre: null, entidadEsUsted: false }))) })
+
+    const fila = within(await screen.findByRole('table')).getAllByRole('row')[1]!
+    expect(within(fila).getByText('Usuario')).toBeInTheDocument()
+    expect(fila).not.toHaveTextContent('7c1e')
+    expect(fila).not.toHaveTextContent('…')
+  })
+
+  it('ninguna fila de la auditoría muestra un identificador, ni con tipos que la pantalla no conoce', async () => {
+    mostrar({
+      [AUDITORIA]: () =>
+        Response.json(conEventos(evento({ entidadTipo: 'tipo_nuevo', entidadId: ID }), evento({ id: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b93', entidadTipo: 'invitacion', entidadId: ID }))),
+    })
+
+    const tabla = await screen.findByRole('table')
+    expect(tabla).not.toHaveTextContent(/7c1e|[0-9a-f]{8}-/)
+    expect(within(tabla).getByText('Tipo nuevo')).toBeInTheDocument()
+  })
+})
+
 /** Pantalla 28 (T126, FR-036): auditoría de la institución con filtros y paginación, sin datos personales. */
 describe('PantallaDeAuditoria', () => {
   it('muestra los eventos con la acción en español, el sello del resultado y el motivo', async () => {
@@ -56,11 +150,11 @@ describe('PantallaDeAuditoria', () => {
     const filas = within(await screen.findByRole('table')).getAllByRole('row').slice(1)
     expect(within(filas[0]!).getByText('Restablecimiento del segundo factor')).toBeInTheDocument()
     expect(within(filas[0]!).getByText('Administrador de la institución')).toBeInTheDocument()
-    expect(within(filas[0]!).getByText('Usuario · 7c1e…')).toBeInTheDocument()
+    expect(within(filas[0]!).getByText('Usuario')).toBeInTheDocument()
     expect(within(filas[0]!).getByText('CORRECTO')).toBeInTheDocument()
     expect(within(filas[1]!).getByText('Rechazo de invitación')).toBeInTheDocument()
     expect(within(filas[1]!).getByText('RECHAZADO')).toBeInTheDocument()
-    expect(within(filas[1]!).getByText('invitacion_no_corresponde')).toBeInTheDocument()
+    expect(within(filas[1]!).getByText('La invitación no corresponde a esta cuenta')).toBeInTheDocument()
     // Una acción que la pantalla no conoce se muestra con su código, sin ocultar el evento.
     expect(within(filas[2]!).getByText('accion.futura')).toBeInTheDocument()
     expect(within(filas[2]!).getByText('Sin sesión')).toBeInTheDocument()
@@ -163,7 +257,9 @@ describe('PantallaDeAuditoria', () => {
     expect(within(filas[0]!).getAllByText('—')).toHaveLength(2)
     // Con solo el tipo de la entidad, se muestra el tipo sin identificador.
     expect(within(filas[1]!).getByText('Usuario')).toBeInTheDocument()
-    expect(within(filas[2]!).getByText('Día inhábil · 7c1e…')).toBeInTheDocument()
+    // Con un identificador pero sin nombre (T178): solo el tipo, nunca el identificador.
+    expect(within(filas[2]!).getByText('Día inhábil')).toBeInTheDocument()
+    expect(filas[2]!).not.toHaveTextContent('7c1e')
   })
 
   it('anuncia la carga mientras espera', async () => {

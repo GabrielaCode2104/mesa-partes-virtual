@@ -1,7 +1,8 @@
 /*
  * Pantalla 28: auditoría de la institución (T126, FR-036). Eventos de seguridad y de configuración con filtros por acción y por
  * fechas, y paginación. La API no entrega DNI, correos, celulares ni contraseñas, y la pantalla tampoco los pide: de cada entidad
- * solo muestra su tipo y los primeros caracteres de su identificador.
+ * muestra «Usted», el nombre de la persona o del área, o solo su tipo; nunca el identificador interno (T178). El motivo se
+ * traduce a texto claro.
  */
 import { useQuery } from '@tanstack/react-query'
 import { useState, type SyntheticEvent } from 'react'
@@ -47,13 +48,60 @@ function aInstante(valor: string): string | undefined {
   return Number.isNaN(fecha.getTime()) ? undefined : fecha.toISOString()
 }
 
-/** La API entrega `null` (no omite el campo) cuando el evento no tiene entidad (P079, T162): `null` y `undefined` se tratan igual. */
-function nombreDeLaEntidad(tipo: string | null | undefined, id: string | null | undefined): string {
+/** Un código técnico (`segundo_factor`) se escribe en minúsculas, dígitos y guiones bajos; un texto con espacios o mayúsculas es libre. */
+const CODIGO_TECNICO = /^[a-z][a-z0-9_]*$/
+
+/** Motivos que la API deja en la auditoría, en texto claro (T178, RNF-16). */
+const MOTIVOS: Readonly<Record<string, string>> = {
+  segundo_factor: 'Verificado con segundo factor',
+  recuperacion: 'Ingreso con un código de recuperación',
+  credenciales_invalidas: 'Contraseña o DNI incorrectos',
+  cuenta_bloqueada: 'Cuenta bloqueada temporalmente',
+  intentos_agotados: 'Se agotaron los intentos del código',
+  codigo_invalido: 'Código incorrecto',
+  personal_de_baja: 'La persona está de baja',
+  ultimo_administrador: 'La institución no puede quedarse sin administrador',
+  no_puede_actuar_sobre_si_mismo: 'El administrador no puede actuar sobre su propia cuenta',
+  invitacion_no_corresponde: 'La invitación no corresponde a esta cuenta',
+  invitacion_invalida: 'La invitación no es válida',
+  desactivado_por_la_persona: 'Desactivado por la propia persona',
+  reenvio_invitacion_administrador: 'Reenvío de la invitación del administrador',
+  logotipo: 'Cambio del logotipo',
+}
+
+/** Primera letra en mayúscula y guiones bajos como espacios: nunca se muestra un código tal cual. */
+function humanizar(codigo: string): string {
+  const texto = codigo.replaceAll('_', ' ')
+  return `${texto.charAt(0).toUpperCase()}${texto.slice(1)}`
+}
+
+/**
+ * Texto claro del motivo de un evento (T178, RNF-16). Un código conocido se traduce; uno desconocido se escribe con espacios en
+ * lugar de guiones bajos; un texto libre (por ejemplo la referencia de una solicitud) se muestra tal cual. Sin motivo, «—».
+ */
+export function textoDelMotivo(motivo: string | null | undefined): string {
+  if (motivo == null || motivo === '') {
+    return '—'
+  }
+  return MOTIVOS[motivo] ?? (CODIGO_TECNICO.test(motivo) ? humanizar(motivo) : motivo)
+}
+
+/**
+ * La entidad del evento sin su identificador interno (T178, RNF-16): «Usted» si es la cuenta que consulta, el tipo y el nombre de
+ * la persona o del área si la API lo informa y, si no, solo el tipo. La API entrega `null` (no omite el campo) cuando el evento no
+ * tiene entidad (P079, T162): `null` y `undefined` se tratan igual.
+ */
+export function textoDeLaEntidad(
+  tipo: string | null | undefined, nombre: string | null | undefined, esUsted: boolean | undefined,
+): string {
+  if (esUsted === true) {
+    return 'Usted'
+  }
   if (tipo == null || tipo === '') {
     return '—'
   }
-  const nombre = ENTIDADES[tipo] ?? `${tipo.charAt(0).toUpperCase()}${tipo.slice(1).replaceAll('_', ' ')}`
-  return id == null || id === '' ? nombre : `${nombre} · ${id.slice(0, 4)}…`
+  const etiqueta = ENTIDADES[tipo] ?? humanizar(tipo)
+  return nombre == null || nombre === '' ? etiqueta : `${etiqueta} · ${nombre}`
 }
 
 export interface PropiedadesDeLaAuditoria {
@@ -175,13 +223,13 @@ export function PantallaDeAuditoria({ cliente = clienteDeApi }: PropiedadesDeLaA
                         ? 'Sin sesión'
                         : (ROLES[evento.actorRol as keyof typeof ROLES] ?? evento.actorRol)}
                     </td>
-                    <td className={CELDA}>{nombreDeLaEntidad(evento.entidadTipo, evento.entidadId)}</td>
+                    <td className={CELDA}>{textoDeLaEntidad(evento.entidadTipo, evento.entidadNombre, evento.entidadEsUsted)}</td>
                     <td className={CELDA}>
                       <Sello tono={evento.resultado === 'correcto' ? 'positivo' : 'aviso'}>
                         {evento.resultado === 'correcto' ? 'CORRECTO' : 'RECHAZADO'}
                       </Sello>
                     </td>
-                    <td className={CELDA}>{evento.motivo == null || evento.motivo === '' ? '—' : evento.motivo}</td>
+                    <td className={CELDA}>{textoDelMotivo(evento.motivo)}</td>
                   </tr>
                 ))}
               </tbody>
