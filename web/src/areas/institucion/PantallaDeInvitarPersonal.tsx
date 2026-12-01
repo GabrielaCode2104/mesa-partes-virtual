@@ -106,7 +106,7 @@ export function PantallaDeInvitarPersonal({ cliente = clienteDeApi }: Propiedade
           onChange={(evento) => setCorreo(evento.target.value)}
           error={errores.correo}
         />
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid items-end gap-4 sm:grid-cols-2">
           <CampoDeSeleccion
             etiqueta="Rol"
             value={rol}

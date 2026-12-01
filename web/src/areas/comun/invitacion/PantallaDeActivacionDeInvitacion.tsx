@@ -544,7 +544,7 @@ function PasoDeCodigos({
         Enviamos un código a {envio.correoEnmascarado} y otro por SMS al {envio.celularEnmascarado}.
       </p>
       {error instanceof ErrorDeApi ? <Aviso tono="error">{error.message}</Aviso> : null}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 items-end gap-3">
         <CampoDeFormulario
           etiqueta="Código del correo"
           inputMode="numeric"

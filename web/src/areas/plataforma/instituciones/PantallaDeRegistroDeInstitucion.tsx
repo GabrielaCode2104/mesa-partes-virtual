@@ -200,7 +200,7 @@ export function PantallaDeRegistroDeInstitucion({ cliente = clienteDeApi }: Prop
             Solo nombre y correo. La persona completa su DNI y su celular al aceptar la invitación.
           </p>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid items-end gap-4 sm:grid-cols-2">
           <CampoDeFormulario etiqueta="Nombres y apellidos" autoComplete="off" error={formState.errors.nombres?.message} {...register('nombres')} />
           <CampoDeFormulario etiqueta="Correo electrónico" type="email" autoComplete="off" error={formState.errors.correo?.message} {...register('correo')} />
         </div>

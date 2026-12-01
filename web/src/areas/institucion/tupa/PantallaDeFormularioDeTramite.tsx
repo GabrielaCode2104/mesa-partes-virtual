@@ -309,7 +309,8 @@ function Editor({ cliente, rotulo, tramite }: { cliente: typeof clienteDeApi; ro
           onChange={(evento) => setDescripcion(evento.target.value)}
           error={errores.descripcion}
         />
-        <div className="flex flex-wrap gap-4">
+        {/* RNF-27: los campos de una misma fila se alinean por abajo, aunque solo uno tenga ayuda o error. */}
+        <div data-testid="fila-costo-y-plazo" className="flex flex-wrap items-end gap-4">
           <CampoDeFormulario
             id="campo-costo"
             etiqueta="Costo (S/)"
@@ -323,6 +324,7 @@ function Editor({ cliente, rotulo, tramite }: { cliente: typeof clienteDeApi; ro
           <CampoDeFormulario
             id="campo-plazo"
             etiqueta="Plazo (días hábiles)"
+            ayuda="Se cuentan desde la presentación, o desde el pago si tiene costo."
             inputMode="numeric"
             autoComplete="off"
             value={plazo}

@@ -89,6 +89,17 @@ describe('PantallaDeFormularioDeTramite', () => {
     expect(screen.queryByLabelText(/del requisito \d/)).not.toBeInTheDocument()
   })
 
+  it('el plazo tiene su ayuda asociada y la fila de costo y plazo se alinea por abajo (RNF-27)', async () => {
+    mostrar()
+
+    const plazo = await screen.findByLabelText('Plazo (días hábiles)')
+    expect(plazo).toHaveAccessibleDescription('Se cuentan desde la presentación, o desde el pago si tiene costo.')
+    expect(screen.getByLabelText('Costo (S/)')).toHaveAccessibleDescription('Escriba 0 si es gratuito.')
+    const fila = screen.getByTestId('fila-costo-y-plazo')
+    expect(fila).toContainElement(plazo)
+    expect(fila).toHaveClass('items-end')
+  })
+
   it('un requisito sin descripción muestra el error en su bloque y lleva el foco a ese campo', async () => {
     const usuario = userEvent.setup()
     const api = mostrar()
