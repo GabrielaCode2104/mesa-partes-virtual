@@ -21,7 +21,7 @@
 
 ## 3. Recorrido de punta a punta en modo simulado
 
-Cada paso cita su historia o requerimiento. Las pantallas son las del lienzo versión 36 (37 a 60).
+Cada paso cita su historia o requerimiento. Las pantallas son las del lienzo versión 37 (37 a 60).
 
 | # | Paso | Resultado esperado |
 |---|------|--------------------|
@@ -60,6 +60,7 @@ En `Development`, `POST /dev/mercadopago/simular` envía mensajes al endpoint re
 2. Copiar la **dirección de notificación** que muestra la pantalla en el panel de Webhooks de Mercado Pago (evento de pagos).
 3. Pagar con una **tarjeta de prueba** de Mercado Pago. La página de pago es la de Mercado Pago: el sistema no recibe datos de tarjeta (FR-216).
 4. Comprobar que el expediente cambia de estado solo cuando llega el webhook y que la pantalla indica que el entorno es de prueba (FR-224).
+5. **Probar también con Yape** si el sandbox lo ofrece en Checkout Pro: la pantalla previa dice «Puede pagar con tarjeta o Yape» (FR-216); el pagador usa el comprador de prueba, una pestaña de incógnito y los datos de prueba que indica la página oficial de Yape (research R-221). Un pago que queda pendiente se aprueba después por el mismo webhook. Anotar en R-221 qué ocurrió con la disponibilidad, el tope y el reembolso.
 
 ## 6. Demostración en vivo con túnel de Cloudflare
 
@@ -103,13 +104,14 @@ Si el Worker no está desplegado todavía, la demostración usa el modo `Simulad
 | SC-207 | Pruebas de aislamiento por cada tabla nueva (research R-218) |
 | SC-208 | Cada notificación genera constancia, correo y SMS (en `/dev/mensajes`) y registra depósito y lectura |
 | SC-209 | La verificación pública responde en menos de 1 s y sin datos personales (P2) |
-| SC-210 | Cobertura de 90 % en las dos puertas y los tres flujos críticos de Playwright en verde antes del 6 de diciembre de 2026 |
+| SC-210 | Cobertura de 90 % en las dos puertas y los tres flujos críticos de Playwright en verde antes del 9 de diciembre de 2026 (la entrega es el 11) |
 | SC-211 | Prueba de usabilidad con al menos 5 personas |
 
 ## 10. Antes de la entrega
 
 - [ ] Verificar el número del artículo del TUO de la Ley 27444 sobre observaciones (PA-01) y el literal del Decreto Legislativo 1246 sobre la copia del DNI en El Peruano; hasta entonces la interfaz no cita número.
 - [ ] Confirmar en el sandbox de Mercado Pago de Perú: unidad de `ts` y alfanuméricos de `data.id` en la firma, la presencia de `metadata.pago_id` en el pago consultado y los medios de pago disponibles.
+- [ ] Confirmar en el sandbox que Yape aparece en Checkout Pro, su tope y si admite reembolso (research R-221).
 - [ ] Revisar que no hay secretos en el código ni en el repositorio y que ningún registro contiene datos personales (SC-007).
 - [ ] Validar con asesoría legal los plazos de conservación provisionales (research R-219) y la convención de cómputo de plazos (research R-208).
 - [ ] Ejecutar la guía completa en un entorno limpio.
