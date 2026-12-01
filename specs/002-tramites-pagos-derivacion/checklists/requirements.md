@@ -22,6 +22,6 @@
 
 ## Pendientes antes del plan
 
-- [ ] PA-01: verificar en el texto oficial del TUO (D.S. 006-2026-JUS) el número del artículo de observaciones; no se cita número hasta entonces
-- [ ] Decisión humana sobre PA-02 a PA-12 (o aceptar las propuestas por defecto)
-- [ ] Aprobación humana de la especificación (principio IX)
+- [ ] PA-01: verificar en El Peruano, antes de la entrega, el número del artículo del TUO de la Ley 27444 sobre observaciones; no se cita número hasta entonces (verificación pendiente, no bloquea el plan)
+- [x] Decisión humana sobre PA-02 a PA-12 (2026-12-01)
+- [x] Aprobación humana de la especificación (2026-12-01, principio IX)
