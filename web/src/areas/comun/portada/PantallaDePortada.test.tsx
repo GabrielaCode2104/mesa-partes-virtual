@@ -66,6 +66,29 @@ describe('PantallaDePortada', () => {
     expect(logotipo).toHaveAttribute('src', url)
   })
 
+  it('muestra el horario de atención agrupado, con los dos tramos del día unidos con «y» (T174)', async () => {
+    const tramos = [1, 2, 3, 4, 5].flatMap((diaSemana) => [
+      { diaSemana, horaApertura: '08:00', horaCierre: '13:00' },
+      { diaSemana, horaApertura: '14:00', horaCierre: '17:00' },
+    ])
+    mostrar({ ...INSTITUCION, horario: [...tramos, { diaSemana: 6, horaApertura: '09:00', horaCierre: '12:00' }] })
+
+    expect(await screen.findByText('Lunes a viernes: 8:00 a 13:00 y 14:00 a 17:00')).toBeInTheDocument()
+    expect(screen.getByText('Sábado: 9:00 a 12:00')).toBeInTheDocument()
+    expect(screen.getByText('Horario de atención')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['con el horario vacío', { horario: [] }],
+    ['sin el campo del horario', {}],
+  ])('no muestra la línea del horario %s', async (_caso, extra) => {
+    mostrar({ ...INSTITUCION, ...extra })
+    await screen.findByRole('heading', { level: 1 })
+
+    expect(screen.queryByText('Horario de atención')).not.toBeInTheDocument()
+    expect(screen.queryByText(/a 17:00|\d:00 a /)).not.toBeInTheDocument()
+  })
+
   it('sin logotipo muestra las iniciales como adorno, sin que las lea el lector de pantalla', async () => {
     mostrar()
 

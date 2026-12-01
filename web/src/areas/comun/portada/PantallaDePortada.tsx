@@ -6,6 +6,7 @@
 import { Link } from 'react-router'
 import { Boton, Filete } from '../../../componentes'
 import { enlaceDisponible, RUTAS } from '../../../rutas/areas'
+import { resumenDeHorario } from '../../institucion/formatos'
 import { useInstitucion } from '../ContextoDeInstitucion'
 
 /** Letras iniciales de las dos primeras palabras con significado (se omiten siglas como «I.E.»). */
@@ -24,7 +25,9 @@ export function PantallaDePortada() {
   if (institucion.estado !== 'lista') {
     return null
   }
-  const { nombre, logotipoUrl } = institucion.institucion
+  const { nombre, logotipoUrl, horario } = institucion.institucion
+  // T174: el horario agrupado de la pantalla 9; sin horario configurado no se muestra la línea.
+  const lineasDelHorario = horario === undefined ? [] : resumenDeHorario(horario)
 
   return (
     <div className="flex flex-col gap-4 pt-4">
@@ -45,6 +48,14 @@ export function PantallaDePortada() {
           Cree su casilla electrónica para recibir las respuestas de la institución, con su constancia y un aviso a su correo
           y a su celular.
         </p>
+        {lineasDelHorario.length === 0 ? null : (
+          <div className="flex flex-col gap-0.5 text-sm text-tinta-suave">
+            <p className="text-xs font-semibold tracking-[0.15em] text-tinta-tenue">Horario de atención</p>
+            {lineasDelHorario.map((linea) => (
+              <p key={linea}>{linea}</p>
+            ))}
+          </div>
+        )}
       </div>
       <Filete />
       {enlaceDisponible(RUTAS.administrado.registro) ? (
