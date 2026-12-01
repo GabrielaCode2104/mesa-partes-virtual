@@ -199,6 +199,53 @@ La versión 31 del lienzo (identificador `1796092065-36e3`) cambia una pantalla 
 1. **Pantalla 21 (cambiar la contraseña)**: el estado inicial (`cerrado`, por omisión) muestra solo el botón «Cambiar la contraseña»; el formulario se abre al pulsarlo, con los tres campos vacíos, y trae «Cancelar». Con la verificación en dos pasos activa pide el «Código de la aplicación autenticadora» (6 dígitos); sin ella no aparece el campo (`sinSegundoFactor`). Los textos son los de la interfaz: el aviso «Al cambiarla se cerrarán sus demás sesiones abiertas…», la ayuda de la contraseña nueva y el error «La contraseña actual no es correcta. Revísela e inténtelo de nuevo.». Al terminar (`exito`) el formulario se cierra y queda el aviso de contraseña cambiada sobre el botón. El encabezado dice «Mi cuenta», porque la implementación lo muestra como una sección de esa pantalla.
 2. **Pantallas 23 a 29 y 33**: el menú lateral de administración suma «Mi cuenta» como sexta sección, igual que la pantalla 7 y la 36.
 
+## Versión 32 del lienzo: pantallas del módulo 2 (pendiente de aprobación)
+
+La versión 32 del lienzo (identificador `1796130053-938f`, 2026-12-01) agrega 23 pantallas nuevas (37 a 59) para las historias P1 del módulo 2, sin modificar las pantallas 1 a 36. El título del lienzo pasa a «Prototipos módulos 1 y 2 · Mesa de Partes Virtual». Las pantallas siguen `specs/002-tramites-pagos-derivacion/spec.md` (aprobado en P087) y NO son definitivas: la persona responsable las revisa y las aprueba antes del plan. Hasta entonces no se escribe el plan ni las tareas del módulo 2.
+
+Usan el mismo estilo (RNF-14, RNF-17), están pensadas primero para el celular las del administrado (390 × 844) y para la computadora las del personal (1280 de ancho, fluidas hasta el celular). Cada pantalla trae en *Tweaks* un selector de estado (`estado`, `situacion` o similar) con los estados normal, vacío, cargando, error y éxito que le corresponden, y enlaces entre pantallas para recorrer el flujo en *Play*. Los campos tienen etiqueta, el foco es visible, los mensajes dicen qué ocurrió y qué hacer (RNF-16) y los colores cumplen WCAG AA.
+
+**Administrado, celular (37 a 48)**
+
+| N.º | Pantalla | Estados del selector | Requerimientos |
+|-----|----------|----------------------|----------------|
+| 37 | Catálogo de trámites, vista pública sin sesión | normal, cargando, vacío, error | FR-205 |
+| 38 | Detalle del trámite (requisitos, costo, plazo); con o sin sesión | normal, cargando, no disponible; sesión con o sin | FR-205, FR-259 |
+| 39 | Presentar, paso 2 de 3: adjuntar documentos (PDF, JPG o PNG, 5 MB, 10 archivos, 20 MB) | vacío, subiendo, con error, completo | FR-207, FR-209, FR-214 |
+| 40 | Presentar, paso 3 de 3: declaración de veracidad, envío y constancia con número `AAAA-NNNNNN` | normal, sin declaración, enviando, error de red, éxito; con costo o gratuito | FR-207, FR-208, FR-210 a FR-213 |
+| 41 | Pago, antes de pagar: monto fijado por el servidor, aviso de que el pago no se devuelve automáticamente | normal, preparando, sin pagos en línea, error del servicio; entorno de prueba o real | FR-216, FR-217, FR-224, FR-259, FR-261 |
+| 42 | Pago, durante: redirección a Mercado Pago y confirmación (volver del proveedor no confirma) | redirigiendo, confirmando, tardando | FR-216, FR-219, FR-220 |
+| 43 | Pago, resultado | aprobado (comprobante), rechazado, en proceso, cargando | FR-221, FR-222, FR-225, FR-258 |
+| 44 | Casilla con los expedientes del administrado | normal, cargando, vacío, error | FR-215, FR-251 |
+| 45 | Seguimiento del expediente: resumen de estado sin datos internos | pendiente de pago, en revisión, en trámite, observado, notificado; carga normal, cargando, error | FR-215, FR-233 |
+| 46 | Subsanar la observación | sin archivo, con archivo, error de archivo, enviando, éxito, plazo vencido | FR-215, FR-231, FR-263 |
+| 47 | Notificación recibida con constancia y acuse automático | aprobado, denegado, fuera de horario, cargando, error | FR-248 a FR-251 |
+| 48 | Constancia con código de verificación | de presentación, de pago o de notificación; normal, cargando, error | FR-211, FR-225, FR-244 |
+
+**Personal y administrador de la institución, computadora (49 a 59)**
+
+| N.º | Pantalla | Actor | Estados del selector | Requerimientos |
+|-----|----------|-------|----------------------|----------------|
+| 49 | Administración del TUPA: lista de trámites | Administrador de la institución | normal, sin horario (no se puede activar), desactivado, cargando, vacío, error | FR-201, FR-205, FR-206, FR-260 |
+| 50 | Trámite del TUPA: crear o editar (requisitos, costo, plazo, área y ruta sugerida) | Administrador de la institución | normal, errores, sin horario, guardando, guardado | FR-201 a FR-204, FR-253, FR-260 |
+| 51 | Pagos en línea: credenciales de Mercado Pago cifradas y dirección de notificación | Administrador de la institución | sin configurar, configurado, guardando, guardado, credenciales inválidas, cargando | FR-216, FR-219, FR-223 |
+| 52 | Bandeja de mesa de partes con alertas por vencer y vencido | Mesa de partes | normal, cargando, vacío, error | FR-237, FR-256 |
+| 53 | Bandeja del responsable de área | Responsable de área | normal, cargando, vacío, error | FR-237 |
+| 54 | Bandeja de dirección: para aprobación y firma | Director | normal, cargando, vacío, error | FR-237 |
+| 55 | Expediente y hoja de ruta completa, con acciones según rol y estado, ruta sugerida y plazo suspendido | Personal | en revisión, derivado, en atención, para aprobación, resuelto, propio expediente (bloqueado), cargando, error; con o sin observación | FR-228 a FR-230, FR-233, FR-235, FR-240, FR-243 |
+| 56 | Observar el expediente (varias observaciones, plazo de 2 días hábiles, plazo suspendido) | Mesa de partes | normal, sin texto, enviando, conflicto, éxito | FR-231, FR-232, FR-238, FR-263 |
+| 57 | Derivar el expediente (siguiente paso sugerido, con indicación) | Mesa de partes | normal, sin verificar, enviando, conflicto, éxito | FR-229, FR-235, FR-238 |
+| 58 | Aprobar o denegar y firmar: firma electrónica simple con huella SHA-256 | Director | normal, denegando, sin motivo, sin documento, firmando, éxito, documento alterado | FR-229, FR-246, FR-247 |
+| 59 | Notificar la respuesta: constancia, horario de notificación y avisos por correo y SMS | Responsable de área (Secretaría) | normal, fuera de horario, enviando, éxito, aviso no entregado, error | FR-248 a FR-250 |
+
+**Decisiones de diseño que la persona responsable debe confirmar al aprobar el lienzo**
+
+1. La pestaña «Trámites» de la navegación inferior del administrado, que el módulo 1 mantenía oculta, pasa a llevar al catálogo (pantalla 37). «Consultar expediente» y el asistente virtual de la portada siguen fuera del alcance: no hay especificación para el primero y el segundo es del módulo 4.
+2. El menú del administrador de la institución suma «Trámites (TUPA)» y «Pagos en línea». Mesa de partes, responsable de área y director reemplazan su pantalla de bienvenida por su bandeja.
+3. La semilla de demostración crea un horario de demostración si la institución no tiene uno, porque sin horario no se puede activar ningún trámite (FR-206, FR-260). El lienzo muestra el aviso de «sin horario» en las pantallas 49 y 50.
+4. Los datos de ejemplo (costos, plazos, nombres y fechas) son de demostración y no corresponden a ninguna institución.
+5. Quedan sin pantalla, a propósito, por ser P2 en el spec: verificación pública de constancias (historia 10), conciliación y reembolsos (historia 11) y desvío de la ruta sugerida (historia 12). El desvío sí aparece como posibilidad en la hoja de ruta (pantalla 55) solo como lectura de la ruta sugerida.
+
 ## Identidad visual de los prototipos
 
 Paleta base (RNF-14): pergamino `#F3EBDD`, papel viejo `#E6D7B8`, tinta sepia `#3B2A1A`, lacre `#7A2E22`, cuero verde `#2F4A3A` y dorado `#A8823F` (solo decorativo). Tipografías: Libre Baskerville para títulos y Source Serif 4 para textos y formularios. Los estados se muestran como sellos y los separadores como filetes. El color y el logotipo de cada institución se aplican como acento. Los tokens quedan definidos en `specs/001-instituciones-auth-casilla/plan.md`.
