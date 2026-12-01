@@ -360,11 +360,13 @@ function Editor({ cliente, rotulo, tramite }: { cliente: typeof clienteDeApi; ro
           {requisitos.map((requisito, indice) => {
             const numero = indice + 1
             const error = errores.requisito?.[indice]
+            // Enmienda 6: cada requisito es un grupo con la leyenda «Requisito N»; las etiquetas no repiten el número.
             return (
-              <div key={indice} className="flex flex-col gap-2 rounded-control bg-papel-viejo p-3">
+              <fieldset key={indice} className="flex min-w-0 flex-col gap-2 rounded-control bg-papel-viejo p-3">
+                <legend className="px-1 font-titulo text-base font-bold">{`Requisito ${numero}`}</legend>
                 <CampoDeFormulario
                   id={`requisito-texto-${indice}`}
-                  etiqueta={`Texto del requisito ${numero}`}
+                  etiqueta="Descripción"
                   autoComplete="off"
                   value={requisito.texto}
                   onChange={(evento) => setRequisitos((actuales) => actuales.map((r, i) => (i === indice ? { ...r, texto: evento.target.value } : r)))}
@@ -379,7 +381,7 @@ function Editor({ cliente, rotulo, tramite }: { cliente: typeof clienteDeApi; ro
                 <div className="flex flex-wrap items-end gap-3">
                   <div className="flex flex-col gap-1.5">
                     <label htmlFor={`requisito-modalidad-${indice}`} className="text-base font-semibold">
-                      {`Cómo se cumple el requisito ${numero}`}
+                      Cómo se cumple
                     </label>
                     <select
                       id={`requisito-modalidad-${indice}`}
@@ -397,7 +399,7 @@ function Editor({ cliente, rotulo, tramite }: { cliente: typeof clienteDeApi; ro
                   </div>
                   <div className="flex flex-col gap-1.5">
                     <label htmlFor={`requisito-condicion-${indice}`} className="text-base font-semibold">
-                      {`Se pide del requisito ${numero}`}
+                      Cuándo se pide
                     </label>
                     <select
                       id={`requisito-condicion-${indice}`}
@@ -417,7 +419,7 @@ function Editor({ cliente, rotulo, tramite }: { cliente: typeof clienteDeApi; ro
                 {requisito.modalidad === 'adjuntar' ? (
                   <CampoDeFormulario
                     id={`requisito-documento-${indice}`}
-                    etiqueta={`Documento esperado del requisito ${numero}`}
+                    etiqueta="Documento esperado"
                     autoComplete="off"
                     value={requisito.nombreDocumento}
                     onChange={(evento) =>
@@ -430,7 +432,6 @@ function Editor({ cliente, rotulo, tramite }: { cliente: typeof clienteDeApi; ro
                   <input
                     type="checkbox"
                     checked={requisito.obligatorio}
-                    aria-label={`Obligatorio del requisito ${numero}`}
                     onChange={(evento) =>
                       setRequisitos((actuales) => actuales.map((r, i) => (i === indice ? { ...r, obligatorio: evento.target.checked } : r)))
                     }
@@ -442,7 +443,7 @@ function Editor({ cliente, rotulo, tramite }: { cliente: typeof clienteDeApi; ro
                   <span className="sr-only">{`Quitar requisito ${numero}`}</span>
                   <span aria-hidden="true">Quitar</span>
                 </Boton>
-              </div>
+              </fieldset>
             )
           })}
           {errores.requisitos === undefined ? null : (

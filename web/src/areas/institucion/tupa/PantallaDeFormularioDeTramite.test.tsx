@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { problema, renderizar, simularApi } from '../../../pruebas/ayudas'
@@ -33,14 +33,19 @@ function mostrar(respuestas: Parameters<typeof simularApi>[0] = {}, tramiteId?: 
   return api
 }
 
+/** Campos del bloque «Requisito N» (enmienda 6): cada requisito es un grupo con su leyenda y etiquetas simples. */
+function requisito(numero: number) {
+  return within(screen.getByRole('group', { name: `Requisito ${numero}` }))
+}
+
 async function llenarLoBasico(usuario: ReturnType<typeof userEvent.setup>) {
   await usuario.type(await screen.findByLabelText('Nombre del trámite'), 'Constancia de estudios')
-  await usuario.type(screen.getByLabelText('Descripción'), 'Documento que acredita los estudios.')
+  await usuario.type(screen.getByLabelText('Descripción', { selector: '#campo-descripcion' }), 'Documento que acredita los estudios.')
   await usuario.type(screen.getByLabelText('Costo (S/)'), '15.00')
   await usuario.type(screen.getByLabelText('Plazo (días hábiles)'), '3')
   await usuario.selectOptions(screen.getByLabelText('Área responsable'), AREA)
-  await usuario.type(screen.getByLabelText('Texto del requisito 1'), 'Partida de nacimiento del estudiante')
-  await usuario.type(screen.getByLabelText('Documento esperado del requisito 1'), 'Partida de nacimiento')
+  await usuario.type(requisito(1).getByLabelText('Descripción'), 'Partida de nacimiento del estudiante')
+  await usuario.type(requisito(1).getByLabelText('Documento esperado'), 'Partida de nacimiento')
   await usuario.selectOptions(screen.getByLabelText('Área del paso 1'), AREA)
 }
 
@@ -64,6 +69,37 @@ describe('PantallaDeFormularioDeTramite', () => {
       requisitos: [{ texto: 'Partida de nacimiento del estudiante', obligatorio: true, modalidad: 'adjuntar', nombreDocumento: 'Partida de nacimiento', condicion: 'siempre' }],
       ruta: [{ areaId: AREA, accion: 'atender' }],
     })
+  })
+
+  it('cada requisito es un bloque «Requisito N» con etiquetas simples, sin el número en cada una', async () => {
+    const usuario = userEvent.setup()
+    mostrar()
+    await screen.findByLabelText('Nombre del trámite')
+
+    await usuario.click(screen.getByRole('button', { name: 'Agregar requisito' }))
+
+    for (const numero of [1, 2]) {
+      const bloque = requisito(numero)
+      expect(bloque.getByLabelText('Descripción')).toBeInTheDocument()
+      expect(bloque.getByLabelText('Cómo se cumple')).toBeInTheDocument()
+      expect(bloque.getByLabelText('Cuándo se pide')).toBeInTheDocument()
+      expect(bloque.getByLabelText('Documento esperado')).toBeInTheDocument()
+      expect(bloque.getByLabelText('Es obligatorio')).toBeChecked()
+    }
+    expect(screen.queryByLabelText(/del requisito \d/)).not.toBeInTheDocument()
+  })
+
+  it('un requisito sin descripción muestra el error en su bloque y lleva el foco a ese campo', async () => {
+    const usuario = userEvent.setup()
+    const api = mostrar()
+    await llenarLoBasico(usuario)
+    await usuario.clear(requisito(1).getByLabelText('Descripción'))
+
+    await usuario.click(screen.getByRole('button', { name: 'Guardar trámite' }))
+
+    expect(await requisito(1).findByText('Escriba el requisito, de hasta 300 caracteres.')).toBeInTheDocument()
+    expect(requisito(1).getByLabelText('Descripción')).toHaveFocus()
+    expect(api.veces(CREAR)).toBe(0)
   })
 
   it('con datos incompletos no llama a la API, muestra un error por campo y mueve el foco al primero', async () => {
@@ -96,9 +132,9 @@ describe('PantallaDeFormularioDeTramite', () => {
     await llenarLoBasico(usuario)
 
     await usuario.click(screen.getByRole('button', { name: 'Agregar requisito' }))
-    await usuario.type(screen.getByLabelText('Texto del requisito 2'), 'Carta poder simple')
-    await usuario.type(screen.getByLabelText('Documento esperado del requisito 2'), 'Carta poder simple')
-    await usuario.selectOptions(screen.getByLabelText('Se pide del requisito 2'), 'representante_no_padre_madre')
+    await usuario.type(requisito(2).getByLabelText('Descripción'), 'Carta poder simple')
+    await usuario.type(requisito(2).getByLabelText('Documento esperado'), 'Carta poder simple')
+    await usuario.selectOptions(requisito(2).getByLabelText('Cuándo se pide'), 'representante_no_padre_madre')
     await usuario.click(screen.getByRole('button', { name: 'Guardar trámite' }))
 
     await screen.findByRole('status')
@@ -111,8 +147,8 @@ describe('PantallaDeFormularioDeTramite', () => {
     const api = mostrar()
     await llenarLoBasico(usuario)
 
-    await usuario.clear(screen.getByLabelText('Texto del requisito 1'))
-    await usuario.type(screen.getByLabelText('Texto del requisito 1'), 'Copia del DNI del estudiante')
+    await usuario.clear(requisito(1).getByLabelText('Descripción'))
+    await usuario.type(requisito(1).getByLabelText('Descripción'), 'Copia del DNI del estudiante')
 
     expect(await screen.findByText(/Según el Decreto Legislativo 1246 no se debe exigir copia del DNI/)).toBeInTheDocument()
     await usuario.click(screen.getByRole('button', { name: 'Guardar trámite' }))
