@@ -10,8 +10,8 @@ import { describe, expect, it } from 'vitest'
 
 const RAIZ_DE_LA_SPA = resolve(process.cwd(), 'src')
 
-/** Único archivo que puede declarar un campo de contraseña, y esta misma prueba (que cita el patrón prohibido). */
-const PERMITIDOS = new Set(['componentes/CampoDeContrasena.tsx', 'pruebas/campoDeContrasenaObligatorio.test.ts'])
+/** Único archivo de producción que puede declarar un campo de contraseña. Los archivos de prueba no se vigilan (ver `archivosDeCodigo`). */
+const PERMITIDOS = new Set(['componentes/CampoDeContrasena.tsx'])
 
 /** `type="password"`, `type='password'`, `type={'password'}`, `type: 'password'` y `type={visible ? 'text' : 'password'}`. */
 const TIPO_CONTRASENA = /\btype\s*(?:[=:]\s*\{?\s*["'`]password["'`]|=\s*\{[^}\n]*["'`]password["'`])/
@@ -20,7 +20,9 @@ function archivosDeCodigo(carpeta: string): string[] {
   return readdirSync(carpeta, { withFileTypes: true }).flatMap((entrada) => {
     const ruta = join(carpeta, entrada.name)
     if (entrada.isDirectory()) return archivosDeCodigo(ruta)
-    return /\.(ts|tsx|js|jsx|html)$/.test(entrada.name) && !entrada.name.endsWith('.d.ts') ? [ruta] : []
+    // La regla vigila el código de producción: se excluyen las pruebas (*.test.ts, *.test.tsx), que pueden consultar el campo.
+    const esPrueba = /\.test\.(ts|tsx|js|jsx)$/.test(entrada.name)
+    return /\.(ts|tsx|js|jsx|html)$/.test(entrada.name) && !entrada.name.endsWith('.d.ts') && !esPrueba ? [ruta] : []
   })
 }
 
