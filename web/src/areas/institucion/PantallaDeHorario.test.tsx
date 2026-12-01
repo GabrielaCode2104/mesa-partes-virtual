@@ -213,6 +213,21 @@ describe('PantallaDeHorario', () => {
       expect(await screen.findByRole('button', { name: 'Agregar un tramo al sábado' })).toBeDisabled()
     })
 
+    it('«Agregar tramo» se habilita al marcar el día y se deshabilita al desmarcarlo (enmienda 6)', async () => {
+      const usuario = userEvent.setup()
+      mostrar()
+      const agregar = await screen.findByRole('button', { name: 'Agregar un tramo al sábado' })
+      const atiende = screen.getByRole('checkbox', { name: 'Atiende el sábado' })
+
+      await usuario.click(atiende)
+      expect(agregar).toBeEnabled()
+      await usuario.click(agregar)
+      expect(screen.getByLabelText('Apertura del segundo tramo del sábado')).toBeEnabled()
+
+      await usuario.click(atiende)
+      expect(agregar).toBeDisabled()
+    })
+
     it('dos tramos que se cruzan no se envían: lo dice con el día y marca los dos tramos', async () => {
       const usuario = userEvent.setup()
       const api = mostrar({}, CON_REFRIGERIO)
