@@ -6,8 +6,15 @@ import { DisenoDeAdministracion, SECCIONES_DE_ADMINISTRACION } from './DisenoDeA
 
 /** Navegación del panel de administración (T126; pantallas 7 y 23 a 29, RNF-14, RNF-17). */
 describe('DisenoDeAdministracion', () => {
-  it('ofrece las cinco secciones del lienzo, con enlaces a sus rutas', () => {
-    expect(SECCIONES_DE_ADMINISTRACION.map((s) => s.etiqueta)).toEqual(['Personal', 'Áreas', 'Horario de atención', 'Días inhábiles', 'Auditoría'])
+  it('ofrece las cinco secciones del lienzo y Mi cuenta (T176), con enlaces a sus rutas', () => {
+    expect(SECCIONES_DE_ADMINISTRACION.map((s) => s.etiqueta)).toEqual([
+      'Personal',
+      'Áreas',
+      'Horario de atención',
+      'Días inhábiles',
+      'Auditoría',
+      'Mi cuenta',
+    ])
 
     renderizar(<DisenoDeAdministracion />, { ruta: '/institucion/areas' })
 
@@ -18,7 +25,15 @@ describe('DisenoDeAdministracion', () => {
       '/institucion/horario',
       '/institucion/dias-inhabiles',
       '/institucion/auditoria',
+      '/cuenta',
     ])
+  })
+
+  it('Mi cuenta queda marcada cuando se está en la cuenta (T176)', () => {
+    renderizar(<DisenoDeAdministracion />, { ruta: '/cuenta' })
+
+    expect(screen.getByRole('link', { name: 'Mi cuenta' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Personal' })).not.toHaveAttribute('aria-current')
   })
 
   it('marca la sección actual con aria-current', () => {

@@ -37,7 +37,7 @@ export function PantallaDeMiCuenta({ cliente = clienteDeApi }: PropiedadesDeMiCu
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex max-w-2xl flex-col gap-5">
       <h1 className="font-titulo text-2xl">Mi cuenta</h1>
       {consulta.isPending ? (
         <p role="status" aria-busy="true" className="py-6 text-center text-base">

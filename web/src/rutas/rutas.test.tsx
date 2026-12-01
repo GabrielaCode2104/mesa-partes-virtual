@@ -4,7 +4,7 @@ import { RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { crearClienteDeApi } from '../api/cliente'
 import { aplicarAcentoInstitucional, VARIABLE_DEL_ACENTO } from '../areas/comun/ContextoDeInstitucion'
-import { simularApi } from '../pruebas/ayudas'
+import { problema, simularApi } from '../pruebas/ayudas'
 import { accesoDelAnfitrion } from './areas'
 import { crearEnrutadorEnMemoria } from './rutas'
 
@@ -20,8 +20,9 @@ function clienteQueResponde(respuesta: () => Response) {
 }
 
 /** Cuenta que devuelve `GET /cuenta` para una persona del personal con el rol indicado (T169). */
-function cuentaDe(rol: string, nombres = 'Rosa Mendoza Quispe', areaNombre: string | null = null) {
+function cuentaDe(rol: string, nombres = 'Rosa Mendoza Quispe', areaNombre: string | null = null, tieneCasilla = false) {
   return {
+    tieneCasilla,
     dniEnmascarado: '****8912',
     nombres,
     correoEnmascarado: 'r********@ejemplo.pe',
@@ -93,29 +94,89 @@ describe('aplicarAcentoInstitucional', () => {
   )
 })
 
+/** Cliente de una persona administrada con sesión (T176): su cuenta trae el rol y si tiene casilla activa. */
+function clienteDelAdministrado(tieneCasilla = true) {
+  return clienteDelPanel(() => Response.json(cuentaDe('administrado', 'Ana Torres Rojas', null, tieneCasilla)))
+}
+
 describe('rutas de una institución', () => {
   it('cargan la institución, muestran su encabezado y aplican su acento', async () => {
-    mostrar('institucion', '/cuenta')
+    mostrar('institucion', '/cuenta', clienteDelAdministrado())
 
     expect(await screen.findByText('Colegio Los Andes')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Mi cuenta' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Mi cuenta' })).toBeInTheDocument()
     expect(document.documentElement.style.getPropertyValue(VARIABLE_DEL_ACENTO)).toBe('#1F4E79')
   })
 
   it('Mi cuenta ofrece cerrar sesión, una sola vez, desde el encabezado del diseño con sesión (T146, T098)', async () => {
-    mostrar('institucion', '/cuenta')
+    mostrar('institucion', '/cuenta', clienteDelAdministrado())
 
     expect(await screen.findByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Cerrar sesión' })).toHaveLength(1)
   })
 
   it('el administrado con sesión ve la navegación inferior con Casilla y Mi cuenta, nunca con trámites (T098, T115)', async () => {
-    mostrar('institucion', '/cuenta')
+    mostrar('institucion', '/cuenta', clienteDelAdministrado())
 
     expect(await screen.findByRole('heading', { name: 'Mi cuenta' })).toBeInTheDocument()
-    const navegacion = screen.getByRole('navigation', { name: 'Navegación principal' })
+    const navegacion = await screen.findByRole('navigation', { name: 'Navegación principal' })
     expect(within(navegacion).getAllByRole('link').map((enlace) => enlace.textContent)).toEqual(['Casilla', 'Mi cuenta'])
     expect(screen.queryByText(/trámites/i)).toBeNull()
+  })
+
+  describe('Mi cuenta usa el diseño del inicio de cada rol (T176, escenario 20)', () => {
+    it('el administrado la ve en la columna de celular, sin enlace a una bienvenida ni menú del panel', async () => {
+      mostrar('institucion', '/cuenta', clienteDelAdministrado())
+
+      expect(await screen.findByRole('heading', { name: 'Mi cuenta' })).toBeInTheDocument()
+      expect(screen.queryByRole('navigation', { name: 'Secciones de administración' })).toBeNull()
+      expect(screen.queryByRole('link', { name: 'Volver a mi bienvenida' })).toBeNull()
+    })
+
+    it('la pestaña Casilla solo aparece si la cuenta tiene una casilla activa', async () => {
+      mostrar('institucion', '/cuenta', clienteDelAdministrado(false))
+
+      expect(await screen.findByRole('heading', { name: 'Mi cuenta' })).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Casilla' })).toBeNull()
+      expect(screen.queryByRole('navigation', { name: 'Navegación principal' })).toBeNull()
+    })
+
+    it('el administrador de la institución la ve dentro del panel, con Mi cuenta marcada en el menú lateral', async () => {
+      mostrar('institucion', '/cuenta', clienteDelPanel())
+
+      expect(await screen.findByRole('heading', { name: 'Mi cuenta' })).toBeInTheDocument()
+      const menu = screen.getByRole('navigation', { name: 'Secciones de administración' })
+      expect(within(menu).getByRole('link', { name: 'Mi cuenta' })).toHaveAttribute('aria-current', 'page')
+      expect(screen.queryByRole('navigation', { name: 'Navegación principal' })).toBeNull()
+      expect(screen.queryByRole('link', { name: 'Volver a mi bienvenida' })).toBeNull()
+    })
+
+    it('el menú del panel ofrece Mi cuenta desde cualquier sección', async () => {
+      mostrar('institucion', '/institucion/auditoria', clienteDelPanel())
+
+      const menu = await screen.findByRole('navigation', { name: 'Secciones de administración' })
+      expect(within(menu).getByRole('link', { name: 'Mi cuenta' })).toHaveAttribute('href', '/cuenta')
+    })
+
+    it.each([
+      ['mesa_partes', 'Lucía Ayala Pariona'],
+      ['responsable_area', 'Carlos Huamaní Rojas'],
+      ['director', 'Jorge Palomino Ccori'],
+    ])('el rol %s la ve en el escritorio y puede volver a su bienvenida, sin el menú del administrador', async (rol, nombres) => {
+      mostrar('institucion', '/cuenta', clienteDelPanel(() => Response.json(cuentaDe(rol, nombres, 'Dirección'))))
+
+      expect(await screen.findByRole('heading', { name: 'Mi cuenta' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Volver a mi bienvenida' })).toHaveAttribute('href', '/institucion/bienvenida')
+      expect(screen.queryByRole('navigation', { name: 'Secciones de administración' })).toBeNull()
+      expect(screen.queryByRole('navigation', { name: 'Navegación principal' })).toBeNull()
+      expect(screen.getAllByRole('button', { name: 'Cerrar sesión' })).toHaveLength(1)
+    })
+
+    it('sin sesión, Mi cuenta lleva a iniciar sesión', async () => {
+      mostrar('institucion', '/cuenta', clienteDelPanel(() => problema(401, 'no_autenticado')))
+
+      expect(await screen.findByRole('heading', { name: 'Ingrese a su casilla' })).toBeInTheDocument()
+    })
   })
 
   it.each(['/', '/ingresar', '/ingresar/verificacion', '/seguridad/segundo-factor', '/invitacion'])(
@@ -191,7 +252,7 @@ describe('rutas de una institución', () => {
       },
     )
 
-    it('el administrador de la institución sigue viendo el panel completo con sus cinco secciones', async () => {
+    it('el administrador de la institución sigue viendo el panel completo con sus cinco secciones y Mi cuenta', async () => {
       mostrar('institucion', '/institucion', clienteDelPanel())
 
       expect(await screen.findByRole('heading', { name: 'Personal de la institución' })).toBeInTheDocument()
@@ -202,6 +263,7 @@ describe('rutas de una institución', () => {
         'Horario de atención',
         'Días inhábiles',
         'Auditoría',
+        'Mi cuenta',
       ])
     })
 

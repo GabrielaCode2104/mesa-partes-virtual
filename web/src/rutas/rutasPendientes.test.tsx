@@ -18,7 +18,12 @@ const INSTITUCION = { nombre: 'Colegio Los Andes', tipo: 'privada', subdominio: 
 function mostrar(ruta: string) {
   const cliente = crearClienteDeApi({
     baseUrl: 'http://institucion.prueba/api',
-    fetch: vi.fn<typeof fetch>(async () => Response.json(INSTITUCION)),
+    // T176: Mi cuenta elige su diseño según el rol de la sesión, así que `GET /cuenta` responde una cuenta de administrado.
+    fetch: vi.fn<typeof fetch>(async (entrada) =>
+      new URL((entrada as Request).url).pathname.endsWith('/cuenta')
+        ? Response.json({ roles: ['administrado'], tieneCasilla: true })
+        : Response.json(INSTITUCION),
+    ),
   })
   const consultas = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(

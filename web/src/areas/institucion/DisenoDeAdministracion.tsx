@@ -20,6 +20,8 @@ export const SECCIONES_DE_ADMINISTRACION: readonly SeccionDeAdministracion[] = [
   { etiqueta: 'Horario de atención', ruta: RUTAS.institucion.horario },
   { etiqueta: 'Días inhábiles', ruta: RUTAS.institucion.diasInhabiles },
   { etiqueta: 'Auditoría', ruta: RUTAS.institucion.auditoria },
+  // T176: el administrador también llega a su cuenta desde el panel (pantallas 7 y 11, versión 30).
+  { etiqueta: 'Mi cuenta', ruta: RUTAS.administrado.cuenta },
 ]
 
 export function DisenoDeAdministracion() {

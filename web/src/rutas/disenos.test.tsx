@@ -33,27 +33,42 @@ describe('DisenoDeCelular', () => {
     expect(columna).toHaveClass('mx-auto', 'w-full', 'max-w-lg', 'bg-pergamino')
   })
 
-  it('muestra la navegación inferior con Casilla y Mi cuenta, ahora que ambas pantallas existen (T098, T115), y sin Trámites', async () => {
-    const api = simularApi({ 'GET /institucion/actual': () => Response.json(INSTITUCION) })
+  function mostrarCelular(tieneCasilla: boolean) {
+    const api = simularApi({
+      'GET /institucion/actual': () => Response.json(INSTITUCION),
+      'GET /cuenta': () => Response.json({ roles: ['administrado'], tieneCasilla }),
+    })
     const consultas = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const enrutador = createMemoryRouter(
-      [{ element: <DisenoDeCelular />, children: [{ path: '/', element: <p>Contenido</p> }] }],
+      [{ element: <DisenoDeCelular cliente={api.cliente} />, children: [{ path: '/', element: <p>Contenido</p> }] }],
       { initialEntries: ['/'] },
     )
 
-    render(
+    return render(
       <QueryClientProvider client={consultas}>
         <ProveedorDeInstitucion cliente={api.cliente}>
           <RouterProvider router={enrutador} />
         </ProveedorDeInstitucion>
       </QueryClientProvider>,
     )
+  }
+
+  it('con casilla activa muestra la navegación inferior con Casilla y Mi cuenta (T098, T115, T176), y sin Trámites', async () => {
+    mostrarCelular(true)
     await screen.findByText('Contenido')
 
-    const navegacion = screen.getByRole('navigation', { name: 'Navegación principal' })
+    const navegacion = await screen.findByRole('navigation', { name: 'Navegación principal' })
     expect(within(navegacion).getByRole('link', { name: 'Casilla' })).toHaveAttribute('href', '/casilla')
     expect(within(navegacion).getByRole('link', { name: 'Mi cuenta' })).toHaveAttribute('href', '/cuenta')
     expect(within(navegacion).queryByText(/trámites/i)).toBeNull()
+  })
+
+  it('sin casilla activa no muestra la pestaña Casilla ni una navegación de una sola pestaña (T176)', async () => {
+    mostrarCelular(false)
+    await screen.findByText('Contenido')
+
+    expect(screen.queryByRole('link', { name: 'Casilla' })).toBeNull()
+    expect(screen.queryByRole('navigation', { name: 'Navegación principal' })).toBeNull()
   })
 })
 

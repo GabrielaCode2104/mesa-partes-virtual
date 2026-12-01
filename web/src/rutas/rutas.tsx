@@ -39,6 +39,7 @@ import {
   DisenoDeCelular,
   DisenoDeEscritorioDeInstitucion,
   DisenoDeEscritorioDePlataforma,
+  DisenoDeMiCuenta,
   RaizDeInstitucion,
 } from './disenos'
 
@@ -77,16 +78,20 @@ function rutasDeInstitucion(cliente?: ClienteDeApi): RouteObject[] {
           ],
         },
         {
-          element: <DisenoDeCelular />,
+          element: <DisenoDeCelular {...(cliente === undefined ? {} : { cliente })} />,
           children: [
             { path: RUTAS.administrado.casilla, element: <PantallaDeCasilla {...(cliente === undefined ? {} : { cliente })} /> },
-            // «Cerrar sesión» ya está en el encabezado del diseño con sesión (T146, T098): Mi cuenta no lo repite.
-            { path: RUTAS.administrado.cuenta, element: <PantallaDeMiCuenta {...(cliente === undefined ? {} : { cliente })} /> },
             {
               path: RUTAS.administrado.desactivarSegundoFactor,
               element: <PantallaDeDesactivarSegundoFactor {...(cliente === undefined ? {} : { cliente })} />,
             },
           ],
+        },
+        {
+          // T176: Mi cuenta se ve en el diseño del inicio de cada rol. «Cerrar sesión» ya está en el encabezado de cada diseño
+          // con sesión (T146, T098): Mi cuenta no lo repite.
+          element: <DisenoDeMiCuenta {...(cliente === undefined ? {} : { cliente })} />,
+          children: [{ path: RUTAS.administrado.cuenta, element: <PantallaDeMiCuenta {...(cliente === undefined ? {} : { cliente })} /> }],
         },
         {
           element: <DisenoDeEscritorioDeInstitucion />,
