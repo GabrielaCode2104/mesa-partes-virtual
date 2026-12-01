@@ -91,7 +91,7 @@ describe('registro del error en la consola', () => {
     render(<RouterProvider router={enrutador} />)
   }
 
-  function registrosDelError(consola: ReturnType<typeof vi.spyOn>) {
+  function registrosDelError(consola: { mock: { calls: unknown[][] } }) {
     return consola.mock.calls.filter((llamada) => String(llamada[0]).startsWith('Error inesperado en la pantalla'))
   }
 

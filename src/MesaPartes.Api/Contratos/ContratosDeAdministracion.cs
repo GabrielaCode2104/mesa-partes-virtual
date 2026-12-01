@@ -25,7 +25,7 @@ public sealed record InvitarPersonalSolicitud(string? Nombres, string? Correo, s
 public sealed record ModificarPersonalSolicitud(string? Rol, Guid? AreaId);
 
 /// <summary>Respuesta del personal (esquema <c>PersonalResumen</c>).</summary>
-public sealed record PersonalResumenRespuesta(Guid UsuarioId, string Nombres, string Rol, Guid? AreaId, string? AreaNombre, string Estado, bool SegundoFactorActivo);
+public sealed record PersonalResumenRespuesta(Guid UsuarioId, string Nombres, string Rol, Guid? AreaId, string? AreaNombre, string Estado, bool SegundoFactorActivo, bool EsUsted);
 
 /// <summary>Cuerpo de <c>POST /admin/administrados/buscar</c> (esquema <c>BuscarAdministrado</c>): el DNI va solo en el cuerpo.</summary>
 public sealed record BuscarAdministradoSolicitud(string? Dni);

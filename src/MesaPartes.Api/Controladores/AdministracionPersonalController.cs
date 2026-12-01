@@ -29,7 +29,7 @@ public sealed class AdministracionPersonalController(
     /// <summary>Invitados, activos y de baja; la lista llega ordenada desde la API, en memoria, porque los nombres están cifrados.</summary>
     [HttpGet("personal")]
     public async Task<IActionResult> Listar(CancellationToken cancelacion)
-        => Ok((await personal.ListarAsync(cancelacion)).Select(Contrato));
+        => Ok((await personal.ListarAsync(Actor, cancelacion)).Select(Contrato));
 
     [HttpPost("personal")]
     public async Task<IActionResult> Invitar([FromBody] InvitarPersonalSolicitud? solicitud, CancellationToken cancelacion)
@@ -87,5 +87,5 @@ public sealed class AdministracionPersonalController(
                 resultado.Valor.UsuarioId, resultado.Valor.Nombres, resultado.Valor.DniEnmascarado, resultado.Valor.SegundoFactorActivo));
     }
 
-    private static PersonalResumenRespuesta Contrato(PersonalVista p) => new(p.UsuarioId, p.Nombres, p.Rol, p.AreaId, p.AreaNombre, p.Estado, p.SegundoFactorActivo);
+    private static PersonalResumenRespuesta Contrato(PersonalVista p) => new(p.UsuarioId, p.Nombres, p.Rol, p.AreaId, p.AreaNombre, p.Estado, p.SegundoFactorActivo, p.EsUsted);
 }

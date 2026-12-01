@@ -32,7 +32,7 @@ public sealed class ServicioDePersonal(
     private static readonly ErrorDeDominio AreaNoDisponible = ErrorDeDominio.Validacion(
         "validacion", "El área no existe o está desactivada. Elija un área activa de la lista.");
 
-    public async Task<IReadOnlyList<PersonalVista>> ListarAsync(CancellationToken cancelacion)
+    public async Task<IReadOnlyList<PersonalVista>> ListarAsync(Guid actorId, CancellationToken cancelacion)
     {
         var perfiles = await db.Set<PerfilPersonal>().AsNoTracking().ToListAsync(cancelacion);
         var ids = perfiles.Select(p => p.UsuarioId).ToList();
@@ -54,7 +54,7 @@ public sealed class ServicioDePersonal(
         // Una invitación vigente sin activar: sin cuenta aún, su identificador hace de identificador de la fila (solo se muestra).
         filas.AddRange(pendientes.Select(i => new PersonalVista(
             i.UsuarioId ?? i.Id, i.NombresEnClaro ?? string.Empty, i.Rol, i.AreaId, NombreDelArea(areas, i.AreaId), "invitado")));
-        return OrdenDePersonal.Ordenar(filas);
+        return MarcaDeUsted.Marcar(OrdenDePersonal.Ordenar(filas), actorId);
     }
 
     public async Task<Resultado<PersonalVista>> InvitarAsync(

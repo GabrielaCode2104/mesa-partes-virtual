@@ -39,6 +39,42 @@ public sealed class ReglasDeAdministracionTests
     public void Una_lista_vacia_se_ordena_vacia()
         => Assert.Empty(OrdenDePersonal.Ordenar([]));
 
+    // ---------- marca «Usted» (P079, T164) ----------
+
+    [Fact]
+    public void Solo_la_fila_activa_de_la_persona_que_consulta_se_marca_como_usted()
+    {
+        var yo = Guid.CreateVersion7();
+        var otra = Guid.CreateVersion7();
+        var lista = new[]
+        {
+            new PersonalVista(yo, "Rosa Mendoza", Roles.AdministradorDeInstitucion, null, null, "activo", true),
+            new PersonalVista(otra, "Jorge Palomino", Roles.Director, null, null, "activo"),
+        };
+
+        var marcada = MarcaDeUsted.Marcar(lista, yo);
+
+        Assert.True(marcada.Single(p => p.UsuarioId == yo).EsUsted);
+        Assert.False(marcada.Single(p => p.UsuarioId == otra).EsUsted);
+        Assert.Equal(lista.Select(p => p.Nombres), marcada.Select(p => p.Nombres)); // conserva el orden y los datos
+    }
+
+    [Theory]
+    [InlineData("invitado")]
+    [InlineData("de_baja")]
+    public void Una_fila_que_no_esta_activa_nunca_se_marca_como_usted(string estado)
+    {
+        var yo = Guid.CreateVersion7();
+
+        var marcada = MarcaDeUsted.Marcar([new PersonalVista(yo, "Rosa Mendoza", Roles.Director, null, null, estado)], yo);
+
+        Assert.False(marcada.Single().EsUsted);
+    }
+
+    [Fact]
+    public void Si_nadie_coincide_ninguna_fila_se_marca()
+        => Assert.All(MarcaDeUsted.Marcar([Fila("Ana Torres")], Guid.CreateVersion7()), p => Assert.False(p.EsUsted));
+
     // ---------- rol efectivo y acceso ----------
 
     [Theory]

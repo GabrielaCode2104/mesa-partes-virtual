@@ -218,6 +218,50 @@ public sealed class AreasYPersonalTests(AccesorioPostgres postgres) : IAsyncLife
         Assert.Contains(filas, f => f.GetProperty("rol").GetString() == Roles.AdministradorDeInstitucion && f.GetProperty("estado").GetString() == "activo");
     }
 
+    /// <summary>
+    /// T164 (P079, FR-028, FR-029): el administrador que consulta la lista aparece en ella, marcado con <c>esUsted</c>, y las demás
+    /// personas con <c>false</c>.
+    /// </summary>
+    [Fact]
+    public async Task El_administrador_que_consulta_aparece_en_la_lista_marcado_como_usted()
+    {
+        var cookie = await SesionDeAdministradorAsync();
+        var otra = await _escenario.CrearCuentaAsync(DniPersonal, "mesa@ejemplo.pe", conSegundoFactor: true, rolDePersonal: Roles.MesaDePartes);
+
+        var filas = (await EscenarioDeInvitaciones.JsonAsync(await PedirAsync(HttpMethod.Get, "/admin/personal", cookie))).EnumerateArray().ToList();
+
+        var propia = filas.Single(f => f.GetProperty("rol").GetString() == Roles.AdministradorDeInstitucion);
+        Assert.Equal("activo", propia.GetProperty("estado").GetString());
+        Assert.True(propia.GetProperty("esUsted").GetBoolean());
+        Assert.False(filas.Single(f => f.GetProperty("usuarioId").GetGuid() == otra.Id).GetProperty("esUsted").GetBoolean());
+        Assert.Single(filas, f => f.GetProperty("esUsted").GetBoolean());
+    }
+
+    /// <summary>
+    /// T164 (P079): un administrador activado antes de que existiera el perfil de personal (T123) no tiene perfil y no aparecía en la
+    /// lista. El script de la migración le crea el perfil a partir de su invitación usada, con el mismo rol, sin duplicar los que ya
+    /// existen y sin tocar a los de baja.
+    /// </summary>
+    [Fact]
+    public async Task El_script_de_la_migracion_crea_el_perfil_que_falta_al_administrador_sin_duplicar_los_existentes()
+    {
+        var cookie = await SesionDeAdministradorAsync();
+        var otra = await _escenario.CrearCuentaAsync(DniPersonal, "mesa@ejemplo.pe", conSegundoFactor: true, rolDePersonal: Roles.MesaDePartes);
+        await _escenario.EjecutarComoPropietarioAsync($"DELETE FROM perfiles_personal WHERE rol = '{Roles.AdministradorDeInstitucion}'");
+        var antes = (await EscenarioDeInvitaciones.JsonAsync(await PedirAsync(HttpMethod.Get, "/admin/personal", cookie))).EnumerateArray().ToList();
+        Assert.DoesNotContain(antes, f => f.GetProperty("rol").GetString() == Roles.AdministradorDeInstitucion);
+
+        await _escenario.EjecutarComoPropietarioAsync(MesaPartes.Infrastructure.Persistencia.LectorDeScripts.Leer("completar_perfiles_de_personal.sql"));
+        await _escenario.EjecutarComoPropietarioAsync(MesaPartes.Infrastructure.Persistencia.LectorDeScripts.Leer("completar_perfiles_de_personal.sql")); // idempotente
+
+        var despues = (await EscenarioDeInvitaciones.JsonAsync(await PedirAsync(HttpMethod.Get, "/admin/personal", cookie))).EnumerateArray().ToList();
+        var administrador = despues.Single(f => f.GetProperty("rol").GetString() == Roles.AdministradorDeInstitucion);
+        Assert.Equal("activo", administrador.GetProperty("estado").GetString());
+        Assert.True(administrador.GetProperty("esUsted").GetBoolean());
+        Assert.Equal(1, await _escenario.ContarAsync($"SELECT count(*) FROM perfiles_personal WHERE usuario_id = '{otra.Id}'"));
+        Assert.Equal(2, await _escenario.ContarAsync("SELECT count(*) FROM perfiles_personal"));
+    }
+
     /// <summary>T158 (P076, FR-023, escenario 13): la lista informa si cada persona tiene el segundo factor activo y nada más.</summary>
     [Fact]
     public async Task La_lista_de_personal_informa_si_cada_persona_tiene_el_segundo_factor_activo_sin_datos_sensibles()
@@ -236,7 +280,7 @@ public sealed class AreasYPersonalTests(AccesorioPostgres postgres) : IAsyncLife
         Assert.True(filas.Single(f => f.GetProperty("usuarioId").GetGuid() == con.Id).GetProperty("segundoFactorActivo").GetBoolean());
         Assert.False(filas.Single(f => f.GetProperty("usuarioId").GetGuid() == sin.Id).GetProperty("segundoFactorActivo").GetBoolean());
         Assert.False(filas.Single(f => f.GetProperty("nombres").GetString() == "Ana Torres").GetProperty("segundoFactorActivo").GetBoolean());
-        string[] permitidas = ["usuarioId", "nombres", "rol", "areaId", "areaNombre", "estado", "segundoFactorActivo"];
+        string[] permitidas = ["usuarioId", "nombres", "rol", "areaId", "areaNombre", "estado", "segundoFactorActivo", "esUsted"];
         Assert.All(filas, f => Assert.All(f.EnumerateObject(), propiedad => Assert.Contains(propiedad.Name, permitidas)));
         Assert.DoesNotContain("clave", cuerpo, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("codigo", cuerpo, StringComparison.OrdinalIgnoreCase);

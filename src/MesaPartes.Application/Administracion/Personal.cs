@@ -10,9 +10,25 @@ namespace MesaPartes.Application.Administracion;
 /// <c>activo</c> o <c>de_baja</c>. Una invitación vigente de una persona sin cuenta aún no tiene usuario: su
 /// <see cref="UsuarioId"/> es el identificador de la invitación y solo sirve para mostrarla (no admite modificar ni dar de baja).
 /// <see cref="SegundoFactorActivo"/> (P076, FR-023) solo informa si la persona lo tiene activo; una invitación sin cuenta informa <c>false</c>.
+/// <see cref="EsUsted"/> (P079, FR-028, FR-029) es <c>true</c> solo en la fila de la persona que consulta la lista.
 /// </summary>
 public sealed record PersonalVista(
-    Guid UsuarioId, string Nombres, string Rol, Guid? AreaId, string? AreaNombre, string Estado, bool SegundoFactorActivo = false);
+    Guid UsuarioId, string Nombres, string Rol, Guid? AreaId, string? AreaNombre, string Estado, bool SegundoFactorActivo = false,
+    bool EsUsted = false);
+
+/// <summary>Marca con «Usted» la fila de la persona que consulta la lista de personal (P079, T164).</summary>
+public static class MarcaDeUsted
+{
+    /// <summary>
+    /// Marca la fila <b>activa</b> de <paramref name="actorId"/>. Una invitación pendiente de una cuenta existente comparte su
+    /// identificador, pero no es la persona en funciones, por eso solo cuenta el estado <c>activo</c>.
+    /// </summary>
+    public static IReadOnlyList<PersonalVista> Marcar(IEnumerable<PersonalVista> personal, Guid actorId)
+    {
+        ArgumentNullException.ThrowIfNull(personal);
+        return [.. personal.Select(p => p.UsuarioId == actorId && p.Estado == "activo" ? p with { EsUsted = true } : p)];
+    }
+}
 
 /// <summary>Administrado encontrado por DNI para restablecerle el segundo factor (esquema <c>AdministradoEncontrado</c>).</summary>
 public sealed record AdministradoEncontrado(Guid UsuarioId, string Nombres, string DniEnmascarado, bool SegundoFactorActivo);
@@ -27,7 +43,7 @@ public interface IPersonal
     /// Invitados vigentes, activos y de baja. Nombres y correos están cifrados y no se pueden ordenar en la base de datos: la lista se
     /// ordena en memoria, tras descifrar, con <see cref="OrdenDePersonal"/>.
     /// </summary>
-    Task<IReadOnlyList<PersonalVista>> ListarAsync(CancellationToken cancelacion);
+    Task<IReadOnlyList<PersonalVista>> ListarAsync(Guid actorId, CancellationToken cancelacion);
 
     /// <summary>Invita a una persona. Errores: <c>validacion</c> (datos, rol, área inexistente o desactivada).</summary>
     Task<Resultado<PersonalVista>> InvitarAsync(

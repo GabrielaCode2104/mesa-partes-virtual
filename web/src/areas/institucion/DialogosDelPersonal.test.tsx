@@ -19,11 +19,11 @@ const MODIFICAR = `PUT /admin/personal/${ID_LUCIA}`
 const BAJA = `POST /admin/personal/${ID_LUCIA}/baja`
 
 const PERSONAL: Personal[] = [
-  { usuarioId: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b40', nombres: 'Jorge Palomino Ccori', rol: 'director', estado: 'activo', segundoFactorActivo: true },
-  { usuarioId: ID_LUCIA, nombres: 'Lucía Ayala Pariona', rol: 'mesa_partes', areaId: AREA_SECRETARIA, areaNombre: 'Secretaría', estado: 'activo', segundoFactorActivo: false },
-  { usuarioId: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b42', nombres: 'Carlos Huamaní Rojas', rol: 'responsable_area', estado: 'invitado', segundoFactorActivo: false },
-  { usuarioId: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b43', nombres: 'Elena Gutiérrez Vila', rol: 'responsable_area', estado: 'de_baja', segundoFactorActivo: false },
-  { usuarioId: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b44', nombres: 'Rosa Mendoza', rol: 'administrador_institucion', estado: 'activo', segundoFactorActivo: true },
+  { usuarioId: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b40', nombres: 'Jorge Palomino Ccori', rol: 'director', estado: 'activo', segundoFactorActivo: true, esUsted: false },
+  { usuarioId: ID_LUCIA, nombres: 'Lucía Ayala Pariona', rol: 'mesa_partes', areaId: AREA_SECRETARIA, areaNombre: 'Secretaría', estado: 'activo', segundoFactorActivo: false, esUsted: false },
+  { usuarioId: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b42', nombres: 'Carlos Huamaní Rojas', rol: 'responsable_area', estado: 'invitado', segundoFactorActivo: false, esUsted: false },
+  { usuarioId: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b43', nombres: 'Elena Gutiérrez Vila', rol: 'responsable_area', estado: 'de_baja', segundoFactorActivo: false, esUsted: false },
+  { usuarioId: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b44', nombres: 'Rosa Mendoza', rol: 'administrador_institucion', estado: 'activo', segundoFactorActivo: true, esUsted: true },
 ]
 
 const LISTA_DE_AREAS = [

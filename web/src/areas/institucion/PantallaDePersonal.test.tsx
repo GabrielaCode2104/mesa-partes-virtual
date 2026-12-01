@@ -14,11 +14,11 @@ const ID_LUCIA = '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b41'
 const RESTABLECER = `POST /admin/personal/${ID_LUCIA}/restablecer-segundo-factor`
 
 const PERSONAL: Personal[] = [
-  { usuarioId: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b40', nombres: 'Jorge Palomino Ccori', rol: 'director', areaNombre: 'Dirección', estado: 'activo', segundoFactorActivo: true },
-  { usuarioId: ID_LUCIA, nombres: 'Lucía Ayala Pariona', rol: 'mesa_partes', areaNombre: 'Secretaría', estado: 'activo', segundoFactorActivo: false },
-  { usuarioId: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b42', nombres: 'Carlos Huamaní Rojas', rol: 'responsable_area', areaNombre: 'Coordinación académica', estado: 'invitado', segundoFactorActivo: false },
-  { usuarioId: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b43', nombres: 'Elena Gutiérrez Vila', rol: 'responsable_area', areaNombre: 'Tesorería', estado: 'de_baja', segundoFactorActivo: false },
-  { usuarioId: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b44', nombres: 'Rosa Mendoza', rol: 'administrador_institucion', estado: 'activo', segundoFactorActivo: true },
+  { usuarioId: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b40', nombres: 'Jorge Palomino Ccori', rol: 'director', areaNombre: 'Dirección', estado: 'activo', segundoFactorActivo: true, esUsted: false },
+  { usuarioId: ID_LUCIA, nombres: 'Lucía Ayala Pariona', rol: 'mesa_partes', areaNombre: 'Secretaría', estado: 'activo', segundoFactorActivo: false, esUsted: false },
+  { usuarioId: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b42', nombres: 'Carlos Huamaní Rojas', rol: 'responsable_area', areaNombre: 'Coordinación académica', estado: 'invitado', segundoFactorActivo: false, esUsted: false },
+  { usuarioId: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b43', nombres: 'Elena Gutiérrez Vila', rol: 'responsable_area', areaNombre: 'Tesorería', estado: 'de_baja', segundoFactorActivo: false, esUsted: false },
+  { usuarioId: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b44', nombres: 'Rosa Mendoza', rol: 'administrador_institucion', estado: 'activo', segundoFactorActivo: true, esUsted: true },
 ]
 
 const HORARIO_DE_LA_INSTITUCION = {
@@ -60,7 +60,7 @@ describe('PantallaDePersonal', () => {
       'Lucía Ayala Pariona',
       'Carlos Huamaní Rojas',
       'Elena Gutiérrez Vila',
-      'Rosa Mendoza',
+      'Rosa MendozaUSTED', // el sello «Usted» va junto al nombre de quien consulta (T164)
     ])
     expect(within(filas[1]!).getByText('Mesa de partes')).toBeInTheDocument()
     expect(within(filas[1]!).getByText('Secretaría')).toBeInTheDocument()
@@ -174,6 +174,36 @@ describe('PantallaDePersonal', () => {
     expect(screen.queryByText(/Año Nuevo/)).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Editar horario' })).toHaveAttribute('href', '/institucion/horario')
     expect(screen.getByRole('link', { name: 'Agregar día inhábil' })).toHaveAttribute('href', '/institucion/dias-inhabiles')
+  })
+
+  /** P079 (T164, pantalla 7, versión 28): el administrador que consulta figura en la lista, marcado «Usted» y sin acciones. */
+  it('la fila de la persona que consulta lleva el sello «Usted» y ninguna acción sobre sí misma', async () => {
+    mostrar()
+    const filas = within(await screen.findByRole('table')).getAllByRole('row').slice(1)
+
+    const propia = filas[4]!
+    expect(within(propia).getByText('USTED')).toBeInTheDocument()
+    expect(within(propia).getByText('Rosa Mendoza')).toBeInTheDocument()
+    expect(within(propia).queryByRole('button')).not.toBeInTheDocument()
+    // Las demás filas no llevan el sello.
+    expect(screen.getAllByText('USTED')).toHaveLength(1)
+  })
+
+  it('con el administrador como única persona muestra la lista y no el estado vacío', async () => {
+    mostrar({ [LISTAR]: () => Response.json([PERSONAL[4]]) })
+
+    const tabla = await screen.findByRole('table')
+    expect(within(tabla).getByText('Rosa Mendoza')).toBeInTheDocument()
+    expect(within(tabla).getByText('USTED')).toBeInTheDocument()
+    expect(screen.queryByText('Aún no hay personal')).not.toBeInTheDocument()
+  })
+
+  it('una fila marcada «Usted» no ofrece acciones aunque su rol no sea de administrador', async () => {
+    mostrar({ [LISTAR]: () => Response.json([{ ...PERSONAL[1], esUsted: true }]) })
+
+    const tabla = await screen.findByRole('table')
+    expect(within(tabla).getByText('USTED')).toBeInTheDocument()
+    expect(within(tabla).queryByRole('button')).not.toBeInTheDocument()
   })
 
   it('sin personal muestra el estado vacío con qué hacer', async () => {

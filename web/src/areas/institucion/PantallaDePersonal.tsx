@@ -2,7 +2,8 @@
  * Pantallas 7 y 25: personal de la institución y restablecimiento de su segundo factor (T126, FR-023, FR-028, FR-029). La API
  * entrega la lista ya ordenada (en memoria, porque nombres y correos están cifrados): la pantalla no la reordena. Se resumen el
  * horario y los próximos días inhábiles (pantalla 7). El restablecimiento solo se ofrece al personal activo que no es
- * administrador de la institución: a este lo restablece la plataforma (FR-040).
+ * administrador de la institución: a este lo restablece la plataforma (FR-040). La persona que consulta figura en la lista con
+ * el sello «Usted» y sin acciones sobre sí misma (P079, T164, FR-028, FR-029).
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -109,7 +110,10 @@ export function PantallaDePersonal({ cliente = clienteDeApi }: PropiedadesDelPer
             <tbody>
               {lista.data.map((persona) => (
                 <tr key={persona.usuarioId}>
-                  <td className={CELDA}>{persona.nombres}</td>
+                  <td className={CELDA}>
+                    {persona.nombres}
+                    {persona.esUsted ? <Sello tono="aviso" className="ml-2">USTED</Sello> : null}
+                  </td>
                   <td className={CELDA}>{ROLES[persona.rol]}</td>
                   <td className={CELDA}>{persona.areaNombre ?? '—'}</td>
                   <td className={CELDA}>
@@ -119,7 +123,7 @@ export function PantallaDePersonal({ cliente = clienteDeApi }: PropiedadesDelPer
                     <Sello tono={segundoFactorDe(persona).tono}>{segundoFactorDe(persona).texto}</Sello>
                   </td>
                   <td className={CELDA}>
-                    {persona.estado === 'activo' && persona.rol !== 'administrador_institucion' ? (
+                    {persona.estado === 'activo' && persona.rol !== 'administrador_institucion' && !persona.esUsted ? (
                       <div className="flex flex-wrap gap-x-2">
                         <AccionDeLaLista
                           etiqueta={`Restablecer el segundo factor de ${persona.nombres}`}
