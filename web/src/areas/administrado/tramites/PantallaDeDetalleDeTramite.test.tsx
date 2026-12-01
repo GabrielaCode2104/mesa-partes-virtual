@@ -55,10 +55,23 @@ describe('PantallaDeDetalleDeTramite', () => {
     expect(requisitos[0]).not.toHaveTextContent('Solo si presenta un apoderado')
   })
 
-  it('avisa que no se pide copia del DNI', async () => {
+  it('avisa que no se pide copia del DNI cuando ningún requisito lo menciona', async () => {
     mostrar()
 
     expect(await screen.findByText(/No se pide copia del DNI/)).toBeInTheDocument()
+  })
+
+  it.each([
+    ['el texto', { texto: 'Copia del DNI del estudiante', nombreDocumento: 'Copia simple' }],
+    ['el documento esperado', { texto: 'Documento de identidad del estudiante', nombreDocumento: 'D.N.I. del estudiante' }],
+  ])('no muestra el aviso del DNI si un requisito lo menciona en %s (enmienda 6)', async (_donde, cambio) => {
+    mostrar({
+      [OBTENER]: () =>
+        Response.json({ ...TRAMITE, requisitos: [{ ...TRAMITE.requisitos[0], ...cambio }, ...TRAMITE.requisitos.slice(1)] }),
+    })
+
+    await screen.findByRole('heading', { level: 1, name: 'Traslado' })
+    expect(screen.queryByText(/No se pide copia del DNI/)).not.toBeInTheDocument()
   })
 
   it('un trámite que ya no está disponible lo dice y ofrece volver al catálogo', async () => {

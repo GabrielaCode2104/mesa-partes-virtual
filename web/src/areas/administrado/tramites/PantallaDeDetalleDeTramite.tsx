@@ -1,6 +1,7 @@
 /*
  * Pantalla 38: detalle público de un trámite (T232, FR-205, FR-270, FR-271). Muestra el costo, el plazo y los requisitos, con la
- * carta poder como requisito condicional del apoderado, y avisa que no se pide copia del DNI. No necesita sesión; un trámite
+ * carta poder como requisito condicional del apoderado, y avisa que no se pide copia del DNI cuando ningún requisito lo menciona
+ * (enmienda 6). No necesita sesión; un trámite
  * inactivo o de otra institución se ve como «ya no está disponible».
  */
 import { Link } from 'react-router'
@@ -10,6 +11,7 @@ import { ErrorDeApi } from '../../../api/errores'
 import { Aviso, Boton, Tarjeta } from '../../../componentes'
 import { RUTAS } from '../../../rutas/areas'
 import { ErrorDeCarga } from '../../institucion/comunes'
+import { mencionaElDni } from '../../institucion/tupa/mencionaElDni'
 import type { RotuloDelCatalogo } from '../../comun/rotulo'
 import { formatearCosto, formatearPlazo, textoDeLaCondicion } from './formatos'
 
@@ -87,9 +89,12 @@ export function PantallaDeDetalleDeTramite({ cliente = clienteDeApi, tramiteId, 
           })}
         </ul>
       </section>
-      <Aviso tono="nota">
-        No se pide copia del DNI: su identidad ya está registrada en su casilla, y la del estudiante se escribe como dato.
-      </Aviso>
+      {/* Enmienda 6: el aviso contradiría a un requisito que sí pide el DNI, así que solo se muestra si ninguno lo menciona. */}
+      {tramite.requisitos.some((r) => mencionaElDni(r.texto) || mencionaElDni(r.nombreDocumento)) ? null : (
+        <Aviso tono="nota">
+          No se pide copia del DNI: su identidad ya está registrada en su casilla, y la del estudiante se escribe como dato.
+        </Aviso>
+      )}
       <Link
         to={RUTAS.administrado.tramites}
         className="min-h-11 self-start py-2 text-base text-lacre underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta-sepia"
