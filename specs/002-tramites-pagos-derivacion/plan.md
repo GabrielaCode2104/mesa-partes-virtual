@@ -2,7 +2,7 @@
 
 **Rama**: `002-tramites-pagos-derivacion` | **Fecha**: 2026-12-01 | **Especificación**: [spec.md](./spec.md)
 
-**Entrada**: especificación aprobada del módulo 2 (FR-201 a FR-273, RNF-18 a RNF-26 y sus enmiendas 1 a 4; 13 historias de usuario), lienzo de prototipos versión 36 (pantallas 37 a 60, [docs/prototipos/README.md](../../docs/prototipos/README.md)) y constitución v1.1.0.
+**Entrada**: especificación aprobada del módulo 2 (FR-201 a FR-274, RNF-18 a RNF-26 y sus enmiendas 1 a 5; 13 historias de usuario), lienzo de prototipos versión 37 (pantallas 37 a 60, [docs/prototipos/README.md](../../docs/prototipos/README.md)) y constitución v1.1.0.
 
 **Estado**: borrador para revisión. Este plan no implementa código ni instala paquetes; la implementación se hace solo con tareas aprobadas de `tasks.md` (principio IX), que todavía no existe.
 
@@ -26,7 +26,7 @@ El módulo 2 convierte la plataforma en una mesa de partes que funciona de punta
 
 ## Alcance de la entrega
 
-El proyecto completo se entrega alrededor del **6 de diciembre de 2026**; este plan se aprueba el 1 de diciembre. Por eso el módulo se implementa en **cortes verticales** que se pueden entregar por separado, en este orden (el orden de recorte, si hace falta, va de abajo hacia arriba):
+**La entrega es el 11 de diciembre de 2026 y el objetivo es tener todo listo el 9** (decisión de la aprobación del plan, enmienda 5 del spec). El plan se aprueba el 1 de diciembre, así que hay unos ocho días de trabajo. **Con esta fecha entran todas las historias P1** (1 a 9, 12 y 13). El módulo se implementa igualmente en **cortes verticales**, que se pueden entregar por separado, en este orden; el orden de recorte solo se usa **si hay retraso** y va de abajo hacia arriba:
 
 | Corte | Contenido | Historias |
 |-------|-----------|-----------|
@@ -37,8 +37,13 @@ El proyecto completo se entrega alrededor del **6 de diciembre de 2026**; este p
 | 5 | Firma, notificación en casilla, constancias y avisos | 6, 7 |
 | 6 | Plazos, alertas, barrido (aviso del tercer día y archivo automático) | 8 |
 | 7 | Pagos por reembolsar y reembolso manual | 13 |
+| 8 (opcional) | Verificación pública de constancias | 10 (P2) |
 
-**Fuera de este plan**, por ser P2 en el spec: verificación pública de constancias (historia 10; el endpoint está en el contrato como `x-prioridad: P2` y se implementa solo si alcanza el tiempo) y conciliación completa con contrastación (historia 11). El asistente virtual y los reportes son del módulo 4.
+**Corte 8 (opcional, P2)**: verificación pública de constancias (historia 10; el endpoint ya está en el contrato como `x-prioridad: P2`). Se hace solo si, terminados los cortes 1 a 7, sobra tiempo antes del 9 de diciembre; su pantalla pública no está en el lienzo y habría que diseñarla y aprobarla antes. **Fuera de este plan**: la conciliación completa con contrastación (historia 11, P2). El asistente virtual y los reportes son del módulo 4.
+
+**Orden de recorte si hay retraso** (de lo primero que se recorta a lo último): corte 8; recordatorios del barrido (corte 6, sin el aviso del tercer día ni el archivo automático, que son requisitos); alertas de vencimiento con caché; reembolso manual de la historia 13 (corte 7, pero se conserva el aviso del pago tardío). Nunca se recortan los cortes 1 a 5, que contienen los tres flujos críticos de la constitución (presentar, pagar y notificar).
+
+**Ajuste de orden**: la calculadora pura de plazos (`CalculadoraDePlazos`) se construye en los fundamentos, antes del corte 1, porque la usan los cortes 2 (plazo del trámite gratuito), 3 (inicio del plazo al aprobarse el pago), 4 (suspensión por observación) y 5 (cómputo de la notificación); el corte 6 conserva lo que depende del tiempo: barrido, recálculo y alertas.
 
 ## Convención de identificadores de commit
 
@@ -52,7 +57,7 @@ Igual que en el módulo 1: los commits del proceso de especificación (especific
 
 **Almacenamiento**: PostgreSQL (19 tablas nuevas, con RLS), Redis (caché de alertas y calendario), Cloudflare R2 (un **bucket privado nuevo** para documentos, además del de logotipos), Azure Key Vault (sin cambios; las credenciales de Mercado Pago van cifradas en la base, no en Key Vault).
 
-**Servicios externos nuevos**: Mercado Pago (API de preferencias, pagos y reembolsos; webhooks). Detrás del puerto `IPasarelaDePagos`; el simulador reemplaza al proveedor en desarrollo y pruebas.
+**Servicios externos nuevos**: Mercado Pago (API de preferencias, pagos y reembolsos; webhooks). Detrás del puerto `IPasarelaDePagos`; el simulador reemplaza al proveedor en desarrollo y pruebas. Checkout Pro de Perú ofrece tarjeta de crédito o débito, cuenta de Mercado Pago y Yape sin integración adicional; el sistema no distingue el medio (R-221).
 
 **Pruebas**: xUnit, integración con Testcontainers, NetArchTest, Playwright con axe, Coverlet con el umbral de 90 % por grupo (R-218). Los flujos críticos de la constitución para el módulo son **presentar un trámite, pagar y notificar en la casilla**.
 
@@ -78,7 +83,7 @@ Igual que en el módulo 1: los commits del proceso de especificación (especific
 - El monto lo fija el servidor (FR-217).
 - Backend sin estado; WCAG 2.1 AA; diseño primero para celular; la solución abre y compila en Visual Studio 2026.
 
-**Escala y alcance**: de 3 a 50 instituciones, decenas de presentaciones por hora y por institución, hasta 5 000 expedientes abiertos por institución; 24 pantallas nuevas; 73 requerimientos funcionales (FR-201 a FR-273) y 9 no funcionales (RNF-18 a RNF-26). Los valores de escala son supuestos de dimensionamiento.
+**Escala y alcance**: de 3 a 50 instituciones, decenas de presentaciones por hora y por institución, hasta 5 000 expedientes abiertos por institución; 24 pantallas nuevas; 74 requerimientos funcionales (FR-201 a FR-274) y 9 no funcionales (RNF-18 a RNF-26). Los valores de escala son supuestos de dimensionamiento.
 
 ## Verificación contra la constitución
 
@@ -135,7 +140,7 @@ specs/002-tramites-pagos-derivacion/
 └── tasks.md             # Lo genera /speckit-tasks (no existe todavía)
 
 docs/arquitectura/        # Actualizada con el módulo 2, marcando lo planificado
-docs/prototipos/README.md # Lienzo versión 36
+docs/prototipos/README.md # Lienzo versión 37
 ```
 
 ### Código fuente (carpetas nuevas, hermanas de las del módulo 1)
@@ -190,7 +195,7 @@ Las seis del módulo 1 más cuatro nuevas:
 
 ## Referencias de interfaz
 
-Las 24 pantallas nuevas del lienzo versión 36 y su correspondencia con el diseño (nombres de endpoints del [contrato](./contracts/openapi.yaml)):
+Las 24 pantallas nuevas del lienzo versión 37 y su correspondencia con el diseño (nombres de endpoints del [contrato](./contracts/openapi.yaml)):
 
 | Pantalla | Área del frontend | Endpoints principales |
 |----------|-------------------|-----------------------|
@@ -214,7 +219,8 @@ Las 24 pantallas nuevas del lienzo versión 36 y su correspondencia con el dise�
 - La pantalla 48 dice «Descargar en PDF»; con la decisión de R-206 el botón dice «Imprimir o guardar como PDF» (HTML imprimible).
 - La pantalla 41 muestra el aviso de entorno de prueba solo con el selector `entorno`; en la implementación depende del modo de la credencial guardada.
 - El lienzo no dibuja la página de pago simulada (`/dev/mercadopago/checkout/...`): es de desarrollo y no forma parte del producto.
-- El rótulo «TUPA» se adapta al tipo de institución (R-220).
+- El rótulo se adapta al tipo de institución, **confirmado** en la aprobación del plan: «TUPA» en las públicas y «Tarifario» en las privadas, con un solo catálogo (R-220, FR-274). El lienzo muestra siempre «TUPA».
+- La pantalla 41 (lienzo versión 37) anuncia «Puede pagar con tarjeta o Yape» (FR-216, R-221).
 
 ## Enlaces con token (correo y SMS)
 
@@ -258,7 +264,8 @@ Cada tarea de `tasks.md` citará su requerimiento y cada commit llevará el iden
 
 | Riesgo o decisión | Impacto | Tratamiento |
 |-------------------|---------|-------------|
-| Plazo de entrega (5 días) frente al alcance (19 tablas, 48 operaciones, 24 pantallas) | Alto | Cortes verticales y orden de recorte (sección «Alcance»); la verificación pública y la conciliación completa ya están fuera; las acciones manuales se hacen en paralelo |
+| Plazo de entrega (11 de diciembre, objetivo el 9: unos 8 días de trabajo) frente al alcance (19 tablas, 48 operaciones, 24 pantallas) | Alto | Cortes verticales y orden de recorte (sección «Alcance»); todas las historias P1 entran; la verificación pública es un corte opcional y la conciliación completa queda fuera; las acciones manuales se hacen en paralelo |
+| Yape en Checkout Pro de Perú: disponibilidad en el sandbox, tope por transacción y reembolsos no documentados (R-221) | Medio | Se verifica en el sandbox en una tarea manual del corte 3 y del corte 7; el sistema no distingue el medio y solo guarda su tipo; si un medio no permite reembolso, la pantalla lo dice y el pago sigue en la lista |
 | Detalles de la firma `x-signature` de Perú sin confirmar (unidad de `ts`, `data.id` alfanumérico, `metadata.pago_id`, tolerancia) | Alto: bloquea el pago real | El simulador permite avanzar; la comprobación en el sandbox de Mercado Pago es una tarea explícita y el código acepta las variantes documentadas (R-202) |
 | Disponibilidad de medios de pago y tarjetas de prueba de Mercado Pago en Perú | Medio | Verificar al implementar el corte 3; el modo simulado cubre el recorrido de la demostración si hiciera falta |
 | Worker sin desplegar (T088) impide el túnel real | Medio | La demostración usa el modo simulado; el túnel se ensaya cuando el Worker esté desplegado (R-210) |
