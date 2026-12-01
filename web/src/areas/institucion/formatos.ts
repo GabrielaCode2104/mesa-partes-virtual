@@ -65,17 +65,24 @@ function mayuscula(texto: string): string {
   return `${texto.charAt(0).toUpperCase()}${texto.slice(1)}`
 }
 
+/** Une los tramos de un día: «a», «a y b» o «a, b y c». */
+function unirTramos(tramos: readonly string[]): string {
+  const ultimo = tramos[tramos.length - 1] ?? ''
+  return tramos.length <= 1 ? ultimo : `${tramos.slice(0, -1).join(', ')} y ${ultimo}`
+}
+
 /**
- * Líneas del resumen del horario: los días seguidos con el mismo horario se agrupan («Lunes a viernes · 7:30 a 13:30»); un día con
- * dos tramos los une con «y». Los días sin atención no aparecen.
+ * Líneas del resumen del horario (T171): los días seguidos con el mismo horario se agrupan («Lunes a viernes: 8:00 a 13:00 y
+ * 14:00 a 17:00»); los tramos de un día se unen con «y». Los días sin atención no aparecen.
  */
 export function resumenDeHorario(tramos: readonly Tramo[]): string[] {
-  const porDia = new Map<number, string>()
+  const tramosPorDia = new Map<number, string[]>()
   for (const tramo of [...tramos].sort((a, b) => a.diaSemana - b.diaSemana || a.horaApertura.localeCompare(b.horaApertura))) {
-    const texto = `${hora(tramo.horaApertura)} a ${hora(tramo.horaCierre)}`
-    const anterior = porDia.get(tramo.diaSemana)
-    porDia.set(tramo.diaSemana, anterior === undefined ? texto : `${anterior} y ${texto}`)
+    const delDia = tramosPorDia.get(tramo.diaSemana) ?? []
+    delDia.push(`${hora(tramo.horaApertura)} a ${hora(tramo.horaCierre)}`)
+    tramosPorDia.set(tramo.diaSemana, delDia)
   }
+  const porDia = new Map([...tramosPorDia].map(([dia, delDia]) => [dia, unirTramos(delDia)] as const))
 
   const lineas: string[] = []
   const dias = [...porDia.keys()].sort((a, b) => a - b)
@@ -90,7 +97,7 @@ export function resumenDeHorario(tramos: readonly Tramo[]): string[] {
     const ultimo = dias[fin] ?? primero
     const nombre = (dia: number) => DIAS_DE_LA_SEMANA[dia - 1] ?? ''
     const rotulo = fin === inicio ? mayuscula(nombre(primero)) : `${mayuscula(nombre(primero))} a ${nombre(ultimo)}`
-    lineas.push(`${rotulo} · ${texto}`)
+    lineas.push(`${rotulo}: ${texto}`)
     inicio = fin + 1
   }
   return lineas
