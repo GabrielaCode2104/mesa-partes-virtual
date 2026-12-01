@@ -18,7 +18,8 @@ public sealed record DatosDeCuenta(
     bool SegundoFactorActivo,
     bool SegundoFactorObligatorio,
     IReadOnlyList<string> Roles,
-    string? AreaNombre = null);
+    string? AreaNombre = null,
+    bool TieneCasilla = false);
 
 /// <summary>Casos de uso de la cuenta propia (T112, FR-045).</summary>
 public interface ICuenta

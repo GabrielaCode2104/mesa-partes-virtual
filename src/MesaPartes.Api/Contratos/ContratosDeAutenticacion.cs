@@ -49,7 +49,8 @@ public sealed record CuentaRespuesta(
     bool SegundoFactorActivo,
     bool SegundoFactorObligatorio,
     IReadOnlyList<string> Roles,
-    string? AreaNombre);
+    string? AreaNombre,
+    bool TieneCasilla);
 
 /// <summary>Esquema <c>SesionActual</c> de <c>openapi.yaml</c>.</summary>
 public sealed record SesionActualRespuesta(

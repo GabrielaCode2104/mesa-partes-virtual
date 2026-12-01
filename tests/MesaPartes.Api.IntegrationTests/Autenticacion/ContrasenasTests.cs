@@ -106,6 +106,28 @@ public sealed class ContrasenasTests(AccesorioPostgres postgres) : IAsyncLifetim
         Assert.True(!delAdministrado.TryGetProperty("areaNombre", out var b) || b.ValueKind == System.Text.Json.JsonValueKind.Null);
     }
 
+    // ---------- T175 (P081): la cuenta informa si tiene una casilla activa ----------
+
+    [Theory]
+    [InlineData("activa", true)]
+    [InlineData("cerrada", false)]
+    [InlineData(null, false)]
+    public async Task La_cuenta_informa_si_tiene_una_casilla_activa(string? estadoDeLaCasilla, bool esperado)
+    {
+        var cuenta = await _escenario.CrearCuentaAsync(Dni, Correo, conSegundoFactor: true, rolDePersonal: Roles.MesaDePartes);
+        if (estadoDeLaCasilla is not null)
+        {
+            await _escenario.EjecutarComoPropietarioAsync(
+                $"INSERT INTO casillas (id, institucion_id, usuario_id, estado, activada_en) VALUES ('{Guid.CreateVersion7()}', '{_escenario.InstitucionA}', '{cuenta.Id}', '{estadoDeLaCasilla}', now());");
+        }
+
+        var cookie = await _escenario.SesionActivaAsync(cuenta);
+        var respuesta = await EscenarioDeInvitaciones.JsonAsync(
+            await _escenario.PedirAsync(HttpMethod.Get, "/cuenta", ApoyoDeAcceso.SubdominioA, null, cookie));
+
+        Assert.Equal(esperado, respuesta.GetProperty("tieneCasilla").GetBoolean());
+    }
+
     // ---------- escenario 6: bloqueo ----------
 
     [Fact]

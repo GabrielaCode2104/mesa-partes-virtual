@@ -48,6 +48,10 @@ public sealed class ServicioDeCuenta(
                 select area.Nombre).FirstOrDefaultAsync(cancelacion);
         }
 
+        // T175: la casilla de la persona en la institución activa (filtro global); solo cuenta la que está activa.
+        var tieneCasilla = await db.Set<Casilla>().AsNoTracking()
+            .AnyAsync(c => c.UsuarioId == usuarioId && c.Estado == Casilla.EstadoActiva, cancelacion);
+
         return Resultado.Exito(new DatosDeCuenta(
             ReglasDeCuenta.EnmascararDni(usuario.Dni ?? string.Empty),
             usuario.Nombres ?? string.Empty,
@@ -59,7 +63,8 @@ public sealed class ServicioDeCuenta(
             usuario.TwoFactorEnabled,
             ReglasDeSegundoFactor.EsObligatorio(rol),
             [rol],
-            areaNombre));
+            areaNombre,
+            tieneCasilla));
     }
 
     public async Task<Resultado> CambiarContrasenaAsync(
