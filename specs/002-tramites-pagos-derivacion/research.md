@@ -27,7 +27,8 @@ Este documento resuelve las incógnitas técnicas del plan del módulo 2. Cada d
 - R-217 Frontend
 - R-218 Estrategia de pruebas
 - R-219 Conservación de datos del módulo 2
-- R-220 Rótulo «TUPA» o «tarifario» según el tipo de institución
+- R-220 Rótulo «TUPA» o «Tarifario» según el tipo de institución (confirmado)
+- R-221 Yape y medios de pago de Checkout Pro: cómo se prueban y qué limitaciones documenta Mercado Pago
 
 ---
 
@@ -400,6 +401,31 @@ Los derechos de acceso, rectificación, cancelación y oposición siguen sin flu
 
 ---
 
-## R-220 Rótulo «TUPA» o «tarifario» según el tipo de institución
+## R-220 Rótulo «TUPA» o «Tarifario» según el tipo de institución (confirmado)
 
-El módulo 1 distingue instituciones públicas (que usan TUPA) y privadas (que usan tarifario) en el campo `tipo` (data-model del módulo 1, `instituciones`). El spec del módulo 2 habla de «TUPA» en todos los casos. **Decisión de diseño** (a confirmar al aprobar el plan): el **mismo catálogo** (`tramites`) sirve a ambos tipos; el nombre en pantalla es «Trámites del TUPA» para las públicas y «Trámites y tarifas» para las privadas, y los textos legales que citan el TUPA solo se muestran a las públicas. No cambia el modelo ni las reglas. Si la persona responsable prefiere que el módulo se limite a instituciones públicas, es un cambio de textos, no de modelo.
+El módulo 1 distingue instituciones públicas (que usan TUPA) y privadas (que usan tarifario) en el campo `tipo` (data-model del módulo 1, `instituciones`). El spec del módulo 2 habla de «TUPA» en todos los casos. **Decisión confirmada al aprobar el plan (2026-12-01)**: un **solo catálogo** (`tramites`) sirve a ambos tipos de institución; el rótulo que ve la persona es **«TUPA»** en las instituciones públicas y **«Tarifario»** en las privadas, según el campo `tipo` de la institución (FR-274). Los textos legales que citan el TUPA solo se muestran a las públicas. No cambia el modelo ni las reglas; el lienzo muestra siempre «TUPA» y el rótulo se resuelve en la interfaz a partir del tipo que ya entrega `GET /institucion/actual`.
+
+---
+
+## R-221 Yape y medios de pago de Checkout Pro: cómo se prueban y qué limitaciones documenta Mercado Pago
+
+**Decisión de la persona responsable (2026-12-01)**: Checkout Pro de Mercado Pago Perú ya ofrece al pagador tarjeta de crédito o débito, cuenta de Mercado Pago y **Yape**, sin integración adicional. Por eso el sistema **no distingue el medio de pago** (FR-216): crea la misma preferencia, recibe el mismo webhook y consulta el mismo pago; solo guarda el tipo de medio que devuelve la consulta (`pagos.medio_pago`, por ejemplo `credit_card`, `debit_card` o `account_money`), **sin datos de tarjeta ni el celular o el código (OTP) de Yape**, que el pagador escribe en la página de Mercado Pago. La pantalla 41 anuncia «Puede pagar con tarjeta o Yape».
+
+**Qué documenta Mercado Pago** (páginas de Mercado Pago Developers Perú consultadas el 2026-12-01; la lectura de la segunda página fue parcial y por eso lo que no se pudo verificar en el texto se marca como pendiente):
+
+- La documentación específica de Yape está bajo **Checkout API (Payments API)**, donde el pago se crea con el medio `yape`, un token generado con el celular y un código de un solo uso de 6 dígitos de la aplicación de Yape. **No menciona Checkout Pro.** Que Yape aparezca como medio en Checkout Pro es lo que informó la persona responsable; **se confirma en el sandbox** (tarea manual del corte 3).
+- **Tope por transacción**: el monto máximo de un pago con Yape lo configura el propio usuario en su aplicación de Yape (S/ 500, S/ 900 o S/ 2 000, según la página). Los costos del TUPA son de decenas de soles, muy por debajo; un trámite con un costo mayor al tope de quien paga no se podría pagar con Yape y esa persona elegiría otro medio.
+- **Cuotas y tipo**: el pago con Yape es con débito y en una sola cuota (el ejemplo de respuesta de la página trae `debit_card`).
+- **Estados**: un medio que no se acredita al instante deja el pago `pending`; el sistema ya lo maneja (estado «pendiente» y aprobación posterior por el mismo webhook, R-201 y R-202). La pantalla 43 tiene el estado «pago en proceso».
+- **Reembolsos**: la página de Yape solo remite a las políticas generales de reembolso y cancelación y no detalla si `POST /v1/payments/{id}/refunds` admite pagos con Yape. **Pendiente de verificar en el sandbox** (tarea manual del corte 7). Si el proveedor rechaza un reembolso, el sistema ya lo trata como un fallo recuperable: el pago sigue en «Pagos por reembolsar», se conserva el motivo y se muestra el mensaje (FR-267, escenario 5 de la historia 13); no hay otro camino para devolver el dinero (enmienda 2 del spec).
+
+**Cómo se prueban los pagos**
+
+1. **Modo simulado** (desarrollo y CI, R-210): la página de pago simulada deja elegir el medio (tarjeta, cuenta de Mercado Pago o Yape) y el resultado (aprobado, rechazado o pendiente). Solo sirve para ensayar el efecto de `medio_pago` y de los estados; no prueba nada de Yape real.
+2. **Modo `prueba` con Mercado Pago real**: credenciales de prueba de la aplicación y, según la guía de compras de prueba de Checkout Pro, **un usuario comprador de prueba distinto de la cuenta vendedora** (con su usuario y contraseña), y hacer la compra en una **pestaña de incógnito** para evitar errores por duplicidad de credenciales. Un medio de pago offline termina en estado pendiente, no aprobado.
+3. **Yape en modo de prueba**: la documentación de Yape indica que, para probar, se usan credenciales de prueba, un código de un solo uso y **números de celular de prueba** que simulan éxito y distintos rechazos. **Los valores exactos (código y celulares) no se pudieron confirmar en esta sesión**: se toman de la página oficial en el momento de probar y no se copian aquí. Una de las páginas indica además que las integraciones con Checkout Bricks no admiten cuentas de prueba (no es el caso de este módulo, que usa Checkout Pro).
+4. **Inconsistencia documentada**: algunas guías indican operar en el entorno de producción con credenciales ficticias y usar `init_point` (no `sandbox_init_point`); otras muestran el flujo con cuentas de prueba. Qué dirección de pago devuelve la preferencia en modo de prueba se confirma en el sandbox y se anota aquí.
+
+**Limitaciones y riesgos**: (a) la disponibilidad de Yape en Checkout Pro, el tope por transacción y los reembolsos con Yape son datos por verificar en el sandbox; (b) el modo de prueba no cubre todo el comportamiento de producción; (c) el tope de Yape lo fija cada pagador, no la institución. Ninguna de estas limitaciones cambia el diseño: el flujo de pago, el webhook y los reembolsos son iguales para cualquier medio.
+
+**Fuentes consultadas**: [Yape en Checkout API](https://www.mercadopago.com.pe/developers/es/docs/checkout-api-payments/integration-configuration/yape), [compras de prueba en Checkout Pro](https://www.mercadopago.com.pe/developers/es/docs/checkout-pro/integration-test/test-purchases) y [cuentas de prueba](https://www.mercadopago.com.pe/developers/es/guides/online-payments/checkout-pro/test-integration).
