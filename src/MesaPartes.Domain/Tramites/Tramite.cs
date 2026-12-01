@@ -226,9 +226,9 @@ public class Tramite : IPerteneceAInstitucion
                 return Resultado.Fallo(invalido);
             }
 
+            // Sin Id: lo asigna EF (UUID v7) al guardar, así un requisito nuevo de un trámite ya rastreado se inserta y no se «modifica».
             nuevosRequisitos.Add(new Requisito
             {
-                Id = Guid.CreateVersion7(),
                 InstitucionId = InstitucionId,
                 TramiteId = Id,
                 Orden = nuevosRequisitos.Count + 1,
@@ -255,7 +255,6 @@ public class Tramite : IPerteneceAInstitucion
 
             nuevosPasos.Add(new PasoDeRuta
             {
-                Id = Guid.CreateVersion7(),
                 InstitucionId = InstitucionId,
                 TramiteId = Id,
                 Orden = nuevosPasos.Count + 1,

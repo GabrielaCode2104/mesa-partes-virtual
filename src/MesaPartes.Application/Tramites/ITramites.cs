@@ -37,7 +37,7 @@ public sealed record ConfiguracionDeTramites(int PlazoSubsanacionDias, int Umbra
 {
     public const int PlazoDeSubsanacionMinimo = 1;
     public const int PlazoDeSubsanacionMaximo = 10;
-    public const int UmbralMaximo = 10;
+    public const int UmbralMaximo = 5;
 
     /// <summary>Valores que valen mientras la institución no guarde su propia fila.</summary>
     public static ConfiguracionDeTramites PorDefecto { get; } = new(2, 0);
