@@ -1,0 +1,2295 @@
+openapi: 3.1.0
+info:
+  title: Mesa de Partes Virtual — API del módulo 2
+  version: 1.0.0
+  description: |
+    Contrato de la API del módulo 2 (catálogo TUPA, presentación de trámites, pago con Mercado Pago,
+    hoja de ruta del expediente, firma, constancias y notificación en la casilla). **Planificado**: no está
+    implementado. Complementa el contrato del módulo 1 (`specs/001-instituciones-auth-casilla/contracts/openapi.yaml`),
+    del que hereda sin cambios: el origen único por institución servido por el Worker (research R-01), la
+    cookie de sesión `__Host-mpv_sesion`, el encabezado `X-Requested-With: mpv`, el formato de errores
+    `application/problem+json` (RFC 9457) y la regla de que ningún dato personal ni token viaja en la ruta
+    ni en la consulta (RNF-12).
+
+    **Contexto de institución**: la determina el servidor por el subdominio; ningún endpoint recibe el
+    identificador de institución del cliente, tampoco el webhook de pago.
+
+    **Reglas de seguridad de pagos** (principio IV, FR-216 a FR-227):
+    - La creación de un pago **no acepta** monto, moneda ni trámite del cliente: el cuerpo está vacío y el
+      monto sale del costo congelado del expediente.
+    - Un pago solo se confirma por el webhook `POST /pagos/notificaciones/mercadopago`, con firma válida y
+      consulta del pago a Mercado Pago. Los parámetros del retorno del navegador se ignoran.
+    - El sistema nunca recibe datos de tarjeta.
+
+    **Concurrencia**: los comandos del personal envían `versionEsperada` (la versión del expediente que
+    la persona vio). Si no coincide, la API responde `409` con `conflicto_de_estado` y no cambia nada.
+
+    **Códigos de error estables** (campo `codigo` de `Problema`, la interfaz los traduce a mensajes en
+    español, RNF-16): `validacion`, `no_encontrado`, `sin_permiso`, `tramite_no_disponible`,
+    `institucion_no_disponible`, `horario_requerido`, `horario_con_tramites_activos`,
+    `archivo_no_permitido`, `archivo_demasiado_grande`, `limite_de_archivos`, `requisito_faltante`,
+    `beneficiario_invalido`, `dni_igual_al_solicitante`, `declaracion_requerida`, `pagos_no_habilitados`,
+    `pago_no_pendiente`, `credenciales_pago_invalidas`, `firma_invalida`, `transicion_no_permitida`,
+    `conflicto_de_estado`, `expediente_propio`, `documento_de_respuesta_requerido`,
+    `reembolso_no_permitido`, `demasiadas_solicitudes`.
+
+    **Alcance**: los endpoints marcados con `x-prioridad: P2` pertenecen a historias P2 del spec (verificación
+    pública de constancias). La conciliación completa con contrastación (historia 11) no figura en este contrato.
+servers:
+  - url: https://{institucion}.mesadepartesvirtual.win/api
+    description: Institución (el subdominio identifica la institución)
+    variables:
+      institucion:
+        default: losandes
+tags:
+  - name: Catálogo
+    description: Trámites del TUPA visibles sin iniciar sesión
+  - name: Presentación
+    description: Presentación de un trámite desde la casilla
+  - name: Expedientes
+    description: Seguimiento, subsanación y constancias del administrado
+  - name: Pagos
+    description: Pago con Mercado Pago Checkout Pro
+  - name: Casilla
+    description: Notificaciones en la casilla electrónica
+  - name: Gestión
+    description: Bandejas y movimientos del personal
+  - name: Administración de trámites
+    description: Trámites, configuración, credenciales de pago y reembolsos
+  - name: Administración de la institución
+    description: Enmienda al horario del módulo 1
+  - name: Desarrollo
+    description: Solo en el entorno Development; no existen en producción (FR-262)
+security:
+  - sesion: []
+paths:
+  /tramites:
+    get:
+      tags: [Catálogo]
+      summary: Catálogo público de trámites activos
+      description: FR-205. Sin sesión. Solo trámites activos de la institución del subdominio; no incluye la ruta interna.
+      operationId: listarTramitesPublicos
+      security: []
+      responses:
+        '200':
+          description: Trámites activos (lista vacía si la institución aún no publicó trámites)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tramites]
+                properties:
+                  tramites:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TramitePublico'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+  /tramites/{tramiteId}:
+    get:
+      tags: [Catálogo]
+      summary: Detalle público de un trámite
+      operationId: obtenerTramitePublico
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/TramiteId'
+      responses:
+        '200':
+          description: Trámite con sus requisitos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TramitePublico'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+  /presentaciones/borradores:
+    post:
+      tags: [Presentación]
+      summary: Crear el borrador de una presentación (paso «¿para quién es el trámite?»)
+      description: |
+        FR-207, FR-268, FR-269. Solo administrados con casilla activa. En una representación se registran
+        los datos del beneficiario y la relación; el DNI se valida solo por formato y no puede ser el del solicitante.
+      operationId: crearBorrador
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CrearBorrador'
+      responses:
+        '201':
+          description: Borrador creado (vigente 24 horas)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Borrador'
+        '403':
+          description: Institución desactivada (`institucion_no_disponible`) o sin permiso
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '409':
+          description: El trámite ya no está disponible (`tramite_no_disponible`) o la institución no tiene horario (`horario_requerido`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '422':
+          description: Datos del beneficiario inválidos (`beneficiario_invalido`, `dni_igual_al_solicitante`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /presentaciones/borradores/{borradorId}:
+    get:
+      tags: [Presentación]
+      summary: Obtener un borrador con sus requisitos pendientes
+      operationId: obtenerBorrador
+      parameters:
+        - $ref: '#/components/parameters/BorradorId'
+      responses:
+        '200':
+          description: Borrador, requisitos que corresponden según la relación y adjuntos subidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Borrador'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+  /presentaciones/borradores/{borradorId}/adjuntos:
+    post:
+      tags: [Presentación]
+      summary: Subir un documento de un requisito
+      description: |
+        FR-209, FR-214. El formato se decide por la firma de bytes (PDF, JPG o PNG); hasta 5 MB por archivo,
+        10 archivos y 20 MB por expediente. El contenido se cifra antes de guardarse (research R-205).
+      operationId: subirAdjuntoDeBorrador
+      parameters:
+        - $ref: '#/components/parameters/BorradorId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SubirAdjunto'
+      responses:
+        '201':
+          description: Documento guardado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Adjunto'
+        '413':
+          description: Archivo demasiado grande (`archivo_demasiado_grande`) o límite de archivos (`limite_de_archivos`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '415':
+          description: Formato no permitido (`archivo_no_permitido`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+  /presentaciones/borradores/{borradorId}/adjuntos/{adjuntoId}:
+    delete:
+      tags: [Presentación]
+      summary: Quitar un documento del borrador
+      operationId: quitarAdjuntoDeBorrador
+      parameters:
+        - $ref: '#/components/parameters/BorradorId'
+        - $ref: '#/components/parameters/AdjuntoId'
+      responses:
+        '204':
+          description: Documento eliminado
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+  /presentaciones/borradores/{borradorId}/enviar:
+    post:
+      tags: [Presentación]
+      summary: Enviar el trámite (declarar y presentar)
+      description: |
+        FR-207, FR-208, FR-210 a FR-213. Un solo expediente por envío: el encabezado `Idempotency-Key` hace
+        que un reintento devuelva el mismo expediente. Con costo, el expediente queda `pendiente_pago`; sin costo,
+        pasa a `en_revision`. La respuesta incluye el número `AAAA-NNNNNN` y la constancia de presentación.
+      operationId: enviarBorrador
+      parameters:
+        - $ref: '#/components/parameters/BorradorId'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [declaracionDeVeracidad]
+              additionalProperties: false
+              properties:
+                declaracionDeVeracidad:
+                  type: boolean
+                  description: Debe ser verdadero (`declaracion_requerida`)
+      responses:
+        '201':
+          description: Expediente presentado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpedientePresentado'
+        '200':
+          description: El mismo envío ya se había procesado; devuelve el expediente existente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpedientePresentado'
+        '409':
+          description: Trámite no disponible, institución sin horario o desactivada
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '422':
+          description: Falta un requisito (`requisito_faltante`) o la declaración (`declaracion_requerida`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /expedientes:
+    get:
+      tags: [Expedientes]
+      summary: Mis expedientes
+      description: FR-215. Solo los del solicitante autenticado, con un resumen de estado en lenguaje simple.
+      operationId: listarMisExpedientes
+      parameters:
+        - $ref: '#/components/parameters/Pagina'
+      responses:
+        '200':
+          description: Expedientes del solicitante
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [expedientes, total]
+                properties:
+                  expedientes:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ExpedienteResumen'
+                  total:
+                    type: integer
+  /expedientes/{expedienteId}:
+    get:
+      tags: [Expedientes]
+      summary: Seguimiento de un expediente (resumen para el administrado)
+      description: FR-233. Estado, plazo, observaciones pendientes y fecha de respuesta; sin comentarios internos ni nombres del personal.
+      operationId: obtenerMiExpediente
+      parameters:
+        - $ref: '#/components/parameters/ExpedienteId'
+      responses:
+        '200':
+          description: Resumen del expediente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpedienteDelAdministrado'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+  /expedientes/{expedienteId}/adjuntos:
+    post:
+      tags: [Expedientes]
+      summary: Subir un documento corregido (subsanación)
+      operationId: subirAdjuntoDeSubsanacion
+      parameters:
+        - $ref: '#/components/parameters/ExpedienteId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SubirAdjunto'
+      responses:
+        '201':
+          description: Documento guardado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Adjunto'
+        '409':
+          description: El expediente no está observado (`transicion_no_permitida`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '413':
+          description: Archivo demasiado grande o límite de archivos
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '415':
+          description: Formato no permitido
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /expedientes/{expedienteId}/subsanar:
+    post:
+      tags: [Expedientes]
+      summary: Enviar la subsanación de una observación
+      description: FR-215, FR-231. Dentro del plazo, el expediente vuelve a `en_revision` y el plazo se reanuda.
+      operationId: subsanarExpediente
+      parameters:
+        - $ref: '#/components/parameters/ExpedienteId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [adjuntoIds]
+              additionalProperties: false
+              properties:
+                adjuntoIds:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: string
+                    format: uuid
+                comentario:
+                  type: string
+                  maxLength: 500
+      responses:
+        '200':
+          description: Subsanación registrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpedienteDelAdministrado'
+        '409':
+          description: Sin observación pendiente, plazo vencido o conflicto de estado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /expedientes/{expedienteId}/adjuntos/{adjuntoId}/contenido:
+    get:
+      tags: [Expedientes]
+      summary: Descargar un documento
+      description: |
+        Descifra y entrega el contenido con `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`
+        y `Cache-Control: no-store`. Solo el solicitante y el personal con acceso. Cada descarga se audita.
+      operationId: descargarAdjunto
+      parameters:
+        - $ref: '#/components/parameters/ExpedienteId'
+        - $ref: '#/components/parameters/AdjuntoId'
+      responses:
+        '200':
+          description: Contenido del documento
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+  /expedientes/{expedienteId}/constancias:
+    get:
+      tags: [Expedientes]
+      summary: Constancias de un expediente
+      description: FR-211, FR-225, FR-244. Presentación, pago y notificación, con su código de verificación.
+      operationId: listarConstancias
+      parameters:
+        - $ref: '#/components/parameters/ExpedienteId'
+      responses:
+        '200':
+          description: Constancias
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [constancias]
+                properties:
+                  constancias:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Constancia'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+  /constancias/{constanciaId}:
+    get:
+      tags: [Expedientes]
+      summary: Obtener una constancia para mostrarla e imprimirla
+      description: La interfaz la presenta como HTML imprimible (research R-206). No incluye datos personales.
+      operationId: obtenerConstancia
+      parameters:
+        - $ref: '#/components/parameters/ConstanciaId'
+      responses:
+        '200':
+          description: Constancia
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Constancia'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+  /constancias/verificar:
+    post:
+      tags: [Expedientes]
+      summary: Verificar una constancia por su código
+      x-prioridad: P2
+      description: |
+        FR-245, historia 10. Público y sin sesión; el código viaja en el cuerpo, nunca en la ruta. Responde igual ante
+        cualquier código inexistente y no incluye datos personales. Con límite de solicitudes.
+      operationId: verificarConstancia
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [codigo]
+              additionalProperties: false
+              properties:
+                codigo:
+                  type: string
+                  pattern: '^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$'
+      responses:
+        '200':
+          description: Constancia auténtica
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerificacionDeConstancia'
+        '404':
+          description: El código no corresponde a ninguna constancia (`no_encontrado`), igual en todos los casos
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '429':
+          $ref: '#/components/responses/DemasiadasSolicitudes'
+  /expedientes/{expedienteId}/pagos:
+    post:
+      tags: [Pagos]
+      summary: Iniciar el pago de un expediente
+      description: |
+        FR-216 a FR-218. **No recibe cuerpo**: el monto, la moneda y el trámite salen del expediente. Crea una
+        preferencia de Checkout Pro con `external_reference` ligada al expediente y devuelve la dirección de la
+        página de pago de Mercado Pago. La institución debe tener credenciales (`pagos_no_habilitados`).
+      operationId: iniciarPago
+      parameters:
+        - $ref: '#/components/parameters/ExpedienteId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              maxProperties: 0
+              additionalProperties: false
+      responses:
+        '201':
+          description: Pago iniciado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagoIniciado'
+        '409':
+          description: El expediente no está pendiente de pago (`pago_no_pendiente`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '422':
+          description: La institución aún no habilitó el pago en línea (`pagos_no_habilitados`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '502':
+          description: No se pudo conectar con Mercado Pago; no se cobró nada
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /expedientes/{expedienteId}/pagos/estado:
+    get:
+      tags: [Pagos]
+      summary: Estado del pago guardado en el servidor
+      description: |
+        FR-220. Lo consulta la pantalla de retorno de Mercado Pago. **Solo lee** el estado que ya tiene el
+        servidor; nunca confirma ni cambia un pago a partir de lo que trae el navegador.
+      operationId: obtenerEstadoDelPago
+      parameters:
+        - $ref: '#/components/parameters/ExpedienteId'
+      responses:
+        '200':
+          description: Estado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EstadoDePago'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+  /pagos/notificaciones/mercadopago:
+    post:
+      tags: [Pagos]
+      summary: Webhook de Mercado Pago
+      description: |
+        FR-219, FR-221, FR-254. Lo llama Mercado Pago, no un navegador: sin sesión y sin `X-Requested-With`.
+        La institución sale del `Host`. El servidor valida `x-signature` (HMAC-SHA256 de
+        `id:{data.id};request-id:{x-request-id};ts:{ts};` con el secreto de esa institución, comparación en
+        tiempo constante y tolerancia de ±5 minutos), consulta el pago a la API de Mercado Pago y comprueba
+        referencia, monto y moneda antes de aplicar nada (research R-202). Idempotente.
+        Respuestas: `200` aplicado, duplicado o ignorado de forma segura (sin revelar si existe un expediente);
+        `401` firma inválida; `503` la API de Mercado Pago no respondió (el proveedor reintenta).
+      operationId: recibirNotificacionDeMercadoPago
+      security: []
+      parameters:
+        - name: data.id
+          in: query
+          required: true
+          description: Identificador del pago en Mercado Pago (no es dato personal ni token)
+          schema:
+            type: string
+            maxLength: 64
+        - name: type
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: x-signature
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: x-request-id
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: Cuerpo de la notificación; el servidor no confía en él
+      responses:
+        '200':
+          description: Procesada, duplicada o ignorada
+        '401':
+          description: Firma ausente, inválida o fuera de tolerancia
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '429':
+          $ref: '#/components/responses/DemasiadasSolicitudes'
+        '503':
+          description: No se pudo consultar el pago; no se cambió nada y Mercado Pago debe reintentar
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /casilla/notificaciones:
+    get:
+      tags: [Casilla]
+      summary: Notificaciones y avisos de la casilla
+      description: |
+        FR-248 a FR-251. Amplía `GET /casilla` del módulo 1, cuyos contadores dejan de ser cero. Solo el titular.
+      operationId: listarNotificaciones
+      parameters:
+        - $ref: '#/components/parameters/Pagina'
+        - name: tipo
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [respuesta, aviso]
+      responses:
+        '200':
+          description: Notificaciones
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [notificaciones, sinLeer]
+                properties:
+                  notificaciones:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Notificacion'
+                  sinLeer:
+                    type: integer
+  /casilla/notificaciones/{notificacionId}/abrir:
+    post:
+      tags: [Casilla]
+      summary: Abrir una notificación (acuse de recibo automático)
+      description: Registra la primera lectura de forma idempotente; la lectura repetida no la cambia. No hay botón de confirmación (PA-12).
+      operationId: abrirNotificacion
+      parameters:
+        - $ref: '#/components/parameters/NotificacionId'
+      responses:
+        '200':
+          description: Notificación con su constancia y su plazo de cinco días hábiles
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notificacion'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+  /gestion/bandeja:
+    get:
+      tags: [Gestión]
+      summary: Bandeja del personal según su rol
+      description: |
+        FR-237, FR-256. Mesa de partes (en revisión u observados), responsable de área (derivados a su área o a él)
+        o director (para aprobación y firma). Paginada y ordenada por vencimiento; los nombres se descifran solo
+        para la página devuelta. Cada elemento trae `porVencer` y `vencido` derivados del plazo.
+      operationId: obtenerBandeja
+      parameters:
+        - name: vista
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [en_revision, observados, derivados, en_atencion, para_aprobacion]
+        - $ref: '#/components/parameters/Pagina'
+      responses:
+        '200':
+          description: Página de expedientes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BandejaPagina'
+        '403':
+          description: La vista no corresponde al rol (`sin_permiso`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /gestion/alertas:
+    get:
+      tags: [Gestión]
+      summary: Conteo de expedientes por vencer y vencidos
+      operationId: obtenerAlertas
+      responses:
+        '200':
+          description: Conteos de la institución
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Alertas'
+  /gestion/expedientes/{expedienteId}:
+    get:
+      tags: [Gestión]
+      summary: Expediente con su hoja de ruta completa
+      description: |
+        FR-230, FR-233, FR-235. Solicitante y beneficiario por separado (DNI parcialmente oculto), documentos,
+        plazo, ruta sugerida y todos los movimientos. Responde `403 expediente_propio` si la persona es el
+        solicitante o el beneficiario (FR-240).
+      operationId: obtenerExpedienteDeGestion
+      parameters:
+        - $ref: '#/components/parameters/ExpedienteId'
+      responses:
+        '200':
+          description: Expediente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpedienteDeGestion'
+        '403':
+          description: Propio expediente (`expediente_propio`) o sin permiso
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+  /gestion/expedientes/{expedienteId}/verificar-y-derivar:
+    post:
+      tags: [Gestión]
+      summary: Verificar los requisitos y derivar (mesa de partes)
+      description: |
+        FR-229, FR-235, FR-236, FR-266. Una fila de verificación por requisito que corresponda, más
+        `relacion_estudiante` si el trámite es en representación. Si todas son conformes, se admite y se deriva
+        (por defecto al siguiente paso de la ruta sugerida). Si el destino difiere de la ruta, `motivoDesvio`
+        es obligatorio y el movimiento queda marcado como desvío.
+      operationId: verificarYDerivar
+      parameters:
+        - $ref: '#/components/parameters/ExpedienteId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerificarYDerivar'
+      responses:
+        '200':
+          description: Expediente derivado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpedienteDeGestion'
+        '409':
+          $ref: '#/components/responses/ConflictoDeEstado'
+        '422':
+          description: Hay requisitos no conformes o sin marcar (`requisito_faltante`) o falta el motivo del desvío (`validacion`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /gestion/expedientes/{expedienteId}/observar:
+    post:
+      tags: [Gestión]
+      summary: Observar el expediente (mesa de partes)
+      description: |
+        FR-231, FR-263. Devuelve el expediente al administrado para subsanar dentro del plazo configurable (por
+        defecto 2 días hábiles según el TUO de la Ley 27444) y suspende el plazo de atención.
+      operationId: observarExpediente
+      parameters:
+        - $ref: '#/components/parameters/ExpedienteId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Observar'
+      responses:
+        '200':
+          description: Expediente observado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpedienteDeGestion'
+        '409':
+          $ref: '#/components/responses/ConflictoDeEstado'
+  /gestion/expedientes/{expedienteId}/tomar:
+    post:
+      tags: [Gestión]
+      summary: Tomar un expediente derivado a su área
+      operationId: tomarExpediente
+      parameters:
+        - $ref: '#/components/parameters/ExpedienteId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConVersion'
+      responses:
+        '200':
+          description: Expediente en atención
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpedienteDeGestion'
+        '409':
+          $ref: '#/components/responses/ConflictoDeEstado'
+  /gestion/expedientes/{expedienteId}/respuesta:
+    post:
+      tags: [Gestión]
+      summary: Adjuntar el documento de respuesta (PDF)
+      description: FR-239, PA-09. Mismas validaciones y cifrado que los demás adjuntos; solo PDF; calcula el SHA-256 del contenido.
+      operationId: adjuntarRespuesta
+      parameters:
+        - $ref: '#/components/parameters/ExpedienteId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [archivo]
+              properties:
+                archivo:
+                  type: string
+                  format: binary
+                versionEsperada:
+                  type: integer
+      responses:
+        '201':
+          description: Respuesta guardada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Adjunto'
+        '409':
+          description: Estado no permitido, respuesta ya firmada o conflicto
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '415':
+          description: Solo se permite PDF (`archivo_no_permitido`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /gestion/expedientes/{expedienteId}/enviar-a-aprobacion:
+    post:
+      tags: [Gestión]
+      summary: Enviar a aprobación y firma
+      operationId: enviarAAprobacion
+      parameters:
+        - $ref: '#/components/parameters/ExpedienteId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConVersion'
+      responses:
+        '200':
+          description: Expediente para aprobación
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpedienteDeGestion'
+        '409':
+          $ref: '#/components/responses/ConflictoDeEstado'
+        '422':
+          description: Falta el documento de respuesta (`documento_de_respuesta_requerido`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /gestion/expedientes/{expedienteId}/devolver:
+    post:
+      tags: [Gestión]
+      summary: Devolver al área anterior
+      description: FR-234. Motivo obligatorio; también para corregir un expediente ya firmado (se conserva la firma anterior).
+      operationId: devolverExpediente
+      parameters:
+        - $ref: '#/components/parameters/ExpedienteId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConMotivo'
+      responses:
+        '200':
+          description: Expediente devuelto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpedienteDeGestion'
+        '409':
+          $ref: '#/components/responses/ConflictoDeEstado'
+  /gestion/expedientes/{expedienteId}/resolver:
+    post:
+      tags: [Gestión]
+      summary: Aprobar o denegar y firmar (director)
+      description: |
+        FR-246, FR-247. Registra la firma electrónica simple con el SHA-256 del documento de respuesta vigente,
+        recalculado en ese momento. Denegar exige motivo. No es firma digital con certificado acreditado.
+      operationId: resolverExpediente
+      parameters:
+        - $ref: '#/components/parameters/ExpedienteId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Resolver'
+      responses:
+        '200':
+          description: Expediente resuelto y firmado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpedienteDeGestion'
+        '409':
+          $ref: '#/components/responses/ConflictoDeEstado'
+        '422':
+          description: Falta el documento (`documento_de_respuesta_requerido`) o el motivo de la denegación (`validacion`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /gestion/expedientes/{expedienteId}/notificar:
+    post:
+      tags: [Gestión]
+      summary: Notificar la respuesta en la casilla
+      description: |
+        FR-248 a FR-250. Deposita la respuesta en la casilla del solicitante, emite la constancia de notificación y
+        publica los avisos de correo y SMS en la bandeja de salida. Fuera del horario, surte efecto a primera hora
+        del siguiente día hábil. Un aviso fallido no deshace el depósito.
+      operationId: notificarExpediente
+      parameters:
+        - $ref: '#/components/parameters/ExpedienteId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConVersion'
+      responses:
+        '200':
+          description: Expediente notificado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpedienteDeGestion'
+        '409':
+          $ref: '#/components/responses/ConflictoDeEstado'
+  /gestion/expedientes/{expedienteId}/archivar:
+    post:
+      tags: [Gestión]
+      summary: Archivar un expediente
+      description: Un expediente notificado, o uno observado con la subsanación vencida (como no presentado). Motivo obligatorio.
+      operationId: archivarExpediente
+      parameters:
+        - $ref: '#/components/parameters/ExpedienteId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConMotivo'
+      responses:
+        '200':
+          description: Expediente archivado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpedienteDeGestion'
+        '409':
+          $ref: '#/components/responses/ConflictoDeEstado'
+  /admin/tramites:
+    get:
+      tags: [Administración de trámites]
+      summary: Listar los trámites del TUPA (activos e inactivos)
+      operationId: listarTramitesDeAdministracion
+      responses:
+        '200':
+          description: Trámites
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tramites]
+                properties:
+                  tramites:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TramiteAdmin'
+    post:
+      tags: [Administración de trámites]
+      summary: Crear un trámite
+      description: FR-201 a FR-204. La respuesta puede traer `advertencias` no bloqueantes (por ejemplo, un requisito que menciona el DNI, FR-271).
+      operationId: crearTramite
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TramiteEntrada'
+      responses:
+        '201':
+          description: Trámite creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TramiteGuardado'
+        '409':
+          description: Nombre duplicado o institución sin horario al crearlo activo (`horario_requerido`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '422':
+          description: 'Datos inválidos (`validacion`; por ejemplo costo negativo, plazo cero, sin requisitos o ruta con áreas ajenas)'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /admin/tramites/{tramiteId}:
+    get:
+      tags: [Administración de trámites]
+      summary: Obtener un trámite
+      operationId: obtenerTramiteDeAdministracion
+      parameters:
+        - $ref: '#/components/parameters/TramiteId'
+      responses:
+        '200':
+          description: Trámite
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TramiteAdmin'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+    put:
+      tags: [Administración de trámites]
+      summary: Editar un trámite
+      description: Los cambios rigen solo para expedientes nuevos (FR-253).
+      operationId: editarTramite
+      parameters:
+        - $ref: '#/components/parameters/TramiteId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TramiteEntrada'
+      responses:
+        '200':
+          description: Trámite guardado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TramiteGuardado'
+        '409':
+          description: Nombre duplicado o institución sin horario (`horario_requerido`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '422':
+          description: Datos inválidos
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /admin/tramites/{tramiteId}/activar:
+    post:
+      tags: [Administración de trámites]
+      summary: Activar un trámite
+      description: FR-260. Rechazado con `horario_requerido` si la institución no tiene horario de atención.
+      operationId: activarTramite
+      parameters:
+        - $ref: '#/components/parameters/TramiteId'
+      responses:
+        '200':
+          description: Trámite activo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TramiteAdmin'
+        '409':
+          description: La institución no tiene horario de atención (`horario_requerido`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /admin/tramites/{tramiteId}/desactivar:
+    post:
+      tags: [Administración de trámites]
+      summary: Desactivar un trámite
+      operationId: desactivarTramite
+      parameters:
+        - $ref: '#/components/parameters/TramiteId'
+      responses:
+        '200':
+          description: Trámite inactivo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TramiteAdmin'
+  /admin/tramites/semilla:
+    post:
+      tags: [Administración de trámites]
+      summary: Cargar el TUPA de ejemplo de un colegio
+      description: |
+        FR-206. Idempotente. Si la institución no tiene horario, crea antes uno de demostración (lunes a viernes,
+        8:00 a 13:00 y 14:00 a 17:00) y lo informa.
+      operationId: cargarTupaDeEjemplo
+      responses:
+        '200':
+          description: Trámites de ejemplo presentes
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tramitesCreados, horarioDeDemostracionCreado]
+                properties:
+                  tramitesCreados:
+                    type: integer
+                  horarioDeDemostracionCreado:
+                    type: boolean
+  /admin/configuracion-tramites:
+    get:
+      tags: [Administración de trámites]
+      summary: Obtener la configuración de trámites
+      operationId: obtenerConfiguracionDeTramites
+      responses:
+        '200':
+          description: Configuración
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfiguracionDeTramites'
+    put:
+      tags: [Administración de trámites]
+      summary: Actualizar el plazo de subsanación y el umbral de «por vencer»
+      operationId: actualizarConfiguracionDeTramites
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfiguracionDeTramites'
+      responses:
+        '200':
+          description: Configuración guardada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfiguracionDeTramites'
+        '422':
+          description: Valores fuera de rango (`validacion`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /admin/pagos/credenciales:
+    get:
+      tags: [Administración de trámites]
+      summary: Estado de las credenciales de Mercado Pago
+      description: 'FR-223. Nunca devuelve el token ni el secreto; solo informa si están configuradas, el modo y los últimos 4 caracteres.'
+      operationId: obtenerEstadoDeCredencialesDePago
+      responses:
+        '200':
+          description: Estado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EstadoDeCredenciales'
+    put:
+      tags: [Administración de trámites]
+      summary: Guardar o rotar las credenciales de Mercado Pago
+      description: |
+        FR-223. Se cifran antes de guardarse. El servidor comprueba el token con Mercado Pago y que la cuenta sea de
+        Perú antes de guardar; si no, responde `credenciales_pago_invalidas` y no guarda nada. El cambio se audita sin valores.
+      operationId: guardarCredencialesDePago
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CredencialesDePagoEntrada'
+      responses:
+        '200':
+          description: Credenciales guardadas y verificadas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EstadoDeCredenciales'
+        '422':
+          description: Mercado Pago no reconoció las credenciales (`credenciales_pago_invalidas`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /admin/pagos/por-reembolsar:
+    get:
+      tags: [Administración de trámites]
+      summary: Pagos por reembolsar
+      description: FR-265, FR-267. Pagos aprobados de expedientes archivados o con segundo pago; sin datos de tarjeta.
+      operationId: listarPagosPorReembolsar
+      responses:
+        '200':
+          description: Lista (vacía si no hay pendientes)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [pagos]
+                properties:
+                  pagos:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PagoPorReembolsar'
+  /admin/pagos/{pagoId}/reembolso:
+    post:
+      tags: [Administración de trámites]
+      summary: Solicitar el reembolso de un pago a través de Mercado Pago
+      description: |
+        FR-227, FR-267. Manual, con motivo y confirmación explícita. Se solicita a Mercado Pago con una clave de
+        idempotencia y el pago pasa a `reembolsado` solo cuando el proveedor lo confirma por webhook. No existe
+        ninguna operación para registrar una devolución hecha por otro medio.
+      operationId: solicitarReembolso
+      parameters:
+        - $ref: '#/components/parameters/PagoId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motivo, confirmacion]
+              additionalProperties: false
+              properties:
+                motivo:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+                confirmacion:
+                  type: boolean
+                  description: Debe ser verdadero
+      responses:
+        '202':
+          description: Reembolso solicitado; el pago sigue en la lista hasta que Mercado Pago lo confirme
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagoPorReembolsar'
+        '409':
+          description: Ya solicitado o hecho (`reembolso_no_permitido`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '502':
+          description: Mercado Pago rechazó o no respondió; el pago sigue en la lista y se conserva el motivo
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /admin/horario:
+    put:
+      tags: [Administración de la institución]
+      summary: Reemplazar el horario de atención (enmienda 11 del módulo 1)
+      description: |
+        **Amplía** la operación `actualizarHorario` del módulo 1 (FR-030) con la regla de FR-264: si el horario nuevo
+        no tiene ningún tramo y la institución tiene al menos un trámite activo, responde `409` con
+        `horario_con_tramites_activos` y la lista de trámites afectados; no cambia nada y deja la auditoría
+        `horario.actualizacion_rechazada`. Las demás respuestas son las del módulo 1.
+      operationId: actualizarHorarioConTramites
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HorarioDelModulo1'
+      responses:
+        '200':
+          description: Horario guardado (igual que en el módulo 1)
+        '409':
+          description: Quedaría sin horario con trámites activos (`horario_con_tramites_activos`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/HorarioConTramitesActivos'
+        '422':
+          description: Tramos inválidos (`horario_invalido`, igual que en el módulo 1)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /dev/mercadopago/checkout/{preferenciaId}:
+    get:
+      tags: [Desarrollo]
+      summary: Página de pago simulada (solo Development)
+      description: Muestra «Aprobar», «Rechazar» y «Dejar pendiente». No existe fuera de Development y Testing (FR-262).
+      operationId: paginaDePagoSimulada
+      security: []
+      parameters:
+        - name: preferenciaId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Página HTML simulada
+          content:
+            text/html:
+              schema:
+                type: string
+        '404':
+          description: Fuera de Development y Testing
+  /dev/mercadopago/simular:
+    post:
+      tags: [Desarrollo]
+      summary: Enviar un webhook firmado al endpoint real (solo Development)
+      description: Firma el mensaje con el secreto de la institución de desarrollo. Permite probar firma inválida, repetición y `ts` antiguo.
+      operationId: simularWebhook
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [preferenciaId, resultado]
+              properties:
+                preferenciaId:
+                  type: string
+                resultado:
+                  type: string
+                  enum: [aprobado, rechazado, pendiente, reembolsado]
+                firma:
+                  type: string
+                  enum: [valida, invalida, antigua]
+                repeticiones:
+                  type: integer
+                  minimum: 1
+                  maximum: 20
+      responses:
+        '200':
+          description: Códigos devueltos por el endpoint real
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  respuestas:
+                    type: array
+                    items:
+                      type: integer
+        '404':
+          description: Fuera de Development y Testing
+components:
+  securitySchemes:
+    sesion:
+      type: apiKey
+      in: cookie
+      name: __Host-mpv_sesion
+      description: Cookie de sesión de servidor, HttpOnly, Secure y SameSite=Strict (módulo 1)
+  parameters:
+    TramiteId:
+      name: tramiteId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    BorradorId:
+      name: borradorId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ExpedienteId:
+      name: expedienteId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    AdjuntoId:
+      name: adjuntoId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ConstanciaId:
+      name: constanciaId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    NotificacionId:
+      name: notificacionId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    PagoId:
+      name: pagoId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Pagina:
+      name: pagina
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+  responses:
+    DemasiadasSolicitudes:
+      description: Límite de solicitudes superado (`demasiadas_solicitudes`)
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+    NoEncontrado:
+      description: Recurso inexistente o de otra institución (`no_encontrado`); no se distingue entre ambos casos
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+    ConflictoDeEstado:
+      description: |
+        La transición no está permitida (`transicion_no_permitida`), otra persona cambió el expediente
+        (`conflicto_de_estado`) o la persona es el solicitante o el beneficiario (`expediente_propio`, `403`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+  schemas:
+    Problema:
+      type: object
+      required: [type, title, status, codigo]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        codigo:
+          type: string
+        errores:
+          type: array
+          items:
+            type: object
+            properties:
+              campo:
+                type: string
+              codigo:
+                type: string
+    Dinero:
+      type: string
+      pattern: '^[0-9]+\.[0-9]{2}$'
+      description: Monto en soles con dos decimales
+    Dni:
+      type: string
+      pattern: '^[0-9]{8}$'
+    RequisitoPublico:
+      type: object
+      required: [id, texto, obligatorio, modalidad, condicion]
+      properties:
+        id:
+          type: string
+          format: uuid
+        texto:
+          type: string
+        obligatorio:
+          type: boolean
+        modalidad:
+          type: string
+          enum: [adjuntar, declarar]
+        nombreDocumento:
+          type: string
+        condicion:
+          type: string
+          enum: [siempre, representante_no_padre_madre]
+    TramitePublico:
+      type: object
+      required: [id, nombre, descripcion, costo, plazoDiasHabiles, area, requisitos]
+      properties:
+        id:
+          type: string
+          format: uuid
+        nombre:
+          type: string
+        descripcion:
+          type: string
+        costo:
+          $ref: '#/components/schemas/Dinero'
+        plazoDiasHabiles:
+          type: integer
+        area:
+          type: string
+        requisitos:
+          type: array
+          items:
+            $ref: '#/components/schemas/RequisitoPublico'
+    PasoDeRuta:
+      type: object
+      required: [areaId, accion]
+      properties:
+        areaId:
+          type: string
+          format: uuid
+        accion:
+          type: string
+          enum: [revisar_requisitos, atender, aprobar_firmar, notificar]
+    TramiteEntrada:
+      type: object
+      required: [nombre, descripcion, costo, plazoDiasHabiles, areaId, requisitos, ruta, activo]
+      additionalProperties: false
+      properties:
+        nombre:
+          type: string
+          minLength: 3
+          maxLength: 150
+        descripcion:
+          type: string
+          maxLength: 1000
+        costo:
+          $ref: '#/components/schemas/Dinero'
+        plazoDiasHabiles:
+          type: integer
+          minimum: 1
+        areaId:
+          type: string
+          format: uuid
+        activo:
+          type: boolean
+        requisitos:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [texto, obligatorio, modalidad, condicion]
+            additionalProperties: false
+            properties:
+              texto:
+                type: string
+                maxLength: 300
+              obligatorio:
+                type: boolean
+              modalidad:
+                type: string
+                enum: [adjuntar, declarar]
+              nombreDocumento:
+                type: string
+                maxLength: 150
+              condicion:
+                type: string
+                enum: [siempre, representante_no_padre_madre]
+        ruta:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/PasoDeRuta'
+    TramiteAdmin:
+      allOf:
+        - $ref: '#/components/schemas/TramiteEntrada'
+        - type: object
+          required: [id, version]
+          properties:
+            id:
+              type: string
+              format: uuid
+            version:
+              type: integer
+    TramiteGuardado:
+      type: object
+      required: [tramite, advertencias]
+      properties:
+        tramite:
+          $ref: '#/components/schemas/TramiteAdmin'
+        advertencias:
+          type: array
+          description: No bloquean el guardado (por ejemplo, un requisito que menciona el DNI, Decreto Legislativo 1246)
+          items:
+            type: object
+            required: [codigo, mensaje]
+            properties:
+              codigo:
+                type: string
+                enum: [requisito_menciona_dni]
+              mensaje:
+                type: string
+              requisitoIndice:
+                type: integer
+    ConfiguracionDeTramites:
+      type: object
+      required: [plazoSubsanacionDias, umbralPorVencerDias]
+      additionalProperties: false
+      properties:
+        plazoSubsanacionDias:
+          type: integer
+          minimum: 1
+          maximum: 10
+          default: 2
+        umbralPorVencerDias:
+          type: integer
+          minimum: 0
+          maximum: 5
+          default: 0
+    PersonaBeneficiaria:
+      type: object
+      required: [nombres, dni, situacion]
+      additionalProperties: false
+      properties:
+        nombres:
+          type: string
+          minLength: 3
+          maxLength: 150
+        dni:
+          $ref: '#/components/schemas/Dni'
+        situacion:
+          type: string
+          enum: [estudiante, exalumno]
+        grado:
+          type: string
+          maxLength: 40
+        anioEgreso:
+          type: integer
+          minimum: 1950
+    CrearBorrador:
+      type: object
+      required: [tramiteId, paraQuien]
+      additionalProperties: false
+      properties:
+        tramiteId:
+          type: string
+          format: uuid
+        paraQuien:
+          type: string
+          enum: [propio, representacion]
+        condicionPropia:
+          type: object
+          description: Solo si `paraQuien = propio`
+          required: [situacion]
+          properties:
+            situacion:
+              type: string
+              enum: [estudiante, exalumno]
+            grado:
+              type: string
+            anioEgreso:
+              type: integer
+        beneficiario:
+          $ref: '#/components/schemas/PersonaBeneficiaria'
+        relacion:
+          type: string
+          enum: [padre, madre, apoderado]
+          description: Obligatoria si `paraQuien = representacion`
+    Borrador:
+      type: object
+      required: [id, tramite, paraQuien, requisitos, adjuntos, expiraEn]
+      properties:
+        id:
+          type: string
+          format: uuid
+        tramite:
+          $ref: '#/components/schemas/TramitePublico'
+        paraQuien:
+          type: string
+          enum: [propio, representacion]
+        relacion:
+          type: string
+          enum: [propio, padre, madre, apoderado]
+        requisitos:
+          type: array
+          description: Solo los requisitos que corresponden según la relación (la carta poder, solo para apoderados)
+          items:
+            $ref: '#/components/schemas/RequisitoPublico'
+        adjuntos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Adjunto'
+        expiraEn:
+          type: string
+          format: date-time
+    SubirAdjunto:
+      type: object
+      required: [archivo]
+      properties:
+        archivo:
+          type: string
+          format: binary
+        requisitoId:
+          type: string
+          format: uuid
+    Adjunto:
+      type: object
+      required: [id, rol, nombre, tipoContenido, tamanoBytes, subidoEn]
+      properties:
+        id:
+          type: string
+          format: uuid
+        rol:
+          type: string
+          enum: [requisito, subsanacion, respuesta]
+        requisitoId:
+          type: string
+          format: uuid
+        nombre:
+          type: string
+        tipoContenido:
+          type: string
+          enum: [pdf, jpeg, png]
+        tamanoBytes:
+          type: integer
+        sha256:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+        subidoEn:
+          type: string
+          format: date-time
+    EstadoDeExpediente:
+      type: string
+      enum: [pendiente_pago, en_revision, observado, derivado, en_atencion, para_aprobacion, resuelto, notificado, archivado]
+    ExpedientePresentado:
+      type: object
+      required: [id, numero, estado, constanciaId]
+      properties:
+        id:
+          type: string
+          format: uuid
+        numero:
+          type: string
+          pattern: '^[0-9]{4}-[0-9]{6}$'
+        estado:
+          $ref: '#/components/schemas/EstadoDeExpediente'
+        costo:
+          $ref: '#/components/schemas/Dinero'
+        constanciaId:
+          type: string
+          format: uuid
+        debePagar:
+          type: boolean
+    ExpedienteResumen:
+      type: object
+      required: [id, numero, tramite, estado, actualizadoEn]
+      properties:
+        id:
+          type: string
+          format: uuid
+        numero:
+          type: string
+        tramite:
+          type: string
+        estado:
+          $ref: '#/components/schemas/EstadoDeExpediente'
+        paraBeneficiario:
+          type: string
+          description: Nombre del beneficiario cuando es distinto del solicitante
+        nota:
+          type: string
+        actualizadoEn:
+          type: string
+          format: date-time
+    ExpedienteDelAdministrado:
+      allOf:
+        - $ref: '#/components/schemas/ExpedienteResumen'
+        - type: object
+          properties:
+            presentadoEn:
+              type: string
+              format: date-time
+            venceEn:
+              type: string
+              format: date-time
+            plazoSuspendido:
+              type: boolean
+            archivadoPorFaltaDePago:
+              type: boolean
+            pagoRecibidoConExpedienteArchivado:
+              type: boolean
+              description: FR-265, el pago llegó cuando el expediente ya estaba archivado
+            observacion:
+              type: object
+              properties:
+                motivo:
+                  type: string
+                requisitos:
+                  type: array
+                  items:
+                    type: string
+                subsanarHasta:
+                  type: string
+                  format: date-time
+                vencida:
+                  type: boolean
+            avance:
+              type: array
+              items:
+                type: object
+                properties:
+                  nombre:
+                    type: string
+                  estado:
+                    type: string
+                    enum: [hecho, actual, pendiente]
+    PagoIniciado:
+      type: object
+      required: [pagoId, urlDePago, modo]
+      properties:
+        pagoId:
+          type: string
+          format: uuid
+        urlDePago:
+          type: string
+          format: uri
+          description: Página de Mercado Pago (o la simulada en Development)
+        modo:
+          type: string
+          enum: [simulado, prueba, produccion]
+        monto:
+          $ref: '#/components/schemas/Dinero'
+    EstadoDePago:
+      type: object
+      required: [estado, expedienteEstado]
+      properties:
+        estado:
+          type: string
+          enum: [sin_pago, pendiente, aprobado, rechazado, reembolsado]
+        motivoRechazo:
+          type: string
+          description: En lenguaje simple, sin códigos del proveedor
+        expedienteEstado:
+          $ref: '#/components/schemas/EstadoDeExpediente'
+        constanciaPagoId:
+          type: string
+          format: uuid
+        modo:
+          type: string
+          enum: [simulado, prueba, produccion]
+        pagoRecibidoConExpedienteArchivado:
+          type: boolean
+    Constancia:
+      type: object
+      required: [id, tipo, numeroExpediente, emitidaEn, institucion, codigo, huella]
+      properties:
+        id:
+          type: string
+          format: uuid
+        tipo:
+          type: string
+          enum: [presentacion, pago, notificacion]
+        numeroExpediente:
+          type: string
+        emitidaEn:
+          type: string
+          format: date-time
+        institucion:
+          type: string
+        detalle:
+          type: string
+          description: Trámite o monto; sin datos personales
+        codigo:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$'
+        huella:
+          type: string
+          description: SHA-256 del contenido canónico (abreviado en pantalla)
+          pattern: '^[0-9a-f]{64}$'
+    VerificacionDeConstancia:
+      type: object
+      required: [tipo, numeroExpediente, emitidaEn, institucion]
+      properties:
+        tipo:
+          type: string
+        numeroExpediente:
+          type: string
+        emitidaEn:
+          type: string
+          format: date-time
+        institucion:
+          type: string
+    Notificacion:
+      type: object
+      required: [id, tipo, titulo, depositadaEn]
+      properties:
+        id:
+          type: string
+          format: uuid
+        tipo:
+          type: string
+          enum: [respuesta, aviso]
+        titulo:
+          type: string
+        numeroExpediente:
+          type: string
+        resultado:
+          type: string
+          enum: [aprobado, denegado]
+        motivoDenegacion:
+          type: string
+        adjunto:
+          $ref: '#/components/schemas/Adjunto'
+        constanciaId:
+          type: string
+          format: uuid
+        depositadaEn:
+          type: string
+          format: date-time
+        surteEfectoEn:
+          type: string
+          format: date-time
+        primeraLecturaEn:
+          type: string
+          format: date-time
+        plazoConfirmacionHasta:
+          type: string
+          format: date-time
+        diasHabilesRestantes:
+          type: integer
+        avisoCorreo:
+          type: string
+          enum: [pendiente, enviado, fallido]
+        avisoSms:
+          type: string
+          enum: [pendiente, enviado, fallido]
+    BandejaElemento:
+      type: object
+      required: [id, numero, tramite, estado, vencido, porVencer]
+      properties:
+        id:
+          type: string
+          format: uuid
+        numero:
+          type: string
+        tramite:
+          type: string
+        estado:
+          $ref: '#/components/schemas/EstadoDeExpediente'
+        presentadoEn:
+          type: string
+          format: date-time
+        venceEn:
+          type: string
+          format: date-time
+        subsanarHasta:
+          type: string
+          format: date-time
+        subsanacionVencida:
+          type: boolean
+        porVencer:
+          type: boolean
+        vencido:
+          type: boolean
+        indicacion:
+          type: string
+        beneficiario:
+          type: string
+        version:
+          type: integer
+    BandejaPagina:
+      type: object
+      required: [elementos, total, pagina]
+      properties:
+        elementos:
+          type: array
+          items:
+            $ref: '#/components/schemas/BandejaElemento'
+        total:
+          type: integer
+        pagina:
+          type: integer
+        resumen:
+          type: object
+          properties:
+            enRevision:
+              type: integer
+            porVencer:
+              type: integer
+            vencidos:
+              type: integer
+            observados:
+              type: integer
+    Alertas:
+      type: object
+      required: [porVencer, vencidos]
+      properties:
+        porVencer:
+          type: integer
+        vencidos:
+          type: integer
+    Movimiento:
+      type: object
+      required: [secuencia, accion, creadoEn, estadoNuevo]
+      properties:
+        secuencia:
+          type: integer
+        accion:
+          type: string
+        creadoEn:
+          type: string
+          format: date-time
+        actor:
+          type: string
+          description: Nombre y rol, o «Sistema»
+        desde:
+          type: string
+        hacia:
+          type: string
+        estadoAnterior:
+          $ref: '#/components/schemas/EstadoDeExpediente'
+        estadoNuevo:
+          $ref: '#/components/schemas/EstadoDeExpediente'
+        comentario:
+          type: string
+        esDesvio:
+          type: boolean
+    ExpedienteDeGestion:
+      type: object
+      required: [id, numero, estado, version, solicitante, beneficiario, movimientos, ruta, adjuntos]
+      properties:
+        id:
+          type: string
+          format: uuid
+        numero:
+          type: string
+        tramite:
+          type: string
+        estado:
+          $ref: '#/components/schemas/EstadoDeExpediente'
+        version:
+          type: integer
+        solicitante:
+          type: object
+          properties:
+            nombres:
+              type: string
+            dniOculto:
+              type: string
+              example: '4•••••78'
+        beneficiario:
+          type: object
+          properties:
+            nombres:
+              type: string
+            dniOculto:
+              type: string
+            situacion:
+              type: string
+            gradoOAnioEgreso:
+              type: string
+            relacion:
+              type: string
+              enum: [propio, padre, madre, apoderado]
+        presentadoEn:
+          type: string
+          format: date-time
+        venceEn:
+          type: string
+          format: date-time
+        plazoSuspendido:
+          type: boolean
+        diasHabilesRestantes:
+          type: integer
+        ruta:
+          type: array
+          items:
+            type: object
+            properties:
+              area:
+                type: string
+              accion:
+                type: string
+              estado:
+                type: string
+                enum: [hecho, actual, pendiente]
+        requisitosAVerificar:
+          type: array
+          description: Incluye `relacion_estudiante` si el trámite es en representación
+          items:
+            type: object
+            properties:
+              clave:
+                type: string
+              texto:
+                type: string
+              nombreDocumento:
+                type: string
+        movimientos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Movimiento'
+        adjuntos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Adjunto'
+        firma:
+          type: object
+          properties:
+            firmante:
+              type: string
+            firmadoEn:
+              type: string
+              format: date-time
+            resultado:
+              type: string
+            sha256:
+              type: string
+            documentoIntegro:
+              type: boolean
+              description: Falso si el SHA-256 recalculado ya no coincide (posible alteración)
+        accionesPermitidas:
+          type: array
+          items:
+            type: string
+    ConVersion:
+      type: object
+      required: [versionEsperada]
+      additionalProperties: false
+      properties:
+        versionEsperada:
+          type: integer
+    ConMotivo:
+      type: object
+      required: [versionEsperada, motivo]
+      additionalProperties: false
+      properties:
+        versionEsperada:
+          type: integer
+        motivo:
+          type: string
+          minLength: 3
+          maxLength: 500
+    VerificarYDerivar:
+      type: object
+      required: [versionEsperada, verificaciones]
+      additionalProperties: false
+      properties:
+        versionEsperada:
+          type: integer
+        verificaciones:
+          type: array
+          items:
+            type: object
+            required: [clave, conforme]
+            properties:
+              clave:
+                type: string
+              conforme:
+                type: boolean
+        destino:
+          type: object
+          description: Por defecto, el siguiente paso de la ruta sugerida
+          properties:
+            areaId:
+              type: string
+              format: uuid
+            personaId:
+              type: string
+              format: uuid
+        indicacion:
+          type: string
+          maxLength: 500
+        motivoDesvio:
+          type: string
+          maxLength: 500
+          description: Obligatorio si el destino difiere del paso sugerido (FR-236)
+    Observar:
+      type: object
+      required: [versionEsperada, motivo, requisitosObservados]
+      additionalProperties: false
+      properties:
+        versionEsperada:
+          type: integer
+        motivo:
+          type: string
+          minLength: 3
+          maxLength: 500
+        requisitosObservados:
+          type: array
+          minItems: 1
+          items:
+            type: string
+    Resolver:
+      type: object
+      required: [versionEsperada, resultado]
+      additionalProperties: false
+      properties:
+        versionEsperada:
+          type: integer
+        resultado:
+          type: string
+          enum: [aprobado, denegado]
+        motivo:
+          type: string
+          maxLength: 500
+          description: Obligatorio si se deniega
+    EstadoDeCredenciales:
+      type: object
+      required: [configuradas, modo]
+      properties:
+        configuradas:
+          type: boolean
+        modo:
+          type: string
+          enum: [prueba, produccion]
+        tokenFin:
+          type: string
+          maxLength: 4
+        verificadasEn:
+          type: string
+          format: date-time
+        urlDeNotificacion:
+          type: string
+          format: uri
+          description: Dirección que se copia en el panel de Mercado Pago (Webhooks)
+    CredencialesDePagoEntrada:
+      type: object
+      required: [accessToken, webhookSecret, modo]
+      additionalProperties: false
+      properties:
+        accessToken:
+          type: string
+          format: password
+          writeOnly: true
+        webhookSecret:
+          type: string
+          format: password
+          writeOnly: true
+        modo:
+          type: string
+          enum: [prueba, produccion]
+    PagoPorReembolsar:
+      type: object
+      required: [id, numeroExpediente, monto, pagadoEn, motivo, estado]
+      properties:
+        id:
+          type: string
+          format: uuid
+        numeroExpediente:
+          type: string
+        monto:
+          $ref: '#/components/schemas/Dinero'
+        pagadoEn:
+          type: string
+          format: date-time
+        motivo:
+          type: string
+          enum: [expediente_archivado, segundo_pago]
+        estado:
+          type: string
+          enum: [por_reembolsar, reembolso_en_proceso]
+    HorarioDelModulo1:
+      type: object
+      description: Igual que el esquema `Horario` del contrato del módulo 1
+      additionalProperties: true
+    HorarioConTramitesActivos:
+      allOf:
+        - $ref: '#/components/schemas/Problema'
+        - type: object
+          required: [totalTramitesActivos, tramitesActivos]
+          properties:
+            totalTramitesActivos:
+              type: integer
+            tramitesActivos:
+              type: array
+              maxItems: 20
+              items:
+                type: object
+                required: [id, nombre]
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  nombre:
+                    type: string
