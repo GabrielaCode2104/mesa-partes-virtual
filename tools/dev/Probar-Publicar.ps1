@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Prueba Publicar.ps1 (P071): solo publica la rama permitida con el árbol limpio y ejecuta únicamente el push esperado.
+    Prueba Publicar.ps1 (P071, P085): solo publica ramas NNN-nombre (nunca main) con el árbol limpio y ejecuta únicamente el push esperado.
 
 .DESCRIPTION
     No usa la red ni el repositorio real: define un `git` falso que registra cada llamada. Termina con código 1 si alguna
@@ -51,30 +51,32 @@ function Ejecutar-Escenario([string]$rama, [string[]]$estado, [int]$codigoDelPus
 
 Write-Host 'Rama:'
 $r = Ejecutar-Escenario 'main' @()
-Assert-Igual 'en main falla' $true ($r.Mensaje -match "solo se publica '001-instituciones-auth-casilla'")
+Assert-Igual 'en main falla' $true ($r.Mensaje -match 'nunca se publica main')
 Assert-Igual 'en main no hace push' 0 $r.Pushes.Count
-$r = Ejecutar-Escenario 'otra-rama' @()
-Assert-Igual 'en otra rama falla sin push' 0 $r.Pushes.Count
-$r = Ejecutar-Escenario '001-instituciones-auth-casilla-2' @()
-Assert-Igual 'una rama con nombre parecido falla (nombre exacto)' $true ($r.Mensaje -ne '')
-$r = Ejecutar-Escenario '001-INSTITUCIONES-AUTH-CASILLA' @()
-Assert-Igual 'distingue mayúsculas' $true ($r.Mensaje -ne '')
+foreach ($invalida in @('otra-rama', 'feature/x', '1-corta', '0001-demasiados-digitos', '002-', '002-Mayuscula', '002-con_guion_bajo', '002-con espacio', 'dependabot/npm_and_yarn/web', 'HEAD')) {
+    $r = Ejecutar-Escenario $invalida @()
+    Assert-Igual "nombre inválido '$invalida' falla" $true ($r.Mensaje -match 'no cumple')
+    Assert-Igual "nombre inválido '$invalida' no hace push" 0 $r.Pushes.Count
+}
 
 Write-Host 'Árbol:'
-$r = Ejecutar-Escenario '001-instituciones-auth-casilla' @(' M src/archivo.cs')
+$r = Ejecutar-Escenario '002-modulo-2' @(' M src/archivo.cs')
 Assert-Igual 'con cambios falla' $true ($r.Mensaje -match 'no está limpio')
 Assert-Igual 'con cambios no hace push' 0 $r.Pushes.Count
-$r = Ejecutar-Escenario '001-instituciones-auth-casilla' @('?? nuevo.txt')
+$r = Ejecutar-Escenario '002-modulo-2' @('?? nuevo.txt')
 Assert-Igual 'con archivos sin seguimiento falla sin push' 0 $r.Pushes.Count
 
 Write-Host 'Publicación:'
-$r = Ejecutar-Escenario '001-instituciones-auth-casilla' @()
-Assert-Igual 'con la rama y el árbol correctos no falla' '' $r.Mensaje
-Assert-Igual 'ejecuta un único push' 1 $r.Pushes.Count
-Assert-Igual 'el push es exactamente el esperado, sin opciones' 'push origin 001-instituciones-auth-casilla' $r.Pushes[0]
+foreach ($valida in @('001-instituciones-auth-casilla', '002-modulo-2', '123-a')) {
+    $r = Ejecutar-Escenario $valida @()
+    Assert-Igual "rama válida '$valida' no falla" '' $r.Mensaje
+    Assert-Igual "rama válida '$valida': un único push" 1 $r.Pushes.Count
+    Assert-Igual "rama válida '$valida': push exacto, sin opciones" "push origin $valida" $r.Pushes[0]
+}
+$r = Ejecutar-Escenario '002-modulo-2' @()
 Assert-Igual 'muestra el resultado de git' $true ($r.Salida -match 'To github.com')
 Assert-Igual 'muestra el enlace a las acciones' $true ($r.Salida.Contains('https://github.com/GabrielaCode2104/mesa-partes-virtual/actions'))
-$r = Ejecutar-Escenario '001-instituciones-auth-casilla' @() 1
+$r = Ejecutar-Escenario '002-modulo-2' @() 1
 Assert-Igual 'si el push falla lanza con su código' $true ($r.Mensaje -match 'código 1')
 
 Write-Host 'Archivos:'
