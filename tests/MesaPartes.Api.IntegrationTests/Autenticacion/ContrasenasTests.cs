@@ -75,6 +75,37 @@ public sealed class ContrasenasTests(AccesorioPostgres postgres) : IAsyncLifetim
         Assert.Equal(Roles.MesaDePartes, cuenta.GetProperty("roles")[0].GetString());
     }
 
+    // ---------- T168 (P080): el área de la persona en su cuenta ----------
+
+    [Fact]
+    public async Task La_cuenta_de_un_responsable_de_area_informa_el_nombre_de_su_area()
+    {
+        var personal = await _escenario.CrearCuentaAsync(Dni, Correo, conSegundoFactor: true, rolDePersonal: Roles.ResponsableDeArea);
+        var cookie = await _escenario.SesionActivaAsync(personal);
+
+        var cuenta = await EscenarioDeInvitaciones.JsonAsync(
+            await _escenario.PedirAsync(HttpMethod.Get, "/cuenta", ApoyoDeAcceso.SubdominioA, null, cookie));
+
+        Assert.Equal($"Área de {Dni}", cuenta.GetProperty("areaNombre").GetString());
+    }
+
+    [Fact]
+    public async Task La_cuenta_de_personal_sin_area_y_la_de_un_administrado_no_traen_area()
+    {
+        var sinArea = await _escenario.CrearCuentaAsync(Dni, Correo, conSegundoFactor: true, rolDePersonal: Roles.MesaDePartes);
+        var cookieDelPersonal = await _escenario.SesionActivaAsync(sinArea);
+        var administrado = await _escenario.CrearCuentaAsync("45678123", "otra.persona@ejemplo.pe");
+        var cookieDelAdministrado = await _escenario.SesionActivaAsync(administrado);
+
+        var delPersonal = await EscenarioDeInvitaciones.JsonAsync(
+            await _escenario.PedirAsync(HttpMethod.Get, "/cuenta", ApoyoDeAcceso.SubdominioA, null, cookieDelPersonal));
+        var delAdministrado = await EscenarioDeInvitaciones.JsonAsync(
+            await _escenario.PedirAsync(HttpMethod.Get, "/cuenta", ApoyoDeAcceso.SubdominioA, null, cookieDelAdministrado));
+
+        Assert.True(!delPersonal.TryGetProperty("areaNombre", out var a) || a.ValueKind == System.Text.Json.JsonValueKind.Null);
+        Assert.True(!delAdministrado.TryGetProperty("areaNombre", out var b) || b.ValueKind == System.Text.Json.JsonValueKind.Null);
+    }
+
     // ---------- escenario 6: bloqueo ----------
 
     [Fact]

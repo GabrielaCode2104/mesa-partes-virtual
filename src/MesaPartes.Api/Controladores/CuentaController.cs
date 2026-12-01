@@ -29,7 +29,7 @@ public sealed class CuentaController(ISegundoFactorDeCuenta segundoFactor, ISesi
         var d = resultado.Valor;
         return Ok(new CuentaRespuesta(
             d.DniEnmascarado, d.Nombres, d.CorreoEnmascarado, d.CelularEnmascarado, d.CorreoVerificado, d.CelularVerificado,
-            d.ContrasenaCambiadaEn, d.SegundoFactorActivo, d.SegundoFactorObligatorio, d.Roles));
+            d.ContrasenaCambiadaEn, d.SegundoFactorActivo, d.SegundoFactorObligatorio, d.Roles, d.AreaNombre));
     }
 
     /// <summary>Cambia la contraseña con la actual y, si hay segundo factor, un código; cierra las demás sesiones y avisa al correo (FR-045).</summary>

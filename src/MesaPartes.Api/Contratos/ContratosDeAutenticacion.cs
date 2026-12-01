@@ -48,7 +48,8 @@ public sealed record CuentaRespuesta(
     DateTimeOffset? ContrasenaCambiadaEn,
     bool SegundoFactorActivo,
     bool SegundoFactorObligatorio,
-    IReadOnlyList<string> Roles);
+    IReadOnlyList<string> Roles,
+    string? AreaNombre);
 
 /// <summary>Esquema <c>SesionActual</c> de <c>openapi.yaml</c>.</summary>
 public sealed record SesionActualRespuesta(

@@ -1023,6 +1023,8 @@ export interface components {
         Cuenta: {
             dniEnmascarado: string;
             nombres: string;
+            /** @description Nombre del área del perfil de personal activo de la persona en la institución (P080); ausente o nulo si la persona no es personal o no tiene área. La interfaz lo muestra en la bienvenida del personal. */
+            areaNombre?: string | null;
             correoEnmascarado: string;
             celularEnmascarado: string;
             correoVerificado?: boolean;

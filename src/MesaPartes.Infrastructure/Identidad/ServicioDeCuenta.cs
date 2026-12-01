@@ -5,7 +5,10 @@ using MesaPartes.Application.Mensajeria;
 using MesaPartes.Application.Puertos;
 using MesaPartes.Domain.Auditoria;
 using MesaPartes.Domain.Compartido;
+using MesaPartes.Domain.Configuracion;
+using MesaPartes.Domain.Identidad;
 using MesaPartes.Domain.Instituciones;
+using MesaPartes.Domain.Seguridad;
 using MesaPartes.Infrastructure.Mensajeria;
 using MesaPartes.Infrastructure.Persistencia;
 using Microsoft.AspNetCore.Identity;
@@ -34,6 +37,17 @@ public sealed class ServicioDeCuenta(
             return Resultado.Fallo<DatosDeCuenta>(ErrorDeDominio.NoEncontrado("no_encontrado", "La cuenta no existe."));
         }
 
+        // T168: el área solo existe para el personal; la consulta va por la institución activa (filtro global) y solo del perfil activo.
+        string? areaNombre = null;
+        if (Roles.EsDePersonal(rol))
+        {
+            areaNombre = await (
+                from perfil in db.Set<PerfilPersonal>().AsNoTracking()
+                join area in db.Set<Area>().AsNoTracking() on perfil.AreaId equals area.Id
+                where perfil.UsuarioId == usuarioId && perfil.InstitucionId == contexto.InstitucionId && perfil.Estado == EstadoDePerfil.Activo
+                select area.Nombre).FirstOrDefaultAsync(cancelacion);
+        }
+
         return Resultado.Exito(new DatosDeCuenta(
             ReglasDeCuenta.EnmascararDni(usuario.Dni ?? string.Empty),
             usuario.Nombres ?? string.Empty,
@@ -44,7 +58,8 @@ public sealed class ServicioDeCuenta(
             usuario.ContrasenaCambiadaEn,
             usuario.TwoFactorEnabled,
             ReglasDeSegundoFactor.EsObligatorio(rol),
-            [rol]));
+            [rol],
+            areaNombre));
     }
 
     public async Task<Resultado> CambiarContrasenaAsync(
