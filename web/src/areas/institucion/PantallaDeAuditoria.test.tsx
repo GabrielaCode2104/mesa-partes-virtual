@@ -132,6 +132,40 @@ describe('PantallaDeAuditoria', () => {
     expect(api.veces(AUDITORIA)).toBe(2)
   })
 
+  /** La API entrega `null` (no omite el campo) en los eventos del sistema, de la plataforma o sin sesión (P079, T162). */
+  it('muestra sin fallar los eventos con campos opcionales en null', async () => {
+    const nulos = { actorRol: null, entidadTipo: null, entidadId: null, motivo: null } as const
+    mostrar({
+      [AUDITORIA]: () =>
+        Response.json({
+          pagina: 1,
+          totalPaginas: 1,
+          eventos: [
+            { id: 'e1', ocurrioEn: '2026-11-26T14:42:00Z', accion: 'accion.futura', resultado: 'correcto', ...nulos },
+            { id: 'e2', ocurrioEn: '2026-11-26T14:40:00Z', accion: 'accion.futura', resultado: 'rechazado', ...nulos, entidadTipo: 'usuario' },
+            {
+              id: 'e3',
+              ocurrioEn: '2026-11-26T14:30:00Z',
+              accion: 'accion.futura',
+              resultado: 'correcto',
+              ...nulos,
+              entidadTipo: 'dia_inhabil',
+              entidadId: '7c1e9b20-7c1d-7a35-9d2b-3f6a1c8e5b80',
+            },
+          ],
+        } satisfies Record<string, unknown>),
+    })
+
+    const filas = within(await screen.findByRole('table')).getAllByRole('row').slice(1)
+    expect(filas).toHaveLength(3)
+    // Todo en null: sin rol del actor, sin entidad y sin motivo.
+    expect(within(filas[0]!).getByText('Sin sesión')).toBeInTheDocument()
+    expect(within(filas[0]!).getAllByText('—')).toHaveLength(2)
+    // Con solo el tipo de la entidad, se muestra el tipo sin identificador.
+    expect(within(filas[1]!).getByText('Usuario')).toBeInTheDocument()
+    expect(within(filas[2]!).getByText('Día inhábil · 7c1e…')).toBeInTheDocument()
+  })
+
   it('anuncia la carga mientras espera', async () => {
     mostrar({ [AUDITORIA]: () => new Promise<Response>(() => undefined) })
 

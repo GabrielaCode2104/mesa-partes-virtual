@@ -47,12 +47,13 @@ function aInstante(valor: string): string | undefined {
   return Number.isNaN(fecha.getTime()) ? undefined : fecha.toISOString()
 }
 
-function nombreDeLaEntidad(tipo: string | undefined, id: string | undefined): string {
-  if (tipo === undefined) {
+/** La API entrega `null` (no omite el campo) cuando el evento no tiene entidad (P079, T162): `null` y `undefined` se tratan igual. */
+function nombreDeLaEntidad(tipo: string | null | undefined, id: string | null | undefined): string {
+  if (tipo == null || tipo === '') {
     return '—'
   }
   const nombre = ENTIDADES[tipo] ?? `${tipo.charAt(0).toUpperCase()}${tipo.slice(1).replaceAll('_', ' ')}`
-  return id === undefined ? nombre : `${nombre} · ${id.slice(0, 4)}…`
+  return id == null || id === '' ? nombre : `${nombre} · ${id.slice(0, 4)}…`
 }
 
 export interface PropiedadesDeLaAuditoria {
@@ -170,7 +171,9 @@ export function PantallaDeAuditoria({ cliente = clienteDeApi }: PropiedadesDeLaA
                     <td className={CELDA}>{fechaYHora(evento.ocurrioEn)}</td>
                     <td className={CELDA}>{ETIQUETAS_DE_ACCION.get(evento.accion) ?? evento.accion}</td>
                     <td className={CELDA}>
-                      {evento.actorRol === undefined ? 'Sin sesión' : (ROLES[evento.actorRol as keyof typeof ROLES] ?? evento.actorRol)}
+                      {evento.actorRol == null || evento.actorRol === ''
+                        ? 'Sin sesión'
+                        : (ROLES[evento.actorRol as keyof typeof ROLES] ?? evento.actorRol)}
                     </td>
                     <td className={CELDA}>{nombreDeLaEntidad(evento.entidadTipo, evento.entidadId)}</td>
                     <td className={CELDA}>
@@ -178,7 +181,7 @@ export function PantallaDeAuditoria({ cliente = clienteDeApi }: PropiedadesDeLaA
                         {evento.resultado === 'correcto' ? 'CORRECTO' : 'RECHAZADO'}
                       </Sello>
                     </td>
-                    <td className={CELDA}>{evento.motivo ?? '—'}</td>
+                    <td className={CELDA}>{evento.motivo == null || evento.motivo === '' ? '—' : evento.motivo}</td>
                   </tr>
                 ))}
               </tbody>
