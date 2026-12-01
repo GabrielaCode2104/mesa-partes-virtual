@@ -56,6 +56,10 @@
 - Decisión: el restablecimiento del segundo factor del administrador de la institución desde la plataforma ya no restablece a todos los administradores que lo tienen activo, porque debilitaría la seguridad de quienes no lo pidieron. Si la institución tiene **un solo administrador activo**, la plataforma lo restablece. Si tiene **varios**, la plataforma no restablece a ninguno y responde `409` con el código `varios_administradores` y un mensaje que indica que debe hacerlo otro administrador de la institución desde su panel (FR-023, FR-040).
 - Decisión: el administrado puede **desactivar** su segundo factor desde *Mi cuenta* (pantalla 11, nueva pantalla 32 del lienzo, versión 26): confirma con su contraseña actual y con un código de la aplicación (lo que ya exige la API), se borran la clave y los códigos de recuperación, queda en la auditoría y se le **avisa por correo**. Para el personal y los superadministradores el segundo factor es obligatorio y la opción no se muestra (FR-021, FR-022).
 
+### Sesión 2026-12-01 (enmienda 11: enmienda cruzada desde el módulo 2)
+
+- Decisión: el administrador de la institución NO puede dejar a su institución sin horario de atención (guardar un horario sin ningún tramo) mientras tenga al menos un trámite del TUPA activo; la API responde `409` con el código `horario_con_tramites_activos` y un mensaje que lista los trámites activos afectados, con el mismo patrón que `ultimo_administrador`. La regla se origina en el módulo 2 (FR-264 de `specs/002-tramites-pagos-derivacion/spec.md`, PA-07) y amplía FR-030; los trámites pertenecen al módulo 2, de modo que el contrato, las pruebas y la pantalla 26 del lienzo se detallan allí. Mientras no exista el módulo 2, no hay trámites y FR-030 se comporta como antes.
+
 ## Escenarios de usuario y pruebas *(obligatorio)*
 
 ### Historia de usuario 1 - El superadministrador registra una institución y esta se identifica por su subdominio (Prioridad: P1)
@@ -288,7 +292,7 @@ El administrador de la institución define las áreas de la institución, da de 
 - **FR-027**: El sistema DEBE permitir al administrador de la institución crear, editar y desactivar áreas, con nombre único dentro de la institución.
 - **FR-028**: El sistema DEBE permitir al administrador de la institución dar de alta, modificar y dar de baja al personal, asignándole rol y área, y enviarle una invitación de activación. Si la persona ya tiene cuenta en la institución como administrado, el alta DEBE agregar el perfil de personal a esa cuenta, sin duplicarla ni afectar su casilla; la baja como personal DEBE conservar su perfil de administrado y su casilla. La activación de la invitación para una cuenta existente se rige por FR-048.
 - **FR-029**: El sistema DEBE conservar el historial de un miembro del personal dado de baja y no permitirle iniciar sesión.
-- **FR-030**: El sistema DEBE permitir al administrador de la institución configurar el horario de atención por día de la semana, validando que no haya tramos superpuestos ni cierres anteriores a la apertura.
+- **FR-030**: El sistema DEBE permitir al administrador de la institución configurar el horario de atención por día de la semana, validando que no haya tramos superpuestos ni cierres anteriores a la apertura. **Enmienda 11 (cruzada, módulo 2)**: NO DEBE permitirle dejar la institución sin horario mientras tenga trámites del TUPA activos; responde `409` con `horario_con_tramites_activos` y la lista de los trámites afectados (FR-264 del módulo 2).
 - **FR-031**: El sistema DEBE permitir al administrador de la institución registrar, editar y eliminar días inhábiles (fecha y motivo), propios de su institución. El sistema NO DEBE permitir crear, editar ni eliminar días inhábiles con fecha pasada.
 - **FR-032**: El sistema DEBE poner el horario de atención y los días inhábiles a disposición de los demás módulos para el cálculo de plazos y de horarios de notificación.
 

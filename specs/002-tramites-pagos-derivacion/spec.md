@@ -38,6 +38,15 @@
 - Decisión: se aprueba el spec y se cierran las doce preguntas abiertas, cada una con su decisión en la sección «Preguntas abiertas (resueltas)». Las decisiones cambian estos requerimientos y escenarios: FR-206, FR-209, FR-224, FR-227, FR-231, FR-239, FR-251, los escenarios 8 y 9 de la historia 1, 14 a 16 de la historia 2, 15 a 17 de la historia 3, 6 y 7 de la historia 4, 3 de la historia 7 y 5 y 8 de la historia 8, y se agregan FR-258 a FR-263.
 - Decisión: la única verificación que queda abierta es el número del artículo del TUO de la Ley 27444 sobre observaciones y subsanación (PA-01): hasta confirmarlo en El Peruano, antes de la entrega, toda cita dice «el TUO de la Ley 27444» sin número.
 
+### Sesión 2026-12-01 (enmienda 1: revisión de coherencia entre el spec y el lienzo, versión 32)
+
+- Decisión: no se puede dejar a la institución sin horario de atención mientras tenga trámites activos; la API responde `409` con `horario_con_tramites_activos` y un mensaje que lista los trámites afectados, con el mismo patrón que `ultimo_administrador` del módulo 1. Es una **enmienda cruzada a FR-030 del módulo 1** (FR-264; enmienda 11 del spec 001).
+- Decisión: cuando llega un pago tardío de un expediente archivado se avisa al administrado (casilla, correo y SMS) y al administrador de la institución, que ve la lista «Pagos por reembolsar»; el estado «pago recibido con expediente archivado» se muestra al administrado (FR-265).
+- Decisión: sube a P1 la parte mínima de la conciliación: ver la lista «Pagos por reembolsar» y registrar el reembolso manual, auditado (nueva historia 13, FR-267). La contrastación con el proveedor y la conciliación completa siguen en P2 (historia 11).
+- Decisión: la casilla «He verificado los requisitos» se reemplaza por una lista de verificación con una fila por cada requisito del trámite: si todos están conformes, se admite y se deriva; si alguno no, se observa con esos requisitos preseleccionados (FR-266).
+- Decisión: al derivar se puede cambiar el área destino respecto de la ruta sugerida, con motivo obligatorio, y queda en la hoja de ruta como desvío; por eso la historia 12 pasa a P1 (FR-236).
+- Decisión: la lista de requisitos de un trámite exige al menos uno y el mensaje «Agregue al menos un requisito» debe verse (FR-203). El aviso de institución no disponible para presentar o pagar reutiliza la pantalla 12 del módulo 1 (FR-261).
+
 ## Escenarios de usuario y pruebas *(obligatorio)*
 
 ### Historia de usuario 1 - El administrador de la institución configura su catálogo TUPA y el público lo consulta (Prioridad: P1)
@@ -60,6 +69,8 @@ El administrador de la institución crea, edita, activa y desactiva los trámite
 8. **Dado** la ejecución de la semilla de demostración en una institución, **cuando** termina, **entonces** existen los cinco trámites de ejemplo (constancia de estudios, certificado de estudios, constancia de matrícula, traslado y duplicado de libreta de notas) con requisitos, costo, plazo y ruta sugerida, y ejecutarla otra vez no los duplica.
 9. **Dado** una institución sin horario de atención configurado, **cuando** el administrador de la institución intenta activar un trámite del TUPA (al crearlo activo o al reactivarlo), **entonces** el sistema lo rechaza con un mensaje claro que dice que los plazos se cuentan con el horario de atención y lo lleva a configurarlo; el trámite queda inactivo (PA-07, FR-260).
 10. **Dado** una institución sin horario cuando se ejecuta la semilla de demostración, **cuando** termina, **entonces** la semilla creó antes un horario de demostración (lunes a viernes, 8:00 a 13:00 y 14:00 a 17:00) para poder activar los cinco trámites, y lo informa; si la institución ya tenía horario, no lo cambia.
+11. **Dado** una institución con al menos un trámite activo, **cuando** el administrador de la institución intenta guardar un horario sin ningún tramo (por la interfaz o llamando directamente a la API), **entonces** la API responde `409` con `horario_con_tramites_activos`, el mensaje lista los trámites activos afectados y dice que debe desactivarlos antes de vaciar el horario, no cambia nada y el intento queda en la auditoría con resultado `fallo`; **y cuando** no quedan trámites activos, **entonces** el horario se puede vaciar (FR-264, enmienda cruzada a FR-030 del módulo 1).
+12. **Dado** un trámite sin ningún requisito, **cuando** el administrador intenta guardarlo, **entonces** el sistema no lo guarda y muestra, junto a la lista de requisitos, el mensaje «Agregue al menos un requisito» (FR-203).
 
 ---
 
@@ -119,6 +130,8 @@ Si el trámite tiene costo, el administrado paga desde su casilla en la página 
 15. **Dado** un expediente con costo, **cuando** el administrado ve el resumen antes de pagar, **entonces** la pantalla le informa, antes del botón de pago, que si el trámite se deniega el pago no se devuelve automáticamente y que la devolución solo la puede evaluar la institución de forma manual (PA-11, FR-259).
 16. **Dado** una institución desactivada con pagos ya iniciados, **cuando** llega el webhook de uno de esos pagos, **entonces** el sistema lo valida, lo procesa y lo registra como cualquier otro (el pago queda aprobado y el expediente conserva su estado hasta que se reactive la institución), y no permite crear pagos nuevos (PA-08, FR-261).
 17. **Dado** las pruebas automatizadas y la integración continua, **cuando** se prueba el flujo de pago, **entonces** un simulador local envía webhooks con firma válida (y también inválida o repetida) sin necesidad de dirección pública; **y dado** la demostración en vivo, **entonces** un túnel de Cloudflare (`cloudflared`) expone la dirección de notificación, y en el despliegue se usa la dirección pública real (PA-10, FR-224).
+18. **Dado** un expediente archivado por falta de pago (FR-258), **cuando** llega y se valida el webhook de un pago aprobado de ese expediente, **entonces** el expediente sigue archivado, el pago queda aprobado y registrado, el administrado recibe en su casilla, por correo y por SMS el aviso de que se recibió su pago pero el expediente ya estaba archivado y que la institución evaluará la devolución, y el administrador de la institución recibe un aviso y ve el pago en «Pagos por reembolsar» (FR-265, FR-267).
+19. **Dado** el mismo webhook tardío entregado varias veces, **cuando** se procesa, **entonces** los avisos se envían una sola vez y el pago aparece una sola vez en la lista (FR-221).
 
 ---
 
@@ -141,6 +154,8 @@ La mesa de partes tiene una bandeja con los expedientes «en revisión». Verifi
 7. **Dado** un expediente que ya fue observado y subsanado, **cuando** el personal vuelve a observarlo, **entonces** el sistema lo permite sin límite de veces; cada observación queda registrada en la hoja de ruta con su comentario y su plazo de subsanación, y suspende el plazo de atención mientras dure (PA-02, FR-231).
 8. **Dado** una persona de mesa de partes que además es la titular del expediente, **cuando** intenta abrirlo para atenderlo, **entonces** el sistema lo rechaza (FR-240).
 9. **Dado** un usuario sin el rol de mesa de partes, **cuando** intenta acceder a su bandeja o ejecutar sus acciones, **entonces** el sistema lo rechaza por falta de permisos.
+10. **Dado** un expediente en revisión, **cuando** mesa de partes lo abre para verificarlo, **entonces** ve una lista de verificación con una fila por cada requisito del trámite (con su documento adjunto a la vista) y marca cada uno como «conforme» o «no conforme»; si todos están conformes, el expediente se admite y se deriva; si alguno no está conforme, el sistema no deja derivar y lleva a observar con esos requisitos preseleccionados; si falta marcar alguno, indica cuál (FR-266).
+11. **Dado** un expediente con requisitos conformes, **cuando** mesa de partes cambia el área destino respecto del paso sugerido por la ruta, **entonces** el sistema exige un motivo, lo deriva y deja en la hoja de ruta el movimiento marcado como desvío con ese motivo (FR-236).
 
 ---
 
@@ -227,7 +242,7 @@ El sistema calcula el vencimiento de cada expediente en días hábiles con el ho
 5. **Dado** un trámite con costo, **cuando** el pago se aprueba, **entonces** el plazo de atención empieza desde ese momento y no desde la presentación; en un trámite gratuito empieza desde la presentación (PA-03).
 6. **Dado** un expediente cuyo vencimiento está dentro de un umbral configurable (por defecto, el último día hábil), **cuando** el personal abre su bandeja, **entonces** el expediente aparece marcado «por vencer»; **y dado** un expediente pasado el vencimiento sin resolver, **entonces** aparece «vencido» y en las alertas de la institución.
 7. **Dado** que la institución cambia su horario o agrega un día inhábil futuro, **cuando** hay expedientes abiertos, **entonces** el sistema recalcula los vencimientos que no hayan pasado y conserva el valor anterior en el registro del expediente.
-8. **Dado** una institución sin horario configurado, **cuando** el administrador intenta activar un trámite, **entonces** el sistema lo rechaza (escenario 9 de la historia 1); **y dado** un trámite ya activo cuya institución queda sin horario, **cuando** un administrado intenta presentarlo, **entonces** el sistema no lo presenta y le dice, sin términos técnicos, que la institución no puede recibir trámites por ahora y a quién acudir, y el administrador de la institución ve el aviso de configurar el horario; nunca se calcula un plazo sin horario (PA-07, FR-260).
+8. **Dado** una institución sin horario configurado, **cuando** el administrador intenta activar un trámite, **entonces** el sistema lo rechaza (escenario 9 de la historia 1); **y dado** un trámite ya activo cuya institución queda sin horario, **cuando** un administrado intenta presentarlo, **entonces** el sistema no lo presenta y le dice, sin términos técnicos, que la institución no puede recibir trámites por ahora y a quién acudir, y el administrador de la institución ve el aviso de configurar el horario; nunca se calcula un plazo sin horario (PA-07, FR-260). Como defensa adicional, el administrador no puede dejar a la institución sin horario mientras tenga trámites activos (FR-264).
 
 ---
 
@@ -245,6 +260,8 @@ El administrado ve el estado de sus expedientes en su casilla y, si lo observaro
 2. **Dado** un expediente observado, **cuando** el administrado lo abre, **entonces** ve el texto de la observación, la fecha límite de subsanación y los requisitos que debe reemplazar, y puede adjuntar los documentos corregidos con las mismas validaciones de la presentación (FR-209).
 3. **Dado** el plazo de subsanación que vence en un día hábil, **cuando** se acerca el cierre, **entonces** el administrado recibe un recordatorio por correo y SMS.
 4. **Dado** un administrado, **cuando** abre un expediente que no es suyo (otro administrado, otra institución), **entonces** el sistema lo rechaza sin revelar si existe.
+5. **Dado** un expediente «pendiente de pago», **cuando** se cumple el tercer día hábil desde su presentación, **entonces** el administrado recibe en su casilla, por correo y por SMS el aviso con la fecha en que se archivará; **y cuando** se cumple el quinto día hábil sin pago, **entonces** el expediente figura como «archivado» en su casilla y en su seguimiento, con el motivo en lenguaje simple (FR-258).
+6. **Dado** un expediente archivado cuyo pago llegó tarde, **cuando** el administrado abre el resultado del pago o el seguimiento, **entonces** ve el estado «pago recibido con expediente archivado», que la institución evaluará la devolución y que no necesita pagar otra vez (FR-265).
 
 ---
 
@@ -266,7 +283,7 @@ Las constancias de presentación, de pago y de notificación llevan un código d
 
 ---
 
-### Historia de usuario 11 - Conciliación de pagos y reembolsos (Prioridad: P2)
+### Historia de usuario 11 - Conciliación de pagos y reembolsos (Prioridad: P2; el reembolso manual básico pasa a la historia 13, P1)
 
 El administrador de la institución revisa una conciliación auditable de los pagos de su institución (pendientes, aprobados, rechazados, reembolsados), puede contrastar cada pago con Mercado Pago y ordenar el reembolso de un pago aprobado cuando corresponda.
 
@@ -284,11 +301,11 @@ El administrador de la institución revisa una conciliación auditable de los pa
 
 ---
 
-### Historia de usuario 12 - El personal desvía la ruta sugerida y deja registro (Prioridad: P2)
+### Historia de usuario 12 - El personal desvía la ruta sugerida y deja registro (Prioridad: P1)
 
 La ruta sugerida de cada trámite guía la derivación, pero el personal autorizado puede derivar a un área o persona distinta de la sugerida, dejando el motivo registrado.
 
-**Por qué esta prioridad**: la flexibilidad es útil en la realidad de un colegio, pero la ruta sugerida ya resuelve la demostración.
+**Por qué esta prioridad**: sube a P1 (enmienda 1 del 2026-12-01) porque la pantalla de derivar permite cambiar el área destino con motivo obligatorio; sin esa regla el cambio quedaría sin trazabilidad.
 
 **Prueba independiente**: mesa de partes deriva un expediente a un área distinta de la sugerida indicando el motivo, y la hoja de ruta marca el movimiento como «desvío».
 
@@ -297,6 +314,26 @@ La ruta sugerida de cada trámite guía la derivación, pero el personal autoriz
 1. **Dado** un expediente con ruta sugerida, **cuando** el personal autorizado deriva a un área o persona distinta del siguiente paso sugerido, **entonces** el sistema exige un motivo, ejecuta la derivación y marca el movimiento como «desvío de la ruta sugerida».
 2. **Dado** un desvío, **cuando** se consulta la hoja de ruta, **entonces** muestra el paso sugerido y el paso real, con el motivo, y el administrado solo ve el estado resumido.
 3. **Dado** una derivación a una persona de baja, a un área inactiva o de otra institución, **cuando** se solicita, **entonces** el sistema la rechaza.
+
+---
+
+### Historia de usuario 13 - El administrador de la institución ve los pagos por reembolsar y registra el reembolso manual (Prioridad: P1)
+
+El administrador de la institución ve una lista de «Pagos por reembolsar» (por ejemplo, pagos que llegaron cuando el expediente ya estaba archivado) y registra el reembolso manual de cada uno, con motivo y confirmación explícita. El sistema lo solicita a Mercado Pago y el pago pasa a «reembolsado» cuando el proveedor lo confirma.
+
+**Por qué esta prioridad**: PA-11 deja el reembolso siempre manual y FR-258 genera pagos tardíos; sin esta lista y esta acción el administrador no tendría cómo resolverlos en la entrega.
+
+**Prueba independiente**: se simula un pago tardío de un expediente archivado, el administrador lo ve en la lista, registra el reembolso con su motivo y, al llegar el webhook de confirmación, el pago queda «reembolsado» y desaparece de la lista.
+
+**Escenarios de aceptación**:
+
+1. **Dado** un pago aprobado de un expediente archivado, **cuando** el administrador de la institución abre «Pagos en línea», **entonces** ve un aviso con la cantidad de pagos por reembolsar y la lista con expediente, monto, fecha del pago y motivo («pago recibido con el expediente archivado»), sin datos de tarjeta ni de otras instituciones.
+2. **Dado** un pago de la lista, **cuando** el administrador elige «Registrar reembolso», **entonces** el sistema le pide un motivo obligatorio y una confirmación explícita que le informa el monto y que el pago pasa a «reembolsado» solo cuando Mercado Pago lo confirma.
+3. **Dado** un reembolso confirmado por el administrador, **cuando** el sistema lo solicita al proveedor, **entonces** el pago queda «reembolso en proceso» y, al validarse el webhook de confirmación, pasa a «reembolsado», sale de la lista y el administrado recibe el aviso en su casilla, por correo y por SMS; todo queda en la auditoría con quién, cuándo y el motivo.
+4. **Dado** un reembolso ya solicitado o hecho, **cuando** el administrador intenta registrarlo otra vez, **entonces** el sistema lo rechaza y no reembolsa dos veces.
+5. **Dado** que Mercado Pago rechaza o no responde a la solicitud de reembolso, **cuando** ocurre, **entonces** el pago sigue en la lista, el sistema le dice al administrador qué pasó y que puede reintentar, y no se pierde el motivo escrito.
+6. **Dado** un usuario que no es administrador de la institución, **cuando** intenta ver la lista o registrar un reembolso, **entonces** el sistema lo rechaza por falta de permisos.
+7. **Dado** una lista sin pagos por reembolsar, **cuando** el administrador la abre, **entonces** ve un mensaje que indica que no hay pagos pendientes de devolución, sin error.
 
 ---
 
@@ -324,7 +361,7 @@ La numeración de este módulo empieza en FR-201 y RNF-18 para no chocar con la 
 
 - **FR-201**: El sistema DEBE permitir al administrador de la institución crear, editar, activar y desactivar los trámites del TUPA de su institución, con nombre, descripción, requisitos, costo en soles (0 si es gratuito), plazo de atención en días hábiles, área responsable y ruta sugerida.
 - **FR-202**: Cada requisito DEBE tener un texto, un indicador de si es obligatorio y un indicador de si se cumple adjuntando un documento (con el nombre del documento esperado) o solo declarándolo.
-- **FR-203**: El costo DEBE ser un monto en soles mayor o igual que cero con dos decimales; el plazo DEBE ser un entero mayor que cero de días hábiles; el nombre DEBE ser único entre los trámites de la institución.
+- **FR-203**: El costo DEBE ser un monto en soles mayor o igual que cero con dos decimales; el plazo DEBE ser un entero mayor que cero de días hábiles; el nombre DEBE ser único entre los trámites de la institución. La lista de requisitos DEBE tener al menos uno; si falta, el mensaje «Agregue al menos un requisito» DEBE verse junto a la lista.
 - **FR-204**: La ruta sugerida DEBE ser una lista ordenada de pasos, cada uno con un área y una acción (revisar requisitos, atender, aprobar y firmar, notificar), validada contra las áreas activas de la institución.
 - **FR-205**: El sistema DEBE publicar el catálogo de trámites activos en la portada de la institución, accesible sin iniciar sesión, mostrando nombre, descripción, requisitos, costo («Gratuito» si es 0), plazo y área; NO DEBE mostrar trámites inactivos ni datos de otra institución ni la ruta interna.
 - **FR-206**: El sistema DEBE incluir una semilla de demostración, idempotente, con el TUPA de ejemplo de un colegio: constancia de estudios, certificado de estudios, constancia de matrícula, traslado y duplicado de libreta de notas, con las áreas necesarias si no existen. Si la institución no tiene horario de atención, la semilla DEBE crear antes un horario de demostración (lunes a viernes, 8:00 a 13:00 y 14:00 a 17:00) para cumplir FR-260, y DEBE informarlo; si ya lo tiene, NO DEBE cambiarlo. Los costos y plazos de la semilla son de ejemplo (supuesto).
@@ -355,7 +392,7 @@ La numeración de este módulo empieza en FR-201 y RNF-18 para no chocar con la 
 - **FR-224**: En desarrollo y en la presentación, el sistema DEBE funcionar con credenciales y tarjetas de prueba de Mercado Pago, y DEBE señalar en pantalla que el entorno es de prueba cuando lo sea. Para las pruebas automatizadas y la integración continua DEBE existir un simulador local de webhooks que genere mensajes con firma válida (y también inválida o repetida); para la demostración en vivo se usa un túnel de Cloudflare (`cloudflared`) que expone la dirección de notificación, y en el despliegue la dirección pública real (PA-10).
 - **FR-225**: El sistema DEBE emitir un comprobante de pago al aprobarse, depositarlo en la casilla y registrarlo en la hoja de ruta, con número de expediente, monto, fecha y hora, medio de pago sin datos de tarjeta y código de verificación.
 - **FR-226**: El sistema DEBE ofrecer al administrador de la institución una conciliación auditable de los pagos de su institución y la contrastación de un pago con la API del proveedor (historia 11, P2).
-- **FR-227**: El sistema DEBE permitir al administrador de la institución ordenar el reembolso de un pago aprobado, que pasa a «reembolsado» solo cuando el proveedor lo confirma por webhook (historia 11, P2). NO DEBE haber reembolso automático, ni siquiera cuando el trámite se deniega: el reembolso es siempre una acción manual del administrador de la institución, con motivo y registrada en la auditoría (PA-11, FR-259).
+- **FR-227**: El sistema DEBE permitir al administrador de la institución ordenar el reembolso de un pago aprobado, que pasa a «reembolsado» solo cuando el proveedor lo confirma por webhook (historia 13, P1). NO DEBE haber reembolso automático, ni siquiera cuando el trámite se deniega: el reembolso es siempre una acción manual del administrador de la institución, con motivo y registrada en la auditoría (PA-11, FR-259).
 - **FR-254**: El sistema DEBE responder al webhook de manera que el proveedor reintente ante fallos transitorios, y NO DEBE revelar en la respuesta información sobre la existencia de expedientes o pagos.
 - **FR-255**: El sistema NO DEBE incluir en registros, trazas ni mensajes de error los tokens de acceso, los secretos de webhook ni los datos del pagador que el proveedor devuelva más allá de lo necesario para la conciliación (FR-035 del módulo 1).
 
@@ -369,7 +406,7 @@ La numeración de este módulo empieza en FR-201 y RNF-18 para no chocar con la 
 - **FR-233**: El personal con acceso DEBE ver la hoja de ruta completa del expediente; el administrado DEBE ver solo un resumen de estado, sin comentarios internos ni nombres del personal.
 - **FR-234**: El sistema DEBE permitir al personal autorizado devolver un expediente al área anterior con un comentario obligatorio, incluida la devolución de un expediente firmado para su corrección, conservando la firma anterior en la hoja de ruta.
 - **FR-235**: Cada trámite DEBE traer una ruta sugerida (por ejemplo: mesa de partes → secretaría → dirección (aprueba y firma) → secretaría → notifica) que el sistema propone como siguiente paso en cada derivación.
-- **FR-236**: El personal autorizado DEBE poder desviar la ruta sugerida derivando a otra área o persona activa de su institución, con un motivo obligatorio y con el movimiento marcado como desvío (historia 12, P2).
+- **FR-236**: El personal autorizado DEBE poder desviar la ruta sugerida derivando a otra área o persona activa de su institución, con un motivo obligatorio y con el movimiento marcado como desvío (historia 12, P1).
 - **FR-237**: El sistema DEBE ofrecer bandejas por rol: mesa de partes (recibir y verificar requisitos), responsable de área (los expedientes de su área) y director (aprobar y firmar), cada una limitada a lo que su rol y su área permiten.
 - **FR-238**: El sistema DEBE controlar la concurrencia de los movimientos para que dos acciones simultáneas sobre un mismo expediente no produzcan un estado inconsistente: solo una prospera.
 - **FR-239**: El sistema DEBE permitir adjuntar el documento de respuesta (PDF) al responsable del expediente antes de pasarlo a aprobación, con las mismas validaciones de FR-209 y cifrado de FR-214. La generación del documento desde plantillas queda como trabajo futuro (PA-09).
@@ -400,12 +437,16 @@ La numeración de este módulo empieza en FR-201 y RNF-18 para no chocar con la 
 
 **Reglas de la aprobación del 2026-12-01**
 
-- **FR-258**: Un expediente en «pendiente de pago» DEBE archivarse automáticamente al cumplirse 5 días hábiles desde su presentación sin pago aprobado, con un movimiento a nombre del sistema; DEBE avisarse al administrado en su casilla, por correo y por SMS al cumplirse el tercer día hábil, indicando la fecha de archivo. Si un pago se aprueba después del archivo, el sistema DEBE registrarlo, NO DEBE reabrir el expediente y DEBE dejarlo a la vista del administrador de la institución para su reembolso manual (PA-04, PA-11).
+- **FR-258**: Un expediente en «pendiente de pago» DEBE archivarse automáticamente al cumplirse 5 días hábiles desde su presentación sin pago aprobado, con un movimiento a nombre del sistema; DEBE avisarse al administrado en su casilla, por correo y por SMS al cumplirse el tercer día hábil, indicando la fecha de archivo. Si un pago se aprueba después del archivo, el sistema DEBE registrarlo, NO DEBE reabrir el expediente y DEBE avisar y dejar el pago a la vista del administrador de la institución para su reembolso manual, según FR-265 y FR-267 (PA-04, PA-11).
 - **FR-259**: Antes de pagar, la pantalla del administrado DEBE informar que, si el trámite se deniega, el pago no se devuelve automáticamente y que la devolución solo se evalúa de forma manual (PA-11).
 - **FR-260**: El sistema NO DEBE permitir activar un trámite del TUPA (al crearlo activo ni al reactivarlo) si la institución no tiene horario de atención configurado; DEBE rechazarlo con un mensaje claro según RNF-16 que indique que los plazos se cuentan con ese horario y cómo configurarlo, y NO DEBE aceptar nuevas presentaciones de un trámite activo cuya institución quede sin horario (PA-07).
-- **FR-261**: Una institución desactivada NO DEBE aceptar presentaciones nuevas ni crear pagos nuevos; los webhooks de pagos ya iniciados DEBEN seguir validándose, procesándose y registrándose; los reembolsos siguen siendo manuales; y los expedientes abiertos DEBEN conservarse sin cambios hasta que la institución se reactive (PA-08).
+- **FR-261**: Una institución desactivada NO DEBE aceptar presentaciones nuevas ni crear pagos nuevos; los webhooks de pagos ya iniciados DEBEN seguir validándose, procesándose y registrándose; los reembolsos siguen siendo manuales; y los expedientes abiertos DEBEN conservarse sin cambios hasta que la institución se reactive (PA-08). Cuando un administrado intenta presentar o pagar en una institución desactivada, DEBE ver el aviso de «institución no disponible» del módulo 1 (pantalla 12 del lienzo).
 - **FR-262**: El sistema DEBE ofrecer el simulador local de webhooks con firma válida de FR-224 solo en desarrollo y pruebas; NO DEBE existir en producción ningún camino que acepte un webhook sin validar la firma (PA-10).
 - **FR-263**: El sistema DEBE permitir que un mismo expediente tenga varias observaciones a lo largo de su vida; cada una DEBE tener su propio plazo de subsanación y su propia suspensión del plazo de atención, y el plazo de atención total no DEBE contar los períodos suspendidos (PA-02).
+- **FR-264** *(enmienda cruzada a FR-030 del módulo 1)*: El sistema NO DEBE permitir que el administrador de la institución deje a la institución sin horario de atención (guardar un horario sin ningún tramo) mientras tenga al menos un trámite del TUPA activo. La API DEBE responder `409` con el código `horario_con_tramites_activos` y un mensaje claro según RNF-16 que liste los trámites activos afectados y diga qué hacer (desactivarlos antes); una operación rechazada NO DEBE cambiar nada y DEBE quedar en la auditoría con resultado `fallo` y el código como motivo, con el mismo patrón que `ultimo_administrador` del módulo 1. La pantalla de horario (pantalla 26 del lienzo) DEBE mostrar ese mensaje.
+- **FR-265**: Cuando se aprueba el pago de un expediente ya archivado (FR-258), el sistema DEBE: (a) avisar al administrado, en su casilla, por correo y por SMS, que recibió su pago pero el expediente ya estaba archivado y que la institución evaluará la devolución; (b) avisar al administrador de la institución (aviso en su panel y por correo) y agregar el pago a «Pagos por reembolsar» (FR-267); (c) mostrar al administrado el estado «pago recibido con expediente archivado» en el resultado del pago y en el seguimiento del expediente. Los avisos DEBEN enviarse una sola vez aunque el webhook se repita (FR-221) y cada paso DEBE quedar en la auditoría.
+- **FR-266**: La verificación de requisitos por mesa de partes DEBE hacerse con una lista de verificación con una fila por cada requisito del trámite congelado (FR-253), con la opción «conforme» o «no conforme» y el documento adjunto a la vista. Si todos están conformes, el expediente se admite y se deriva (por defecto, al siguiente paso de la ruta sugerida). Si alguno no está conforme, el sistema NO DEBE permitir derivar y DEBE llevar a observar con esos requisitos preseleccionados. Si falta marcar alguno, DEBE indicar cuál. El resultado por requisito DEBE quedar en la hoja de ruta.
+- **FR-267**: El administrador de la institución DEBE poder ver la lista «Pagos por reembolsar» de su institución y registrar el reembolso manual de cada pago con un motivo obligatorio y una confirmación explícita. El sistema DEBE solicitar el reembolso a Mercado Pago; el pago pasa a «reembolsado» solo cuando el proveedor lo confirma por webhook (FR-227); el reembolso DEBE ser idempotente (no se reembolsa dos veces) y DEBE quedar en la auditoría con quién, cuándo y el motivo (historia 13, P1).
 
 ### Requerimientos no funcionales
 
