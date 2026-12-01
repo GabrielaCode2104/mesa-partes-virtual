@@ -1,0 +1,405 @@
+# Investigación técnica: Módulo 2 — Trámites TUPA, pagos y derivación de expedientes
+
+**Fecha**: 2026-12-01 | **Especificación**: [spec.md](./spec.md) | **Plan**: [plan.md](./plan.md) | **Base**: [research.md del módulo 1](../001-instituciones-auth-casilla/research.md)
+
+Este documento resuelve las incógnitas técnicas del plan del módulo 2. Cada decisión indica qué se eligió, por qué y qué alternativas se descartaron. **Reutiliza sin cambios** las decisiones del módulo 1: API en el mismo origen servida por el Worker (R-01), institución por subdominio con filtros globales de EF Core y RLS (R-02), sesión de servidor y protección CSRF (R-03), cifrado de sobre AES-256-GCM con claves por institución e índices ciegos (R-05), mensajería con bandeja de salida (R-08), R2 (R-09), HybridCache (R-10), limitación de solicitudes (R-11), auditoría sin datos personales (R-12), Hangfire (R-13), calendario institucional (R-18), observabilidad sin datos personales (R-20) y mensajes y encabezado de RNF-16 y RNF-17. Aquí solo se documenta lo nuevo.
+
+**Regla sobre paquetes** (`CLAUDE.md`, principio IX): este plan **no propone ningún paquete nuevo**, ni NuGet ni npm (ver R-216). Nada se instala.
+
+## Índice
+
+- R-201 Integración con Mercado Pago Checkout Pro: cliente propio o SDK oficial
+- R-202 Webhook: firma `x-signature`, consulta del pago, idempotencia y `external_reference`
+- R-203 Credenciales de Mercado Pago por institución
+- R-204 Número de expediente correlativo sin huecos ni duplicados
+- R-205 Almacenamiento y cifrado de adjuntos y respuestas en R2
+- R-206 Constancias: HTML imprimible, código de verificación y huella SHA-256
+- R-207 Máquina de estados, hoja de ruta y concurrencia
+- R-208 Cómputo de plazos en días hábiles, suspensión y recálculo
+- R-209 Trabajos de Hangfire
+- R-210 Simulador local de webhooks y túnel de Cloudflare para la demostración
+- R-211 Firma electrónica simple
+- R-212 Notificación en la casilla y acuse automático
+- R-213 Bandejas, autorización y rendimiento
+- R-214 Datos del beneficiario y regla del propio expediente
+- R-215 Enmienda cruzada: `horario_con_tramites_activos`
+- R-216 Paquetes y herramientas
+- R-217 Frontend
+- R-218 Estrategia de pruebas
+- R-219 Conservación de datos del módulo 2
+- R-220 Rótulo «TUPA» o «tarifario» según el tipo de institución
+
+---
+
+## R-201 Integración con Mercado Pago Checkout Pro: cliente propio o SDK oficial
+
+El sistema solo usa tres llamadas a la API de Mercado Pago: crear una preferencia (`POST /checkout/preferences`), consultar un pago (`GET /v1/payments/{id}`) y pedir un reembolso (`POST /v1/payments/{id}/refunds`), más la validación de credenciales al guardarlas (`GET /users/me`). El monto, la moneda (soles) y la referencia los fija el servidor (FR-216 a FR-218).
+
+| Criterio | A: cliente HTTP tipado propio | B: SDK oficial `mercadopago-sdk` (NuGet) |
+|----------|-------------------------------|------------------------------------------|
+| Dependencias nuevas | Ninguna: `HttpClient` tipado, `System.Text.Json` y `Microsoft.Extensions.Http.Resilience`, que el repositorio ya usa | Un paquete nuevo (2.12.1 según su perfil de NuGet, objetivo .NET 6 o superior, licencia MIT según su documentación) con sus dependencias; versiones anteriores dependían de `Newtonsoft.Json`, que el proyecto ya fija a 13.0.4 por Hangfire. No se verificó la lista de dependencias de la 2.12 |
+| Credenciales por institución | Cada llamada lleva el token de la institución en el encabezado `Authorization`; no hay estado global | El SDK expone una configuración global de credenciales (`MercadoPagoConfig`); con varias instituciones hay que pasar las credenciales en cada llamada con opciones de solicitud, y un descuido usaría el token de otra institución |
+| Seguridad | Superficie mínima y revisable; sin serializadores ni telemetría ajenos; el token solo existe en el cliente tipado | Más código de terceros ejecutándose con el token; actualizaciones frecuentes que revisar |
+| Validación de la firma del webhook | Se implementa en Domain en unas 30 líneas con `HMACSHA256` y `CryptographicOperations.FixedTimeEquals`, con pruebas unitarias | El SDK trae utilidades según los resultados consultados, pero habría que adaptarlas a varios secretos y a pruebas sin red |
+| Pruebas | `IPasarelaDePagos` con un adaptador falso y un `HttpMessageHandler` de prueba: pruebas deterministas y sin red | Los tipos concretos del SDK son difíciles de reemplazar: igual habría que envolverlo en un puerto |
+| Mantenimiento | Si Mercado Pago cambia un campo, se ajusta un DTO; la API de pagos es estable | Se delega el seguimiento de la API a un tercero, pero hay que actualizar el paquete y probar el cambio |
+| Cobertura de la API | Solo lo que se usa (4 llamadas) | Toda la API, de la que no se usa casi nada |
+
+**Decisión: opción A, cliente HTTP tipado propio** (`ClienteMercadoPago`, en Infrastructure, detrás del puerto `IPasarelaDePagos` de Application). **Justificación**: son cuatro llamadas, no hay paquete nuevo que aprobar, el token por institución viaja explícito en cada llamada (sin estado global que pueda mezclar instituciones, principio II), la firma del webhook queda cubierta por pruebas unitarias y toda la integración se prueba sin red. **Alternativa descartada**: el SDK oficial, por añadir una dependencia y una configuración global de credenciales poco compatible con el modelo multiinstitucional, sin quitar la necesidad de envolverlo en un puerto.
+
+**Detalles del cliente**
+
+- `HttpClient` con `Microsoft.Extensions.Http.Resilience` (tiempo de espera de 8 s, reintentos con *jitter* solo en operaciones idempotentes, cortacircuitos). Los reembolsos y las preferencias se envían con el encabezado `X-Idempotency-Key` (el identificador interno del reembolso o del pago), para que un reintento no duplique el efecto.
+- La preferencia lleva: una sola partida con el nombre del trámite y el monto del expediente (`unit_price` con dos decimales, `currency_id = PEN`, cantidad 1), `external_reference`, `metadata` con el identificador interno del pago, `notification_url` de la institución, `back_urls` hacia la interfaz (`/pago/retorno`), `auto_return` en aprobado, y una expiración de 24 horas. **No lleva** datos personales del solicitante ni del beneficiario (minimización, Ley 29733): el pagador los escribe en la página de Mercado Pago.
+- Para Perú, la moneda es el sol y se espera `site_id = MPE`; al guardar las credenciales se comprueba (R-203). La disponibilidad de medios de pago en Perú y las tarjetas de prueba se verifican en el sandbox al implementar (riesgo registrado en el plan).
+- Los códigos de estado de Mercado Pago se traducen a los cuatro estados del spec: `approved` a aprobado; `pending`, `in_process`, `authorized` e `in_mediation` a pendiente; `rejected` y `cancelled` a rechazado; `refunded` a reembolsado; `charged_back` se trata como aprobado con la marca `requiere_revision` (no hay un estado propio en el spec).
+
+---
+
+## R-202 Webhook: firma `x-signature`, consulta del pago, idempotencia y `external_reference`
+
+**Endpoint**: `POST /pagos/notificaciones/mercadopago`, en el mismo origen de cada institución. Mercado Pago llama a `https://{subdominio}.mesadepartesvirtual.win/api/pagos/notificaciones/mercadopago`; el Worker lo reenvía como cualquier otra ruta y la institución sale del `Host` (R-01, R-02), no de un dato que elija quien llama. Es público (sin sesión) y exento de la verificación CSRF de R-03 (no lo llama un navegador): su seguridad es la firma.
+
+**Validación de la firma** (según la documentación de Mercado Pago, consultada el 2026-12-01):
+
+1. Leer el encabezado `x-signature`, que trae `ts=<marca>,v1=<hash>`.
+2. Armar la plantilla `id:{data.id};request-id:{x-request-id};ts:{ts};`, donde `data.id` sale de la **cadena de consulta** (no del cuerpo) y `x-request-id` del encabezado. Si un valor falta, se omite de la plantilla; si `data.id` es alfanumérico se usa en minúsculas (según la documentación; se comprueba en el sandbox).
+3. Calcular `HMAC-SHA256` en hexadecimal con el **secreto de webhook de esa institución** y comparar con `v1` en **tiempo constante** (`CryptographicOperations.FixedTimeEquals`).
+4. Rechazar con `401` si falta algún encabezado, el formato no es el esperado o la firma no coincide. Si `ts` está fuera de una tolerancia de **±5 minutos** respecto del reloj del servidor, rechazar también (repetición de un mensaje capturado). *La documentación consultada no fija una tolerancia; los 5 minutos son una decisión del proyecto y la unidad de `ts` (segundos o milisegundos) se confirma en el sandbox; el código acepta ambas por su magnitud.*
+5. Un rechazo no consulta ni modifica nada y deja un evento de auditoría `pago.webhook_rechazado` sin datos del cuerpo, con límite de solicitudes por origen para que no se pueda llenar la tabla de auditoría.
+
+**Consulta del pago** (FR-219): con una firma válida, el servidor **no confía en el cuerpo** del mensaje. Con el `data.id` consulta `GET /v1/payments/{id}` usando el token de la institución y comprueba:
+
+- `external_reference` corresponde a un expediente de **esta** institución;
+- `transaction_amount` es igual al monto del pago pendiente guardado (comparación decimal exacta con dos decimales) y `currency_id` es `PEN`;
+- el modo coincide: un pago de producción (`live_mode`) no se aplica a credenciales de prueba ni al revés;
+- recién entonces se traduce el estado (R-201) y se aplica la transición.
+
+Si algo no coincide, el pago **no se aprueba**: se marca `requiere_revision`, se registra el evento con resultado `discrepancia` y se audita (escenario 5 de la historia 3).
+
+**Respuestas**: `200` cuando el evento se aplicó, ya se había aplicado (duplicado), se ignoró de forma segura (tipo de evento que no es de pago, referencia de otra institución o desconocida; **sin revelar si existe**, FR-254) o se rechazó por discrepancia; `401` si la firma no es válida; `503` si la API de Mercado Pago no respondió, para que el proveedor reintente (escenario 11) y sin cambiar nada. Plazos de reintento del proveedor: se confirman en la documentación vigente al implementar (no se asume un valor).
+
+**Idempotencia** (principio IV, FR-221), por capas:
+
+1. `eventos_pago` guarda cada notificación válida con una clave única `(institucion_id, proveedor_pago_id, x_request_id)`; la repetición exacta de un mensaje se detecta con `INSERT ... ON CONFLICT DO NOTHING` y responde `200` sin más.
+2. La **transición del pago** es una actualización condicionada, `UPDATE pagos SET estado = 'aprobado' ... WHERE id = @id AND estado <> 'aprobado'`, dentro de una transacción con bloqueo de la fila del pago (`FOR UPDATE`). Solo la ejecución que cambia una fila (1 fila afectada) aplica los **efectos**: pasar el expediente a revisión y arrancar su plazo, emitir el comprobante, escribir el movimiento de la hoja de ruta y publicar los avisos en la bandeja de salida. Un mensaje distinto (otro `x-request-id`) para el mismo pago ya aprobado cambia 0 filas y no repite nada.
+3. Un **segundo pago aprobado** para un expediente que ya tiene uno (dos pagos distintos del mismo expediente) se registra como pago aprobado con `requiere_reembolso` y aparece en «Pagos por reembolsar» (caso límite del spec).
+4. Un pago aprobado de un expediente archivado se registra sin reabrirlo y dispara FR-265 (avisos y lista de reembolso).
+5. Una prueba de integración envía el mismo webhook 10 veces, en paralelo, y comprueba: un pago aprobado, un cambio de estado, un comprobante, un conjunto de avisos (SC-203).
+
+**`external_reference`** (FR-218): es el identificador del expediente en el formato `e{uuid sin guiones}` (33 caracteres, dentro del límite de 64 y del alfabeto permitido: letras, números, guion y guion bajo). Liga de forma única el pago con el expediente de la institución. Cada **intento de pago** crea una fila en `pagos` y una preferencia nueva; el identificador del intento viaja en `metadata.pago_id` y la consulta del pago lo confirma; si el pago no lo devolviera, se identifica por expediente, monto y estado pendiente más reciente (se comprueba en el sandbox).
+
+**Redirección del navegador** (FR-220): `back_urls` lleva a `/pago/retorno`; la pantalla ignora los parámetros de la consulta (`status`, `payment_id`) y pregunta al servidor `GET /expedientes/{id}/pagos/estado`, que solo lee el estado guardado.
+
+**Red de seguridad sin aprobar fuera del webhook**: un trabajo (R-209) detecta pagos «pendiente» de más de 30 minutos y los marca `requiere_revision` para que el administrador de la institución los contraste (historia 11, P2). **No aprueba por sí mismo**: la confirmación sigue siendo solo por webhook (FR-219).
+
+**Alternativas descartadas**: confiar en el estado del cuerpo del mensaje (permite falsificación si se filtra el secreto o se omite la validación); confiar en la redirección del navegador (explícitamente prohibido); procesar el webhook en un trabajo de Hangfire (agrega una demora y un segundo punto de fallo; el procesamiento es corto y ya es idempotente, y Mercado Pago reintenta ante un `503`).
+
+---
+
+## R-203 Credenciales de Mercado Pago por institución
+
+- Tabla `credenciales_pago` (una fila por institución): `access_token` y `webhook_secret` **cifrados** con el sobre de la institución (R-05), modo (`prueba` o `produccion`), `token_fin` (últimos 4 caracteres, para mostrar «termina en ····4f2a»; no es secreto útil), fecha de verificación y quién las cambió. Con RLS y filtro global como el resto.
+- **Nunca se devuelven**: la API solo informa si están configuradas, el modo y `token_fin` (pantalla 51). Los campos de la interfaz usan el mismo patrón de mostrar y ocultar de RNF-15 y no se guardan en el navegador.
+- **Verificación al guardar**: el servidor llama `GET /users/me` con el token, comprueba que responde y que `site_id` es `MPE`; si no, rechaza el guardado con `credenciales_pago_invalidas` sin guardar nada (pantalla 51, estado «credenciales inválidas»). El secreto del webhook solo se puede comprobar con un primer evento; se avisa que se valida al recibir el primero.
+- **Sin credenciales** (`pagos_no_habilitados`): crear un pago responde con un mensaje claro y no se crea ninguna preferencia (escenario 12).
+- **Rotación**: guardar de nuevo reemplaza la fila. Los pagos pendientes con las credenciales anteriores pueden fallar al consultarse (caso límite del spec): quedan `requiere_revision` y se avisa al administrador. Todo cambio se audita (`credenciales_pago.actualizadas`) sin valores.
+- **Desarrollo y pruebas**: credenciales de prueba de Mercado Pago en User Secrets o en la tabla cifrada de la base de desarrollo; nunca en el código ni en el repositorio (principio III). En producción, la clave que cifra la tabla es la DEK de la institución protegida por Key Vault; el token no se guarda en Key Vault porque es por institución y cambia con ella.
+
+**Alternativa descartada**: guardar el token de cada institución como secreto individual de Key Vault: obliga a crear y rotar secretos desde la aplicación con permisos de escritura, cosa que el módulo 1 evita deliberadamente (el backend solo lee secretos).
+
+---
+
+## R-204 Número de expediente correlativo sin huecos ni duplicados
+
+**Requisito** (FR-210): `AAAA-NNNNNN`, único por institución y año, sin repetir ni saltar números por concurrencia, con el año calculado en `America/Lima`.
+
+| Opción | Huecos | Duplicados | Observaciones |
+|--------|--------|------------|---------------|
+| `MAX(numero) + 1` | No | **Sí** bajo concurrencia | Descartada |
+| Secuencia de PostgreSQL por institución y año | **Sí**: una transacción revertida consume el número | No | Exige crear secuencias dinámicas; descartada por los huecos |
+| Bloqueo consultivo (`pg_advisory_xact_lock`) y `MAX + 1` | No | No | Funciona, pero depende de recordar el bloqueo en cada camino |
+| **Tabla de contadores con actualización atómica** | **No**: el incremento está en la misma transacción que el expediente | No | Elegida |
+
+**Decisión**: tabla `contadores_expediente(institucion_id, anio, ultimo)` con clave primaria `(institucion_id, anio)`. El número se toma dentro de la **misma transacción** que inserta el expediente:
+
+```sql
+INSERT INTO contadores_expediente (institucion_id, anio, ultimo)
+VALUES (@inst, @anio, 1)
+ON CONFLICT (institucion_id, anio)
+DO UPDATE SET ultimo = contadores_expediente.ultimo + 1
+RETURNING ultimo;
+```
+
+La fila del contador queda bloqueada hasta confirmar o revertir: dos presentaciones simultáneas de la misma institución y año se **serializan** y reciben números consecutivos; si la transacción se revierte, el incremento también, así que **no hay huecos**. Instituciones distintas o años distintos usan filas distintas y no se bloquean entre sí (escenario 3 de la historia 2). Una restricción única `(institucion_id, anio, numero)` en `expedientes` es la red de seguridad.
+
+**Cómo se mantiene corta la transacción**: el bloqueo dura lo que dura la transacción de presentación, por eso **todo lo lento ocurre antes**: la validación y el cifrado de los adjuntos y su subida a R2 se hacen en el paso de adjuntar (R-205), contra un borrador. La transacción final solo inserta el expediente, la copia congelada del trámite, el beneficiario, mueve los adjuntos del borrador, escribe movimiento y constancia y publica los avisos: unas pocas filas, del orden de milisegundos. Con la carga prevista (decenas de presentaciones por hora por institución) la serialización no es un problema; el año se obtiene del `IReloj` en `America/Lima`, de modo que a las 00:00 del 1 de enero el contador cambia de fila.
+
+**Idempotencia del envío** (FR-212): el cliente envía una clave de solicitud (`Idempotency-Key`, UUID). Una restricción única `(institucion_id, solicitante_id, clave_solicitud)` hace que un reintento o doble clic devuelva el **mismo expediente** (`200`) en lugar de crear otro; el borrador se elimina al presentarse, así que la clave se guarda en el expediente.
+
+**Pruebas obligatorias**: 50 presentaciones concurrentes de una institución producen los números 1 a 50 sin huecos; dos instituciones empiezan ambas en `2026-000001`; una transacción forzada a fallar no consume número; el cambio de año.
+
+---
+
+## R-205 Almacenamiento y cifrado de adjuntos y respuestas en R2
+
+**Decisión**
+
+- **Puerto** `IAlmacenDeDocumentos` en Application; adaptador de R2 en Infrastructure con el SDK de S3 que ya se usa para los logotipos (`AWSSDK.S3`, ya aprobado). Un **bucket privado distinto** del de logotipos (`mpv-documentos`), sin dominio público ni URL firmadas: los documentos contienen datos personales y se entregan siempre a través de la API (cada descarga se autoriza).
+- **Clave de objeto**: `instituciones/{institucion_id}/expedientes/{expediente_id}/{adjunto_id}` (para borradores, `.../borradores/{borrador_id}/{adjunto_id}`). El nombre no contiene datos personales ni el nombre original del archivo.
+- **Cifrado en la aplicación antes de subir** con **AES-256-GCM** y el mismo cifrado de sobre del módulo 1 (R-05): la DEK de la institución (versión activa), nonce aleatorio de 96 bits y datos asociados `institucion|adjuntos|contenido|{adjunto_id}`; el valor guardado tiene el mismo formato `versión | id_de_clave | nonce | texto_cifrado | etiqueta`. Un objeto copiado a otra institución o a otro adjunto no descifra. R2 además cifra en reposo, pero eso no sustituye el cifrado propio (el proveedor no ve el contenido en claro).
+- **Por qué un solo bloque GCM sin partir el archivo**: el límite es de 5 MB por archivo (PA-05); caben en memoria y GCM autentica todo el contenido, así que no hay corrupción silenciosa. Con más tamaño habría que cifrar por tramos; no hace falta.
+- **Metadatos**: el nombre original del archivo se guarda **cifrado** en la base (puede contener el nombre de una persona); también `tipo_contenido` detectado, `tamano` y `sha256` del contenido en claro (para la huella de la firma y para comprobar integridad). El hash del contenido en claro no es dato personal.
+- **Validación** (FR-209, igual que R-09 pero con otros formatos): el formato se decide por la **firma de bytes**, nunca por la extensión ni el `Content-Type` declarado: PDF (`25 50 44 46 2D`, «%PDF-»), JPEG (`FF D8 FF`) y PNG (`89 50 4E 47 0D 0A 1A 0A`). Se rechazan archivos vacíos, de más de 5 MB, la décima primera pieza de un expediente o el que supere los 20 MB en total, con el mensaje que dice el formato y el límite (escenarios 4, 5 y 16 de la historia 2). La lectura se hace con un tope de bytes (no se confía en `Content-Length`), para que un archivo mayor no se cargue entero en memoria. No se escanea con antivirus (suposición del spec).
+- **Descarga**: `GET` autorizado que descifra y envía el contenido con `Content-Type` fijado por el servidor según el formato detectado, `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff` y `Cache-Control: no-store`. Quién puede descargar: el solicitante del expediente y el personal con acceso según rol y área (R-213). Cada descarga queda en la auditoría (`adjunto.descargado`, FR-252).
+- **Borradores y huérfanos**: los adjuntos se suben a un **borrador** de presentación (R-204); un trabajo diario (R-209) elimina borradores de más de 24 horas con sus objetos y reconcilia objetos huérfanos (subidos sin fila en la base por un fallo entre ambos pasos). El orden es subir primero y guardar la fila después: un fallo deja un objeto huérfano que el trabajo limpia, nunca una fila que apunte a nada.
+- **Documento de respuesta** (FR-239, PA-09): lo sube el personal en PDF con las mismas reglas y el mismo cifrado; su `sha256` se calcula al subirlo, y **se recalcula** sobre el contenido descifrado vigente cuando el director firma (FR-246, historia 6 escenario 4). Reemplazar la respuesta crea un adjunto nuevo y deja el anterior en la hoja de ruta; una respuesta ya firmada no se reemplaza (escenario 5).
+- **Subida desde el navegador**: `multipart/form-data` al API (no directo a R2), con progreso mediante `XMLHttpRequest` (la interfaz no necesita paquetes nuevos). El tamaño máximo se aplica también en el límite de cuerpo de la solicitud.
+
+**Alternativas descartadas**: URLs prefirmadas de R2 para subir y descargar (ahorran ancho de banda del API, pero el cifrado propio exige pasar por la aplicación, y las URL filtradas darían acceso a quien las tenga); cifrado solo del lado del servidor de R2 (el proveedor vería el contenido); guardar los archivos en la base de datos (tamaño y costo en Neon gratuito, R-23); una DEK por documento envuelta con la de la institución (permitiría borrar criptográficamente un documento, pero duplica la gestión de claves sin un requisito que lo pida).
+
+---
+
+## R-206 Constancias: HTML imprimible, código de verificación y huella SHA-256
+
+**Qué hay que emitir** (FR-211, FR-225, FR-244): tres tipos de constancia (presentación, pago y notificación) con número de expediente, fecha y hora, institución, trámite o monto según el tipo, y un código de verificación; sin datos personales.
+
+| Criterio | PDF generado en el servidor | **HTML imprimible en la interfaz** |
+|----------|-----------------------------|------------------------------------|
+| Paquetes nuevos | Sí (una biblioteca de PDF). QuestPDF tiene una licencia comunitaria con condiciones; iText es AGPL; PDFsharp es MIT pero es un paquete más a aprobar | **Ninguno** |
+| Accesibilidad (WCAG 2.1 AA) | Hay que etiquetar el PDF | El HTML ya cumple con la interfaz |
+| Estilo del lienzo (RNF-14) | Se rehace en otro motor | Se reutilizan los componentes de sello y filete |
+| Descarga | Archivo | «Imprimir o guardar como PDF» con la hoja de estilos de impresión A4 |
+
+**Decisión: HTML imprimible.** La constancia es un **registro** (`constancias`) y una **vista** de la interfaz con una hoja de estilos `@media print` para A4; el botón de la pantalla 48 dice «Imprimir o guardar como PDF» y usa la impresión del navegador. No se genera ningún archivo en el servidor y no se agregan paquetes. Si más adelante se exigiera un PDF firmado y sellado, bastaría un adaptador nuevo detrás de un puerto; no es un requisito del spec (la firma digital acreditada es trabajo futuro, FR-247).
+
+**Código de verificación** (FR-244): 12 caracteres del alfabeto base32 de Crockford (sin `I`, `L`, `O` ni `U`) generados con un generador criptográfico, mostrados en tres grupos de cuatro (por ejemplo `K7QM-2XPA-H5TD`): 60 bits de entropía, **no secuenciales** y sin relación con el número de expediente (escenario 5 de la historia 10). Único por `(institucion_id, codigo)`. La página pública de verificación (P2) consulta por institución (del `Host`) y por código, con el límite de solicitudes de R-11 y una respuesta idéntica ante cualquier código inexistente.
+
+**Huella SHA-256** (FR-246 aplica a la firma; aquí es la integridad de la constancia): `contenido_hash = SHA-256` de una representación canónica y estable del contenido de la constancia (JSON con las claves en orden fijo: tipo, número de expediente, fecha y hora UTC, identificador de la institución, nombre del trámite, monto y moneda si es un pago, y el código). Se guarda en la fila y se muestra abreviado en la constancia; permite comprobar que el contenido no cambió. La página de verificación pública muestra solo el tipo, el número de expediente, la fecha y hora y la institución (sin datos personales).
+
+**Cuándo se emiten**: la de presentación, en la transacción de presentación (R-204); la de pago, en la transacción que aprueba el pago (R-202); la de notificación, al depositar la respuesta (R-212). Cada una se deposita en la casilla del solicitante como documento.
+
+---
+
+## R-207 Máquina de estados, hoja de ruta y concurrencia
+
+- **Transiciones en Domain**: una tabla de transiciones permitidas (estado de origen, acción, rol, estado de destino) versionada con el código, con pruebas unitarias exhaustivas (FR-232). Está en el modelo de datos (`data-model.md`). Una transición no permitida responde `409 transicion_no_permitida` y deja un evento de auditoría.
+- **Hoja de ruta** = tabla `movimientos`, de **solo inserción** (el rol `mpv_app` no tiene `UPDATE` ni `DELETE`, como `auditoria`, R-12), con secuencia por expediente `(expediente_id, secuencia)` única. Cada movimiento guarda actor (nulo para el sistema), rol, de qué área o persona a cuál, acción, estado anterior y nuevo, comentario cifrado, marca de desvío y motivo del desvío.
+- **Concurrencia** (FR-238): `expedientes.version` (entero) con **control optimista**. Cada comando del personal envía la versión que vio; la actualización es `UPDATE ... SET version = version + 1 WHERE id = @id AND version = @version`; si no cambia ninguna fila, responde `409 conflicto_de_estado` («el expediente ya cambió»). Con dos personas que actúan a la vez, solo una prospera (escenario 8 de la historia 5, escenarios de conflicto de las pantallas 56 y 57).
+- **Quién actúa**: cada comando verifica rol, área (el responsable de área solo mueve expedientes de su área) y la **regla del propio expediente** (R-214).
+- **Plazos y suspensión**: las observaciones y las subsanaciones son movimientos que además abren y cierran filas de `observaciones` (R-208).
+- **Archivo automático**: el sistema actúa como actor nulo (`sistema`) y el movimiento lo declara (escenario de FR-258).
+
+---
+
+## R-208 Cómputo de plazos en días hábiles, suspensión y recálculo
+
+**Servicio de Domain** `CalculadoraDePlazos`, una función pura que recibe el instante inicial, los días, el calendario (el puerto `ICalendarioInstitucional` del módulo 1, R-18) y devuelve el vencimiento. Sin acceso a datos: se prueba con calendarios armados en memoria.
+
+**Regla** (FR-241, FR-242; la convención de cómputo es una decisión de diseño sujeta a validación legal, ver riesgos del plan):
+
+1. **Inicio**: si el instante cae dentro del horario de un día hábil, el cómputo empieza en ese instante; si cae fuera (noche, fin de semana, refrigerio entre tramos o día inhábil), empieza en el **siguiente momento hábil** (`ProximaHoraHabil` del calendario).
+2. **Día cero**: es el día de calendario (en `America/Lima`) del instante de inicio. **No se cuenta**: el plazo corre desde el día hábil siguiente, como en el procedimiento administrativo general.
+3. **Vencimiento**: el N-ésimo día hábil después del día cero, al **cierre del último tramo de atención de ese día** (hora de cierre de su último tramo). Ejemplo: pago aprobado el martes 1 de diciembre a las 10:20 con 5 días hábiles y el 8 de diciembre inhábil: cuentan el 2, 3, 4, 7 y 9; vence el 9 a las 17:00.
+4. **Por vencer** (FR-256): el expediente está «por vencer» desde el inicio del día del vencimiento (el umbral por defecto es el último día hábil); se guarda `por_vencer_desde` para que las bandejas lo calculen con una comparación de columnas, sin trabajo en segundo plano. Está «vencido» si ya pasó `vence_en` y no está resuelto, notificado ni archivado.
+5. **Inicio del plazo del expediente** (PA-03): gratuito, desde la presentación; con costo, desde la aprobación del pago.
+
+**Suspensión por observación** (FR-243, FR-263): al observar, se guardan los días hábiles **completos** que quedan hasta el vencimiento (`dias_restantes`), el plazo se marca suspendido y se abre una fila en `observaciones`. Al subsanar, el vencimiento se recalcula desde el momento de la subsanación con esos días restantes (misma regla, día cero incluido). Cada suspensión y reanudación es un movimiento de la hoja de ruta. Se admiten varias observaciones: cada una tiene su propio plazo de subsanación (`plazo_subsanacion_dias`, configurable por institución, por defecto 2, calculado con la misma calculadora) y su propia suspensión; el plazo total no cuenta los períodos suspendidos.
+
+**Vencimiento de la subsanación**: no hay archivo automático (el spec lo deja como acción de una persona, historia 4 escenario 5): al pasar `plazo_subsanacion_hasta` la observación figura «vencida» (derivado en lectura) y aparece en la pestaña «Observados» de mesa de partes con la acción «Archivar como no presentado».
+
+**Recálculo** (FR-257): cuando el administrador de la institución cambia el horario o agrega un día inhábil futuro, el caso de uso publica un trabajo `RecalcularVencimientos(institucion_id)` (argumentos solo con el identificador). El trabajo recalcula los vencimientos de los expedientes abiertos y no vencidos en lotes, conserva el valor anterior en un movimiento `plazo_recalculado` y no toca los vencidos. El calendario se lee con HybridCache (`cal:{institucion_id}`, R-10), que se invalida al cambiar la configuración.
+
+**Aviso del tercer día y archivo por falta de pago** (FR-258): se calculan con la misma calculadora a partir del inicio de la presentación (3 y 5 días hábiles) y se guardan en el expediente (`aviso_pago_en`, `archivo_pago_en`); el barrido de R-209 los ejecuta.
+
+**Pruebas**: tabla de casos (horario con refrigerio, viernes a las 18:00, feriado en medio, suspensión y reanudación, cambio de horario) como pruebas unitarias del dominio con un `IReloj` fijo.
+
+---
+
+## R-209 Trabajos de Hangfire
+
+Se reutiliza la infraestructura del módulo 1 (R-13): almacenamiento en el esquema `hangfire`, argumentos solo con identificadores, contexto de institución establecido explícitamente antes de abrir la conexión, idempotencia y barrido con `FOR UPDATE SKIP LOCKED`. **No se programa un trabajo por expediente** (a escala cero, R-23, los trabajos retrasados corren al volver el tráfico); se usa el patrón de **barrido** de P025.
+
+| Trabajo | Frecuencia | Qué hace | Idempotencia |
+|---------|------------|----------|--------------|
+| `BarridoDeExpedientes` (por institución activa) | cada 10 minutos | (1) Avisos del tercer día hábil: expedientes `pendiente_pago` con `aviso_pago_en` vencido y sin aviso enviado: deposita el aviso en la casilla y publica correo y SMS (FR-258). (2) Archivo automático: `pendiente_pago` con `archivo_pago_en` vencido: movimiento `archivado` a nombre del sistema (FR-258). (3) Recordatorios de subsanación (cierre próximo, FR-215) y de lectura a vencer de los cinco días hábiles (FR-251) | Cada paso marca su columna (`aviso_pago_enviado_en`, `recordatorio_enviado_en`) en la misma transacción que publica los mensajes; el barrido toma solo filas pendientes |
+| `RecalcularVencimientos(institucion_id)` | a pedido, al cambiar horario o días inhábiles | Recalcula los vencimientos abiertos (R-208) | Recalcular dos veces da el mismo resultado |
+| `RevisarPagosPendientes` | cada 30 minutos | Marca `requiere_revision` los pagos pendientes de más de 30 minutos; **no aprueba nada** (R-202) | La marca es idempotente |
+| `LimpiarBorradores` | diario | Elimina borradores de más de 24 horas y sus objetos de R2; reconcilia objetos huérfanos | Eliminar lo ya eliminado no hace nada |
+| Envío de mensajes (módulo 1) | continuo | Entrega correo y SMS de la bandeja de salida con reintentos; el módulo 2 solo publica mensajes nuevos | Ya definido en el módulo 1 |
+
+**Alertas de vencimiento**: no son un trabajo; se derivan al leer con `por_vencer_desde` y `vence_en` (R-208).
+
+**Escala a cero y Neon**: igual que en el módulo 1 (R-23): con réplicas mínimas 0 el barrido corre al volver el tráfico y no a su hora; un aviso del tercer día o un archivo puede retrasarse hasta la siguiente solicitud. Es aceptable en el entorno de pruebas y se anota como límite conocido; en producción se fijarán réplicas mínimas 1 para este trabajo (decisión del despliegue, T137).
+
+**Panel**: sin cambios (solo en desarrollo o detrás de la plataforma con segundo factor, R-13).
+
+---
+
+## R-210 Simulador local de webhooks y túnel de Cloudflare para la demostración
+
+**Tres entornos** (PA-10, FR-224, FR-262):
+
+1. **Pruebas automatizadas y CI**: un adaptador **falso** del puerto (`PasarelaDePagosSimulada`) y un **firmador de webhooks** de prueba que genera mensajes con la firma válida (y también con firma inválida, repetidos, con `ts` antiguo y con referencia, monto o moneda distintos). No necesita red ni dirección pública. Las pruebas de integración con Testcontainers lo usan para ejercitar el endpoint real, desde la firma hasta los efectos (SC-203).
+2. **Desarrollo local sin conexión**: el mismo adaptador simulado más una **página de pago simulada** y un endpoint de simulación, **solo en `Development`** (mismo patrón del buzón `/dev/mensajes` del módulo 1): `GET /dev/mercadopago/checkout/{preferencia}` muestra una página con «Aprobar», «Rechazar» y «Dejar pendiente», y al elegir envía al propio endpoint de webhook un mensaje **con firma válida** firmado con el secreto de la institución de desarrollo. Así el recorrido completo (presentar, pagar, aprobar, comprobante) se ejecuta sin cuenta de Mercado Pago. El modo se elige con `MercadoPago:Modo` = `Simulado` | `Prueba` | `Produccion`.
+3. **Demostración en vivo y despliegue**: Mercado Pago **real en modo de prueba** (credenciales y tarjetas de prueba) y un túnel de Cloudflare.
+
+**Garantía (FR-262)**: el adaptador simulado, los controladores `/dev/mercadopago/*` y el firmador solo se registran cuando el entorno es `Development` o `Testing`; si `MercadoPago:Modo` es `Simulado` en cualquier otro entorno, **la aplicación no arranca**. Una prueba de integración comprueba que en el entorno de producción esas rutas devuelven `404` y que el endpoint real rechaza todo mensaje sin firma válida. NetArchTest verifica que el simulado no es alcanzable desde el registro de producción.
+
+**Túnel para la demostración en vivo** (`cloudflared`): Mercado Pago debe poder llamar a la dirección de notificación, así que el backend local necesita una dirección pública. Los *quick tunnels* (`cloudflared tunnel --url http://localhost:{puerto}`) no necesitan cuenta ni dominio, pero entregan un nombre aleatorio `*.trycloudflare.com` **distinto en cada ejecución**, sin garantía de disponibilidad y con un tope de 200 solicitudes simultáneas (según la documentación de Cloudflare consultada el 2026-12-01); sirven para pruebas y demostraciones. Un *named tunnel* da un nombre estable en una zona propia, pero exige que el DNS esté en Cloudflare.
+
+**Decisión**: para la demostración se mantiene la **misma topología que producción** (R-01): Mercado Pago llama a `https://{subdominio}.mesadepartesvirtual.win/api/pagos/notificaciones/mercadopago`, que atiende el **Worker**, y el Worker reenvía al backend. Para la demostración, el origen del Worker (su variable de configuración del backend) apunta a la dirección del túnel de `cloudflared` que expone la API local; el secreto de origen sigue siendo el de producción de prueba. Así el backend sigue resolviendo la institución por el `Host` reenviado y no hace falta ninguna ruta especial. Mientras el Worker no esté desplegado (T088, planificado), la demostración usa el modo simulado. El *quick tunnel* basta si la dirección se vuelve a configurar en cada ensayo; el *named tunnel* es preferible si se quiere probar un día antes sin reconfigurar. Una guía paso a paso queda en `quickstart.md`.
+
+**Alternativas descartadas**: `ngrok` u otro túnel de terceros (otra cuenta y otro proveedor; Cloudflare ya es parte de la plataforma); un endpoint de webhook sin firma en desarrollo (un camino que no debe existir jamás en producción y que ensayaría algo distinto de lo que se evalúa).
+
+---
+
+## R-211 Firma electrónica simple
+
+FR-246 y FR-247: la firma es un **registro interno**, no una firma digital con certificado acreditado.
+
+- Tabla `firmas`: expediente, adjunto de la respuesta firmado, firmante (usuario), `firmado_en`, resultado (`aprobado` o `denegado`), motivo cifrado (obligatorio al denegar) y `sha256` del documento **recalculado en el momento de firmar** sobre el contenido descifrado vigente (la firma de un documento anterior nunca se aplica a uno nuevo, escenario 4 de la historia 6). Solo inserción.
+- **Verificación posterior** (escenario 9): una función de Domain recalcula el SHA-256 del documento guardado y lo compara con el de la firma; si no coincide, el sistema muestra «posible alteración» y deja la auditoría `firma.alteracion_detectada` (pantalla 58, estado «documento alterado»). La comprobación se hace al abrir el expediente firmado y al notificar.
+- La firma exige la sesión del director con segundo factor ya activo (R-03) y que el director **no sea el solicitante ni el beneficiario** (R-214).
+- Devolver un expediente firmado para corregirlo (FR-234) conserva la firma anterior en la hoja de ruta y exige una nueva al volver a firmar.
+- La interfaz **no presenta** la firma como digital: el texto dice «firma electrónica simple» y recuerda que la firma con certificado acreditado es trabajo futuro (FR-247).
+
+---
+
+## R-212 Notificación en la casilla y acuse automático
+
+- Tabla `notificaciones_casilla`: la respuesta (y también los avisos del sistema que se muestran en «Avisos»: aviso del tercer día, pago recibido con expediente archivado) depositada en la casilla del **solicitante** (R-214), con `depositada_en`, `surte_efecto_en`, `primera_lectura_en` (acuse automático, PA-12), `plazo_confirmacion_hasta` y el estado de los avisos de correo y SMS.
+- **Ley 31736** (FR-249 a FR-251): al notificar, se calcula `surte_efecto_en` con `ICalendarioInstitucional`: si el instante está dentro del horario de un día hábil, es ese instante; si no, la **primera hora del siguiente día hábil**. La constancia de notificación (R-206) lo dice. El plazo de cinco días hábiles para confirmar la recepción se calcula con la calculadora (R-208) desde `surte_efecto_en`.
+- **Avisos**: se escriben en la bandeja de salida del módulo 1 (correo y SMS) **en la misma transacción** que el depósito; si el envío falla, el depósito se mantiene y el reintento es el de R-08 (escenario 5 de la historia 7). El estado de cada aviso se muestra al personal (pantalla 59, «aviso no entregado»). En desarrollo, los avisos llegan al buzón `/dev/mensajes`.
+- **Lectura**: `POST /casilla/notificaciones/{id}/abrir` registra la primera lectura de forma idempotente (`UPDATE ... WHERE primera_lectura_en IS NULL`); la lectura repetida no cambia el valor. No hay botón de confirmación.
+- La casilla del módulo 1 pasa de contadores en cero a datos reales (`GET /casilla` se amplía en este módulo, no se cambia su contrato existente).
+- Un administrado **no puede leer** notificaciones de otro: autorización por titular (el filtro global y RLS cubren la institución, la consulta cubre la persona).
+
+---
+
+## R-213 Bandejas, autorización y rendimiento
+
+- **Roles** (módulo 1, FR-024): mesa de partes, responsable de área, director y administrador de la institución. Una bandeja por rol; el controlador solo expone el endpoint, la autorización por rol y área está en Application. El administrado solo ve sus expedientes.
+- **Visibilidad por rol**: mesa de partes ve los expedientes «en revisión» y «observados» de su institución; el responsable de área, los derivados a su área o a él y los que tiene en atención; el director, «para aprobación y firma». El resto del personal con acceso a la hoja de ruta de un expediente es el que lo tuvo en su recorrido.
+- **Rendimiento** (RNF-22: 5 000 expedientes en menos de 2 s): consultas paginadas (25 por página) con índices `(institucion_id, estado, area_actual_id, vence_en)` y `(institucion_id, estado, por_vencer_desde)`; el orden es por vencimiento más próximo y número, columnas **no cifradas**. Los nombres del solicitante y del beneficiario están cifrados y no se ordenan en la base: se descifran solo para la página mostrada (R-05, `data-model.md` del módulo 1).
+- **Alertas** (FR-256): conteos por institución con consultas agregadas sobre `por_vencer_desde` y `vence_en`, cacheados con HybridCache durante 60 s por institución (`alertas:{institucion_id}`, sin datos personales) e invalidados por los cambios de estado.
+- **Filtros de seguridad**: toda consulta incluye el filtro global de institución y RLS; el cruce con el área del personal se hace en la consulta, no después de traer filas.
+
+---
+
+## R-214 Datos del beneficiario y regla del propio expediente
+
+- **Solicitante y beneficiario** (FR-268 a FR-273): el solicitante es la cuenta dueña de la casilla; el beneficiario es una fila `beneficiarios` (una por expediente): `nombres` **[C]**, `dni` **[C]**, `dni_idx` **[I]**, situación (`estudiante` con `grado`, o `exalumno` con `anio_egreso`) y `relacion` (`propio`, `padre`, `madre`, `apoderado`). Para trámites «para mí», el beneficiario es el propio solicitante (se copian sus datos y la relación es `propio`; `dni_idx` coincide con el de la cuenta).
+- **Cifrado** con el sobre de la institución (R-05), con los mismos datos asociados `institucion|tabla|columna|fila`. El DNI tiene índice ciego para poder compararlo (sin descifrar) con el del personal.
+- **Validación**: DNI de 8 dígitos solo por formato (FR-012 del módulo 1, sin RENIEC); en una representación, el DNI del beneficiario no puede ser el del solicitante (escenario 19 de la historia 2): se compara por índice ciego; mensaje claro.
+- **No se pide copia del DNI** (FR-271, Decreto Legislativo 1246: artículo 5, literal a, según resoluciones del Indecopi, texto exacto por confirmar en El Peruano). El editor de requisitos del TUPA **advierte sin bloquear** cuando el texto menciona el DNI (decisión aprobada en P092): la advertencia se calcula en la interfaz y se confirma en el servidor, que la devuelve como un aviso no bloqueante en la respuesta al guardar (`advertencias`).
+- **Regla del propio expediente** (FR-240): antes de cualquier comando del personal (atender, derivar, observar, aprobar, firmar, notificar, archivar), el caso de uso compara el `dni_idx` de la cuenta del actor con el del solicitante **y** con el del beneficiario del expediente (mismo índice de la institución); si coincide, responde `403 expediente_propio` y audita `expediente.acceso_denegado_propio`. Un administrado que además es personal no recibe ninguna bandeja con ese expediente.
+- **Visibilidad**: el solicitante ve los datos del beneficiario que él mismo registró; el personal ve ambos con el DNI parcialmente oculto (`4•••••78`) en las bandejas y la hoja de ruta. La verificación pública y los registros no incluyen ninguno de estos datos (R-20).
+- **Lista de verificación** (FR-266): una fila por requisito condicional que corresponda, más «Relación con el estudiante verificada con los registros de la institución» cuando el trámite es en representación; los resultados quedan en `verificaciones_requisito` y en la hoja de ruta.
+
+---
+
+## R-215 Enmienda cruzada: `horario_con_tramites_activos`
+
+**Regla** (FR-264, enmienda 11 del spec del módulo 1): `PUT /admin/horario` rechaza dejar a la institución sin ningún tramo mientras exista al menos un trámite del TUPA activo.
+
+**Problema de capas**: el módulo 1 no conoce los trámites (son del módulo 2) y Application no puede depender de un módulo posterior. **Decisión**: un **puerto** `IConsultaDeTramitesActivos` declarado en Application del módulo 1 (`Administracion`), con una implementación por defecto que devuelve una lista vacía, y la implementación real en Infrastructure del módulo 2 (consulta con el filtro global y RLS). El caso de uso `ActualizarHorario` lo invoca solo cuando el horario nuevo no tiene tramos. Las dependencias siguen la regla de capas y el módulo 1 sigue compilando sin el módulo 2.
+
+**Contrato** (`contracts/openapi.yaml`, operación `actualizarHorario`, que **amplía** la del módulo 1):
+
+- Respuesta `409` con `application/problem+json`, `codigo = horario_con_tramites_activos` y un campo adicional `tramitesActivos` (hasta 20 elementos con `id` y `nombre`) más `totalTramitesActivos`. El `detail` es un mensaje en lenguaje simple que lista los trámites y dice qué hacer, por ejemplo: «No se guardó el horario porque la institución tiene trámites activos que lo necesitan para contar sus plazos. Desactive primero estos trámites y vuelva a intentarlo: Constancia de estudios, Certificado de estudios…» (RNF-16, pantalla 26).
+- El código y la forma siguen el patrón `ultimo_administrador` del módulo 1 (FR-028 y FR-029, enmienda 7): una operación rechazada **no cambia nada**, no cierra sesiones y queda en la auditoría con resultado `fallo` y el código como motivo (`horario.actualizacion_rechazada`).
+
+**Condición de carrera** (activar un trámite al mismo tiempo que se vacía el horario): los dos casos de uso toman el mismo **bloqueo consultivo de transacción** `pg_advisory_xact_lock(hashtextextended('horario:' || institucion_id, 0))` antes de comprobar y escribir; así uno espera al otro y el segundo ve el efecto del primero. Complementa FR-260: la activación de un trámite también falla si no hay horario (`horario_requerido`, pantalla 49, estado «sin horario»).
+
+**Pruebas**: integración (409 con y sin trámites activos; el horario se puede vaciar cuando no queda ninguno; la lista de afectados no incluye trámites de otra institución), la prueba de concurrencia, y una prueba de arquitectura que confirma que Application del módulo 1 no referencia tipos del módulo 2.
+
+---
+
+## R-216 Paquetes y herramientas
+
+**Resultado: ningún paquete nuevo, NuGet ni npm.** Todo lo que el módulo necesita ya está aprobado y en `Directory.Packages.props` o `web/package.json`:
+
+| Necesidad | Solución con lo ya aprobado |
+|-----------|-----------------------------|
+| Cliente de Mercado Pago | `HttpClient` tipado + `Microsoft.Extensions.Http.Resilience` 10.11.1 (R-201) |
+| Firma del webhook, hashes, códigos aleatorios | `System.Security.Cryptography` (HMAC-SHA256, SHA-256, `RandomNumberGenerator`) |
+| Almacenamiento de documentos | `AWSSDK.S3` 4.1.2 (R-205) |
+| Cifrado de documentos | El sobre AES-256-GCM del módulo 1 (R-05) |
+| Trabajos | Hangfire 1.8.25 y `Hangfire.PostgreSql` 1.21.1 (R-209) |
+| Validación | FluentValidation 12.2.0 |
+| Caché | `Microsoft.Extensions.Caching.Hybrid` 10.11.1 |
+| Constancias | HTML y CSS de impresión (R-206); sin biblioteca de PDF |
+| Simulador | Código propio de pruebas y de `Development` (R-210); sin paquete |
+| Interfaz | Los de `web/package.json` (React 19, React Router, TanStack Query, React Hook Form, Zod, openapi-fetch); la subida con progreso usa `XMLHttpRequest` |
+| Pruebas | xUnit v3, `Microsoft.AspNetCore.Mvc.Testing`, Testcontainers, NetArchTest, Coverlet, Playwright, axe (los del módulo 1) |
+
+**Herramienta externa que se usa pero no se instala en el repositorio**: `cloudflared`, solo en la máquina de quien hace la demostración, documentada en el `quickstart.md`; su licencia es Apache-2.0 (según el proyecto de Cloudflare; no se verificó el texto en esta sesión). No es una dependencia del proyecto.
+
+**Paquetes evaluados y no propuestos**
+
+| Paquete | Versión consultada | Licencia | Motivo del descarte |
+|---------|--------------------|----------|---------------------|
+| `mercadopago-sdk` | 2.12.1 | MIT (según la documentación del SDK) | Configuración global de credenciales incompatible con varias instituciones, dependencia nueva y necesidad de envolverlo igual (R-201) |
+| Biblioteca de PDF (QuestPDF, PDFsharp, iText) | no consultada | Comunitaria con condiciones, MIT, AGPL | El HTML imprimible cubre el requisito sin dependencias (R-206) |
+
+Si más adelante hiciera falta alguno, se propondrá con versión exacta, licencia y motivo y se esperará la aprobación antes de instalarlo (`CLAUDE.md`).
+
+---
+
+## R-217 Frontend
+
+- **Áreas nuevas** en `web/src/areas/`: `administrado/` suma `tramites` (catálogo, detalle), `presentacion` (¿para quién?, adjuntar, declarar y enviar), `pago` (resumen, en curso, resultado, retorno), `expedientes` (casilla con solicitudes, avisos y documentos; seguimiento; subsanar; notificación; constancia); `institucion/` suma `tupa` (lista, formulario), `pagos` (credenciales y pagos por reembolsar); y una nueva área `personal/` con las bandejas (mesa de partes, área, dirección), el expediente con su hoja de ruta, verificar y derivar, observar, aprobar y firmar, y notificar.
+- **Presentación en cuatro pasos** (principio VII: máximo cinco): elegir trámite, ¿para quién?, adjuntar y declarar y enviar (pantallas 38, 60, 39 y 40). El estado del borrador vive en el servidor; si la persona recarga, retoma.
+- **Estados de interfaz**: cada pantalla implementa los estados vacío, cargando, error y éxito del lienzo; los errores mueven el foco al mensaje (RNF-16).
+- **Cliente de la API** generado desde `contracts/openapi.yaml` con `openapi-typescript` (ya en el proyecto, cuyo script `api:generar` hoy apunta al contrato del módulo 1: una tarea lo extenderá a ambos archivos); TanStack Query para datos; **subida con progreso** con `XMLHttpRequest`.
+- **Constancia imprimible**: la hoja de estilos `@media print` (A4, sin menú ni botones) se aplica a una ruta de la constancia (R-206).
+- **Reglas heredadas**: `CampoDeContrasena` en los campos de credenciales de pago (RNF-15); encabezado institucional (RNF-17); tokens de diseño (RNF-14). Ningún secreto de pago se guarda en el almacenamiento del navegador.
+- **Textos**: el rótulo «TUPA» o «tarifario» depende del tipo de institución (R-220).
+
+---
+
+## R-218 Estrategia de pruebas
+
+Mismos niveles y umbrales que el módulo 1 (R-16; principio V): xUnit, integración con Testcontainers (PostgreSQL real, necesario para RLS), NetArchTest, Playwright con axe, cobertura de líneas de al menos 90 % por grupo (Domain y Application; Infrastructure y Api).
+
+| Tema | Pruebas obligatorias |
+|------|----------------------|
+| Plazos | Unitarias de `CalculadoraDePlazos` con calendarios de prueba (refrigerio, fuera de horario, feriados, suspensión, recálculo) y del cálculo de `surte_efecto_en` (SC-206) |
+| Máquina de estados | Unitarias exhaustivas de la tabla de transiciones y de la regla del propio expediente |
+| Webhook | Firma válida, inválida, ausente, con `ts` antiguo; plantilla con y sin `x-request-id`; consulta con referencia, monto o moneda distintos; falla de la API (`503`); el mismo evento 10 veces en paralelo (SC-203); segundo pago del mismo expediente; pago de expediente archivado; la redirección no cambia nada (SC-202, SC-204) |
+| Monto | El contrato no acepta monto, moneda ni trámite en la creación del pago (prueba del esquema del contrato y de integración) |
+| Número de expediente | 50 presentaciones concurrentes sin huecos, año nuevo, dos instituciones independientes, reversión sin consumir número |
+| Aislamiento (SC-207) | Lectura y escritura cruzada por la API, `IgnoreQueryFilters` con RLS, SQL directo, variable ausente, para **cada tabla nueva**; además, el webhook de una institución con la firma de otra devuelve rechazo sin datos |
+| Adjuntos | Firma de bytes (extensión mentirosa), tamaño, cantidad, cifrado (el objeto de R2 no contiene el texto en claro), descarga autorizada y rechazada, AAD (un adjunto copiado no descifra) |
+| Datos personales | Revisión de registros y trazas de todos los escenarios en busca de DNI, nombres y tokens de prueba, incluidos los del beneficiario y las credenciales (SC-007) |
+| Contrato | Linter de OpenAPI (el del módulo 1) y la regla que impide datos personales y tokens en rutas y consulta |
+| Extremo a extremo (Playwright) | Los flujos críticos de la constitución: **presentar un trámite** (para sí mismo y en representación), **pagar** con el simulador (aprobado, rechazado y repetido), **notificar** en la casilla con la constancia; además, derivación completa hasta la firma y observación con subsanación |
+| Accesibilidad | axe sobre las pantallas 37 a 60 |
+| Rendimiento | Prueba de humo de k6 de las bandejas con 5 000 expedientes (la herramienta ya está aprobada en el módulo 1) |
+| Arquitectura | NetArchTest: Application del módulo 1 no referencia tipos del módulo 2; el adaptador simulado y las rutas `/dev/*` no son alcanzables desde el registro de producción; ningún acceso directo a Mercado Pago fuera del adaptador; ninguna referencia a MediatR ni AutoMapper |
+
+---
+
+## R-219 Conservación de datos del módulo 2
+
+Valores **provisionales**, a validar con asesoría legal antes de producción (como R-21):
+
+| Dato | Conservación propuesta |
+|------|------------------------|
+| Expedientes, hoja de ruta, firmas, constancias y notificaciones | 10 años desde el archivo (los documentos administrativos de una institución educativa suelen conservarse más que los datos de acceso) |
+| Documentos adjuntos y de respuesta (R2) | Mientras exista el expediente |
+| Borradores de presentación y sus archivos | 24 horas |
+| Pagos y eventos de pago | 10 años (soporte contable de la institución) |
+| Credenciales de pago | Hasta que la institución las reemplace o se desactive su integración |
+| Contadores de expediente | Permanente (no son datos personales) |
+| Beneficiarios | Con el expediente |
+| Auditoría del módulo | 5 años, como R-21 |
+
+Los derechos de acceso, rectificación, cancelación y oposición siguen sin flujo propio (diferido, R-21).
+
+---
+
+## R-220 Rótulo «TUPA» o «tarifario» según el tipo de institución
+
+El módulo 1 distingue instituciones públicas (que usan TUPA) y privadas (que usan tarifario) en el campo `tipo` (data-model del módulo 1, `instituciones`). El spec del módulo 2 habla de «TUPA» en todos los casos. **Decisión de diseño** (a confirmar al aprobar el plan): el **mismo catálogo** (`tramites`) sirve a ambos tipos; el nombre en pantalla es «Trámites del TUPA» para las públicas y «Trámites y tarifas» para las privadas, y los textos legales que citan el TUPA solo se muestran a las públicas. No cambia el modelo ni las reglas. Si la persona responsable prefiere que el módulo se limite a instituciones públicas, es un cambio de textos, no de modelo.
