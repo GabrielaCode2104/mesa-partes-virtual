@@ -1,0 +1,77 @@
+import { screen, within } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { problema, renderizar, simularApi } from '../../../pruebas/ayudas'
+import { PantallaDeDetalleDeTramite } from './PantallaDeDetalleDeTramite'
+
+const ID = '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b61'
+const OBTENER = `GET /tramites/${ID}`
+
+const TRAMITE = {
+  id: ID,
+  nombre: 'Traslado',
+  descripcion: 'Solicitud para trasladar al estudiante a otra institución.',
+  costo: '20.00',
+  plazoDiasHabiles: 7,
+  area: 'Dirección',
+  requisitos: [
+    { id: 'r1', texto: 'Constancia de vacante de la institución de destino', obligatorio: true, modalidad: 'adjuntar', nombreDocumento: 'Constancia de vacante', condicion: 'siempre' },
+    { id: 'r2', texto: 'Declaro bajo juramento que los datos son ciertos', obligatorio: true, modalidad: 'declarar', condicion: 'siempre' },
+    { id: 'r3', texto: 'Carta poder simple del padre o la madre', obligatorio: true, modalidad: 'adjuntar', nombreDocumento: 'Carta poder simple', condicion: 'representante_no_padre_madre' },
+  ],
+}
+
+function mostrar(respuestas: Parameters<typeof simularApi>[0] = {}) {
+  const api = simularApi({ [OBTENER]: () => Response.json(TRAMITE), ...respuestas })
+  renderizar(<PantallaDeDetalleDeTramite cliente={api.cliente} tramiteId={ID} rotulo="TUPA" />, { ruta: `/tramites/${ID}` })
+  return api
+}
+
+/** Pantalla 38 (T223, FR-205, FR-270, FR-271, RNF-16): detalle público del trámite con sus requisitos, costo y plazo. */
+describe('PantallaDeDetalleDeTramite', () => {
+  it('mientras carga avisa con un estado ocupado', () => {
+    mostrar({ [OBTENER]: () => new Promise<Response>(() => undefined) })
+
+    expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true')
+  })
+
+  it('muestra el nombre, el costo, el plazo y el área', async () => {
+    mostrar()
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Traslado' })).toBeInTheDocument()
+    expect(screen.getByText('S/ 20.00')).toBeInTheDocument()
+    expect(screen.getByText('7 días hábiles')).toBeInTheDocument()
+    expect(screen.getByText('Dirección')).toBeInTheDocument()
+  })
+
+  it('lista los requisitos y marca el condicional como «solo si presenta un apoderado»', async () => {
+    mostrar()
+
+    const requisitos = within(await screen.findByRole('list', { name: 'Requisitos' })).getAllByRole('listitem')
+    expect(requisitos).toHaveLength(3)
+    expect(requisitos[0]).toHaveTextContent('Constancia de vacante de la institución de destino')
+    expect(requisitos[1]).toHaveTextContent('Declaración')
+    expect(requisitos[2]).toHaveTextContent('Carta poder simple del padre o la madre')
+    expect(requisitos[2]).toHaveTextContent('Solo si presenta un apoderado')
+    expect(requisitos[0]).not.toHaveTextContent('Solo si presenta un apoderado')
+  })
+
+  it('avisa que no se pide copia del DNI', async () => {
+    mostrar()
+
+    expect(await screen.findByText(/No se pide copia del DNI/)).toBeInTheDocument()
+  })
+
+  it('un trámite que ya no está disponible lo dice y ofrece volver al catálogo', async () => {
+    mostrar({ [OBTENER]: () => problema(404, 'no_encontrado') })
+
+    expect(await screen.findByRole('heading', { name: 'Este trámite ya no está disponible' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Volver al catálogo' })).toHaveAttribute('href', '/tramites')
+  })
+
+  it('un fallo de carga muestra el error con un botón para reintentar', async () => {
+    mostrar({ [OBTENER]: () => problema(500, 'error_interno') })
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument()
+  })
+})

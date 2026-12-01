@@ -92,6 +92,49 @@ describe('PantallaDeHorario', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('El horario no es válido. Revise que los tramos no se solapen')
   })
 
+  /** T223 (FR-264, RNF-16): vaciar el horario con trámites activos lista los trámites y lleva a desactivarlos. */
+  describe('con trámites activos (FR-264)', () => {
+    const CONFLICTO = () =>
+      new Response(
+        JSON.stringify({
+          type: 'about:blank',
+          title: 'x',
+          status: 409,
+          codigo: 'horario_con_tramites_activos',
+          totalTramitesActivos: 22,
+          tramitesActivos: [
+            { id: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b61', nombre: 'Constancia de estudios' },
+            { id: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b62', nombre: 'Traslado' },
+          ],
+        }),
+        { status: 409, headers: { 'Content-Type': 'application/problem+json' } },
+      )
+
+    it('el 409 explica qué hacer, lista los trámites activos y dice cuántos más hay', async () => {
+      const usuario = userEvent.setup()
+      mostrar({ [GUARDAR]: CONFLICTO }, [{ diaSemana: 1, horaApertura: '08:00', horaCierre: '13:00' }]) // al desmarcar el lunes queda vacío
+
+      await usuario.click(await screen.findByRole('checkbox', { name: 'Atiende el lunes' }))
+      await usuario.click(screen.getByRole('button', { name: 'Guardar horario' }))
+
+      const aviso = await screen.findByRole('alert')
+      expect(aviso).toHaveTextContent('No se puede dejar a la institución sin horario de atención mientras tenga trámites activos')
+      expect(aviso).toHaveTextContent('Desactive esos trámites')
+      expect(within(aviso).getAllByRole('listitem').map((i) => i.textContent)).toEqual(['Constancia de estudios', 'Traslado'])
+      expect(aviso).toHaveTextContent('y 20 más')
+    })
+
+    it('el aviso del 409 enlaza a Trámites para desactivarlos', async () => {
+      const usuario = userEvent.setup()
+      mostrar({ [GUARDAR]: CONFLICTO }, [{ diaSemana: 1, horaApertura: '08:00', horaCierre: '13:00' }]) // al desmarcar el lunes queda vacío
+
+      await usuario.click(await screen.findByRole('checkbox', { name: 'Atiende el lunes' }))
+      await usuario.click(screen.getByRole('button', { name: 'Guardar horario' }))
+
+      expect(await screen.findByRole('link', { name: 'Ir a Trámites para desactivarlos' })).toHaveAttribute('href', '/institucion/tramites')
+    })
+  })
+
   it('Descartar cambios devuelve el horario guardado', async () => {
     const usuario = userEvent.setup()
     mostrar()
