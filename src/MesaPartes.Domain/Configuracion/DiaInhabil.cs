@@ -66,4 +66,8 @@ public static class CalendarioDeLima
 
     /// <summary>Fecha y hora de pared en Lima de un instante.</summary>
     public static DateTime HoraDeLima(DateTimeOffset instante) => instante.ToOffset(DesfaseDeLima).DateTime;
+
+    /// <summary>Instante UTC que corresponde a una fecha y una hora de pared en Lima (operación inversa de <see cref="HoraDeLima"/>).</summary>
+    public static DateTimeOffset InstanteUtc(DateOnly fecha, TimeOnly hora)
+        => new DateTimeOffset(fecha.ToDateTime(hora), DesfaseDeLima).ToUniversalTime();
 }

@@ -187,7 +187,8 @@ public class CalculadoraDePlazosTests
     [Fact]
     public void Si_todos_los_dias_son_inhabiles_el_calculo_termina_con_un_error_y_no_se_cuelga()
     {
-        var todos = Enumerable.Range(0, 800).Select(i => new DateOnly(2026, 12, 1).AddDays(i)).ToHashSet();
+        // 3700 días inhábiles seguidos: más que el tope de búsqueda de la calculadora (3650 días).
+        var todos = Enumerable.Range(0, 3700).Select(i => new DateOnly(2026, 12, 1).AddDays(i)).ToHashSet();
 
         var resultado = CalculadoraDePlazos.Calcular(Lima("2026-12-01T10:20"), 2, HorarioConRefrigerio(), todos);
 
