@@ -11,7 +11,7 @@ import { Link } from 'react-router'
 import { clienteDeApi, resolver } from '../../api/cliente'
 import { ErrorDeApi } from '../../api/errores'
 import type { components } from '../../api/esquema'
-import { Aviso, Boton, CampoDeFormulario, Dialogo, EstadoVacio, Sello } from '../../componentes'
+import { Aviso, Boton, CampoDeFormulario, cn, Dialogo, EstadoVacio, Sello } from '../../componentes'
 import { RUTAS } from '../../rutas/areas'
 import {
   CAJA_DE_TABLA,
@@ -94,7 +94,7 @@ export function PantallaDePersonal({ cliente = clienteDeApi }: PropiedadesDelPer
         </div>
       ) : (
         <div className={CAJA_DE_TABLA}>
-          <table className="w-full min-w-[56rem] border-collapse">
+          <table className="w-full border-collapse max-md:min-w-[56rem]">
             <thead>
               <tr>
                 <th scope="col" className={CELDA_DE_ENCABEZADO}>NOMBRE</th>
@@ -110,7 +110,7 @@ export function PantallaDePersonal({ cliente = clienteDeApi }: PropiedadesDelPer
             <tbody>
               {lista.data.map((persona) => (
                 <tr key={persona.usuarioId}>
-                  <td className={CELDA}>
+                  <td className={cn(CELDA, 'min-w-44')}>
                     {persona.nombres}
                     {persona.esUsted ? <Sello tono="aviso" className="ml-2">USTED</Sello> : null}
                   </td>
@@ -124,7 +124,7 @@ export function PantallaDePersonal({ cliente = clienteDeApi }: PropiedadesDelPer
                   </td>
                   <td className={CELDA}>
                     {persona.estado === 'activo' && persona.rol !== 'administrador_institucion' && !persona.esUsted ? (
-                      <div className="flex flex-wrap gap-x-2">
+                      <div className="flex flex-col items-start">
                         <AccionDeLaLista
                           etiqueta={`Restablecer el segundo factor de ${persona.nombres}`}
                           alPulsar={() => {

@@ -232,4 +232,31 @@ describe('PantallaDePersonal', () => {
 
     await waitFor(() => expect(screen.getByTestId('ruta')).toHaveTextContent('/ingresar'))
   })
+
+  /** T166 (RNF-14): en escritorio la tabla se ve completa; solo en un celular se desplaza dentro de su caja. */
+  describe('tabla en escritorio y en celular', () => {
+    it('no fuerza un ancho mínimo fuera del celular (sin barra de desplazamiento a 1280 px)', async () => {
+      mostrar()
+
+      const tabla = await screen.findByRole('table')
+      const clases = tabla.className.split(/\s+/)
+      const anchosMinimos = clases.filter((clase) => /(^|:)min-w-/.test(clase))
+      expect(anchosMinimos.length).toBeGreaterThan(0)
+      expect(anchosMinimos.every((clase) => clase.startsWith('max-md:'))).toBe(true)
+    })
+
+    it('el nombre tiene un ancho propio para no partirse en varias líneas', async () => {
+      mostrar()
+
+      const celdaDelNombre = within((await screen.findAllByRole('row'))[1] as HTMLElement).getAllByRole('cell')[0] as HTMLElement
+      expect(celdaDelNombre.className).toMatch(/(^|\s)min-w-/)
+    })
+
+    it('las acciones de una persona van una debajo de la otra, con holgura', async () => {
+      mostrar()
+
+      const accion = await screen.findByRole('button', { name: 'Restablecer el segundo factor de Lucía Ayala Pariona' })
+      expect(accion.parentElement?.className).toMatch(/(^|\s)flex-col(\s|$)/)
+    })
+  })
 })
