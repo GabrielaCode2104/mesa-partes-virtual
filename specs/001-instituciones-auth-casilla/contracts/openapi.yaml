@@ -1786,20 +1786,26 @@ components:
           format: date-time
         contadores:
           type: object
+          description: |
+            Solo del titular y de la institución activa. En el módulo 1 valen cero; el módulo 2 (T254, R-212) los llena.
           required: [notificaciones, solicitudes, documentos]
           properties:
             notificaciones:
               type: integer
               minimum: 0
+              description: Respuestas depositadas en la casilla (módulo 2, corte 5); cero hasta entonces
             solicitudes:
               type: integer
               minimum: 0
+              description: Expedientes que presentó el titular (módulo 2)
             documentos:
               type: integer
               minimum: 0
+              description: Constancias depositadas en la casilla del titular (módulo 2)
         elementos:
           type: array
-          description: Vacío en el módulo 1; módulos posteriores añaden notificaciones, solicitudes y documentos
+          description: |
+            Vacío en el módulo 1 y también en el módulo 2: la casilla del módulo 2 muestra sus solicitudes con `GET /expedientes`
           maxItems: 0
           items:
             type: object
