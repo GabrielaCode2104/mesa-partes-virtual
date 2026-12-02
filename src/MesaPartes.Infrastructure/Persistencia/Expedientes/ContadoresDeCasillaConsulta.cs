@@ -1,4 +1,4 @@
-using MesaPartes.Application.Casilla;
+using MesaPartes.Application.Expedientes;
 using MesaPartes.Domain.Constancias;
 using MesaPartes.Domain.Expedientes;
 using Microsoft.EntityFrameworkCore;

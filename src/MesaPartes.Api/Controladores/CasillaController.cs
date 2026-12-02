@@ -1,7 +1,7 @@
 using System.Security.Claims;
 using MesaPartes.Api.Configuracion;
 using MesaPartes.Api.Contratos;
-using MesaPartes.Application.Casilla;
+using MesaPartes.Application.Expedientes;
 using MesaPartes.Application.Registro;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

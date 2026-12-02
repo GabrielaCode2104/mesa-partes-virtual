@@ -1,4 +1,5 @@
-namespace MesaPartes.Application.Casilla;
+// En Expedientes y no en «Casilla»: un namespace MesaPartes.Application.Casilla tapaba la entidad Domain.Identidad.Casilla.
+namespace MesaPartes.Application.Expedientes;
 
 /// <summary>Contadores de la casilla (esquema <c>Casilla.contadores</c> del módulo 1).</summary>
 public sealed record ContadoresDeCasilla(int Notificaciones, int Solicitudes, int Documentos)
