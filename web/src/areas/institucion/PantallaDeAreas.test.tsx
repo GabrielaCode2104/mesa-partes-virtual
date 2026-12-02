@@ -81,6 +81,8 @@ describe('PantallaDeAreas', () => {
     await usuario.click(screen.getByRole('button', { name: 'Crear área' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Ya existe un área con ese nombre. Elija otro nombre.')
+    // Regla única al guardar (RNF-27 b, enmienda 7): con el error, el formulario conserva lo escrito.
+    expect(screen.getByLabelText('Nombre del área')).toHaveValue('Dirección')
   })
 
   it('Editar carga el área en el formulario y guarda con PUT', async () => {

@@ -99,6 +99,9 @@ describe('PantallaDeDiasInhabiles', () => {
 
     expect(await screen.findByText('Ya existe un día inhábil en esa fecha. Edite el existente o elija otra fecha.')).toBeInTheDocument()
     expect(screen.getByLabelText('Fecha')).toHaveAttribute('aria-invalid', 'true')
+    // Regla única al guardar (RNF-27 b, enmienda 7): con el error, el formulario conserva lo escrito.
+    expect(screen.getByLabelText('Fecha')).toHaveValue('2099-12-25')
+    expect(screen.getByLabelText('Motivo')).toHaveValue('Navidad')
   })
 
   it('si la API dice que la fecha es pasada, lo muestra junto al campo', async () => {

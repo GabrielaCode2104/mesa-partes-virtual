@@ -168,7 +168,7 @@ describe('PantallaDeFormularioDeTramite', () => {
     await waitFor(() => expect(api.veces(CREAR)).toBe(1))
   })
 
-  it('al editar, si el servidor devuelve advertencias las muestra en el formulario después de guardar', async () => {
+  it('al editar con advertencias vuelve a la lista, que es la que las muestra (regla única al guardar, enmienda 7)', async () => {
     const usuario = userEvent.setup()
     mostrar(
       {
@@ -187,8 +187,7 @@ describe('PantallaDeFormularioDeTramite', () => {
 
     await usuario.click(screen.getByRole('button', { name: 'Guardar trámite' }))
 
-    expect(await screen.findByText(/El requisito 1 menciona el DNI\. Según/)).toBeInTheDocument()
-    expect(screen.getByTestId('ruta')).toHaveTextContent('/institucion/tramites/nuevo')
+    await waitFor(() => expect(screen.getByTestId('ruta')).toHaveTextContent(/^\/institucion\/tramites$/))
   })
 
   it('un nombre repetido responde con un mensaje junto al nombre', async () => {
@@ -237,8 +236,7 @@ describe('PantallaDeFormularioDeTramite', () => {
     expect(await screen.findByDisplayValue('Constancia de estudios')).toBeInTheDocument()
     await usuario.click(screen.getByRole('button', { name: 'Guardar trámite' }))
 
-    await screen.findByRole('status')
-    expect(api.veces(EDITAR)).toBe(1)
+    await waitFor(() => expect(api.veces(EDITAR)).toBe(1))
     expect(api.veces(CREAR)).toBe(0)
   })
 })

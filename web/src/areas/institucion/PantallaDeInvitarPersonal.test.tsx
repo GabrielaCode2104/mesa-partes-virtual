@@ -125,6 +125,9 @@ describe('PantallaDeInvitarPersonal', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Algunos datos no son válidos')
     expect(screen.getByTestId('ruta')).toHaveTextContent('/institucion/personal/invitar')
+    // Regla única al guardar (RNF-27 b, enmienda 7): con el error, el formulario conserva lo escrito.
+    expect(screen.getByLabelText('Nombres y apellidos')).toHaveValue('Marco Quispe Salas')
+    expect(screen.getByLabelText('Correo electrónico')).toHaveValue('marco.quispe@losandes.edu.pe')
   })
 
   it('explica qué ocurre después de invitar', async () => {

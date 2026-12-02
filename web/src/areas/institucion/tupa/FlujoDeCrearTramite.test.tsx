@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it } from 'vitest'
-import { simularApi } from '../../../pruebas/ayudas'
+import { problema, simularApi } from '../../../pruebas/ayudas'
 import { PantallaDeFormularioDeTramite } from './PantallaDeFormularioDeTramite'
 import { PantallaDeTramites } from './PantallaDeTramites'
 
@@ -84,5 +84,81 @@ describe('flujo de crear un trámite (RNF-27, enmienda 6)', () => {
     await screen.findByText('Trámite «Constancia de conducta» creado.')
     await waitFor(() => expect(enrutador.state.location.state).toBeNull())
     expect(screen.getByText('Trámite «Constancia de conducta» creado.')).toBeInTheDocument()
+  })
+})
+
+const EXISTENTE = {
+  ...TRAMITE,
+  requisitos: [{ texto: 'Solicitud dirigida al director', obligatorio: true, modalidad: 'adjuntar', nombreDocumento: 'Solicitud', condicion: 'siempre' }],
+  ruta: [{ areaId: AREA, areaNombre: 'Secretaría', accion: 'revisar_requisitos' }],
+}
+
+/** Muestra las pantallas 49 y 50 con un trámite que ya existe, para recorrer la edición (RNF-27 b, enmienda 7). */
+function mostrarEdicion(respuestaDelPut: () => Response) {
+  const api = simularApi({
+    'GET /admin/areas': () => Response.json([{ id: AREA, nombre: 'Secretaría', activa: true }]),
+    'GET /admin/horario': () => Response.json({ tramos: [{ diaSemana: 1, horaApertura: '08:00', horaCierre: '13:00' }] }),
+    'GET /admin/tramites': () => Response.json({ tramites: [EXISTENTE] }),
+    [`GET /admin/tramites/${ID}`]: () => Response.json(EXISTENTE),
+    [`PUT /admin/tramites/${ID}`]: respuestaDelPut,
+  })
+  const enrutador = createMemoryRouter(
+    [
+      { path: '/institucion/tramites', element: <PantallaDeTramites cliente={api.cliente} rotulo="TUPA" /> },
+      { path: '/institucion/tramites/:id', element: <PantallaDeFormularioDeTramite cliente={api.cliente} rotulo="TUPA" tramiteId={ID} /> },
+    ],
+    { initialEntries: [`/institucion/tramites/${ID}`] },
+  )
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
+      <RouterProvider router={enrutador} />
+    </QueryClientProvider>,
+  )
+  return { enrutador }
+}
+
+async function cambiarElNombreYGuardar() {
+  const usuario = userEvent.setup()
+  const nombre = await screen.findByLabelText('Nombre del trámite')
+  await usuario.clear(nombre)
+  await usuario.type(nombre, 'Constancia de buena conducta')
+  await usuario.click(screen.getByRole('button', { name: 'Guardar trámite' }))
+}
+
+describe('flujo de editar un trámite (regla única al guardar, RNF-27 b, enmienda 7)', () => {
+  it('al editar vuelve a la lista con «Trámite «…» actualizado»', async () => {
+    const { enrutador } = mostrarEdicion(() =>
+      Response.json({ tramite: { ...EXISTENTE, nombre: 'Constancia de buena conducta' }, advertencias: [] }),
+    )
+
+    await cambiarElNombreYGuardar()
+
+    await waitFor(() => expect(enrutador.state.location.pathname).toBe('/institucion/tramites'))
+    expect(await screen.findByText('Trámite «Constancia de buena conducta» actualizado.')).toBeInTheDocument()
+    await waitFor(() => expect(enrutador.state.location.state).toBeNull())
+  })
+
+  it('si la edición trae la advertencia del DNI, la lista la muestra junto al mensaje', async () => {
+    mostrarEdicion(() =>
+      Response.json({
+        tramite: EXISTENTE,
+        advertencias: [{ codigo: 'requisito_menciona_dni', mensaje: 'Este requisito menciona el DNI.', requisitoIndice: 1 }],
+      }),
+    )
+
+    await cambiarElNombreYGuardar()
+
+    expect(await screen.findByText('Trámite «Constancia de conducta» actualizado.')).toBeInTheDocument()
+    expect(screen.getByText(/El requisito 1 menciona el DNI\. Según el Decreto Legislativo 1246/)).toBeInTheDocument()
+  })
+
+  it('si el guardado falla, se queda en el formulario con lo escrito y el mensaje de error', async () => {
+    const { enrutador } = mostrarEdicion(() => problema(409, 'tramite_duplicado'))
+
+    await cambiarElNombreYGuardar()
+
+    expect(await screen.findByText(/Elija otro nombre/)).toBeInTheDocument()
+    expect(enrutador.state.location.pathname).toBe(`/institucion/tramites/${ID}`)
+    expect(screen.getByLabelText('Nombre del trámite')).toHaveValue('Constancia de buena conducta')
   })
 })

@@ -86,10 +86,13 @@ describe('PantallaDeHorario', () => {
   it('si la API rechaza el horario muestra su mensaje', async () => {
     const usuario = userEvent.setup()
     mostrar({ [GUARDAR]: () => problema(422, 'horario_invalido') })
+    await usuario.click(await screen.findByRole('checkbox', { name: 'Atiende el sábado' }))
 
-    await usuario.click(await screen.findByRole('button', { name: 'Guardar horario' }))
+    await usuario.click(screen.getByRole('button', { name: 'Guardar horario' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('El horario no es válido. Revise que los tramos no se solapen')
+    // Regla única al guardar (RNF-27 b, enmienda 7): pantalla de configuración sin lista; con el error conserva lo marcado.
+    expect(screen.getByRole('checkbox', { name: 'Atiende el sábado' })).toBeChecked()
   })
 
   /** T223 (FR-264, RNF-16): vaciar el horario con trámites activos lista los trámites y lleva a desactivarlos. */

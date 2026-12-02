@@ -16,7 +16,6 @@ import {
   useTramiteAdmin,
   type TramiteAdmin,
   type TramiteEntrada,
-  type TramiteGuardado,
 } from '../../../api/tramites'
 import { Aviso, Boton, CampoDeFormulario } from '../../../componentes'
 import { RUTAS } from '../../../rutas/areas'
@@ -24,7 +23,7 @@ import type { RotuloDelCatalogo } from '../../comun/rotulo'
 import { CLAVE_DE_LAS_AREAS } from '../PantallaDeAreas'
 import { CabeceraDeSeccion, ErrorDeCarga, mensajeDe, SinSesion } from '../comunes'
 import { mencionaElDni } from './mencionaElDni'
-import { advertenciaDeDni, type EstadoDeLaListaDeTramites } from './PantallaDeTramites'
+import type { EstadoDeLaListaDeTramites } from './PantallaDeTramites'
 
 type Requisito = TramiteEntrada['requisitos'][number]
 type Paso = TramiteEntrada['ruta'][number]
@@ -147,7 +146,6 @@ function Editor({ cliente, rotulo, tramite }: { cliente: typeof clienteDeApi; ro
   const [requisitos, setRequisitos] = useState(inicial.requisitos)
   const [ruta, setRuta] = useState(inicial.ruta)
   const [errores, setErrores] = useState<Errores>({})
-  const [guardado, setGuardado] = useState<TramiteGuardado | null>(null)
 
   const areas = useQuery({ queryKey: CLAVE_DE_LAS_AREAS, queryFn: () => resolver(cliente.GET('/admin/areas')) })
   const horario = useHorarioDeLaInstitucion(cliente)
@@ -162,16 +160,14 @@ function Editor({ cliente, rotulo, tramite }: { cliente: typeof clienteDeApi; ro
     onSuccess: async (respuesta) => {
       await consultas.invalidateQueries({ queryKey: CLAVE_DE_LOS_TRAMITES_DE_ADMINISTRACION })
       await consultas.invalidateQueries({ queryKey: CLAVE_DE_LOS_TRAMITES_PUBLICOS })
-      if (tramite === undefined) {
-        // RNF-27: al crear se vuelve a la lista, que muestra el mensaje de éxito y la advertencia del DNI si la hay.
-        const estado: EstadoDeLaListaDeTramites = {
-          tramiteCreado: respuesta.tramite.nombre,
-          requisitosQueMencionanElDni: respuesta.advertencias.flatMap((a) => (a.requisitoIndice === undefined ? [] : [a.requisitoIndice])),
-        }
-        void navegar(RUTAS.institucion.tramites, { state: estado })
-        return
+      // Regla única al guardar (RNF-27 b, enmienda 7): al crear o editar se vuelve a la lista, que muestra el mensaje de éxito y
+      // la advertencia del DNI si la hay. Si el guardado falla no se navega: el formulario conserva lo escrito.
+      const estado: EstadoDeLaListaDeTramites = {
+        tramiteGuardado: respuesta.tramite.nombre,
+        accion: tramite === undefined ? 'creado' : 'actualizado',
+        requisitosQueMencionanElDni: respuesta.advertencias.flatMap((a) => (a.requisitoIndice === undefined ? [] : [a.requisitoIndice])),
       }
-      setGuardado(respuesta)
+      void navegar(RUTAS.institucion.tramites, { state: estado })
     },
   })
 
@@ -257,7 +253,6 @@ function Editor({ cliente, rotulo, tramite }: { cliente: typeof clienteDeApi; ro
 
   function enviar(evento: SyntheticEvent) {
     evento.preventDefault()
-    setGuardado(null)
     guardar.reset()
     const { errores: nuevos, primerCampo, entrada } = validar()
     setErrores(nuevos)
@@ -279,16 +274,6 @@ function Editor({ cliente, rotulo, tramite }: { cliente: typeof clienteDeApi; ro
         titulo={tramite === undefined ? `Nuevo trámite del ${rotulo}` : `Editar el trámite «${tramite.nombre}»`}
         descripcion="Los cambios de costo, plazo y requisitos solo valen para los expedientes que se presenten después de guardar."
       />
-      {guardado !== null ? (
-        <>
-          <Aviso tono="exito">{`Trámite «${guardado.tramite.nombre}» guardado.`}</Aviso>
-          {guardado.advertencias.map((advertencia) => (
-            <Aviso key={advertencia.requisitoIndice ?? 0} tono="nota">
-              {advertenciaDeDni(advertencia.requisitoIndice ?? '')}
-            </Aviso>
-          ))}
-        </>
-      ) : null}
       {guardar.isError && !nombreRepetido ? <Aviso tono="error">{mensajeDe(guardar.error)}</Aviso> : null}
       {sinHorario ? (
         <Aviso tono="nota">

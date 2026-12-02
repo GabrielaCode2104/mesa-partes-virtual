@@ -192,6 +192,19 @@ describe('PantallaDeRegistroDeInstitucion: registrar', () => {
     })
   })
 
+  it('si el registro falla, se queda en el formulario con lo escrito (regla única al guardar, enmienda 7)', async () => {
+    mostrar({ [REGISTRAR]: () => problema(422, 'validacion') })
+    const usuario = userEvent.setup()
+
+    await completar(usuario)
+    await usuario.click(registrar())
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByTestId('ruta')).not.toHaveTextContent(/^\/plataforma$/)
+    expect(screen.getByDisplayValue('I.E. Demo Los Andes')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('direccion@losandes.edu.pe')).toBeInTheDocument()
+  })
+
   it('envía el tipo privada cuando se elige', async () => {
     const api = mostrar()
     const usuario = userEvent.setup()

@@ -30,23 +30,29 @@ export interface PropiedadesDeTramites {
 }
 
 /**
- * Estado con que el formulario vuelve a esta lista al crear un trámite (RNF-27, enmienda 6): el nombre del trámite creado y los
- * números de los requisitos que mencionan el DNI. Viaja en el estado de la navegación y se limpia al mostrarse.
+ * Estado con que el formulario vuelve a esta lista al crear o editar un trámite (regla única al guardar, RNF-27 b, enmiendas 6 y
+ * 7): el nombre del trámite guardado, si se creó o se actualizó, y los números de los requisitos que mencionan el DNI. Viaja en el
+ * estado de la navegación y se limpia al mostrarse.
  */
 export interface EstadoDeLaListaDeTramites {
-  tramiteCreado: string
+  tramiteGuardado: string
+  accion: 'creado' | 'actualizado'
   requisitosQueMencionanElDni: number[]
 }
 
-/** Advertencia, sin bloquear, de un requisito que menciona el DNI (FR-271); la usan la lista y el formulario al editar. */
+/** Advertencia, sin bloquear, de un requisito que menciona el DNI (FR-271); la muestra la lista al volver de crear o editar. */
 export function advertenciaDeDni(numeroDeRequisito: number | string): string {
   return `El requisito ${numeroDeRequisito} menciona el DNI. Según el Decreto Legislativo 1246 no se debe exigir copia del DNI: el trámite se guardó igual, pero revise si de verdad la necesita.`
 }
 
 function leerEstado(estado: unknown): EstadoDeLaListaDeTramites | null {
   const posible = estado as Partial<EstadoDeLaListaDeTramites> | null
-  return typeof posible?.tramiteCreado === 'string' && posible.tramiteCreado !== ''
-    ? { tramiteCreado: posible.tramiteCreado, requisitosQueMencionanElDni: posible.requisitosQueMencionanElDni ?? [] }
+  return typeof posible?.tramiteGuardado === 'string' && posible.tramiteGuardado !== ''
+    ? {
+        tramiteGuardado: posible.tramiteGuardado,
+        accion: posible.accion === 'actualizado' ? 'actualizado' : 'creado',
+        requisitosQueMencionanElDni: posible.requisitosQueMencionanElDni ?? [],
+      }
     : null
 }
 
@@ -63,10 +69,10 @@ export function PantallaDeTramites({ cliente = clienteDeApi, rotulo }: Propiedad
   const consultas = useQueryClient()
   const ubicacion = useLocation()
   const navegar = useNavigate()
-  const [creado] = useState(() => leerEstado(ubicacion.state))
-  const [aviso, setAviso] = useState<string | null>(creado === null ? null : `Trámite «${creado.tramiteCreado}» creado.`)
-  const [advertencias, setAdvertencias] = useState<number[]>(creado?.requisitosQueMencionanElDni ?? [])
-  // El aviso del alta viaja en el estado de la navegación; se limpia del historial para que no reaparezca al recargar.
+  const [guardado] = useState(() => leerEstado(ubicacion.state))
+  const [aviso, setAviso] = useState<string | null>(guardado === null ? null : `Trámite «${guardado.tramiteGuardado}» ${guardado.accion}.`)
+  const [advertencias, setAdvertencias] = useState<number[]>(guardado?.requisitosQueMencionanElDni ?? [])
+  // El aviso del guardado viaja en el estado de la navegación; se limpia del historial para que no reaparezca al recargar.
   useEffect(() => {
     if (leerEstado(ubicacion.state) !== null) {
       void navegar(ubicacion.pathname, { replace: true, state: null })
