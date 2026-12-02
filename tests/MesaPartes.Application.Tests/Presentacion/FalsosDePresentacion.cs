@@ -19,6 +19,7 @@ internal sealed class RepositorioDePresentacionFalso : IRepositorioDePresentacio
     private readonly Dictionary<Guid, SolicitanteDePresentacion> _solicitantes = [];
     private readonly List<(Expediente Expediente, Constancia Constancia)> _presentaciones = [];
     private (ExpedientePresentado Presentado, BeneficiarioDeExpediente Beneficiario, Constancia Constancia)? _pendiente;
+    private BorradorDePresentacion? _borradorPorQuitar;
     private int _ultimo;
 
     public bool InstitucionActiva { get; set; } = true;
@@ -65,7 +66,18 @@ internal sealed class RepositorioDePresentacionFalso : IRepositorioDePresentacio
 
     public void Quitar(Adjunto adjunto) => Adjuntos.Remove(adjunto);
 
-    public void Quitar(BorradorDePresentacion borrador) => Borradores.Remove(borrador);
+    /// <summary>Dentro de una presentación, el borrador se elimina solo si la transacción se confirma.</summary>
+    public void Quitar(BorradorDePresentacion borrador)
+    {
+        if (_pendiente is null)
+        {
+            Borradores.Remove(borrador);
+        }
+        else
+        {
+            _borradorPorQuitar = borrador;
+        }
+    }
 
     public Task GuardarCambiosAsync(CancellationToken cancelacion)
     {
@@ -91,11 +103,18 @@ internal sealed class RepositorioDePresentacionFalso : IRepositorioDePresentacio
     public Task<bool> ConfirmarPresentacionAsync(CancellationToken cancelacion)
     {
         var pendiente = _pendiente ?? throw new InvalidOperationException("No hay presentación que confirmar.");
+        var borrador = _borradorPorQuitar;
         _pendiente = null;
+        _borradorPorQuitar = null;
         if (GanadorDeLaCarrera is { } ganador)
         {
             _presentaciones.Add(ganador); // la otra solicitud ganó: esta se revierte y no consume número
             return Task.FromResult(false);
+        }
+
+        if (borrador is not null)
+        {
+            Borradores.Remove(borrador);
         }
 
         _ultimo++;
@@ -127,7 +146,7 @@ internal sealed class AlmacenDeDocumentosFalso : IAlmacenDeDocumentos
     }
 }
 
-internal sealed class GeneradorDeCodigosFalso : IGeneradorDeCodigos
+internal sealed class GeneradorDeCodigosFalso : IGeneradorDeCodigosDeConstancia
 {
     public string Generar() => "ABCD1234EFGH";
 }

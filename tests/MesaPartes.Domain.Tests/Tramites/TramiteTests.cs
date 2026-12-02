@@ -50,6 +50,15 @@ public class TramiteTests
     }
 
     [Fact]
+    public void Cada_requisito_nace_con_su_propio_identificador_para_que_la_presentacion_lo_reconozca_antes_de_guardarlo()
+    {
+        var tramite = Crear(requisitos: [RequisitoValido("Primero"), RequisitoValido("Segundo")]).Valor;
+
+        Assert.All(tramite.Requisitos, r => Assert.NotEqual(Guid.Empty, r.Id));
+        Assert.Equal(2, tramite.Requisitos.Select(r => r.Id).Distinct().Count());
+    }
+
+    [Fact]
     public void Los_textos_se_recortan_y_el_costo_cero_es_gratuito()
     {
         var tramite = Crear(nombre: "  Traslado  ", descripcion: "  Solicitud de traslado.  ", costo: 0m).Valor;

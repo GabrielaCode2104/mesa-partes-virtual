@@ -1,0 +1,75 @@
+using MesaPartes.Domain.Compartido;
+using MesaPartes.Domain.Constancias;
+using MesaPartes.Domain.Documentos;
+using MesaPartes.Domain.Expedientes;
+
+namespace MesaPartes.Application.Expedientes;
+
+/// <summary>Expediente en la lista del administrado (esquema <c>ExpedienteResumen</c>).</summary>
+public sealed record ExpedienteResumenVista(
+    Guid Id, string Numero, string Tramite, string Estado, string? ParaBeneficiario, string Nota, DateTimeOffset ActualizadoEn);
+
+/// <summary>Un paso del avance que ve el administrado: <c>hecho</c>, <c>actual</c> o <c>pendiente</c>.</summary>
+public sealed record PasoDeAvance(string Nombre, string Estado);
+
+/// <summary>Seguimiento para el administrado (esquema <c>ExpedienteDelAdministrado</c>): sin comentarios internos ni personal.</summary>
+public sealed record ExpedienteDelAdministradoVista(
+    ExpedienteResumenVista Resumen, DateTimeOffset PresentadoEn, DateTimeOffset? VenceEn, bool PlazoSuspendido, string Costo, bool DebePagar,
+    IReadOnlyList<PasoDeAvance> Avance);
+
+public sealed record PaginaDeMisExpedientes(IReadOnlyList<ExpedienteResumenVista> Expedientes, int Total);
+
+/// <summary>Constancia (esquema <c>Constancia</c>): sin datos personales; el código va en grupos de cuatro.</summary>
+public sealed record ConstanciaVista(
+    Guid Id, string Tipo, string NumeroExpediente, DateTimeOffset EmitidaEn, string Institucion, string? Detalle, string Codigo, string Huella);
+
+/// <summary>Documento descifrado listo para descargar.</summary>
+public sealed record DocumentoDescargado(byte[] Contenido, string TipoDeContenido, string NombreDeArchivo);
+
+/// <summary>
+/// Casos de uso del administrado sobre sus expedientes (FR-211, FR-214, FR-215, FR-233, FR-244). Un expediente de otro solicitante
+/// o de otra institución es <c>no_encontrado</c>, sin revelar si existe.
+/// </summary>
+public interface IMisExpedientes
+{
+    /// <summary>Los expedientes del solicitante, del más reciente al más antiguo, de 20 en 20.</summary>
+    Task<PaginaDeMisExpedientes> ListarAsync(Guid solicitanteId, int pagina, CancellationToken cancelacion);
+
+    Task<Resultado<ExpedienteDelAdministradoVista>> ObtenerAsync(Guid solicitanteId, Guid expedienteId, CancellationToken cancelacion);
+
+    Task<Resultado<IReadOnlyList<ConstanciaVista>>> ConstanciasAsync(Guid solicitanteId, Guid expedienteId, CancellationToken cancelacion);
+
+    Task<Resultado<ConstanciaVista>> ConstanciaAsync(Guid solicitanteId, Guid constanciaId, CancellationToken cancelacion);
+
+    /// <summary>
+    /// Descifra un documento del expediente para el solicitante o para el personal con acceso (mesa de partes y dirección; el
+    /// acceso por bandeja del responsable de área llega con el corte 4). Cada descarga se audita.
+    /// </summary>
+    Task<Resultado<DocumentoDescargado>> DescargarAdjuntoAsync(
+        Guid usuarioId, IReadOnlyCollection<string> roles, Guid expedienteId, Guid adjuntoId, string? direccionIp, CancellationToken cancelacion);
+}
+
+/// <summary>Puerto de lectura de los expedientes de la institución activa (filtro global y RLS).</summary>
+public interface IRepositorioDeExpedientes
+{
+    Task<(IReadOnlyList<Expediente> Expedientes, int Total)> DelSolicitanteAsync(Guid solicitanteId, int saltar, int tomar, CancellationToken cancelacion);
+
+    Task<Expediente?> ExpedienteAsync(Guid id, CancellationToken cancelacion);
+
+    /// <summary>Beneficiarios (con nombres y DNI descifrados) de los expedientes indicados, por expediente.</summary>
+    Task<IReadOnlyDictionary<Guid, BeneficiarioDeExpediente>> BeneficiariosAsync(IReadOnlyCollection<Guid> expedienteIds, CancellationToken cancelacion);
+
+    /// <summary>Instante del último movimiento de cada expediente.</summary>
+    Task<IReadOnlyDictionary<Guid, DateTimeOffset>> UltimosMovimientosAsync(IReadOnlyCollection<Guid> expedienteIds, CancellationToken cancelacion);
+
+    Task<IReadOnlyList<Constancia>> ConstanciasAsync(Guid expedienteId, CancellationToken cancelacion);
+
+    Task<Constancia?> ConstanciaAsync(Guid id, CancellationToken cancelacion);
+
+    Task<Adjunto?> AdjuntoAsync(Guid expedienteId, Guid adjuntoId, CancellationToken cancelacion);
+
+    Task<string> NombreDeInstitucionAsync(CancellationToken cancelacion);
+
+    /// <summary>Guarda los eventos de auditoría de la unidad de trabajo.</summary>
+    Task GuardarCambiosAsync(CancellationToken cancelacion);
+}

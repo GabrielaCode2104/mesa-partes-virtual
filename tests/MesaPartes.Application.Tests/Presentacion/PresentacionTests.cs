@@ -3,7 +3,7 @@ using MesaPartes.Application.Mensajeria;
 using MesaPartes.Application.Presentacion;
 using MesaPartes.Domain.Auditoria;
 using MesaPartes.Domain.Compartido;
-using MesaPartes.Domain.Configuracion;
+using MesaPartes.Domain.Constancias;
 using MesaPartes.Domain.Documentos;
 using MesaPartes.Domain.Expedientes;
 using MesaPartes.Domain.Tramites;

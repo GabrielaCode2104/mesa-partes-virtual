@@ -1,0 +1,172 @@
+using MesaPartes.Application.Auditoria;
+using MesaPartes.Application.Puertos;
+using MesaPartes.Domain.Auditoria;
+using MesaPartes.Domain.Compartido;
+using MesaPartes.Domain.Constancias;
+using MesaPartes.Domain.Expedientes;
+using MesaPartes.Domain.Seguridad;
+
+namespace MesaPartes.Application.Expedientes;
+
+/// <summary>
+/// Mis expedientes, seguimiento, constancias y descarga de documentos (FR-211, FR-214, FR-215, FR-233, FR-244). El administrado ve
+/// un resumen en lenguaje simple, sin comentarios internos ni nombres del personal.
+/// </summary>
+public sealed class ServicioDeMisExpedientes(
+    IRepositorioDeExpedientes repositorio,
+    IAlmacenDeDocumentos almacen,
+    IRegistroDeAuditoria auditoria,
+    IContextoDeInstitucion contexto) : IMisExpedientes
+{
+    public const int TamanoDePagina = 20;
+
+    private static readonly ErrorDeDominio NoExiste = ErrorDeDominio.NoEncontrado("no_encontrado", "El expediente no existe.");
+    private static readonly ErrorDeDominio ConstanciaNoExiste = ErrorDeDominio.NoEncontrado("no_encontrado", "La constancia no existe.");
+    private static readonly ErrorDeDominio DocumentoNoExiste = ErrorDeDominio.NoEncontrado("no_encontrado", "El documento no existe.");
+
+    /// <summary>Roles del personal que ven todos los documentos de la institución mientras llega la regla por bandeja (corte 4).</summary>
+    private static readonly string[] PersonalConAcceso = [Roles.MesaDePartes, Roles.Director];
+
+    public async Task<PaginaDeMisExpedientes> ListarAsync(Guid solicitanteId, int pagina, CancellationToken cancelacion)
+    {
+        var numeroDePagina = Math.Max(1, pagina);
+        var (expedientes, total) = await repositorio.DelSolicitanteAsync(solicitanteId, (numeroDePagina - 1) * TamanoDePagina, TamanoDePagina, cancelacion);
+        var ids = expedientes.Select(e => e.Id).ToList();
+        var beneficiarios = await repositorio.BeneficiariosAsync(ids, cancelacion);
+        var movimientos = await repositorio.UltimosMovimientosAsync(ids, cancelacion);
+        return new PaginaDeMisExpedientes([.. expedientes.Select(e => Resumen(e, beneficiarios, movimientos))], total);
+    }
+
+    public async Task<Resultado<ExpedienteDelAdministradoVista>> ObtenerAsync(Guid solicitanteId, Guid expedienteId, CancellationToken cancelacion)
+    {
+        var expediente = await DelSolicitanteAsync(solicitanteId, expedienteId, cancelacion);
+        if (expediente is null)
+        {
+            return Resultado.Fallo<ExpedienteDelAdministradoVista>(NoExiste);
+        }
+
+        var beneficiarios = await repositorio.BeneficiariosAsync([expediente.Id], cancelacion);
+        var movimientos = await repositorio.UltimosMovimientosAsync([expediente.Id], cancelacion);
+        return Resultado.Exito(new ExpedienteDelAdministradoVista(
+            Resumen(expediente, beneficiarios, movimientos), expediente.PresentadoEn, expediente.VenceEn,
+            PlazoSuspendido: expediente.Estado == EstadoDeExpediente.Observado, expediente.CostoCongelado.ToString(),
+            DebePagar: expediente.Estado == EstadoDeExpediente.PendientePago, Avance(expediente)));
+    }
+
+    public async Task<Resultado<IReadOnlyList<ConstanciaVista>>> ConstanciasAsync(Guid solicitanteId, Guid expedienteId, CancellationToken cancelacion)
+    {
+        var expediente = await DelSolicitanteAsync(solicitanteId, expedienteId, cancelacion);
+        if (expediente is null)
+        {
+            return Resultado.Fallo<IReadOnlyList<ConstanciaVista>>(NoExiste);
+        }
+
+        var institucion = await repositorio.NombreDeInstitucionAsync(cancelacion);
+        var constancias = await repositorio.ConstanciasAsync(expediente.Id, cancelacion);
+        return Resultado.Exito<IReadOnlyList<ConstanciaVista>>([.. constancias.OrderBy(c => c.EmitidaEn).Select(c => Vista(c, expediente, institucion))]);
+    }
+
+    public async Task<Resultado<ConstanciaVista>> ConstanciaAsync(Guid solicitanteId, Guid constanciaId, CancellationToken cancelacion)
+    {
+        var constancia = await repositorio.ConstanciaAsync(constanciaId, cancelacion);
+        var expediente = constancia is null ? null : await DelSolicitanteAsync(solicitanteId, constancia.ExpedienteId, cancelacion);
+        if (constancia is null || expediente is null)
+        {
+            return Resultado.Fallo<ConstanciaVista>(ConstanciaNoExiste);
+        }
+
+        return Resultado.Exito(Vista(constancia, expediente, await repositorio.NombreDeInstitucionAsync(cancelacion)));
+    }
+
+    public async Task<Resultado<DocumentoDescargado>> DescargarAdjuntoAsync(
+        Guid usuarioId, IReadOnlyCollection<string> roles, Guid expedienteId, Guid adjuntoId, string? direccionIp, CancellationToken cancelacion)
+    {
+        ArgumentNullException.ThrowIfNull(roles);
+        var expediente = await repositorio.ExpedienteAsync(expedienteId, cancelacion);
+        var rolDelPersonal = PersonalConAcceso.FirstOrDefault(roles.Contains);
+        var puede = expediente is not null && (expediente.SolicitanteId == usuarioId || rolDelPersonal is not null);
+        var adjunto = puede ? await repositorio.AdjuntoAsync(expedienteId, adjuntoId, cancelacion) : null;
+        var contenido = adjunto is null ? null : await almacen.LeerAsync(contexto.InstitucionId, adjunto.Id, adjunto.ClaveObjeto, cancelacion);
+        if (adjunto is null || contenido is null)
+        {
+            return Resultado.Fallo<DocumentoDescargado>(DocumentoNoExiste);
+        }
+
+        auditoria.Registrar(new SolicitudDeAuditoria(CatalogoDeAcciones.AdjuntoDescargado, ResultadoDeAuditoria.Exito)
+        {
+            ActorUsuarioId = usuarioId,
+            ActorRol = expediente!.SolicitanteId == usuarioId ? Roles.Administrado : rolDelPersonal,
+            EntidadTipo = "adjunto",
+            EntidadId = adjunto.Id,
+            DireccionIp = direccionIp,
+        });
+        await repositorio.GuardarCambiosAsync(cancelacion);
+        return Resultado.Exito(new DocumentoDescargado(contenido, TipoDeContenido(adjunto.TipoContenido), adjunto.NombreOriginalEnClaro ?? "documento"));
+    }
+
+    // ---------- apoyo ----------
+
+    private async Task<Expediente?> DelSolicitanteAsync(Guid solicitanteId, Guid expedienteId, CancellationToken cancelacion)
+    {
+        var expediente = await repositorio.ExpedienteAsync(expedienteId, cancelacion);
+        return expediente?.SolicitanteId == solicitanteId ? expediente : null;
+    }
+
+    private static ExpedienteResumenVista Resumen(
+        Expediente e, IReadOnlyDictionary<Guid, BeneficiarioDeExpediente> beneficiarios, IReadOnlyDictionary<Guid, DateTimeOffset> movimientos)
+    {
+        var beneficiario = beneficiarios.GetValueOrDefault(e.Id);
+        var paraOtro = beneficiario is not null && beneficiario.Relacion != RelacionConElBeneficiario.Propio ? beneficiario.NombresEnClaro : null;
+        return new ExpedienteResumenVista(
+            e.Id, e.NumeroVisible, e.TramiteCongelado.Nombre, e.Estado, paraOtro, Nota(e.Estado),
+            movimientos.TryGetValue(e.Id, out var ultimo) ? ultimo : e.PresentadoEn);
+    }
+
+    /// <summary>Resumen del estado en lenguaje simple (FR-215).</summary>
+    public static string Nota(string estado) => estado switch
+    {
+        EstadoDeExpediente.PendientePago => "Falta pagar el trámite. Puede pagarlo desde su casilla.",
+        EstadoDeExpediente.EnRevision => "Mesa de partes está revisando sus documentos.",
+        EstadoDeExpediente.Observado => "Tiene una observación por corregir dentro del plazo.",
+        EstadoDeExpediente.Derivado or EstadoDeExpediente.EnAtencion => "Su trámite está siendo atendido.",
+        EstadoDeExpediente.ParaAprobacion => "La respuesta a su trámite está en aprobación.",
+        EstadoDeExpediente.Resuelto => "Su trámite fue resuelto. Pronto recibirá la respuesta en su casilla.",
+        EstadoDeExpediente.Notificado => "La respuesta a su trámite está en su casilla.",
+        EstadoDeExpediente.Archivado => "El expediente fue archivado.",
+        _ => "Su trámite está en proceso.",
+    };
+
+    /// <summary>Avance del expediente: presentado, pago (solo con costo), revisión, atención y respuesta.</summary>
+    public static IReadOnlyList<PasoDeAvance> Avance(Expediente expediente)
+    {
+        ArgumentNullException.ThrowIfNull(expediente);
+        var pasos = new List<string> { "Presentado" };
+        if (!expediente.CostoCongelado.EsGratuito)
+        {
+            pasos.Add("Pago");
+        }
+
+        pasos.AddRange(["Revisión", "Atención", "Respuesta"]);
+        var actual = expediente.Estado switch
+        {
+            EstadoDeExpediente.PendientePago => "Pago",
+            EstadoDeExpediente.EnRevision or EstadoDeExpediente.Observado => "Revisión",
+            EstadoDeExpediente.Derivado or EstadoDeExpediente.EnAtencion or EstadoDeExpediente.ParaAprobacion => "Atención",
+            EstadoDeExpediente.Resuelto => "Respuesta",
+            _ => null, // notificado o archivado: todo hecho
+        };
+        var indiceActual = actual is null ? pasos.Count : pasos.IndexOf(actual);
+        return [.. pasos.Select((p, i) => new PasoDeAvance(p, i < indiceActual ? "hecho" : i == indiceActual ? "actual" : "pendiente"))];
+    }
+
+    private static ConstanciaVista Vista(Constancia c, Expediente e, string institucion)
+        => new(c.Id, c.Tipo, e.NumeroVisible, c.EmitidaEn, institucion, e.TramiteCongelado.Nombre, CodigoDeVerificacion.Formatear(c.Codigo), c.ContenidoHash);
+
+    private static string TipoDeContenido(string tipoCorto) => tipoCorto switch
+    {
+        "pdf" => "application/pdf",
+        "jpeg" => "image/jpeg",
+        "png" => "image/png",
+        _ => "application/octet-stream",
+    };
+}
