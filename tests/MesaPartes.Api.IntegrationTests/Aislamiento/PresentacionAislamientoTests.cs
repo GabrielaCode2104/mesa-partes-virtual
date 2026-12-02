@@ -134,17 +134,19 @@ public sealed class PresentacionAislamientoTests(AccesorioPostgres postgres) : I
     }
 
     [Fact]
-    public async Task Un_beneficiario_no_puede_apuntar_a_un_expediente_de_otra_institucion_por_la_clave_foranea_compuesta()
+    public async Task Una_constancia_no_puede_apuntar_a_un_expediente_de_otra_institucion_por_la_clave_foranea_compuesta()
     {
+        // Constancia y no beneficiario: el expediente de A ya tiene su beneficiario y el índice único saltaría antes que la clave.
         await using var propietario = await _escenario.AbrirComoPropietarioAsync();
 
         var error = await Assert.ThrowsAsync<PostgresException>(() => EjecutarAsync(
             propietario,
-            "INSERT INTO beneficiarios (id, institucion_id, expediente_id, nombres, dni, dni_idx, situacion, grado, relacion) " +
-            "VALUES (gen_random_uuid(), @b, @expediente, '\\x00', '\\x00', 'x', 'estudiante', '1.º', 'padre')",
+            "INSERT INTO constancias (id, institucion_id, expediente_id, tipo, codigo, contenido_hash, emitida_en) " +
+            "VALUES (gen_random_uuid(), @b, @expediente, 'presentacion', 'ZZZZZZZZZZZZ', repeat('0', 64), now())",
             ("b", _escenario.InstitucionB), ("expediente", _expedienteA)));
 
         Assert.Equal("23503", error.SqlState); // violación de clave foránea
+        Assert.Equal("fk_constancias_expediente_institucion", error.ConstraintName);
     }
 
     [Fact]

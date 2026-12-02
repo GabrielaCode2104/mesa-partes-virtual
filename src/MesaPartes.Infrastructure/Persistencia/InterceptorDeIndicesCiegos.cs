@@ -1,3 +1,4 @@
+using MesaPartes.Domain.Expedientes;
 using MesaPartes.Domain.Invitaciones;
 using MesaPartes.Infrastructure.Cifrado;
 using MesaPartes.Infrastructure.Identidad;
@@ -53,6 +54,14 @@ public sealed class InterceptorDeIndicesCiegos : SaveChangesInterceptor
                     break;
                 case Invitacion invitacion:
                     Recalcular(db, entrada, "correo", invitacion.CorreoEnClaro, nameof(Invitacion.CorreoIdx), (c, v) => c.DeCorreo(v));
+                    break;
+                case BorradorDePresentacion borrador:
+                    Recalcular(
+                        db, entrada, "beneficiario_dni", borrador.BeneficiarioDniEnClaro, nameof(BorradorDePresentacion.BeneficiarioDniIdx),
+                        (c, v) => c.DeDni(v));
+                    break;
+                case BeneficiarioDeExpediente beneficiario:
+                    Recalcular(db, entrada, "dni", beneficiario.DniEnClaro, nameof(BeneficiarioDeExpediente.DniIdx), (c, v) => c.DeDni(v));
                     break;
                 default:
                     break;

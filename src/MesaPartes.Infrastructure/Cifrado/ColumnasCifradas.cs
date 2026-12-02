@@ -1,4 +1,6 @@
 using System.Reflection;
+using MesaPartes.Domain.Documentos;
+using MesaPartes.Domain.Expedientes;
 using MesaPartes.Domain.Invitaciones;
 using MesaPartes.Infrastructure.Identidad;
 using MesaPartes.Infrastructure.Persistencia.Entidades;
@@ -81,6 +83,22 @@ public static class ColumnasCifradas
         new ColumnaCifrada(
             typeof(MensajeSaliente), "mensajes_salientes", "parametros",
             nameof(MensajeSaliente.ParametrosEnClaro), nameof(MensajeSaliente.Parametros)),
+
+        // Presentación del trámite (T251): datos del estudiante, nombre original del adjunto y comentario del movimiento.
+        new ColumnaCifrada(
+            typeof(BorradorDePresentacion), "borradores_presentacion", "beneficiario_nombres",
+            nameof(BorradorDePresentacion.BeneficiarioNombresEnClaro), nameof(BorradorDePresentacion.BeneficiarioNombres)),
+        new ColumnaCifrada(
+            typeof(BorradorDePresentacion), "borradores_presentacion", "beneficiario_dni",
+            nameof(BorradorDePresentacion.BeneficiarioDniEnClaro), nameof(BorradorDePresentacion.BeneficiarioDni)),
+        new ColumnaCifrada(
+            typeof(BeneficiarioDeExpediente), "beneficiarios", "nombres",
+            nameof(BeneficiarioDeExpediente.NombresEnClaro), nameof(BeneficiarioDeExpediente.Nombres)),
+        new ColumnaCifrada(
+            typeof(BeneficiarioDeExpediente), "beneficiarios", "dni",
+            nameof(BeneficiarioDeExpediente.DniEnClaro), nameof(BeneficiarioDeExpediente.Dni)),
+        new ColumnaCifrada(typeof(Adjunto), "adjuntos", "nombre_original", nameof(Adjunto.NombreOriginalEnClaro), nameof(Adjunto.NombreOriginal)),
+        new ColumnaCifrada(typeof(Movimiento), "movimientos", "comentario", nameof(Movimiento.Comentario), nameof(Movimiento.ComentarioCifrado)),
     }.GroupBy(c => c.Entidad).ToDictionary(g => g.Key, g => g.ToArray());
 
     /// <summary>Todas las columnas cifradas del catálogo.</summary>

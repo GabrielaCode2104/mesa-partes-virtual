@@ -45,7 +45,11 @@ public sealed class Movimiento : IPerteneceAInstitucion
 
     public string? ActorRol { get; init; }
 
+    /// <summary>Comentario en claro; no se guarda así (Infrastructure lo cifra en <see cref="ComentarioCifrado"/>).</summary>
     public string? Comentario { get; init; }
+
+    /// <summary>Comentario cifrado (T251).</summary>
+    public byte[]? ComentarioCifrado { get; init; }
 
     public bool EsDesvio { get; init; }
 
