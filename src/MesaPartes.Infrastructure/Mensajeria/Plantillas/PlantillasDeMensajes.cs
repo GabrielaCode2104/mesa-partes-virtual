@@ -1,4 +1,5 @@
 using MesaPartes.Application.Mensajeria;
+using MesaPartes.Application.Presentacion;
 
 namespace MesaPartes.Infrastructure.Mensajeria;
 
@@ -33,6 +34,7 @@ public static class PlantillasDeMensajes
         [CodigoDeVerificacion] = ["codigo", "minutos"],
         [Invitacion] = ["enlace", "institucion", "horas"],
         [RestablecerContrasena] = ["enlace", "minutos"],
+        [PlantillasDeLaPresentacion.ExpedientePresentado] = ["numero", "tramite", "institucion"],
     };
 
     /// <summary>Indica si la plantilla existe.</summary>
@@ -102,6 +104,12 @@ public static class PlantillasDeMensajes
                 "No se creó nada y su casilla sigue como estaba. Si fue usted, inicie sesión o use «¿Olvidó su contraseña?» " +
                 "en la página de la institución. Si no fue usted, no tiene que hacer nada: su contraseña sigue siendo la misma, " +
                 "pero puede comunicárselo a la institución."),
+            PlantillasDeLaPresentacion.ExpedientePresentado => new MensajeRenderizado(
+                $"Expediente {parametros["numero"]} presentado",
+                esSms
+                    ? $"Mesa de Partes Virtual: {parametros["institucion"]} recibió su trámite {parametros["tramite"]}, expediente {parametros["numero"]}."
+                    : $"{parametros["institucion"]} recibió su trámite «{parametros["tramite"]}». Su número de expediente es " +
+                      $"{parametros["numero"]}. Puede ver su avance y su constancia de presentación en su casilla."),
             _ => throw new ArgumentException($"La plantilla '{plantilla}' no existe.", nameof(plantilla)),
         };
     }

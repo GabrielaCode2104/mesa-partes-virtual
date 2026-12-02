@@ -75,6 +75,13 @@ public static class IdentidadConfiguracion
         servicios.TryAddScoped<Application.Tramites.IRepositorioDeTramites, Persistencia.Tramites.RepositorioDeTramites>();
         servicios.TryAddScoped<Application.Tramites.ITramites, Application.Tramites.GestionDeTramites>();
         servicios.TryAddScoped<Application.Tramites.CargarTupaDeEjemplo>();
+
+        // Módulo 2: presentación y expedientes del administrado (T252).
+        servicios.TryAddSingleton<Application.Constancias.IGeneradorDeCodigosDeConstancia, Application.Constancias.GeneradorDeCodigosDeConstanciaAleatorios>();
+        servicios.TryAddScoped<Application.Presentacion.IRepositorioDePresentacion, Persistencia.Expedientes.RepositorioDePresentacion>();
+        servicios.TryAddScoped<Application.Presentacion.IPresentacion, Application.Presentacion.ServicioDePresentacion>();
+        servicios.TryAddScoped<Application.Expedientes.IRepositorioDeExpedientes, Persistencia.Expedientes.RepositorioDeExpedientes>();
+        servicios.TryAddScoped<Application.Expedientes.IMisExpedientes, Application.Expedientes.ServicioDeMisExpedientes>();
         servicios.TryAddScoped<Application.Auditoria.IConsultaDeAuditoria, Persistencia.ConsultaDeAuditoria>();
         return servicios;
     }
