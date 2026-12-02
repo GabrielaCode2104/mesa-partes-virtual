@@ -99,4 +99,10 @@ describe('PantallaDeDetalleDeTramite', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument()
   })
+
+  it('ofrece presentar el trámite: es el paso 1 de 4 de la presentación (T245)', async () => {
+    mostrar()
+
+    expect(await screen.findByRole('link', { name: 'Presentar este trámite' })).toHaveAttribute('href', `/tramites/${ID}/presentar`)
+  })
 })

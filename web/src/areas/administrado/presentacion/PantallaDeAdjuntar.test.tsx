@@ -1,0 +1,124 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import { ErrorDeApi } from '../../../api/errores'
+import { problema, renderizar, simularApi } from '../../../pruebas/ayudas'
+import { ADJUNTO, borrador } from './datosDePrueba'
+import { PantallaDeAdjuntar, type SubirArchivo } from './PantallaDeAdjuntar'
+
+const OBTENER = 'GET /presentaciones/borradores/b1'
+const QUITAR = 'DELETE /presentaciones/borradores/b1/adjuntos/a1'
+
+function pdf(nombre = 'solicitud.pdf', tamano = 1024) {
+  return new File([new Uint8Array(tamano)], nombre, { type: 'application/pdf' })
+}
+
+function mostrar(datos: () => object, subir: SubirArchivo = vi.fn(), respuestas: Parameters<typeof simularApi>[0] = {}) {
+  const api = simularApi({ [OBTENER]: () => Response.json(datos()), ...respuestas })
+  renderizar(<PantallaDeAdjuntar cliente={api.cliente} borradorId="b1" subir={subir} />, { ruta: '/presentar/b1/documentos' })
+  return api
+}
+
+/** Pantalla 39 (T245, FR-207, FR-209, FR-214, RNF-16): paso 3 de 4, adjuntar los documentos que pide el trámite. */
+describe('PantallaDeAdjuntar (pantalla 39)', () => {
+  it('es el paso 3 de 4 y pide solo los requisitos de adjuntar, en el orden del trámite', async () => {
+    mostrar(() => borrador('apoderado'))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Adjunte sus documentos' })).toBeInTheDocument()
+    expect(screen.getByText('Paso 3 de 4')).toBeInTheDocument()
+    const requisitos = within(screen.getByRole('list', { name: 'Documentos que pide el trámite' })).getAllByRole('listitem')
+    expect(requisitos.map((r) => within(r).getByRole('heading').textContent)).toEqual(['Solicitud firmada', 'Carta poder simple'])
+  })
+
+  it('con la madre no pide la carta poder', async () => {
+    mostrar(() => borrador('madre'))
+
+    await screen.findByRole('heading', { level: 1 })
+    expect(screen.queryByText('Carta poder simple')).toBeNull()
+  })
+
+  it('muestra el progreso de la subida y luego el archivo con el contador de archivos y megabytes', async () => {
+    const usuario = userEvent.setup()
+    let adjuntos: object[] = []
+    let terminar: () => void = () => undefined
+    const subir = vi.fn<SubirArchivo>(async (_borrador, _requisito, _archivo, alProgreso) => {
+      alProgreso(40)
+      await new Promise<void>((resolver) => (terminar = resolver))
+      adjuntos = [ADJUNTO]
+      return ADJUNTO
+    })
+    mostrar(() => borrador('madre', adjuntos), subir)
+
+    await usuario.upload(await screen.findByLabelText('Adjuntar Solicitud'), pdf())
+
+    expect(await screen.findByRole('progressbar', { name: 'Subiendo solicitud.pdf' })).toHaveAttribute('aria-valuenow', '40')
+    expect(subir).toHaveBeenCalledWith('b1', 'r1', expect.any(File), expect.any(Function))
+    terminar()
+    expect(await screen.findByText('solicitud.pdf')).toBeInTheDocument()
+    expect(screen.getByText('1 de 10 archivos · 1.0 MB de 20 MB')).toBeInTheDocument()
+  })
+
+  it('un formato no permitido muestra el mensaje con el foco', async () => {
+    const usuario = userEvent.setup()
+    const subir = vi.fn<SubirArchivo>(async () => {
+      throw new ErrorDeApi(415, 'archivo_no_permitido')
+    })
+    mostrar(() => borrador('madre'), subir)
+
+    await usuario.upload(await screen.findByLabelText('Adjuntar Solicitud'), pdf('foto.pdf'))
+
+    const alerta = await screen.findByRole('alert')
+    expect(alerta).toHaveTextContent('El archivo no tiene un formato permitido.')
+    expect(alerta).toHaveFocus()
+  })
+
+  it('un archivo de más de 5 MB se rechaza sin subirlo', async () => {
+    const usuario = userEvent.setup()
+    const subir = vi.fn<SubirArchivo>()
+    mostrar(() => borrador('madre'), subir)
+
+    await usuario.upload(await screen.findByLabelText('Adjuntar Solicitud'), pdf('grande.pdf', 5 * 1024 * 1024 + 1))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('supera los 5 MB')
+    expect(subir).not.toHaveBeenCalled()
+  })
+
+  it('quitar un documento lo borra en el servidor y lo saca de la lista', async () => {
+    const usuario = userEvent.setup()
+    let adjuntos: object[] = [ADJUNTO]
+    const api = mostrar(() => borrador('madre', adjuntos), vi.fn(), {
+      [QUITAR]: () => {
+        adjuntos = []
+        return new Response(null, { status: 204 })
+      },
+    })
+
+    await usuario.click(await screen.findByRole('button', { name: 'Quitar solicitud.pdf' }))
+
+    await waitFor(() => expect(screen.queryByText('solicitud.pdf')).toBeNull())
+    expect(api.veces(QUITAR)).toBe(1)
+  })
+
+  it('no deja continuar hasta adjuntar los obligatorios y luego lleva a la declaración', async () => {
+    const usuario = userEvent.setup()
+    mostrar(() => borrador('madre', [ADJUNTO]))
+
+    await usuario.click(await screen.findByRole('button', { name: 'Continuar' }))
+
+    await waitFor(() => expect(screen.getByTestId('ruta')).toHaveTextContent('/presentar/b1/enviar'))
+  })
+
+  it('con un obligatorio sin adjuntar el botón «Continuar» está deshabilitado y lo explica', async () => {
+    mostrar(() => borrador('apoderado', [ADJUNTO]))
+
+    expect(await screen.findByRole('button', { name: 'Continuar' })).toBeDisabled()
+    expect(screen.getByText('Falta adjuntar: Carta poder simple')).toBeInTheDocument()
+  })
+
+  it('un borrador vencido o ajeno se informa y ofrece volver a los trámites', async () => {
+    mostrar(() => ({}), vi.fn(), { [OBTENER]: () => problema(404, 'no_encontrado') })
+
+    expect(await screen.findByRole('heading', { name: 'Esta solicitud ya no está disponible' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ver los trámites' })).toHaveAttribute('href', '/tramites')
+  })
+})

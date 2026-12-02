@@ -1,4 +1,5 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { problema, renderizar, simularApi } from '../../../pruebas/ayudas'
 import { PantallaDeCasilla } from './PantallaDeCasilla'
@@ -13,10 +14,36 @@ const VACIA = {
   elementos: [],
 }
 
+const EXPEDIENTES = 'GET /expedientes'
+
+const DOS_EXPEDIENTES = {
+  total: 2,
+  expedientes: [
+    {
+      id: 'e2',
+      numero: '2026-000002',
+      tramite: 'Certificado de estudios',
+      estado: 'pendiente_pago',
+      paraBeneficiario: 'Luis Quispe Ramos',
+      nota: 'Pague el trámite para que la institución empiece a revisarlo.',
+      actualizadoEn: '2026-12-01T16:00:00Z',
+    },
+    {
+      id: 'e1',
+      numero: '2026-000001',
+      tramite: 'Constancia de estudios',
+      estado: 'en_revision',
+      nota: 'Mesa de partes está revisando sus documentos.',
+      actualizadoEn: '2026-12-01T15:00:00Z',
+    },
+  ],
+}
+
 function mostrar(respuestas: Parameters<typeof simularApi>[0] = {}) {
   const api = simularApi({
     [CASILLA]: () => Response.json(VACIA),
     [SESION]: () => Response.json({ estado: 'activa', roles: ['administrado'], nombres: 'María Elena Quispe Huamán' }),
+    [EXPEDIENTES]: () => Response.json({ total: 0, expedientes: [] }),
     ...respuestas,
   })
   renderizar(<PantallaDeCasilla cliente={api.cliente} />, { ruta: '/casilla' })
@@ -48,12 +75,51 @@ describe('PantallaDeCasilla (pantalla 4)', () => {
     expect(await screen.findByText('Casilla de María Elena Quispe Huamán')).toBeInTheDocument()
   })
 
-  it('oculta lo que no pertenece al módulo 1: trámites y «Cómo funciona la casilla»', async () => {
+  it('sin expedientes invita a ver los trámites y no muestra «Cómo funciona la casilla»', async () => {
     mostrar()
-    await screen.findByRole('heading', { level: 1 })
 
-    expect(screen.queryByText(/trámites/i)).toBeNull()
+    expect(await screen.findByRole('link', { name: 'Ver los trámites' })).toHaveAttribute('href', '/tramites')
     expect(screen.queryByText(/Cómo funciona la casilla/)).toBeNull()
+  })
+
+  // ---------- módulo 2: pantalla 44 (T245, FR-215, R-212) ----------
+
+  it('tiene las pestañas Solicitudes, Avisos y Documentos, con Solicitudes elegida', async () => {
+    mostrar()
+
+    expect(await screen.findByRole('tab', { name: /Solicitudes/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: /Avisos/ })).toHaveAttribute('aria-selected', 'false')
+    expect(screen.getByRole('tab', { name: /Documentos/ })).toHaveAttribute('aria-selected', 'false')
+  })
+
+  it('lista los expedientes del titular, el más reciente primero, con su estado, para quién es y el seguimiento', async () => {
+    mostrar({
+      [CASILLA]: () => Response.json({ ...VACIA, contadores: { notificaciones: 0, solicitudes: 2, documentos: 2 } }),
+      [EXPEDIENTES]: () => Response.json(DOS_EXPEDIENTES),
+    })
+
+    const lista = await screen.findByRole('list', { name: 'Sus solicitudes' })
+    const elementos = within(lista).getAllByRole('listitem')
+    expect(elementos).toHaveLength(2)
+    expect(elementos[0]).toHaveTextContent('2026-000002')
+    expect(elementos[0]).toHaveTextContent('Certificado de estudios')
+    expect(elementos[0]).toHaveTextContent('Pendiente de pago')
+    expect(elementos[0]).toHaveTextContent('Para Luis Quispe Ramos')
+    expect(elementos[1]).toHaveTextContent('En revisión')
+    expect(elementos[1]).not.toHaveTextContent('Para ')
+    expect(within(elementos[1]!).getByRole('link', { name: 'Ver seguimiento del 2026-000001' })).toHaveAttribute('href', '/expedientes/e1')
+    expect(screen.getByText('Solicitudes').previousElementSibling).toHaveTextContent('2')
+    expect(screen.queryByRole('heading', { name: 'Su casilla está lista' })).toBeNull()
+  })
+
+  it('en Avisos y Documentos explica dónde encontrar cada cosa', async () => {
+    const usuario = userEvent.setup()
+    mostrar()
+
+    await usuario.click(await screen.findByRole('tab', { name: /Avisos/ }))
+    expect(screen.getByRole('tabpanel')).toHaveTextContent('No tiene avisos')
+    await usuario.click(screen.getByRole('tab', { name: /Documentos/ }))
+    expect(screen.getByRole('tabpanel')).toHaveTextContent('constancias')
   })
 
   it('sin perfil de administrado informa que no tiene casilla', async () => {

@@ -1,0 +1,126 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
+import { problema, renderizar, simularApi } from '../../../pruebas/ayudas'
+import { ADJUNTO, borrador } from './datosDePrueba'
+import { PantallaDeDeclarar } from './PantallaDeDeclarar'
+
+const OBTENER = 'GET /presentaciones/borradores/b1'
+const ENVIAR = 'POST /presentaciones/borradores/b1/enviar'
+const PRESENTADO = { id: 'e1', numero: '2026-000001', estado: 'en_revision', costo: '0.00', constanciaId: 'c1', debePagar: false }
+
+function mostrar(respuestas: Parameters<typeof simularApi>[0] = {}, datos = borrador('apoderado', [ADJUNTO])) {
+  const api = simularApi({
+    [OBTENER]: () => Response.json(datos),
+    [ENVIAR]: () => Response.json(PRESENTADO, { status: 201 }),
+    ...respuestas,
+  })
+  renderizar(<PantallaDeDeclarar cliente={api.cliente} borradorId="b1" />, { ruta: '/presentar/b1/enviar' })
+  return api
+}
+
+async function declararYEnviar() {
+  const usuario = userEvent.setup()
+  await usuario.click(await screen.findByRole('checkbox', { name: /Declaro que los datos/ }))
+  await usuario.click(screen.getByRole('button', { name: 'Enviar trámite' }))
+  return usuario
+}
+
+/** Pantalla 40 (T245, FR-207, FR-208, FR-210 a FR-213, FR-261, RNF-16): paso 4 de 4, declarar y enviar. */
+describe('PantallaDeDeclarar (pantalla 40)', () => {
+  it('es el paso 4 de 4 y resume el trámite, para quién es, la relación y los documentos', async () => {
+    mostrar()
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Revise y envíe su trámite' })).toBeInTheDocument()
+    expect(screen.getByText('Paso 4 de 4')).toBeInTheDocument()
+    const resumen = screen.getByRole('region', { name: 'Resumen' })
+    expect(resumen).toHaveTextContent('Constancia de estudios')
+    expect(resumen).toHaveTextContent('Un estudiante que usted representa')
+    expect(resumen).toHaveTextContent('Apoderado')
+    expect(within(resumen).getByText('solicitud.pdf')).toBeInTheDocument()
+    expect(resumen).toHaveTextContent('Gratuito')
+  })
+
+  it('sin marcar la declaración avisa con el foco y no envía', async () => {
+    const usuario = userEvent.setup()
+    const api = mostrar()
+
+    await usuario.click(await screen.findByRole('button', { name: 'Enviar trámite' }))
+
+    const alerta = await screen.findByRole('alert')
+    expect(alerta).toHaveTextContent('Debe aceptar la declaración de veracidad')
+    expect(alerta).toHaveFocus()
+    expect(api.veces(ENVIAR)).toBe(0)
+  })
+
+  it('envía la declaración con una clave de solicitud y muestra el número, la constancia y el seguimiento', async () => {
+    const api = mostrar()
+
+    await declararYEnviar()
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Trámite presentado' })).toBeInTheDocument()
+    expect(screen.getByText('2026-000001')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ver constancia de presentación' })).toHaveAttribute('href', '/constancias/c1')
+    expect(screen.getByRole('link', { name: 'Ver el seguimiento' })).toHaveAttribute('href', '/expedientes/e1')
+    expect(await api.cuerpoDe(ENVIAR)).toEqual({ declaracionDeVeracidad: true })
+    expect(api.solicitudDe(ENVIAR).headers.get('Idempotency-Key')).toMatch(/^[0-9a-f-]{36}$/)
+  })
+
+  it('con costo avisa el monto que queda pendiente de pago', async () => {
+    mostrar({ [ENVIAR]: () => Response.json({ ...PRESENTADO, estado: 'pendiente_pago', costo: '15.00', debePagar: true }, { status: 201 }) })
+
+    await declararYEnviar()
+
+    expect(await screen.findByText(/pendiente de pago de S\/ 15\.00/)).toBeInTheDocument()
+  })
+
+  it('mientras envía deshabilita el botón, así que un doble clic no envía dos veces', async () => {
+    let responder: (respuesta: Response) => void = () => undefined
+    const api = mostrar({ [ENVIAR]: () => new Promise<Response>((resolver) => (responder = resolver)) })
+
+    const usuario = await declararYEnviar()
+    const boton = screen.getByRole('button', { name: 'Enviando…' })
+    expect(boton).toBeDisabled()
+    await usuario.click(boton)
+    responder(Response.json(PRESENTADO, { status: 201 }))
+
+    expect(await screen.findByRole('heading', { name: 'Trámite presentado' })).toBeInTheDocument()
+    expect(api.veces(ENVIAR)).toBe(1)
+  })
+
+  it('tras un error de red reintenta con la misma clave de solicitud', async () => {
+    let intento = 0
+    const api = mostrar({
+      [ENVIAR]: () => (++intento === 1 ? Promise.reject(new TypeError('Failed to fetch')) : Response.json(PRESENTADO, { status: 200 })),
+    })
+
+    const usuario = await declararYEnviar()
+    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos conectarnos')
+    await usuario.click(screen.getByRole('button', { name: 'Enviar trámite' }))
+
+    expect(await screen.findByRole('heading', { name: 'Trámite presentado' })).toBeInTheDocument()
+    expect(api.solicitudDe(ENVIAR, 1).headers.get('Idempotency-Key')).toBe(api.solicitudDe(ENVIAR, 0).headers.get('Idempotency-Key'))
+  })
+
+  it.each([
+    ['tramite_no_disponible', 'El trámite ya no está disponible para presentar.'],
+    ['horario_requerido', 'La institución aún no tiene un horario de atención'],
+    ['institucion_no_disponible', 'Esta institución no está disponible por ahora.'],
+  ])('si la API responde %s lo explica con el foco y sin perder lo marcado', async (codigo, mensaje) => {
+    mostrar({ [ENVIAR]: () => problema(409, codigo) })
+
+    await declararYEnviar()
+
+    const alerta = await screen.findByRole('alert')
+    expect(alerta).toHaveTextContent(mensaje)
+    expect(alerta).toHaveFocus()
+    expect(screen.getByRole('checkbox', { name: /Declaro que los datos/ })).toBeChecked()
+  })
+
+  it('un borrador que ya no existe se informa y ofrece ver la casilla', async () => {
+    mostrar({ [OBTENER]: () => problema(404, 'no_encontrado') })
+
+    expect(await screen.findByRole('heading', { name: 'Esta solicitud ya no está disponible' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Ir a mi casilla' })).toHaveAttribute('href', '/casilla'))
+  })
+})

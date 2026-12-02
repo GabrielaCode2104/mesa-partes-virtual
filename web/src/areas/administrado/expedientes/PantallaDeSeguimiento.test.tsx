@@ -1,0 +1,103 @@
+import { screen, within } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { problema, renderizar, simularApi } from '../../../pruebas/ayudas'
+import { PantallaDeSeguimiento } from './PantallaDeSeguimiento'
+
+const OBTENER = 'GET /expedientes/e1'
+const CONSTANCIAS = 'GET /expedientes/e1/constancias'
+
+const EXPEDIENTE = {
+  id: 'e1',
+  numero: '2026-000001',
+  tramite: 'Constancia de estudios',
+  estado: 'en_revision',
+  paraBeneficiario: 'Luis Quispe Ramos',
+  nota: 'Mesa de partes está revisando sus documentos.',
+  actualizadoEn: '2026-12-01T15:00:00Z',
+  presentadoEn: '2026-12-01T15:00:00Z',
+  venceEn: '2026-12-04T22:00:00Z',
+  plazoSuspendido: false,
+  costo: '0.00',
+  debePagar: false,
+  avance: [
+    { nombre: 'Presentado', estado: 'hecho' },
+    { nombre: 'Revisión', estado: 'actual' },
+    { nombre: 'Atención', estado: 'pendiente' },
+    { nombre: 'Respuesta', estado: 'pendiente' },
+  ],
+}
+
+const CONSTANCIA = {
+  id: 'c1',
+  tipo: 'presentacion',
+  numeroExpediente: '2026-000001',
+  emitidaEn: '2026-12-01T15:00:00Z',
+  institucion: 'Colegio Los Andes',
+  detalle: 'Constancia de estudios',
+  codigo: 'ABCD-1234-EFGH',
+  huella: 'a'.repeat(64),
+}
+
+function mostrar(respuestas: Parameters<typeof simularApi>[0] = {}) {
+  const api = simularApi({
+    [OBTENER]: () => Response.json(EXPEDIENTE),
+    [CONSTANCIAS]: () => Response.json({ constancias: [CONSTANCIA] }),
+    ...respuestas,
+  })
+  renderizar(<PantallaDeSeguimiento cliente={api.cliente} expedienteId="e1" />, { ruta: '/expedientes/e1' })
+  return api
+}
+
+/** Pantalla 45 (T245, FR-215, FR-233): seguimiento del expediente sin datos internos. */
+describe('PantallaDeSeguimiento (pantalla 45)', () => {
+  it('mientras carga avisa con un estado ocupado', () => {
+    mostrar({ [OBTENER]: () => new Promise<Response>(() => undefined) })
+
+    expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true')
+  })
+
+  it('muestra el número, el trámite, para quién es, el estado en lenguaje simple, la nota y el plazo', async () => {
+    mostrar()
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Expediente 2026-000001' })).toBeInTheDocument()
+    expect(screen.getByText('Constancia de estudios')).toBeInTheDocument()
+    expect(screen.getByText('Para Luis Quispe Ramos')).toBeInTheDocument()
+    expect(screen.getByText('En revisión')).toBeInTheDocument()
+    expect(screen.getByText('Mesa de partes está revisando sus documentos.')).toBeInTheDocument()
+    expect(screen.getByText(/Plazo de atención hasta el 4 de diciembre de 2026/)).toBeInTheDocument()
+  })
+
+  it('marca en el avance el paso actual', async () => {
+    mostrar()
+
+    const pasos = within(await screen.findByRole('list', { name: 'Avance del trámite' })).getAllByRole('listitem')
+    expect(pasos.map((p) => p.textContent)).toEqual(['Presentado (hecho)', 'Revisión (en curso)', 'Atención (pendiente)', 'Respuesta (pendiente)'])
+    expect(pasos[1]).toHaveAttribute('aria-current', 'step')
+  })
+
+  it('con el plazo suspendido lo dice en lugar de la fecha', async () => {
+    mostrar({ [OBTENER]: () => Response.json({ ...EXPEDIENTE, plazoSuspendido: true }) })
+
+    expect(await screen.findByText(/El plazo está suspendido/)).toBeInTheDocument()
+  })
+
+  it('enlaza a sus constancias', async () => {
+    mostrar()
+
+    expect(await screen.findByRole('link', { name: 'Constancia de presentación' })).toHaveAttribute('href', '/constancias/c1')
+  })
+
+  it('un expediente ajeno o inexistente se informa sin detalles', async () => {
+    mostrar({ [OBTENER]: () => problema(404, 'no_encontrado') })
+
+    expect(await screen.findByRole('heading', { name: 'No encontramos este expediente' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ir a mi casilla' })).toHaveAttribute('href', '/casilla')
+  })
+
+  it('si falla la carga ofrece reintentar', async () => {
+    mostrar({ [OBTENER]: () => problema(500, 'desconocido') })
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Reintentar|Intentar de nuevo/ })).toBeInTheDocument()
+  })
+})
