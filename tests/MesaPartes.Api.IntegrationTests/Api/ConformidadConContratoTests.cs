@@ -14,7 +14,8 @@ namespace MesaPartes.Api.IntegrationTests.Api;
 
 /// <summary>
 /// T067 (RNF-12, FR-035): compara las rutas, los métodos y los cuerpos de solicitud que expone la API con
-/// <c>specs/001-instituciones-auth-casilla/contracts/openapi.yaml</c> y falla si una ruta incluye datos personales o tokens
+/// los contratos de los módulos (<c>specs/001-instituciones-auth-casilla/contracts/openapi.yaml</c> y
+/// <c>specs/002-tramites-pagos-derivacion/contracts/openapi.yaml</c>) y falla si una ruta incluye datos personales o tokens
 /// (en la ruta o en la consulta). La entrega implementa solo una parte del contrato, así que la comparación va de la API al
 /// contrato: todo lo que se expone debe estar en él y con la forma que declara. No necesita base de datos (el arranque no
 /// abre conexiones).
@@ -100,7 +101,8 @@ public sealed partial class ConformidadConContratoTests
             }
 
             comparados++;
-            var propias = cuerpo.Tipo.GetProperties().Select(p => p.Name);
+            // Solo propiedades de instancia: las estáticas (como ConfiguracionDeTramites.PorDefecto) no viajan en el cuerpo.
+            var propias = cuerpo.Tipo.GetProperties(BindingFlags.Public | BindingFlags.Instance).Select(p => p.Name);
             problemas.AddRange(propias
                 .Where(p => !propiedades.Contains(p, StringComparer.OrdinalIgnoreCase))
                 .Select(p => $"{accion.Metodo} {accion.Ruta}: '{p}' no está en el esquema {esquema}"));
@@ -142,7 +144,11 @@ public sealed partial class ConformidadConContratoTests
     [Fact]
     public void Las_rutas_de_apoyo_de_desarrollo_no_se_documentan_en_el_contrato()
     {
-        Assert.DoesNotContain(ContratoLeido.Value.Operaciones, o => o.Ruta.StartsWith("/dev", StringComparison.Ordinal));
+        // Regla del contrato del módulo 1 (T067). El del módulo 2 documenta a propósito /dev/mercadopago/* (plan.md, punto 5).
+        var contratoDelModuloUno = LeerContrato(File.ReadAllLines(Path.Combine(
+            RaizDelRepositorio(), "specs", "001-instituciones-auth-casilla", "contracts", "openapi.yaml")));
+
+        Assert.DoesNotContain(contratoDelModuloUno.Operaciones, o => o.Ruta.StartsWith("/dev", StringComparison.Ordinal));
     }
 
     // ---------- Apoyo ----------
@@ -215,7 +221,12 @@ public sealed partial class ConformidadConContratoTests
         return acciones;
     }
 
-    private static Contrato LeerContrato()
+    /// <summary>
+    /// Une los contratos de todos los módulos (<c>specs/*/contracts/openapi.yaml</c>): la API expone las rutas del módulo 1 y,
+    /// desde T229, también las del módulo 2. Los esquemas se califican con la carpeta del módulo porque ambos contratos
+    /// definen esquemas con el mismo nombre (<c>Problema</c>, <c>Dni</c>, …) y cada cuerpo se compara con el de su contrato.
+    /// </summary>
+    private static string RaizDelRepositorio()
     {
         var carpeta = new DirectoryInfo(AppContext.BaseDirectory);
         while (carpeta is not null && !File.Exists(Path.Combine(carpeta.FullName, "MesaPartes.slnx")))
@@ -223,9 +234,46 @@ public sealed partial class ConformidadConContratoTests
             carpeta = carpeta.Parent;
         }
 
-        var yaml = File.ReadAllLines(Path.Combine(
-            carpeta!.FullName, "specs", "001-instituciones-auth-casilla", "contracts", "openapi.yaml"));
+        return carpeta!.FullName;
+    }
 
+    private static Contrato LeerContrato()
+    {
+        var archivos = Directory.GetDirectories(Path.Combine(RaizDelRepositorio(), "specs"))
+            .Select(modulo => Path.Combine(modulo, "contracts", "openapi.yaml"))
+            .Where(File.Exists)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        Assert.True(archivos.Count >= 2, "No se encontraron los contratos de los dos módulos.");
+
+        var union = new Contrato([], [], [], [], []);
+        foreach (var archivo in archivos)
+        {
+            var modulo = Path.GetFileName(Path.GetDirectoryName(Path.GetDirectoryName(archivo)))!;
+            var contrato = LeerContrato(File.ReadAllLines(archivo));
+            union.Operaciones.UnionWith(contrato.Operaciones);
+            union.ParametrosDeRutaYConsulta.AddRange(contrato.ParametrosDeRutaYConsulta);
+            foreach (var (operacion, esquema) in contrato.EsquemaDelCuerpo)
+            {
+                union.EsquemaDelCuerpo.TryAdd(operacion, $"{modulo}#{esquema}");
+            }
+
+            foreach (var (esquema, propiedades) in contrato.PropiedadesDeEsquemas)
+            {
+                union.PropiedadesDeEsquemas[$"{modulo}#{esquema}"] = propiedades;
+            }
+
+            foreach (var (operacion, codigos) in contrato.Respuestas)
+            {
+                union.Respuestas.TryAdd(operacion, codigos);
+            }
+        }
+
+        return union;
+    }
+
+    private static Contrato LeerContrato(string[] yaml)
+    {
         var operaciones = new HashSet<(string, string)>();
         var cuerpos = new Dictionary<(string, string), string>();
         var esquemas = new Dictionary<string, HashSet<string>>();
