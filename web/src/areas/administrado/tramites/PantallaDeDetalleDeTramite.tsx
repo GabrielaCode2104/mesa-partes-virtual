@@ -9,7 +9,7 @@ import { clienteDeApi } from '../../../api/cliente'
 import { useTramitePublico } from '../../../api/tramites'
 import { ErrorDeApi } from '../../../api/errores'
 import { Aviso, Boton, Sello, Tarjeta } from '../../../componentes'
-import { RUTAS } from '../../../rutas/areas'
+import { RUTAS, rutaDePresentacion } from '../../../rutas/areas'
 import { ErrorDeCarga } from '../../institucion/comunes'
 import { mencionaElDni } from '../../institucion/tupa/mencionaElDni'
 import type { RotuloDelCatalogo } from '../../comun/rotulo'
@@ -99,6 +99,10 @@ export function PantallaDeDetalleDeTramite({ cliente = clienteDeApi, tramiteId, 
           No se pide copia del DNI: su identidad ya está registrada en su casilla, y la del estudiante se escribe como dato.
         </Aviso>
       )}
+      {/* T255: paso 1 de 4 de la presentación; sin sesión, la ruta lleva a iniciar sesión. */}
+      <Boton asChild anchoCompleto>
+        <Link to={rutaDePresentacion(tramite.id)}>Presentar este trámite</Link>
+      </Boton>
       <Link
         to={RUTAS.administrado.tramites}
         className="min-h-11 self-start py-2 text-base text-lacre underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta-sepia"

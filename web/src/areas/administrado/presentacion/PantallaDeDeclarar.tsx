@@ -1,0 +1,186 @@
+/*
+ * Pantalla 40, paso 4 de 4 de la presentación: revisar, declarar y enviar (T255, FR-207, FR-208, FR-210 a FR-213, FR-261, RNF-16).
+ * El resumen muestra el trámite, para quién es, la relación y los documentos. El envío lleva una clave de solicitud
+ * (`Idempotency-Key`) que se genera una vez por pantalla: un doble clic o un reintento tras un error de red devuelven el mismo
+ * expediente. Los bloqueos del servidor (trámite retirado, institución sin horario o desactivada) se explican con el foco en el
+ * mensaje y sin perder lo marcado. Al terminar se muestran el número y los enlaces a la constancia y al seguimiento.
+ */
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useRef, useState } from 'react'
+import { Link } from 'react-router'
+import { clienteDeApi, resolver } from '../../../api/cliente'
+import { ErrorDeApi, mensajeParaCodigo } from '../../../api/errores'
+import { CLAVE_DE_MIS_EXPEDIENTES, useBorrador, type ExpedientePresentado } from '../../../api/presentacion'
+import { Aviso, Boton, Sello, Tarjeta } from '../../../componentes'
+import { RUTAS, rutaDeLaConstancia, rutaDelExpediente } from '../../../rutas/areas'
+import { ErrorDeCarga } from '../../institucion/comunes'
+import { formatearCosto } from '../tramites/formatos'
+import { CabeceraDelPaso, Cargando, SolicitudNoDisponible } from './comunes'
+
+export interface PropiedadesDeDeclarar {
+  cliente?: typeof clienteDeApi
+  borradorId: string
+}
+
+const RELACIONES: Record<string, string> = { padre: 'Padre', madre: 'Madre', apoderado: 'Apoderado' }
+
+export function PantallaDeDeclarar({ cliente = clienteDeApi, borradorId }: PropiedadesDeDeclarar) {
+  const consultas = useQueryClient()
+  const consulta = useBorrador(borradorId, cliente)
+  const clave = useRef<string>(crypto.randomUUID())
+  const [declara, setDeclara] = useState(false)
+  const [error, setError] = useState<{ mensaje: string; vez: number } | undefined>()
+  const [presentado, setPresentado] = useState<ExpedientePresentado | undefined>()
+
+  function mostrarError(mensaje: string) {
+    setError((anterior) => ({ mensaje, vez: (anterior?.vez ?? 0) + 1 }))
+  }
+
+  const enviar = useMutation({
+    mutationFn: () =>
+      resolver(
+        cliente.POST('/presentaciones/borradores/{borradorId}/enviar', {
+          params: { path: { borradorId }, header: { 'Idempotency-Key': clave.current } },
+          body: { declaracionDeVeracidad: true },
+        }),
+      ),
+    onSuccess: (expediente) => {
+      setPresentado(expediente)
+      void consultas.invalidateQueries({ queryKey: CLAVE_DE_MIS_EXPEDIENTES })
+      void consultas.invalidateQueries({ queryKey: ['casilla'] })
+    },
+    onError: (fallo) => mostrarError(fallo instanceof ErrorDeApi ? fallo.message : mensajeParaCodigo(undefined)),
+  })
+
+  function alEnviar() {
+    if (enviar.isPending) {
+      return
+    }
+    if (!declara) {
+      mostrarError(mensajeParaCodigo('declaracion_requerida'))
+      return
+    }
+    setError(undefined)
+    enviar.mutate()
+  }
+
+  if (presentado !== undefined) {
+    return (
+      <div className="flex flex-col gap-4 py-4">
+        <Aviso tono="exito">Su trámite se presentó correctamente. Le enviamos el número a su correo.</Aviso>
+        <h1 className="font-titulo text-2xl leading-snug">Trámite presentado</h1>
+        <Tarjeta>
+          <p className="text-sm text-tinta-tenue">Número de expediente</p>
+          <p className="font-titulo text-3xl tracking-wide">{presentado.numero}</p>
+          <p className="mt-2 text-base">
+            {presentado.debePagar
+              ? `Su expediente queda pendiente de pago de ${formatearCosto(presentado.costo ?? '0.00')}. El plazo de atención empieza cuando se confirme el pago.`
+              : 'Su expediente ya está en revisión. El plazo de atención empezó a contar.'}
+          </p>
+        </Tarjeta>
+        {presentado.constanciaId === undefined ? null : (
+          <Boton asChild anchoCompleto>
+            <Link to={rutaDeLaConstancia(presentado.constanciaId)}>Ver constancia de presentación</Link>
+          </Boton>
+        )}
+        <Boton asChild variante="secundario" anchoCompleto>
+          <Link to={rutaDelExpediente(presentado.id)}>Ver el seguimiento</Link>
+        </Boton>
+      </div>
+    )
+  }
+
+  if (consulta.isPending) {
+    return <Cargando texto="Cargando su solicitud…" />
+  }
+  if (consulta.isError) {
+    return consulta.error instanceof ErrorDeApi && consulta.error.estado === 404 ? (
+      <SolicitudNoDisponible destino={RUTAS.administrado.casilla} rotulo="Ir a mi casilla" />
+    ) : (
+      <ErrorDeCarga error={consulta.error} alReintentar={() => void consulta.refetch()} />
+    )
+  }
+
+  const borrador = consulta.data
+  const esPropio = borrador.paraQuien === 'propio'
+  return (
+    <div className="flex flex-col gap-4 py-4">
+      <CabeceraDelPaso paso={4} titulo="Revise y envíe su trámite" />
+      {error === undefined ? null : (
+        <Aviso key={error.vez} tono="error">
+          {error.mensaje}
+        </Aviso>
+      )}
+      <section aria-labelledby="resumen" className="flex flex-col gap-2">
+        <h2 id="resumen" className="font-titulo text-lg">
+          Resumen
+        </h2>
+        <Tarjeta>
+          <dl className="flex flex-col gap-2 text-base">
+            <div>
+              <dt className="text-sm text-tinta-tenue">Trámite</dt>
+              <dd className="font-semibold">{borrador.tramite.nombre}</dd>
+            </div>
+            <div>
+              <dt className="text-sm text-tinta-tenue">Para quién es</dt>
+              <dd>{esPropio ? 'Para usted' : 'Un estudiante que usted representa'}</dd>
+            </div>
+            {esPropio ? null : (
+              <div>
+                <dt className="text-sm text-tinta-tenue">Su relación con el estudiante</dt>
+                <dd>{RELACIONES[borrador.relacion ?? ''] ?? '—'}</dd>
+              </div>
+            )}
+            <div>
+              <dt className="text-sm text-tinta-tenue">Costo</dt>
+              <dd>{Number(borrador.tramite.costo) === 0 ? 'Gratuito' : formatearCosto(borrador.tramite.costo)}</dd>
+            </div>
+            <div>
+              <dt className="text-sm text-tinta-tenue">Documentos</dt>
+              <dd>
+                {borrador.adjuntos.length === 0 ? (
+                  'Sin documentos adjuntos'
+                ) : (
+                  <ul className="flex flex-col gap-1">
+                    {borrador.adjuntos.map((adjunto) => (
+                      <li key={adjunto.id} className="break-all">
+                        {adjunto.nombre}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </dd>
+            </div>
+          </dl>
+          {borrador.requisitos.some((r) => r.modalidad === 'declarar') ? (
+            <div className="mt-3">
+              <p className="text-sm text-tinta-tenue">Además declara</p>
+              <ul className="list-disc pl-5 text-base">
+                {borrador.requisitos
+                  .filter((r) => r.modalidad === 'declarar')
+                  .map((r) => (
+                    <li key={r.id}>{r.texto}</li>
+                  ))}
+              </ul>
+            </div>
+          ) : null}
+        </Tarjeta>
+      </section>
+      <label className="flex items-start gap-3 rounded-control border-2 border-borde-campo bg-papel-claro px-3 py-3 text-base">
+        <input type="checkbox" checked={declara} onChange={(e) => setDeclara(e.target.checked)} className="mt-1 size-5 shrink-0 accent-tinta-sepia" />
+        <span>
+          Declaro que los datos {esPropio ? '' : 'del estudiante '}y los documentos que presento son verdaderos, y que sé que una declaración falsa
+          tiene consecuencias legales.
+        </span>
+      </label>
+      {Number(borrador.tramite.costo) === 0 ? null : (
+        <Sello tono="aviso" className="self-start">
+          {`Con costo: ${formatearCosto(borrador.tramite.costo)}`}
+        </Sello>
+      )}
+      <Boton anchoCompleto cargando={enviar.isPending} onClick={alEnviar}>
+        {enviar.isPending ? 'Enviando…' : 'Enviar trámite'}
+      </Boton>
+    </div>
+  )
+}

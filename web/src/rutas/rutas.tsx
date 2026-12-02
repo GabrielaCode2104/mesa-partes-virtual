@@ -34,6 +34,7 @@ import { PantallaDeRegistroDeInstitucion } from '../areas/plataforma/institucion
 import { EstadoVacio } from '../componentes'
 import { accesoDelAnfitrion, RUTAS, type Acceso } from './areas'
 import { ErrorInesperado } from './ErrorInesperado'
+import { AdjuntarDeLaRuta, DeclararDeLaRuta, ParaQuienDeLaRuta } from './pantallasDePresentacion'
 import {
   CatalogoDeLaInstitucion,
   DetalleDelTramiteDeLaRuta,
@@ -90,7 +91,10 @@ function rutasDeInstitucion(cliente?: ClienteDeApi): RouteObject[] {
           element: <DisenoDeCelular {...(cliente === undefined ? {} : { cliente })} />,
           children: [
             { path: RUTAS.administrado.casilla, element: <PantallaDeCasilla {...(cliente === undefined ? {} : { cliente })} /> },
-            {
+            // Presentación (pantallas 60, 39 y 40, T255) y expedientes del administrado (45 y 48, T256): con sesión.
+            { path: `${RUTAS.administrado.tramites}/:tramiteId/presentar`, element: <ParaQuienDeLaRuta {...(cliente === undefined ? {} : { cliente })} /> },
+            { path: '/presentar/:borradorId/documentos', element: <AdjuntarDeLaRuta {...(cliente === undefined ? {} : { cliente })} /> },
+            { path: '/presentar/:borradorId/enviar', element: <DeclararDeLaRuta {...(cliente === undefined ? {} : { cliente })} /> },            {
               path: RUTAS.administrado.desactivarSegundoFactor,
               element: <PantallaDeDesactivarSegundoFactor {...(cliente === undefined ? {} : { cliente })} />,
             },

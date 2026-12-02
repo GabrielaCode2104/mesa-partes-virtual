@@ -68,6 +68,31 @@ export function rutaDelTramite(tramiteId: string): string {
   return `${RUTAS.administrado.tramites}/${tramiteId}`
 }
 
+/** Paso 2 de 4 de la presentación, «¿Para quién es el trámite?» (pantalla 60, T255). */
+export function rutaDePresentacion(tramiteId: string): string {
+  return `${RUTAS.administrado.tramites}/${tramiteId}/presentar`
+}
+
+/** Paso 3 de 4: adjuntar los documentos del borrador (pantalla 39, T255). */
+export function rutaDeDocumentos(borradorId: string): string {
+  return `/presentar/${borradorId}/documentos`
+}
+
+/** Paso 4 de 4: declarar y enviar (pantalla 40, T255). */
+export function rutaDeEnvio(borradorId: string): string {
+  return `/presentar/${borradorId}/enviar`
+}
+
+/** Seguimiento de un expediente del administrado (pantalla 45, T256). */
+export function rutaDelExpediente(expedienteId: string): string {
+  return `/expedientes/${expedienteId}`
+}
+
+/** Constancia imprimible (pantalla 48, T256). */
+export function rutaDeLaConstancia(constanciaId: string): string {
+  return `/constancias/${constanciaId}`
+}
+
 /** Ruta del formulario de edición de un trámite en la administración (pantalla 50, T233). */
 export function rutaDeEdicionDelTramite(tramiteId: string): string {
   return `${RUTAS.institucion.tramites}/${tramiteId}`
