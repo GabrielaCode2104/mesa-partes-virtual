@@ -154,6 +154,26 @@ public sealed partial class MisExpedientesTests(AccesorioPostgres postgres) : IA
         Assert.Equal(HttpStatusCode.NotFound, deOtro);
     }
 
+    /// <summary>
+    /// T254 (FR-016, FR-212, R-212): la casilla cuenta las solicitudes y los documentos (constancias) del titular, nunca los de otro;
+    /// las notificaciones siguen en cero hasta que el corte 5 deposite respuestas.
+    /// </summary>
+    [Fact]
+    public async Task La_casilla_cuenta_las_solicitudes_y_los_documentos_del_titular()
+    {
+        await PresentarAsync(_cookie);
+        await PresentarAsync(_cookie, estudiante: "Luis Quispe Ramos");
+        await PresentarAsync(_cookieDeOtro);
+
+        var (estado, cuerpo, _) = await LeerAsync("/casilla", _cookie);
+
+        Assert.Equal(HttpStatusCode.OK, estado);
+        var contadores = cuerpo.GetProperty("contadores");
+        Assert.Equal(2, contadores.GetProperty("solicitudes").GetInt32());
+        Assert.Equal(2, contadores.GetProperty("documentos").GetInt32());
+        Assert.Equal(0, contadores.GetProperty("notificaciones").GetInt32());
+    }
+
     [GeneratedRegex("^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$")]
     private static partial Regex CodigoDeConstancia();
 
