@@ -256,6 +256,7 @@ public class Tramite : IPerteneceAInstitucion
 
             nuevosPasos.Add(new PasoDeRuta
             {
+                Id = Guid.CreateVersion7(),
                 InstitucionId = InstitucionId,
                 TramiteId = Id,
                 Orden = nuevosPasos.Count + 1,

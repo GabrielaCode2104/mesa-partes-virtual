@@ -13,19 +13,26 @@ public sealed class ProtectorDeDatos(IProveedorDeClaves claves, IContextoDeInsti
     public byte[] Cifrar(string texto, string tabla, string columna, Guid fila)
     {
         ArgumentNullException.ThrowIfNull(texto);
-        var institucionId = contexto.IdDeClaves();
-        var version = claves.VersionActiva(institucionId);
-        var clave = claves.ObtenerClaveDeDatos(institucionId, version);
-        return SobreAesGcm.Cifrar(clave, version, Encoding.UTF8.GetBytes(texto), DatosAsociados(tabla, columna, fila));
+        return CifrarBytes(Encoding.UTF8.GetBytes(texto), tabla, columna, fila);
     }
 
     public string Descifrar(byte[] sobre, string tabla, string columna, Guid fila)
+        => Encoding.UTF8.GetString(DescifrarBytes(sobre, tabla, columna, fila));
+
+    public byte[] CifrarBytes(ReadOnlySpan<byte> contenido, string tabla, string columna, Guid fila)
+    {
+        var institucionId = contexto.IdDeClaves();
+        var version = claves.VersionActiva(institucionId);
+        var clave = claves.ObtenerClaveDeDatos(institucionId, version);
+        return SobreAesGcm.Cifrar(clave, version, contenido, DatosAsociados(tabla, columna, fila));
+    }
+
+    public byte[] DescifrarBytes(byte[] sobre, string tabla, string columna, Guid fila)
     {
         ArgumentNullException.ThrowIfNull(sobre);
         var institucionId = contexto.IdDeClaves();
         var clave = claves.ObtenerClaveDeDatos(institucionId, SobreAesGcm.LeerVersionDeClave(sobre));
-        var texto = SobreAesGcm.Descifrar(clave, sobre, DatosAsociados(tabla, columna, fila));
-        return Encoding.UTF8.GetString(texto);
+        return SobreAesGcm.Descifrar(clave, sobre, DatosAsociados(tabla, columna, fila));
     }
 
     /// <summary>Datos asociados <c>institucion|tabla|columna|id_fila</c> (R-05).</summary>

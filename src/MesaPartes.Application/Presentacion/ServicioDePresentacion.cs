@@ -1,4 +1,5 @@
 using MesaPartes.Application.Auditoria;
+using MesaPartes.Application.Constancias;
 using MesaPartes.Application.Mensajeria;
 using MesaPartes.Application.Puertos;
 using MesaPartes.Application.Tramites;

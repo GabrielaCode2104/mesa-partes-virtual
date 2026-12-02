@@ -50,12 +50,16 @@ public class TramiteTests
     }
 
     [Fact]
-    public void Cada_requisito_nace_con_su_propio_identificador_para_que_la_presentacion_lo_reconozca_antes_de_guardarlo()
+    public void Cada_requisito_y_cada_paso_nacen_con_su_propio_identificador_para_que_la_presentacion_los_reconozca_antes_de_guardarlos()
     {
-        var tramite = Crear(requisitos: [RequisitoValido("Primero"), RequisitoValido("Segundo")]).Valor;
+        var tramite = Crear(
+            requisitos: [RequisitoValido("Primero"), RequisitoValido("Segundo")],
+            ruta: [PasoValido(AccionDePaso.RevisarRequisitos), PasoValido(AccionDePaso.Notificar)]).Valor;
 
         Assert.All(tramite.Requisitos, r => Assert.NotEqual(Guid.Empty, r.Id));
         Assert.Equal(2, tramite.Requisitos.Select(r => r.Id).Distinct().Count());
+        Assert.All(tramite.Ruta, p => Assert.NotEqual(Guid.Empty, p.Id));
+        Assert.Equal(2, tramite.Ruta.Select(p => p.Id).Distinct().Count());
     }
 
     [Fact]

@@ -76,6 +76,56 @@ public static class AlmacenamientoConfiguracion
         return servicios;
     }
 
+    public const string BucketDeDocumentosPorDefecto = "mpv-documentos";
+
+    /// <summary>
+    /// Registro del almacén de documentos adjuntos (T250, R-205). <c>Documentos:Almacen</c> elige <c>Memoria</c>, <c>Local</c> o
+    /// <c>R2</c>. Sin valor: en desarrollo, <c>Local</c> si hay proxy de desarrollo (<c>Plataforma:Puerto</c>, el AppHost) y
+    /// <c>Memoria</c> si no (las pruebas); fuera de desarrollo, <c>R2</c>, y sin su configuración la API no arranca. <c>Memoria</c> y
+    /// <c>Local</c> no se aceptan fuera de desarrollo. Configuración de R2 (User Secrets o Key Vault): <c>Documentos:R2:Endpoint</c>,
+    /// <c>Documentos:R2:Bucket</c> (por defecto <c>mpv-documentos</c>), <c>Documentos:R2:ClaveDeAcceso</c> y
+    /// <c>Documentos:R2:ClaveSecreta</c>.
+    /// </summary>
+    public static IServiceCollection AgregarAlmacenDeDocumentos(this IServiceCollection servicios, IConfiguration configuracion, bool esDesarrollo)
+    {
+        ArgumentNullException.ThrowIfNull(servicios);
+        ArgumentNullException.ThrowIfNull(configuracion);
+
+        var tipo = configuracion["Documentos:Almacen"] is { Length: > 0 } elegido
+            ? elegido
+            : !esDesarrollo ? "R2" : string.IsNullOrWhiteSpace(configuracion["Plataforma:Puerto"]) ? "Memoria" : "Local";
+        if (!esDesarrollo && tipo != "R2")
+        {
+            throw new InvalidOperationException("Fuera de desarrollo los documentos solo se guardan en Cloudflare R2 (Documentos:Almacen = R2).");
+        }
+
+        switch (tipo)
+        {
+            case "Memoria":
+                servicios.AddSingleton<AlmacenDeDocumentosEnMemoria>();
+                servicios.AddSingleton<IAlmacenDeObjetos>(proveedor => proveedor.GetRequiredService<AlmacenDeDocumentosEnMemoria>());
+                break;
+            case "Local":
+                var carpeta = configuracion["Documentos:CarpetaLocal"] is { Length: > 0 } configurada
+                    ? configurada
+                    : Path.Combine(Directory.GetCurrentDirectory(), ".dev-datos", "documentos");
+                servicios.AddSingleton<IAlmacenDeObjetos>(new AlmacenDeDocumentosLocal(carpeta));
+                break;
+            case "R2":
+                var endpoint = Requerida(configuracion["Documentos:R2:Endpoint"], "Documentos:R2:Endpoint");
+                var claveDeAcceso = Requerida(configuracion["Documentos:R2:ClaveDeAcceso"], "Documentos:R2:ClaveDeAcceso");
+                var claveSecreta = Requerida(configuracion["Documentos:R2:ClaveSecreta"], "Documentos:R2:ClaveSecreta");
+                var bucket = configuracion["Documentos:R2:Bucket"] is { Length: > 0 } b ? b : BucketDeDocumentosPorDefecto;
+                servicios.AddSingleton<IAlmacenDeObjetos>(new AlmacenDeDocumentosR2(AlmacenDeLogotipos.CrearClienteS3(endpoint, claveDeAcceso, claveSecreta), bucket));
+                break;
+            default:
+                throw new InvalidOperationException($"Documentos:Almacen = «{tipo}» no es válido; use Memoria, Local o R2.");
+        }
+
+        servicios.AddScoped<IAlmacenDeDocumentos, AlmacenDeDocumentosCifrado>();
+        return servicios;
+    }
+
     private static string Requerida(string? valor, string nombre)
         => string.IsNullOrWhiteSpace(valor)
             ? throw new InvalidOperationException($"Falta la configuración {nombre}; la API no puede arrancar sin ella.")

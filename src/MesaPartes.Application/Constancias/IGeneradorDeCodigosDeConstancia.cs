@@ -1,4 +1,4 @@
-namespace MesaPartes.Application.Puertos;
+namespace MesaPartes.Application.Constancias;
 
 /// <summary>
 /// Genera los códigos de verificación de las constancias (FR-244, R-206): 12 caracteres del alfabeto de Crockford, aleatorios y

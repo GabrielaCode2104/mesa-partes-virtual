@@ -18,4 +18,10 @@ public interface IProtectorDeDatos
     /// inválido o los datos asociados no coinciden.
     /// </summary>
     string Descifrar(byte[] sobre, string tabla, string columna, Guid fila);
+
+    /// <summary>Cifra contenido binario (un documento adjunto, T250) con el mismo sobre y los mismos datos asociados.</summary>
+    byte[] CifrarBytes(ReadOnlySpan<byte> contenido, string tabla, string columna, Guid fila);
+
+    /// <summary>Descifra contenido binario; las mismas excepciones que <see cref="Descifrar"/>.</summary>
+    byte[] DescifrarBytes(byte[] sobre, string tabla, string columna, Guid fila);
 }

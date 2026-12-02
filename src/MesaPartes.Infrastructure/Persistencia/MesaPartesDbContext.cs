@@ -175,7 +175,12 @@ public class MesaPartesDbContext : DbContext
             }
 
             var propiedad = clave.Properties[0];
-            if (propiedad.ClrType == typeof(Guid) && !propiedad.IsForeignKey())
+            // Una clave declarada explícitamente sin generación (las entidades del módulo 2, que reciben su Id en Domain) se
+            // respeta: así EF agrega como nuevos los requisitos y pasos que reemplazan a otros al editar un trámite (T250).
+            var sinGeneracionDeclarada = propiedad.ValueGenerated == ValueGenerated.Never
+                && propiedad is IConventionProperty convencion
+                && convencion.GetValueGeneratedConfigurationSource() == ConfigurationSource.Explicit;
+            if (propiedad.ClrType == typeof(Guid) && !propiedad.IsForeignKey() && !sinGeneracionDeclarada)
             {
                 propiedad.ValueGenerated = ValueGenerated.OnAdd;
                 propiedad.SetValueGeneratorFactory((_, _) => new GeneradorUuidV7());

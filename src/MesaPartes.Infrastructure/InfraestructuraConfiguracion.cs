@@ -106,6 +106,7 @@ public static class InfraestructuraConfiguracion
         // Mensajería y trabajos en segundo plano.
         var hayServidorDeTrabajos = !string.IsNullOrWhiteSpace(cadenaDeHangfire);
         servicios.AgregarAlmacenDeLogotipos(configuracion, dominioBase, esDesarrollo, hayServidorDeTrabajos);
+        servicios.AgregarAlmacenDeDocumentos(configuracion, esDesarrollo); // T250: documentos adjuntos cifrados
         servicios.AgregarMensajeria(
             usarAdaptadoresFalsos: esDesarrollo || configuracion.GetValue<bool>("Mensajeria:UsarAdaptadoresFalsos"),
             registrarPublicadorDeHangfire: hayServidorDeTrabajos);

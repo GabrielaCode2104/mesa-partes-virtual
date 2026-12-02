@@ -35,6 +35,21 @@ public class ProtectorDeDatosTests
     }
 
     [Fact]
+    public void Los_bytes_de_un_documento_se_cifran_y_solo_se_descifran_con_los_mismos_datos_asociados()
+    {
+        var protector = Crear(ContextoDePrueba.DeInstitucion(InstitucionA));
+        byte[] documento = [0x25, 0x50, 0x44, 0x46, 0x00, 0xFF, 0x10];
+
+        var sobre = protector.CifrarBytes(documento, "adjuntos", "contenido", Fila);
+
+        Assert.Equal(documento, protector.DescifrarBytes(sobre, "adjuntos", "contenido", Fila));
+        Assert.Equal(-1, sobre.AsSpan().IndexOf(documento.AsSpan(0, 4)));
+        Assert.ThrowsAny<CryptographicException>(() => protector.DescifrarBytes(sobre, "adjuntos", "contenido", Guid.CreateVersion7()));
+        Assert.ThrowsAny<CryptographicException>(
+            () => Crear(ContextoDePrueba.DeInstitucion(InstitucionB)).DescifrarBytes(sobre, "adjuntos", "contenido", Fila));
+    }
+
+    [Fact]
     public void El_sobre_no_contiene_el_texto_en_claro()
     {
         var protector = Crear(ContextoDePrueba.DeInstitucion(InstitucionA));

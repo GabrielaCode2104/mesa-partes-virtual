@@ -16,7 +16,7 @@ public class ReglasDelModuloDosTests
     /// módulo 1. Agregar un segmento aquí es una decisión del plan.
     /// </summary>
     private static readonly string[] SegmentosDelModuloDos =
-        ["Tramites", "Expedientes", "Pagos", "Plazos", "Gestion", "Firmas", "Constancias", "Adjuntos", "Seguimiento"];
+        ["Tramites", "Expedientes", "Pagos", "Plazos", "Gestion", "Firmas", "Constancias", "Adjuntos", "Seguimiento", "Presentacion"];
 
     /// <summary>Tablas de solo inserción del módulo 2 (data-model.md) y el nombre de su entidad de dominio.</summary>
     private static readonly string[] EntidadesDeSoloInsercion = ["Movimiento", "Firma", "Constancia", "EventoDePago"];
