@@ -257,6 +257,39 @@ public sealed class GestionDeTramitesTests
         Assert.Single(admin.Valor.Ruta);
     }
 
+    /// <summary>
+    /// T356 (FR-202, FR-205, enmienda 7): los requisitos y los pasos salen en el orden que definió la institución (su
+    /// <c>Orden</c>), no en el de la colección, que con EF Core depende de cómo la base devuelva las filas.
+    /// </summary>
+    [Fact]
+    public async Task Los_requisitos_y_los_pasos_salen_en_el_orden_que_definio_la_institucion_y_no_en_el_de_la_coleccion()
+    {
+        var segunda = _repositorio.AgregarArea("Dirección");
+        var entrada = Entrada(activo: true, requisitos:
+        [
+            new NuevoRequisito("Solicitud dirigida al director", true, ModalidadDeRequisito.Adjuntar, "Solicitud", CondicionDeRequisito.Siempre),
+            new NuevoRequisito("Carta poder simple", true, ModalidadDeRequisito.Adjuntar, "Carta poder", CondicionDeRequisito.RepresentanteNoPadreMadre),
+            new NuevoRequisito("Declaración de no tener deuda", false, ModalidadDeRequisito.Declarar, null, CondicionDeRequisito.Siempre),
+        ]) with { Ruta = [new NuevoPaso(_area, AccionDePaso.RevisarRequisitos), new NuevoPaso(segunda, AccionDePaso.AprobarFirmar)] };
+        var creado = (await Servicio().CrearAsync(Actor, entrada, null, TestContext.Current.CancellationToken)).Valor.Tramite;
+        // La colección queda al revés de su orden, como podría llegar de la base de datos.
+        var tramite = Assert.Single(_repositorio.Tramites);
+        var requisitos = tramite.Requisitos.ToList();
+        requisitos[0].Orden = 3;
+        requisitos[2].Orden = 1;
+        var pasos = tramite.Ruta.ToList();
+        pasos[0].Orden = 2;
+        pasos[1].Orden = 1;
+
+        var publico = (await Servicio().ObtenerPublicoAsync(creado.Id, TestContext.Current.CancellationToken)).Valor;
+        var admin = (await Servicio().ObtenerAdminAsync(creado.Id, TestContext.Current.CancellationToken)).Valor;
+
+        string[] esperado = ["Declaración de no tener deuda", "Carta poder simple", "Solicitud dirigida al director"];
+        Assert.Equal(esperado, publico.Requisitos.Select(r => r.Texto));
+        Assert.Equal(esperado, admin.Requisitos.Select(r => r.Texto));
+        Assert.Equal([AccionDePaso.AprobarFirmar, AccionDePaso.RevisarRequisitos], admin.Ruta.Select(p => p.Accion));
+    }
+
     // ---------- configuración ----------
 
     [Fact]

@@ -265,12 +265,16 @@ public sealed class GestionDeTramites(
 
     private static RequisitoVista VistaDeRequisito(Requisito r) => new(r.Id, r.Texto, r.Obligatorio, r.Modalidad, r.NombreDocumento, r.Condicion);
 
+    // FR-202 y FR-205 (enmienda 7): los requisitos y los pasos salen en el orden que definió la institución. EF Core no garantiza el
+    // orden de una colección incluida, así que se ordena siempre por su Orden y no se confía en el de la colección.
+    private static IEnumerable<RequisitoVista> RequisitosEnOrden(Tramite t) => t.Requisitos.OrderBy(r => r.Orden).Select(VistaDeRequisito);
+
     private static TramitePublicoVista VistaPublica(Tramite t, IReadOnlyDictionary<Guid, string> areas)
-        => new(t.Id, t.Nombre, t.Descripcion, t.Costo.ToString(), t.PlazoDiasHabiles, NombreDelArea(areas, t.AreaId), [.. t.Requisitos.Select(VistaDeRequisito)]);
+        => new(t.Id, t.Nombre, t.Descripcion, t.Costo.ToString(), t.PlazoDiasHabiles, NombreDelArea(areas, t.AreaId), [.. RequisitosEnOrden(t)]);
 
     private static TramiteAdminVista VistaAdmin(Tramite t, IReadOnlyDictionary<Guid, string> areas)
         => new(
             t.Id, t.Nombre, t.Descripcion, t.Costo.ToString(), t.PlazoDiasHabiles, t.AreaId, NombreDelArea(areas, t.AreaId), t.Activo, t.Version,
-            [.. t.Requisitos.Select(VistaDeRequisito)],
-            [.. t.Ruta.Select(p => new PasoVista(p.AreaId, NombreDelArea(areas, p.AreaId), p.Accion))]);
+            [.. RequisitosEnOrden(t)],
+            [.. t.Ruta.OrderBy(p => p.Orden).Select(p => new PasoVista(p.AreaId, NombreDelArea(areas, p.AreaId), p.Accion))]);
 }

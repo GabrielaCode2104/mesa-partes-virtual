@@ -145,6 +145,25 @@ public sealed class TramitesEndpointsTests(AccesorioPostgres postgres) : IAsyncL
     }
 
     [Fact]
+    public async Task Los_requisitos_salen_en_el_orden_que_definio_la_institucion_tambien_despues_de_editarlos()
+    {
+        // T356 (FR-202, FR-205, enmienda 7): ni en orden alfabético ni en el que devuelva la base, sino en el definido.
+        var (cookie, area) = await AdministradorConAreaYHorarioAsync();
+        var id = await CrearAsync(cookie, Entrada(area, "Traslado", activo: true,
+            requisitos: [Requisito("Solicitud dirigida al director"), Requisito("Carta poder simple"), Requisito("Declaración de no tener deuda")]));
+        string[] reordenados = ["Partida de nacimiento", "Solicitud dirigida al director", "Carta poder simple", "Boleta de notas"];
+
+        var editado = await PedirAsync(HttpMethod.Put, $"/admin/tramites/{id}", cookie,
+            Entrada(area, "Traslado", requisitos: [.. reordenados.Select(texto => Requisito(texto))]));
+        var publico = await EscenarioDeInvitaciones.JsonAsync(await _escenario.PedirAsync(HttpMethod.Get, $"/tramites/{id}", ApoyoDeAcceso.SubdominioA));
+        var admin = await EscenarioDeInvitaciones.JsonAsync(await PedirAsync(HttpMethod.Get, $"/admin/tramites/{id}", cookie));
+
+        Assert.Equal(HttpStatusCode.OK, editado.StatusCode);
+        Assert.Equal(reordenados, publico.GetProperty("requisitos").EnumerateArray().Select(r => r.GetProperty("texto").GetString()));
+        Assert.Equal(reordenados, admin.GetProperty("requisitos").EnumerateArray().Select(r => r.GetProperty("texto").GetString()));
+    }
+
+    [Fact]
     public async Task Editar_sube_la_version_y_el_cambio_no_toca_el_estado_activo()
     {
         var (cookie, area) = await AdministradorConAreaYHorarioAsync();
