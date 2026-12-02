@@ -1,0 +1,47 @@
+/*
+ * Hoja de impresión de las constancias (T256, pantalla 48, FR-244, R-206, RNF-23). Al imprimir, o al guardar en PDF desde el
+ * navegador, solo sale la constancia en una hoja A4, con tinta negra sobre blanco, sin el encabezado, la navegación ni los botones.
+ */
+@media print {
+  @page {
+    size: A4;
+    margin: 18mm 16mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  /* Se oculta todo menos la constancia: el encabezado institucional y la navegación inferior no salen en la hoja. */
+  body * {
+    visibility: hidden;
+  }
+
+  .constancia-imprimible,
+  .constancia-imprimible * {
+    visibility: visible;
+  }
+
+  .constancia-imprimible {
+    position: absolute;
+    inset: 0 0 auto;
+    width: 100%;
+    border: 1px solid #000 !important;
+    background: #fff !important;
+    box-shadow: none !important;
+    color: #000 !important;
+    font-size: 11pt;
+    break-inside: avoid;
+  }
+
+  .no-imprimir {
+    display: none !important;
+  }
+
+  /* La huella SHA-256 es larga: se parte en cualquier carácter para no salirse de la hoja. */
+  .constancia-imprimible .huella {
+    word-break: break-all;
+  }
+}

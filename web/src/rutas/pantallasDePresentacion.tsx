@@ -4,6 +4,8 @@
  */
 import { Navigate, useParams } from 'react-router'
 import type { crearClienteDeApi } from '../api/cliente'
+import { PantallaDeConstancia } from '../areas/administrado/expedientes/PantallaDeConstancia'
+import { PantallaDeSeguimiento } from '../areas/administrado/expedientes/PantallaDeSeguimiento'
 import { PantallaDeAdjuntar } from '../areas/administrado/presentacion/PantallaDeAdjuntar'
 import { PantallaDeDeclarar } from '../areas/administrado/presentacion/PantallaDeDeclarar'
 import { PantallaParaQuien } from '../areas/administrado/presentacion/PantallaParaQuien'
@@ -30,4 +32,22 @@ export function AdjuntarDeLaRuta({ cliente }: Propiedades) {
 export function DeclararDeLaRuta({ cliente }: Propiedades) {
   const { borradorId } = useParams()
   return borradorId === undefined ? <Navigate to={RUTAS.administrado.tramites} replace /> : <PantallaDeDeclarar {...conCliente(cliente)} borradorId={borradorId} />
+}
+
+export function SeguimientoDeLaRuta({ cliente }: Propiedades) {
+  const { expedienteId } = useParams()
+  return expedienteId === undefined ? (
+    <Navigate to={RUTAS.administrado.casilla} replace />
+  ) : (
+    <PantallaDeSeguimiento {...conCliente(cliente)} expedienteId={expedienteId} />
+  )
+}
+
+export function ConstanciaDeLaRuta({ cliente }: Propiedades) {
+  const { constanciaId } = useParams()
+  return constanciaId === undefined ? (
+    <Navigate to={RUTAS.administrado.casilla} replace />
+  ) : (
+    <PantallaDeConstancia {...conCliente(cliente)} constanciaId={constanciaId} />
+  )
 }

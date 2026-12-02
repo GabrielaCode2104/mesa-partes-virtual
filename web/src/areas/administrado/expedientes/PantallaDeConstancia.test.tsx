@@ -1,9 +1,13 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { problema, renderizar, simularApi } from '../../../pruebas/ayudas'
-import hojaDeImpresion from '../../../estilos/impresion.css?raw'
 import { PantallaDeConstancia } from './PantallaDeConstancia'
+
+// Como en `contraste.test.ts`: en las pruebas el CSS importado llega vacío, así que la hoja se lee del disco.
+const hojaDeImpresion = readFileSync(resolve(process.cwd(), 'src/estilos/impresion.css'), 'utf8')
 
 const OBTENER = 'GET /constancias/c1'
 
