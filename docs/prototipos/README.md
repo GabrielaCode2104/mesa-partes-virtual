@@ -349,6 +349,16 @@ La versión 39 del lienzo (identificador `1796167995-002d`, 2026-12-01) recoge l
 
 Reglas generales de la interfaz (RNF-27): los campos de una misma fila se alinean por abajo, y al crear algo desde una pantalla propia se vuelve a la lista con el mensaje de éxito y la advertencia si la hay. La pantalla 26 no cambia: ya mostraba «Agregar tramo» deshabilitado en los días sin marcar; la implementación se corrige para seguirla.
 
+## Versión 40 del lienzo: regla única al guardar
+
+La versión 40 del lienzo (identificador `1796173717-bc04`, 2026-12-01) recoge la enmienda 7 del spec del módulo 2:
+
+| Pantalla | Cambio |
+|----------|--------|
+| 49 | Estados nuevos `actualizado` y `actualizadoConAdvertencia`: al editar un trámite también se vuelve a la lista, con «Trámite «…» actualizado» y, si un requisito menciona el DNI, la advertencia |
+
+Regla única al guardar (RNF-27 b): crear o editar en una pantalla propia vuelve a la lista con el mensaje y la advertencia; lo que se hace dentro de una lista o en un diálogo sobre ella se queda en la lista; las pantallas de configuración sin lista (26, Horario de atención; 11 y 36, Mi cuenta) se quedan con el mensaje; un error deja a la persona en el formulario con lo que escribió. Los requisitos se muestran en el orden que definió la institución; el lienzo ya los muestra así y no cambia por eso.
+
 ## Identidad visual de los prototipos
 
 Paleta base (RNF-14): pergamino `#F3EBDD`, papel viejo `#E6D7B8`, tinta sepia `#3B2A1A`, lacre `#7A2E22`, cuero verde `#2F4A3A` y dorado `#A8823F` (solo decorativo). Tipografías: Libre Baskerville para títulos y Source Serif 4 para textos y formularios. Los estados se muestran como sellos y los separadores como filetes. El color y el logotipo de cada institución se aplican como acento. Los tokens quedan definidos en `specs/001-instituciones-auth-casilla/plan.md`.
