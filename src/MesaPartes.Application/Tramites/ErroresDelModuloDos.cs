@@ -34,8 +34,7 @@ public static class ErroresDelModuloDos
             "Falta adjuntar un documento obligatorio. Adjunte todos los documentos que pide el trámite y vuelva a intentarlo."),
         ErrorDeDominio.Validacion("beneficiario_invalido",
             "Los datos del estudiante están incompletos o no son válidos. Revise el número de documento y los nombres."),
-        ErrorDeDominio.Validacion("dni_igual_al_solicitante",
-            "El documento del estudiante es el mismo que el suyo. Elija la opción «Para mí» si el trámite es para usted."),
+        MesaPartes.Domain.Expedientes.Beneficiario.ErrorDniIgualAlSolicitante, // una sola fuente: lo devuelve el dominio (FR-269)
         ErrorDeDominio.Validacion("declaracion_requerida",
             "Debe aceptar la declaración de veracidad para continuar. Marque la casilla de la declaración y vuelva a intentarlo."),
         ErrorDeDominio.Validacion("pagos_no_habilitados",
