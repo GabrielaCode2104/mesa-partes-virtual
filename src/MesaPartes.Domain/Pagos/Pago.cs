@@ -77,6 +77,22 @@ public sealed class Pago : IPerteneceAInstitucion
         => Estado == EstadoDePago.Pendiente && UrlDePago is not null && ahora < CreadoEn + VigenciaDeLaOrden;
 
     /// <summary>
+    /// Olvida la dirección de pago de un intento pendiente cuya orden ya venció (T385, enmienda 10), para que deje de ocupar el
+    /// índice único parcial de un solo pendiente con orden por expediente. Sigue <c>pendiente</c> por si llega una aprobación
+    /// tardía. Devuelve verdadero si cambió algo.
+    /// </summary>
+    public bool OlvidarOrdenVencida(DateTimeOffset ahora)
+    {
+        if (Estado != EstadoDePago.Pendiente || UrlDePago is null || EstaVigente(ahora))
+        {
+            return false;
+        }
+
+        UrlDePago = null;
+        return true;
+    }
+
+    /// <summary>
     /// Inicia un intento de pago de un expediente en <c>pendiente_pago</c> con costo (FR-216, FR-217). Error:
     /// <c>pago_no_pendiente</c> si el expediente no espera un pago.
     /// </summary>

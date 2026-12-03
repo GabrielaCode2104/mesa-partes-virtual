@@ -31,6 +31,18 @@ public interface IRepositorioDePagos
 
     Task<Pago?> UltimoPagoAsync(Guid expedienteId, CancellationToken cancelacion);
 
+    /// <summary>
+    /// El intento pendiente con dirección de pago del expediente, con seguimiento de cambios (T385). La base garantiza que hay a
+    /// lo sumo uno (índice único parcial <c>ux_pagos_pendiente_con_orden</c>).
+    /// </summary>
+    Task<Pago?> PendienteConOrdenAsync(Guid expedienteId, CancellationToken cancelacion);
+
+    /// <summary>
+    /// Agrega el intento nuevo y guarda la unidad de trabajo (T385). Devuelve falso, sin guardar nada (tampoco la auditoría), si
+    /// otra solicitud ya guardó un intento pendiente con orden para el mismo expediente.
+    /// </summary>
+    Task<bool> GuardarIntentoNuevoAsync(Pago pago, CancellationToken cancelacion);
+
     Task<Guid?> ConstanciaDePagoAsync(Guid expedienteId, CancellationToken cancelacion);
 
     Task<bool> EventoRegistradoAsync(string ordenId, string xRequestId, CancellationToken cancelacion);

@@ -163,6 +163,21 @@ public sealed class PagoTests
     }
 
     [Fact]
+    public void Solo_un_pendiente_vencido_olvida_la_direccion_de_su_orden_y_sigue_pendiente()
+    {
+        var pago = PagoPendiente();
+        pago.AsignarOrden("ORD01", "https://pago.ejemplo/checkout/ORD01");
+
+        Assert.False(pago.OlvidarOrdenVencida(Presentado.AddHours(23)));
+        Assert.NotNull(pago.UrlDePago);
+
+        Assert.True(pago.OlvidarOrdenVencida(Presentado.AddHours(24)));
+        Assert.Null(pago.UrlDePago);
+        Assert.Equal(EstadoDePago.Pendiente, pago.Estado);
+        Assert.False(pago.OlvidarOrdenVencida(Presentado.AddHours(25)));
+    }
+
+    [Fact]
     public void Un_estado_repetido_no_mueve_la_hora_del_ultimo_cambio()
     {
         var pago = PagoPendiente();

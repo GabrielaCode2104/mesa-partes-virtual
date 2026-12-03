@@ -179,6 +179,38 @@ public sealed class PagosTests
     }
 
     [Fact]
+    public async Task Al_crear_un_intento_nuevo_el_pendiente_vencido_pierde_su_direccion_y_sigue_pendiente()
+    {
+        var primero = await PagoIniciadoAsync();
+        _reloj.AhoraUtc = Ahora.AddHours(24);
+
+        var segundo = await IniciarAsync();
+
+        Assert.False(segundo.Reutilizado);
+        Assert.Null(primero.UrlDePago);
+        Assert.Equal(EstadoDePago.Pendiente, primero.Estado);
+        Assert.Equal(0, _repositorio.ChoquesConElIndice);
+    }
+
+    // ---------- carrera de solicitudes simultáneas (T385, enmienda 10) ----------
+
+    [Fact]
+    public async Task Si_otra_solicitud_guardo_su_intento_primero_se_devuelve_el_ganador_reutilizado()
+    {
+        var ganador = Pago.Iniciar(_expediente, ModoDePago.Prueba, Ahora).Valor;
+        ganador.AsignarOrden("ORD-GANADORA", "https://pago.ejemplo/checkout/ORD-GANADORA");
+        _repositorio.GanadorDeLaCarrera = ganador;
+
+        var iniciado = await IniciarAsync();
+
+        Assert.True(iniciado.Reutilizado);
+        Assert.Equal(ganador.Id, iniciado.PagoId);
+        Assert.Equal("https://pago.ejemplo/checkout/ORD-GANADORA", iniciado.UrlDePago);
+        Assert.Equal(1, _repositorio.ChoquesConElIndice);
+        Assert.Equal(ganador, Assert.Single(_repositorio.Pagos));
+    }
+
+    [Fact]
     public async Task Tras_un_rechazo_se_crea_un_intento_nuevo()
     {
         var rechazado = await PagoIniciadoAsync();

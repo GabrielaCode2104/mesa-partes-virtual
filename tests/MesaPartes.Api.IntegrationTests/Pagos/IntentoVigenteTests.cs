@@ -3,6 +3,7 @@ using MesaPartes.Api.IntegrationTests.Autenticacion;
 using MesaPartes.Api.IntegrationTests.Invitaciones;
 using MesaPartes.Api.IntegrationTests.Presentacion;
 using MesaPartes.Api.IntegrationTests.Soporte;
+using MesaPartes.Domain.Auditoria;
 using MesaPartes.Domain.Configuracion;
 using MesaPartes.Domain.Expedientes;
 using MesaPartes.Domain.Pagos;
@@ -78,6 +79,46 @@ public sealed class IntentoVigenteTests(AccesorioPostgres postgres) : IAsyncLife
         Assert.Equal(HttpStatusCode.Created, nuevo.StatusCode);
         Assert.False((await EscenarioDeInvitaciones.JsonAsync(nuevo)).GetProperty("reutilizado").GetBoolean());
         Assert.Equal(2, await _escenario.ContarAsync($"SELECT count(*) FROM pagos WHERE expediente_id = '{expediente}'"));
+    }
+
+    [Fact]
+    public async Task Ocho_solicitudes_simultaneas_dejan_un_solo_intento_y_todas_reciben_el_mismo_sin_errores()
+    {
+        // T385 (enmienda 10): el índice único parcial cierra la carrera que T362 dejaba abierta.
+        var expediente = await PresentarAsync();
+
+        var respuestas = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => IniciarAsync(expediente)));
+
+        Assert.All(respuestas, r => Assert.True(r.StatusCode is HttpStatusCode.OK or HttpStatusCode.Created, $"Respondió {(int)r.StatusCode}."));
+        Assert.Single(respuestas, r => r.StatusCode == HttpStatusCode.Created);
+        var pagos = new HashSet<Guid>();
+        foreach (var respuesta in respuestas)
+        {
+            pagos.Add((await EscenarioDeInvitaciones.JsonAsync(respuesta)).GetProperty("pagoId").GetGuid());
+        }
+
+        Assert.Single(pagos);
+        Assert.Equal(1, await _escenario.ContarAsync(
+            $"SELECT count(*) FROM pagos WHERE expediente_id = '{expediente}' AND estado = 'pendiente' AND url_de_pago IS NOT NULL"));
+        Assert.Equal(1, await _escenario.ContarAsync(
+            $"SELECT count(*) FROM auditoria WHERE accion = '{CatalogoDeAcciones.PagoIniciado}' AND entidad_id = '{pagos.Single()}'"));
+    }
+
+    [Fact]
+    public async Task La_base_rechaza_un_segundo_intento_pendiente_con_orden_aunque_se_escriba_sql_directo()
+    {
+        var expediente = await PresentarAsync();
+        Assert.Equal(HttpStatusCode.Created, (await IniciarAsync(expediente)).StatusCode);
+
+        // El SQL va por psql como propietario: el error de PostgreSQL llega en el mensaje.
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _escenario.EjecutarComoPropietarioAsync(
+            "INSERT INTO pagos (id, institucion_id, expediente_id, monto, moneda, estado, modo, referencia, orden_id, url_de_pago, " +
+            "requiere_revision, requiere_reembolso, creado_en, estado_cambiado_en) " +
+            "SELECT gen_random_uuid(), institucion_id, expediente_id, monto, moneda, estado, modo, " +
+            "'p' || replace(gen_random_uuid()::text, '-', ''), 'ORD-OTRA', url_de_pago || '-otra', false, false, creado_en, estado_cambiado_en " +
+            $"FROM pagos WHERE expediente_id = '{expediente}'"));
+
+        Assert.Contains("duplicate key value violates unique constraint \"ux_pagos_pendiente_con_orden\"", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -69,6 +69,37 @@ internal sealed class RepositorioDePagosFalso : IRepositorioDePagos
         return Task.CompletedTask;
     }
 
+    /// <summary>Intento que «otra solicitud» guarda justo antes que el de la prueba, para simular que esta pierde la carrera.</summary>
+    public Pago? GanadorDeLaCarrera { get; set; }
+
+    /// <summary>Intentos nuevos rechazados por el índice emulado <c>ux_pagos_pendiente_con_orden</c>.</summary>
+    public int ChoquesConElIndice { get; private set; }
+
+    /// <summary>Emula el índice único parcial: un solo pendiente con dirección de pago por expediente (T385).</summary>
+    public Task<bool> GuardarIntentoNuevoAsync(Pago pago, CancellationToken cancelacion)
+    {
+        if (GanadorDeLaCarrera is { } ganador)
+        {
+            Pagos.Add(ganador);
+            GanadorDeLaCarrera = null;
+        }
+
+        if (pago.UrlDePago is not null
+            && Pagos.Any(p => p.ExpedienteId == pago.ExpedienteId && p.Estado == EstadoDePago.Pendiente && p.UrlDePago is not null))
+        {
+            ChoquesConElIndice++;
+            return Task.FromResult(false);
+        }
+
+        Pagos.Add(pago);
+        Guardados++;
+        AuditoriaAlGuardar.Add(EventosDeAuditoria?.Invoke() ?? 0);
+        return Task.FromResult(true);
+    }
+
+    public Task<Pago?> PendienteConOrdenAsync(Guid expedienteId, CancellationToken cancelacion)
+        => Task.FromResult(Pagos.SingleOrDefault(p => p.ExpedienteId == expedienteId && p.Estado == EstadoDePago.Pendiente && p.UrlDePago is not null));
+
     public Task<Pago?> UltimoPagoAsync(Guid expedienteId, CancellationToken cancelacion)
         => Task.FromResult(Pagos.Where(p => p.ExpedienteId == expedienteId).OrderBy(p => p.CreadoEn).LastOrDefault());
 

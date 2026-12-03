@@ -49,16 +49,24 @@ public sealed class ServicioDePagos(
             return Resultado.Fallo<PagoIniciadoVista>(ErroresDelModuloDos.Obtener(iniciado.Error!.Codigo));
         }
 
-        // T362 (FR-277): mientras el último intento siga pendiente con su orden vigente, se devuelve ese mismo intento y no se
-        // crea otra orden, para que un segundo clic o una pestaña repetida no abran un segundo cobro.
-        if (await repositorio.UltimoPagoAsync(expediente.Id, cancelacion) is { } ultimo && ultimo.EstaVigente(reloj.AhoraUtc))
+        // T362 (FR-277): mientras el intento pendiente siga con su orden vigente, se devuelve ese mismo intento y no se crea otra
+        // orden, para que un segundo clic o una pestaña repetida no abran un segundo cobro. La base admite uno solo (T385).
+        var pendiente = await repositorio.PendienteConOrdenAsync(expediente.Id, cancelacion);
+        if (pendiente is not null && pendiente.EstaVigente(reloj.AhoraUtc))
         {
-            return Resultado.Exito(new PagoIniciadoVista(ultimo.Id, ultimo.UrlDePago!, ultimo.Modo, ultimo.Monto.ToString(), Reutilizado: true));
+            return Resultado.Exito(Reutilizado(pendiente));
         }
 
         if (credenciales?.AccessTokenEnClaro is not { Length: > 0 } token)
         {
             return Resultado.Fallo<PagoIniciadoVista>(ErroresDelModuloDos.Obtener("pagos_no_habilitados"));
+        }
+
+        // T385: el pendiente vencido deja el índice único antes de guardar el nuevo; se guarda aparte porque un mismo guardado
+        // no garantiza que la actualización vaya antes que la inserción.
+        if (pendiente is not null && pendiente.OlvidarOrdenVencida(reloj.AhoraUtc))
+        {
+            await repositorio.GuardarCambiosAsync(cancelacion);
         }
 
         var pago = iniciado.Valor;
@@ -76,7 +84,6 @@ public sealed class ServicioDePagos(
         }
 
         pago.AsignarOrden(orden.OrdenId, orden.UrlDePago);
-        repositorio.Agregar(pago);
         auditoria.Registrar(new SolicitudDeAuditoria(CatalogoDeAcciones.PagoIniciado, ResultadoDeAuditoria.Exito)
         {
             ActorUsuarioId = solicitanteId,
@@ -84,9 +91,22 @@ public sealed class ServicioDePagos(
             EntidadTipo = "pago",
             EntidadId = pago.Id,
         });
-        await repositorio.GuardarCambiosAsync(cancelacion);
-        return Resultado.Exito(new PagoIniciadoVista(pago.Id, orden.UrlDePago, pago.Modo, pago.Monto.ToString(), Reutilizado: false));
+        if (await repositorio.GuardarIntentoNuevoAsync(pago, cancelacion))
+        {
+            return Resultado.Exito(new PagoIniciadoVista(pago.Id, orden.UrlDePago, pago.Modo, pago.Monto.ToString(), Reutilizado: false));
+        }
+
+        // T385 (enmienda 10): otra solicitud simultánea guardó su intento primero. Se devuelve el ganador; la orden recién creada
+        // no se guarda ni se muestra y vence sola. Si el ganador ya no está pendiente (se aprobó entre medio), ya no hay pago
+        // que iniciar.
+        var ganador = await repositorio.PendienteConOrdenAsync(expediente.Id, cancelacion);
+        return ganador is null
+            ? Resultado.Fallo<PagoIniciadoVista>(ErroresDelModuloDos.Obtener("pago_no_pendiente"))
+            : Resultado.Exito(Reutilizado(ganador));
     }
+
+    private static PagoIniciadoVista Reutilizado(Pago pago)
+        => new(pago.Id, pago.UrlDePago!, pago.Modo, pago.Monto.ToString(), Reutilizado: true);
 
     public async Task<Resultado<EstadoDelPagoVista>> ObtenerEstadoAsync(Guid solicitanteId, Guid expedienteId, CancellationToken cancelacion)
     {

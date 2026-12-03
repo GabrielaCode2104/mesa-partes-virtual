@@ -13,6 +13,9 @@ namespace MesaPartes.Infrastructure.Persistencia.Pagos;
 /// </summary>
 public sealed class PagoConfiguracion : IEntityTypeConfiguration<Pago>
 {
+    /// <summary>Índice único parcial de un solo intento pendiente con orden por expediente (T385, enmienda 10, FR-277).</summary>
+    public const string IndicePendienteConOrden = "ux_pagos_pendiente_con_orden";
+
     public void Configure(EntityTypeBuilder<Pago> builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -57,6 +60,10 @@ public sealed class PagoConfiguracion : IEntityTypeConfiguration<Pago>
         builder.HasIndex(p => new { p.InstitucionId, p.OrdenId }).IsUnique().HasDatabaseName("ux_pagos_institucion_orden");
         builder.HasIndex(p => new { p.InstitucionId, p.PagoProveedorId }).IsUnique().HasDatabaseName("ux_pagos_institucion_pago_proveedor");
         builder.HasIndex(p => new { p.InstitucionId, p.ExpedienteId, p.CreadoEn }).HasDatabaseName("ix_pagos_institucion_expediente_creado");
+        builder.HasIndex(p => new { p.InstitucionId, p.ExpedienteId })
+            .IsUnique()
+            .HasFilter("estado = 'pendiente' AND url_de_pago IS NOT NULL")
+            .HasDatabaseName(IndicePendienteConOrden);
     }
 }
 

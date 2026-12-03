@@ -6,6 +6,7 @@ using MesaPartes.Domain.Pagos;
 using MesaPartes.Infrastructure.Identidad;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Npgsql;
 
 namespace MesaPartes.Infrastructure.Persistencia.Pagos;
 
@@ -57,6 +58,34 @@ public sealed class RepositorioDePagos(MesaPartesDbContext db) : IRepositorioDeP
     public void Agregar(Pago pago) => db.Add(pago);
 
     public Task GuardarCambiosAsync(CancellationToken cancelacion) => db.SaveChangesAsync(cancelacion);
+
+    public Task<Pago?> PendienteConOrdenAsync(Guid expedienteId, CancellationToken cancelacion)
+        => db.Set<Pago>()
+            .Where(p => p.ExpedienteId == expedienteId && p.Estado == EstadoDePago.Pendiente && p.UrlDePago != null)
+            .SingleOrDefaultAsync(cancelacion);
+
+    /// <summary>
+    /// T385 (enmienda 10): si otra solicitud ya guardó un pendiente con orden para el expediente, PostgreSQL rechaza la inserción
+    /// con <c>23505</c> sobre <see cref="PagoConfiguracion.IndicePendienteConOrden"/>. Se limpia la unidad de trabajo (el intento
+    /// y su auditoría no se guardan) y se devuelve falso para que el caso de uso lea el intento ganador.
+    /// </summary>
+    public async Task<bool> GuardarIntentoNuevoAsync(Pago pago, CancellationToken cancelacion)
+    {
+        db.Add(pago);
+        try
+        {
+            await db.SaveChangesAsync(cancelacion);
+            return true;
+        }
+        catch (DbUpdateException error) when (error.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: PagoConfiguracion.IndicePendienteConOrden,
+        })
+        {
+            db.ChangeTracker.Clear();
+            return false;
+        }
+    }
 
     public Task<Pago?> UltimoPagoAsync(Guid expedienteId, CancellationToken cancelacion)
         => db.Set<Pago>().AsNoTracking()

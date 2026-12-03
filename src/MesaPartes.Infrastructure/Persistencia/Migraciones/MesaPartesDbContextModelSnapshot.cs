@@ -1316,6 +1316,11 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                     b.HasIndex("ExpedienteId")
                         .HasDatabaseName("ix_pagos_expediente_id");
 
+                    b.HasIndex("InstitucionId", "ExpedienteId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_pagos_pendiente_con_orden")
+                        .HasFilter("estado = 'pendiente' AND url_de_pago IS NOT NULL");
+
                     b.HasIndex("InstitucionId", "OrdenId")
                         .IsUnique()
                         .HasDatabaseName("ux_pagos_institucion_orden");
