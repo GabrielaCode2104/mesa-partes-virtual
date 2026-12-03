@@ -9,14 +9,14 @@ public sealed record EnviarBorradorSolicitud(bool? DeclaracionDeVeracidad);
 
 /// <summary>Esquema <c>ExpedienteDelAdministrado</c>: el resumen con el plazo y el avance, en un solo nivel.</summary>
 public sealed record ExpedienteDelAdministradoRespuesta(
-    Guid Id, string Numero, string Tramite, string Estado, string? ParaBeneficiario, string Nota, DateTimeOffset ActualizadoEn,
+    Guid Id, string Numero, string Tramite, string Estado, string? ParaBeneficiario, string Nota, DateTimeOffset ActualizadoEn, bool PagoEnCurso,
     DateTimeOffset PresentadoEn, DateTimeOffset? VenceEn, bool PlazoSuspendido, string Costo, bool DebePagar, IReadOnlyList<PasoDeAvance> Avance)
 {
     public static ExpedienteDelAdministradoRespuesta De(ExpedienteDelAdministradoVista vista)
     {
         ArgumentNullException.ThrowIfNull(vista);
         var r = vista.Resumen;
-        return new(r.Id, r.Numero, r.Tramite, r.Estado, r.ParaBeneficiario, r.Nota, r.ActualizadoEn,
+        return new(r.Id, r.Numero, r.Tramite, r.Estado, r.ParaBeneficiario, r.Nota, r.ActualizadoEn, r.PagoEnCurso,
             vista.PresentadoEn, vista.VenceEn, vista.PlazoSuspendido, vista.Costo, vista.DebePagar, vista.Avance);
     }
 }

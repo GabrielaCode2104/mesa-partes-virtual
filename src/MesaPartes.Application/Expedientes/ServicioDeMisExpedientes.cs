@@ -16,7 +16,8 @@ public sealed class ServicioDeMisExpedientes(
     IRepositorioDeExpedientes repositorio,
     IAlmacenDeDocumentos almacen,
     IRegistroDeAuditoria auditoria,
-    IContextoDeInstitucion contexto) : IMisExpedientes
+    IContextoDeInstitucion contexto,
+    IReloj reloj) : IMisExpedientes
 {
     public const int TamanoDePagina = 20;
 
@@ -34,7 +35,8 @@ public sealed class ServicioDeMisExpedientes(
         var ids = expedientes.Select(e => e.Id).ToList();
         var beneficiarios = await repositorio.BeneficiariosAsync(ids, cancelacion);
         var movimientos = await repositorio.UltimosMovimientosAsync(ids, cancelacion);
-        return new PaginaDeMisExpedientes([.. expedientes.Select(e => Resumen(e, beneficiarios, movimientos))], total);
+        var conPagoEnCurso = await repositorio.ConPagoEnCursoAsync(ids, reloj.AhoraUtc, cancelacion);
+        return new PaginaDeMisExpedientes([.. expedientes.Select(e => Resumen(e, beneficiarios, movimientos, conPagoEnCurso.Contains(e.Id)))], total);
     }
 
     public async Task<Resultado<ExpedienteDelAdministradoVista>> ObtenerAsync(Guid solicitanteId, Guid expedienteId, CancellationToken cancelacion)
@@ -47,10 +49,11 @@ public sealed class ServicioDeMisExpedientes(
 
         var beneficiarios = await repositorio.BeneficiariosAsync([expediente.Id], cancelacion);
         var movimientos = await repositorio.UltimosMovimientosAsync([expediente.Id], cancelacion);
+        var pagoEnCurso = (await repositorio.ConPagoEnCursoAsync([expediente.Id], reloj.AhoraUtc, cancelacion)).Contains(expediente.Id);
         return Resultado.Exito(new ExpedienteDelAdministradoVista(
-            Resumen(expediente, beneficiarios, movimientos), expediente.PresentadoEn, expediente.VenceEn,
+            Resumen(expediente, beneficiarios, movimientos, pagoEnCurso), expediente.PresentadoEn, expediente.VenceEn,
             PlazoSuspendido: expediente.Estado == EstadoDeExpediente.Observado, expediente.CostoCongelado.ToString(),
-            DebePagar: expediente.Estado == EstadoDeExpediente.PendientePago, Avance(expediente)));
+            DebePagar: expediente.Estado == EstadoDeExpediente.PendientePago, Avance(expediente, pagoEnCurso)));
     }
 
     public async Task<Resultado<IReadOnlyList<ConstanciaVista>>> ConstanciasAsync(Guid solicitanteId, Guid expedienteId, CancellationToken cancelacion)
@@ -113,19 +116,20 @@ public sealed class ServicioDeMisExpedientes(
     }
 
     private static ExpedienteResumenVista Resumen(
-        Expediente e, IReadOnlyDictionary<Guid, BeneficiarioDeExpediente> beneficiarios, IReadOnlyDictionary<Guid, DateTimeOffset> movimientos)
+        Expediente e, IReadOnlyDictionary<Guid, BeneficiarioDeExpediente> beneficiarios, IReadOnlyDictionary<Guid, DateTimeOffset> movimientos,
+        bool pagoEnCurso)
     {
         var beneficiario = beneficiarios.GetValueOrDefault(e.Id);
         var paraOtro = beneficiario is not null && beneficiario.Relacion != RelacionConElBeneficiario.Propio ? beneficiario.NombresEnClaro : null;
         return new ExpedienteResumenVista(
             e.Id, e.NumeroVisible, e.TramiteCongelado.Nombre, e.Estado, paraOtro, Nota(e.Estado),
-            movimientos.TryGetValue(e.Id, out var ultimo) ? ultimo : e.PresentadoEn);
+            movimientos.TryGetValue(e.Id, out var ultimo) ? ultimo : e.PresentadoEn, pagoEnCurso);
     }
 
-    /// <summary>Resumen del estado en lenguaje simple (FR-215).</summary>
+    /// <summary>Resumen del estado en lenguaje simple (FR-215); el de pendiente de pago, el de la enmienda 9 (FR-278).</summary>
     public static string Nota(string estado) => estado switch
     {
-        EstadoDeExpediente.PendientePago => "Falta pagar el trámite. Puede pagarlo desde su casilla.",
+        EstadoDeExpediente.PendientePago => "Falta pagar el trámite para que empiece la atención.",
         EstadoDeExpediente.EnRevision => "Mesa de partes está revisando sus documentos.",
         EstadoDeExpediente.Observado => "Tiene una observación por corregir dentro del plazo.",
         EstadoDeExpediente.Derivado or EstadoDeExpediente.EnAtencion => "Su trámite está siendo atendido.",
@@ -136,8 +140,11 @@ public sealed class ServicioDeMisExpedientes(
         _ => "Su trámite está en proceso.",
     };
 
-    /// <summary>Avance del expediente: presentado, pago (solo con costo), revisión, atención y respuesta.</summary>
-    public static IReadOnlyList<PasoDeAvance> Avance(Expediente expediente)
+    /// <summary>
+    /// Avance del expediente: presentado, pago (solo con costo), revisión, atención y respuesta. El paso «Pago» está <c>actual</c>
+    /// solo con un intento de pago en curso; sin él queda <c>pendiente</c> (T363, FR-286).
+    /// </summary>
+    public static IReadOnlyList<PasoDeAvance> Avance(Expediente expediente, bool pagoEnCurso)
     {
         ArgumentNullException.ThrowIfNull(expediente);
         var pasos = new List<string> { "Presentado" };
@@ -156,7 +163,8 @@ public sealed class ServicioDeMisExpedientes(
             _ => null, // notificado o archivado: todo hecho
         };
         var indiceActual = actual is null ? pasos.Count : pasos.IndexOf(actual);
-        return [.. pasos.Select((p, i) => new PasoDeAvance(p, i < indiceActual ? "hecho" : i == indiceActual ? "actual" : "pendiente"))];
+        var enCurso = actual != "Pago" || pagoEnCurso;
+        return [.. pasos.Select((p, i) => new PasoDeAvance(p, i < indiceActual ? "hecho" : i == indiceActual && enCurso ? "actual" : "pendiente"))];
     }
 
     private static ConstanciaVista Vista(Constancia c, Expediente e, string institucion)

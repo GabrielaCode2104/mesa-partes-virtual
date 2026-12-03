@@ -5,9 +5,12 @@ using MesaPartes.Domain.Expedientes;
 
 namespace MesaPartes.Application.Expedientes;
 
-/// <summary>Expediente en la lista del administrado (esquema <c>ExpedienteResumen</c>).</summary>
+/// <summary>
+/// Expediente en la lista del administrado (esquema <c>ExpedienteResumen</c>); <paramref name="PagoEnCurso"/> si el último intento
+/// de pago está pendiente con su orden vigente (T363, FR-278).
+/// </summary>
 public sealed record ExpedienteResumenVista(
-    Guid Id, string Numero, string Tramite, string Estado, string? ParaBeneficiario, string Nota, DateTimeOffset ActualizadoEn);
+    Guid Id, string Numero, string Tramite, string Estado, string? ParaBeneficiario, string Nota, DateTimeOffset ActualizadoEn, bool PagoEnCurso);
 
 /// <summary>Un paso del avance que ve el administrado: <c>hecho</c>, <c>actual</c> o <c>pendiente</c>.</summary>
 public sealed record PasoDeAvance(string Nombre, string Estado);
@@ -61,6 +64,9 @@ public interface IRepositorioDeExpedientes
 
     /// <summary>Instante del último movimiento de cada expediente.</summary>
     Task<IReadOnlyDictionary<Guid, DateTimeOffset>> UltimosMovimientosAsync(IReadOnlyCollection<Guid> expedienteIds, CancellationToken cancelacion);
+
+    /// <summary>De los expedientes indicados, los que tienen su último intento de pago vigente en <paramref name="ahora"/> (T363, FR-278).</summary>
+    Task<IReadOnlySet<Guid>> ConPagoEnCursoAsync(IReadOnlyCollection<Guid> expedienteIds, DateTimeOffset ahora, CancellationToken cancelacion);
 
     Task<IReadOnlyList<Constancia>> ConstanciasAsync(Guid expedienteId, CancellationToken cancelacion);
 

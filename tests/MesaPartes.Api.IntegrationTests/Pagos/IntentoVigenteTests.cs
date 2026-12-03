@@ -80,6 +80,35 @@ public sealed class IntentoVigenteTests(AccesorioPostgres postgres) : IAsyncLife
         Assert.Equal(2, await _escenario.ContarAsync($"SELECT count(*) FROM pagos WHERE expediente_id = '{expediente}'"));
     }
 
+    [Fact]
+    public async Task La_lista_y_el_seguimiento_muestran_el_pago_en_curso_solo_mientras_el_intento_esta_vigente()
+    {
+        // T363 (FR-278, FR-286): la consulta real del último intento con RLS.
+        var expediente = await PresentarAsync();
+        Assert.False(await PagoEnCursoEnElSeguimientoAsync(expediente));
+        Assert.Equal("pendiente", await PasoPagoAsync(expediente));
+
+        Assert.Equal(HttpStatusCode.Created, (await IniciarAsync(expediente)).StatusCode);
+
+        Assert.True(await PagoEnCursoEnElSeguimientoAsync(expediente));
+        Assert.Equal("actual", await PasoPagoAsync(expediente));
+        var lista = await EscenarioDeInvitaciones.JsonAsync(await _escenario.PedirAsync(HttpMethod.Get, "/expedientes", ApoyoDeAcceso.SubdominioA, cookie: _cookie));
+        Assert.True(lista.GetProperty("expedientes").EnumerateArray().Single(e => e.GetProperty("id").GetGuid() == expediente).GetProperty("pagoEnCurso").GetBoolean());
+
+        await _escenario.EjecutarComoPropietarioAsync($"UPDATE pagos SET creado_en = creado_en - interval '24 hours' WHERE expediente_id = '{expediente}'");
+        Assert.False(await PagoEnCursoEnElSeguimientoAsync(expediente));
+    }
+
+    private async Task<bool> PagoEnCursoEnElSeguimientoAsync(Guid expediente)
+        => (await SeguimientoAsync(expediente)).GetProperty("pagoEnCurso").GetBoolean();
+
+    private async Task<string?> PasoPagoAsync(Guid expediente)
+        => (await SeguimientoAsync(expediente)).GetProperty("avance").EnumerateArray()
+            .Single(p => p.GetProperty("nombre").GetString() == "Pago").GetProperty("estado").GetString();
+
+    private async Task<System.Text.Json.JsonElement> SeguimientoAsync(Guid expediente)
+        => await EscenarioDeInvitaciones.JsonAsync(await _escenario.PedirAsync(HttpMethod.Get, $"/expedientes/{expediente}", ApoyoDeAcceso.SubdominioA, cookie: _cookie));
+
     private Task<HttpResponseMessage> IniciarAsync(Guid expediente)
         => _escenario.PedirAsync(HttpMethod.Post, $"/expedientes/{expediente}/pagos", ApoyoDeAcceso.SubdominioA, null, _cookie);
 

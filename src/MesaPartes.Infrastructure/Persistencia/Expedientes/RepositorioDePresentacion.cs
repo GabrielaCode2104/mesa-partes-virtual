@@ -4,6 +4,7 @@ using MesaPartes.Domain.Constancias;
 using MesaPartes.Domain.Documentos;
 using MesaPartes.Domain.Expedientes;
 using MesaPartes.Domain.Instituciones;
+using MesaPartes.Domain.Pagos;
 using MesaPartes.Domain.Tramites;
 using MesaPartes.Infrastructure.Identidad;
 using Microsoft.EntityFrameworkCore;
@@ -164,6 +165,23 @@ public sealed class RepositorioDeExpedientes(MesaPartesDbContext db) : Applicati
             .GroupBy(m => m.ExpedienteId)
             .Select(g => new { g.Key, Ultimo = g.Max(m => m.OcurridoEn) })
             .ToDictionaryAsync(x => x.Key, x => x.Ultimo, cancelacion);
+
+    /// <summary>
+    /// T363 (FR-278): el último intento de cada expediente decide si hay pago en curso, con la misma regla de vigencia que
+    /// <see cref="Pago.EstaVigente"/>. Los intentos de un expediente son pocos, así que se leen y se eligen en memoria.
+    /// </summary>
+    public async Task<IReadOnlySet<Guid>> ConPagoEnCursoAsync(IReadOnlyCollection<Guid> expedienteIds, DateTimeOffset ahora, CancellationToken cancelacion)
+    {
+        var pagos = await db.Set<Pago>().AsNoTracking()
+            .Where(p => expedienteIds.Contains(p.ExpedienteId))
+            .ToListAsync(cancelacion);
+        return pagos
+            .GroupBy(p => p.ExpedienteId)
+            .Select(g => g.OrderByDescending(p => p.CreadoEn).ThenByDescending(p => p.Id).First())
+            .Where(p => p.EstaVigente(ahora))
+            .Select(p => p.ExpedienteId)
+            .ToHashSet();
+    }
 
     public async Task<IReadOnlyList<Constancia>> ConstanciasAsync(Guid expedienteId, CancellationToken cancelacion)
         => await db.Set<Constancia>().AsNoTracking()
