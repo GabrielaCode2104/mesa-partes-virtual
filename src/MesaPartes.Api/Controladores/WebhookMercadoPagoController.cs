@@ -25,6 +25,7 @@ public sealed class WebhookMercadoPagoController(IProcesadorDeNotificacionesDePa
 
     [HttpPost]
     [ExentoDeCsrf]
+    [DisponibleConInstitucionDesactivada]
     [RequestSizeLimit(LimiteDelCuerpo)]
     [EnableRateLimiting(PoliticasDeLimite.NotificacionesDePago)]
     public async Task<IActionResult> RecibirAsync(CancellationToken cancelacion)

@@ -26,7 +26,8 @@ public sealed class OpcionesDeResolucion
 /// origen del Worker (comparación de tiempo constante), lee <c>X-Forwarded-Host</c>, rechaza anfitriones ajenos al dominio
 /// y fija el contexto: plataforma (<c>admin</c>) o institución. Responde <c>404 institucion_no_encontrada</c> ante un
 /// subdominio desconocido o que no puede ser una institución y <c>403 institucion_no_disponible</c> ante una institución
-/// desactivada, sin dejar ningún contexto fijado. Los errores usan el formato RFC 9457 con el campo <c>codigo</c>.
+/// desactivada, sin dejar ningún contexto fijado (salvo en las acciones con <see cref="DisponibleConInstitucionDesactivadaAttribute"/>,
+/// que la resuelven igual). Los errores usan el formato RFC 9457 con el campo <c>codigo</c>.
 /// </summary>
 public sealed class ResolucionDeInstitucionMiddleware
 {
@@ -102,7 +103,9 @@ public sealed class ResolucionDeInstitucionMiddleware
                     return;
                 }
 
-                if (!resuelta.EstaActiva)
+                // FR-261: el webhook de pagos ya iniciados se sigue validando y procesando con la institución desactivada.
+                if (!resuelta.EstaActiva
+                    && contexto.GetEndpoint()?.Metadata.GetMetadata<DisponibleConInstitucionDesactivadaAttribute>() is null)
                 {
                     await Responder(
                         contexto, StatusCodes.Status403Forbidden, "institucion_no_disponible", "La institución no está disponible.");
@@ -177,3 +180,11 @@ public static class ResolucionDeInstitucionExtensiones
         return aplicacion.UseMiddleware<ResolucionDeInstitucionMiddleware>();
     }
 }
+
+/// <summary>
+/// Deja pasar una acción aunque la institución del <c>Host</c> esté desactivada (T262, FR-261). Solo para el webhook de Mercado
+/// Pago: los pagos ya iniciados se siguen validando, procesando y registrando. El resto de la API responde
+/// <c>403 institucion_no_disponible</c>; una prueba exige que ningún otro endpoint lo lleve.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
+public sealed class DisponibleConInstitucionDesactivadaAttribute : Attribute;
