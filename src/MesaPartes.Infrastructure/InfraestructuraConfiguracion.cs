@@ -9,6 +9,7 @@ using MesaPartes.Infrastructure.Cache;
 using MesaPartes.Infrastructure.Cifrado;
 using MesaPartes.Infrastructure.Identidad;
 using MesaPartes.Infrastructure.Mensajeria;
+using MesaPartes.Infrastructure.Pagos;
 using MesaPartes.Infrastructure.Persistencia;
 using MesaPartes.Infrastructure.TareasEnSegundoPlano;
 using Microsoft.EntityFrameworkCore;
@@ -107,6 +108,7 @@ public static class InfraestructuraConfiguracion
         var hayServidorDeTrabajos = !string.IsNullOrWhiteSpace(cadenaDeHangfire);
         servicios.AgregarAlmacenDeLogotipos(configuracion, dominioBase, esDesarrollo, hayServidorDeTrabajos);
         servicios.AgregarAlmacenDeDocumentos(configuracion, esDesarrollo); // T250: documentos adjuntos cifrados
+        servicios.AgregarPagos(configuracion, entorno); // T271: Mercado Pago real o simulado según MercadoPago:Modo y el entorno
         servicios.AgregarMensajeria(
             usarAdaptadoresFalsos: esDesarrollo || configuracion.GetValue<bool>("Mensajeria:UsarAdaptadoresFalsos"),
             registrarPublicadorDeHangfire: hayServidorDeTrabajos);
