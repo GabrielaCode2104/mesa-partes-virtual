@@ -96,9 +96,15 @@ public static class CalculadoraDePlazos
             CalendarioDeLima.InstanteUtc(fecha, TimeOnly.MinValue)));
     }
 
-    /// <summary>Un día es hábil si no es inhábil y el horario tiene al menos un tramo para su día de la semana.</summary>
+    /// <summary>
+    /// Un día es hábil si es de lunes a viernes, no es feriado nacional, no es día inhábil de la institución y el horario tiene
+    /// al menos un tramo para su día de la semana (enmienda 9, FR-241, FR-275). Un tramo en sábado o domingo no lo vuelve hábil.
+    /// </summary>
     internal static bool EsDiaHabil(DateOnly fecha, HorarioDeAtencion horario, IReadOnlySet<DateOnly> diasInhabiles)
-        => !diasInhabiles.Contains(fecha) && horario.Tramos.Any(t => t.DiaSemana == HorarioDeAtencion.NumeroDeDia(fecha));
+        => fecha.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday)
+            && !FeriadosNacionales.EsFeriado(fecha)
+            && !diasInhabiles.Contains(fecha)
+            && horario.Tramos.Any(t => t.DiaSemana == HorarioDeAtencion.NumeroDeDia(fecha));
 
     /// <summary>El mismo instante si hay atención; si no, la apertura del siguiente tramo de un día hábil (nulo si no hay ninguno cerca).</summary>
     private static DateTimeOffset? ProximoMomentoHabil(DateTimeOffset instanteUtc, HorarioDeAtencion horario, IReadOnlySet<DateOnly> diasInhabiles)
