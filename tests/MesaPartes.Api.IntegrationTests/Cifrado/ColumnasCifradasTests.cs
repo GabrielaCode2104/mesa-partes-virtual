@@ -275,6 +275,8 @@ public sealed class ColumnasCifradasTests(AccesorioPostgres postgres) : IAsyncLi
                 "adjuntos.nombre_original",
                 "beneficiarios.dni", "beneficiarios.nombres",
                 "borradores_presentacion.beneficiario_dni", "borradores_presentacion.beneficiario_nombres",
+                // T272 (R-203): el token de acceso y la firma secreta de Mercado Pago se guardan cifrados con el sobre de la institución.
+                "credenciales_pago.access_token", "credenciales_pago.webhook_secret",
                 "invitaciones.correo", "invitaciones.nombres",
                 "invitaciones_plataforma.correo", "invitaciones_plataforma.nombres",
                 "mensajes_salientes.destinatario", "mensajes_salientes.parametros",
