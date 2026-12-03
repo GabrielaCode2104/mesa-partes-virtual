@@ -2,11 +2,12 @@
  * Retorno de Mercado Pago: pantallas 42 («estamos confirmando») y 43 (resultado) (T274; FR-219, FR-220, FR-259, FR-265). Volver de
  * Mercado Pago no confirma nada: la pantalla **solo lee** el estado que guardó el servidor al procesar el webhook firmado, y no mira
  * ni reenvía lo que Mercado Pago agrega a la dirección (`status`, `payment_id`…). Mientras el pago siga pendiente consulta cada
- * pocos segundos; si tarda demasiado pide no pagar otra vez y ofrece ir al expediente.
+ * 3 segundos, también con la pestaña en segundo plano. A los 60 segundos medidos con el reloj desde que se abre (no por cantidad de
+ * consultas) pide no pagar otra vez y ofrece ir al expediente; cada visita empieza su propia cuenta (T367, FR-281).
  */
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { CircleAlert, Clock } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { clienteDeApi, resolver } from '../../../api/cliente'
 import { claveDelEstadoDelPago } from '../../../api/pagos'
@@ -20,24 +21,101 @@ interface Propiedades {
   cliente?: typeof clienteDeApi
   /** Espera entre consultas mientras el pago siga pendiente. */
   intervaloMs?: number
-  /** Consultas automáticas antes de mostrar «Su pago aún no se confirma». */
-  intentosMaximos?: number
+  /** Tiempo, medido con el reloj desde que se abre la pantalla, antes de mostrar «Su pago aún no se confirma». */
+  limiteMs?: number
+  /** Pausa de «Actualizar estado» entre un clic y el siguiente. */
+  pausaEntreClicsMs?: number
 }
 
 const MOTIVO_POR_DEFECTO = 'Mercado Pago no aprobó el pago.'
 
-export function PantallaDeRetornoDelPago({ expedienteId, cliente = clienteDeApi, intervaloMs = 3000, intentosMaximos = 10 }: Propiedades) {
-  const clienteDeConsultas = useQueryClient()
+const HORA = new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', hour: 'numeric', minute: '2-digit', hour12: true })
+
+/**
+ * Si ya pasaron `limiteMs` desde que se montó la pantalla (T367, FR-281). Cuenta con el reloj, no con consultas ni con la caché, así
+ * que cada visita empieza su propia cuenta. Además del temporizador, que el navegador demora en segundo plano, revisa el reloj al
+ * volver a la pestaña.
+ */
+function useEsperaVencida(limiteMs: number): boolean {
+  const [inicio] = useState(() => Date.now())
+  const [vencida, setVencida] = useState(() => limiteMs <= 0)
+  useEffect(() => {
+    if (vencida) {
+      return undefined
+    }
+    const revisar = () => {
+      if (Date.now() - inicio >= limiteMs) {
+        setVencida(true)
+      }
+    }
+    const temporizador = setTimeout(() => setVencida(true), Math.max(0, inicio + limiteMs - Date.now()))
+    document.addEventListener('visibilitychange', revisar)
+    window.addEventListener('focus', revisar)
+    return () => {
+      clearTimeout(temporizador)
+      document.removeEventListener('visibilitychange', revisar)
+      window.removeEventListener('focus', revisar)
+    }
+  }, [inicio, limiteMs, vencida])
+  return vencida
+}
+
+/** «Actualizar estado» (FR-281): «Consultando…» mientras consulta, luego la hora de la última consulta y una pausa entre clics. */
+function useActualizacionManual(consultar: () => Promise<unknown>, pausaMs: number) {
+  const [consultando, setConsultando] = useState(false)
+  const [enPausa, setEnPausa] = useState(false)
+  const [ultima, setUltima] = useState<Date | null>(null)
+  useEffect(() => {
+    if (!enPausa) {
+      return undefined
+    }
+    const temporizador = setTimeout(() => setEnPausa(false), pausaMs)
+    return () => clearTimeout(temporizador)
+  }, [enPausa, pausaMs])
+
+  const actualizar = async () => {
+    setEnPausa(true)
+    setConsultando(true)
+    try {
+      await consultar()
+    } finally {
+      setConsultando(false)
+      setUltima(new Date())
+    }
+  }
+  return { consultando, enPausa, ultima, actualizar }
+}
+
+export function PantallaDeRetornoDelPago({
+  expedienteId,
+  cliente = clienteDeApi,
+  intervaloMs = 3000,
+  limiteMs = 60_000,
+  pausaEntreClicsMs = 5000,
+}: Propiedades) {
   const expediente = useMiExpediente(expedienteId, cliente)
+  const vencida = useEsperaVencida(limiteMs)
   const estado = useQuery({
     queryKey: claveDelEstadoDelPago(expedienteId),
     queryFn: () => resolver(cliente.GET('/expedientes/{expedienteId}/pagos/estado', { params: { path: { expedienteId } } })),
     refetchInterval: (consulta) => {
       const actual = consulta.state.data?.estado
       const pendiente = actual === undefined || actual === 'pendiente' || actual === 'sin_pago'
-      return pendiente && consulta.state.dataUpdateCount < intentosMaximos ? intervaloMs : false
+      return pendiente && !vencida ? intervaloMs : false
     },
+    refetchIntervalInBackground: true,
   })
+  const manual = useActualizacionManual(estado.refetch, pausaEntreClicsMs)
+  const actualizar = (
+    <div className="flex w-full flex-col items-center gap-1">
+      <Boton variante="secundario" anchoCompleto cargando={manual.consultando} disabled={manual.enPausa} onClick={() => void manual.actualizar()}>
+        {manual.consultando ? 'Consultando…' : 'Actualizar estado'}
+      </Boton>
+      {manual.ultima === null || manual.consultando ? null : (
+        <p className="text-sm text-tinta-suave">{`Última consulta a las ${HORA.format(manual.ultima)}`}</p>
+      )}
+    </div>
+  )
 
   const resultado = estado.data?.estado
   const refrescarExpediente = expediente.refetch
@@ -55,9 +133,7 @@ export function PantallaDeRetornoDelPago({ expedienteId, cliente = clienteDeApi,
     return (
       <div className="flex flex-col gap-4 py-4">
         <Aviso tono="error">No pudimos consultar el estado de su pago. Si Mercado Pago le cobró, el pago se confirmará solo. No pague otra vez.</Aviso>
-        <Boton variante="secundario" anchoCompleto onClick={() => void estado.refetch()}>
-          Actualizar estado
-        </Boton>
+        {actualizar}
       </div>
     )
   }
@@ -150,14 +226,7 @@ export function PantallaDeRetornoDelPago({ expedienteId, cliente = clienteDeApi,
   }
 
   // Pendiente o sin pago: el servidor aún no recibió el aviso firmado.
-  const actualizar = (
-    <Boton variante="secundario" anchoCompleto cargando={estado.isFetching} onClick={() => void estado.refetch()}>
-      Actualizar estado
-    </Boton>
-  )
-  // `dataUpdatedAt` se lee para volver a pintar con cada consulta, aunque la respuesta no cambie.
-  const consultas = estado.dataUpdatedAt > 0 ? (clienteDeConsultas.getQueryState(claveDelEstadoDelPago(expedienteId))?.dataUpdateCount ?? 0) : 0
-  if (consultas >= intentosMaximos) {
+  if (vencida) {
     return (
       <div className="flex flex-col gap-4 py-4">
         <Clock aria-hidden="true" className="size-12 text-tinta-suave" />

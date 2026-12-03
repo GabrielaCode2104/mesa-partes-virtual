@@ -1,6 +1,8 @@
-import { screen } from '@testing-library/react'
+import { focusManager } from '@tanstack/react-query'
+import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { useState } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderizar, simularApi } from '../../../pruebas/ayudas'
 import { PantallaDeRetornoDelPago } from './PantallaDeRetornoDelPago'
 
@@ -10,19 +12,128 @@ const BASE = { id: 'e1', numero: '2026-000123', tramite: 'Certificado de estudio
 const PENDIENTE = { estado: 'pendiente', expedienteEstado: 'pendiente_pago', modo: 'prueba' }
 const APROBADO = { estado: 'aprobado', expedienteEstado: 'en_revision', constanciaPagoId: 'cp1', modo: 'prueba' }
 
-function mostrar(estados: unknown[], opciones: { intentosMaximos?: number; expediente?: object } = {}) {
+function mostrar(estados: unknown[], opciones: { limiteMs?: number; expediente?: object } = {}) {
   let vez = 0
   const api = simularApi({
     [EXPEDIENTE]: () => Response.json(opciones.expediente ?? { ...BASE, estado: 'pendiente_pago' }),
     [ESTADO]: () => Response.json(estados[Math.min(vez++, estados.length - 1)]),
   })
   renderizar(
-    <PantallaDeRetornoDelPago cliente={api.cliente} expedienteId="e1" intervaloMs={20} intentosMaximos={opciones.intentosMaximos ?? 100} />,
+    <PantallaDeRetornoDelPago cliente={api.cliente} expedienteId="e1" intervaloMs={20} limiteMs={opciones.limiteMs ?? 60_000} />,
     // Lo que agrega Mercado Pago a la dirección de retorno no debe influir en nada.
     { ruta: '/pago/retorno?expediente=e1&status=approved&collection_status=approved&payment_id=123' },
   )
   return api
 }
+
+afterEach(() => {
+  vi.useRealTimers()
+  focusManager.setFocused(undefined)
+})
+
+/** 3 de diciembre de 2026, 3:27 p. m. en Lima. */
+const A_LAS_3_27 = new Date('2026-12-03T20:27:00Z')
+
+/** Pantalla con los valores reales (consulta cada 3 s y límite de 60 s) y un botón que la vuelve a abrir con la misma caché. */
+function mostrarConRelojSimulado(estado: () => Response | Promise<Response>) {
+  const api = simularApi({ [EXPEDIENTE]: () => Response.json({ ...BASE, estado: 'pendiente_pago' }), [ESTADO]: estado })
+  function DosVisitas() {
+    const [visita, setVisita] = useState(1)
+    return (
+      <>
+        <button type="button" onClick={() => setVisita((v) => v + 1)}>
+          Volver a abrir
+        </button>
+        <PantallaDeRetornoDelPago key={visita} cliente={api.cliente} expedienteId="e1" />
+      </>
+    )
+  }
+  renderizar(<DosVisitas />, { ruta: '/pago/retorno?expediente=e1' })
+  return api
+}
+
+/** T367 (enmienda 9, FR-281): el retorno deja de esperar a los 60 segundos medidos con el reloj desde que se abre. */
+describe('PantallaDeRetornoDelPago: tiempo máximo por reloj (T367)', () => {
+  it('a los 60 segundos pasa a «Su pago aún no se confirma» aunque las consultas se detengan', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    let vez = 0
+    // La primera consulta responde «pendiente»; las siguientes no responden nunca.
+    mostrarConRelojSimulado(() => (vez++ === 0 ? Response.json(PENDIENTE) : new Promise<Response>(() => {})))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Estamos confirmando su pago' })).toBeInTheDocument()
+    await vi.advanceTimersByTimeAsync(59_000)
+    expect(screen.getByRole('heading', { level: 1, name: 'Estamos confirmando su pago' })).toBeInTheDocument()
+
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Su pago aún no se confirma' })).toBeInTheDocument()
+  })
+
+  it('cuenta también con la pestaña en segundo plano: al volver ya pasó el tiempo, sin recargar', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    mostrarConRelojSimulado(() => Response.json(PENDIENTE))
+    await screen.findByRole('heading', { level: 1, name: 'Estamos confirmando su pago' })
+
+    // En segundo plano el navegador demora los temporizadores: solo avanza el reloj y la pestaña vuelve al frente.
+    vi.setSystemTime(Date.now() + 61_000)
+    act(() => document.dispatchEvent(new Event('visibilitychange')))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Su pago aún no se confirma' })).toBeInTheDocument()
+  })
+
+  it('mientras espera consulta cada 3 segundos también con la pestaña en segundo plano', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const api = mostrarConRelojSimulado(() => Response.json(PENDIENTE))
+    await screen.findByRole('heading', { level: 1, name: 'Estamos confirmando su pago' })
+    focusManager.setFocused(false)
+    const antes = api.veces(ESTADO)
+
+    await vi.advanceTimersByTimeAsync(9_000)
+
+    expect(api.veces(ESTADO)).toBeGreaterThanOrEqual(antes + 3)
+  })
+
+  it('una segunda visita empieza su propia cuenta', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    mostrarConRelojSimulado(() => Response.json(PENDIENTE))
+    await screen.findByRole('heading', { level: 1, name: 'Estamos confirmando su pago' })
+    await vi.advanceTimersByTimeAsync(60_000)
+    await screen.findByRole('heading', { level: 1, name: 'Su pago aún no se confirma' })
+
+    await usuario.click(screen.getByRole('button', { name: 'Volver a abrir' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Estamos confirmando su pago' })).toBeInTheDocument()
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(screen.getByRole('heading', { level: 1, name: 'Estamos confirmando su pago' })).toBeInTheDocument()
+  })
+
+  it('«Actualizar estado» muestra «Consultando…», luego la hora de la última consulta y queda deshabilitado 5 segundos', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.setSystemTime(A_LAS_3_27)
+    const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    let vez = 0
+    let responder: (() => void) | undefined
+    // La consulta del clic (la segunda) espera a que la prueba la deje responder.
+    mostrarConRelojSimulado(() =>
+      vez++ === 1 ? new Promise<Response>((resolver) => (responder = () => resolver(Response.json(PENDIENTE)))) : Response.json(PENDIENTE),
+    )
+    await screen.findByRole('heading', { level: 1, name: 'Estamos confirmando su pago' })
+
+    await usuario.click(screen.getByRole('button', { name: 'Actualizar estado' }))
+    const consultando = await screen.findByRole('button', { name: 'Consultando…' })
+    expect(consultando).toBeDisabled()
+
+    await act(async () => responder?.())
+    const actualizar = await screen.findByRole('button', { name: 'Actualizar estado' })
+    expect(screen.getByText('Última consulta a las 3:27 p. m.')).toBeInTheDocument()
+    expect(actualizar).toBeDisabled()
+
+    await act(() => vi.advanceTimersByTimeAsync(4_000))
+    expect(screen.getByRole('button', { name: 'Actualizar estado' })).toBeDisabled()
+    await act(() => vi.advanceTimersByTimeAsync(1_000))
+    expect(screen.getByRole('button', { name: 'Actualizar estado' })).toBeEnabled()
+  })
+})
 
 /** Pantallas 42 (confirmando) y 43 (resultado) (T266, FR-219, FR-220, FR-259): el retorno solo consulta el estado guardado. */
 describe('PantallaDeRetornoDelPago (pantallas 42 y 43)', () => {
@@ -52,7 +163,7 @@ describe('PantallaDeRetornoDelPago (pantallas 42 y 43)', () => {
 
   it('«Actualizar estado» vuelve a consultar el servidor', async () => {
     const usuario = userEvent.setup()
-    const api = mostrar([PENDIENTE], { intentosMaximos: 1 })
+    const api = mostrar([PENDIENTE], { limiteMs: 30 })
 
     await screen.findByRole('heading', { level: 1, name: 'Su pago aún no se confirma' })
     const antes = api.veces(ESTADO)
@@ -63,7 +174,7 @@ describe('PantallaDeRetornoDelPago (pantallas 42 y 43)', () => {
   })
 
   it('si tarda, pide no pagar otra vez y ofrece ir al expediente', async () => {
-    mostrar([PENDIENTE], { intentosMaximos: 2 })
+    mostrar([PENDIENTE], { limiteMs: 30 })
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Su pago aún no se confirma' })).toBeInTheDocument()
     expect(screen.getByText(/No pague otra vez/)).toBeInTheDocument()
