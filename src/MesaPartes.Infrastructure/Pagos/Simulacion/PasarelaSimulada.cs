@@ -17,9 +17,13 @@ public sealed class PasarelaSimulada : IPasarelaDePagos
 
     public bool EsSimulada => true;
 
+    /// <summary>Simula que la API de Mercado Pago no responde (503 en el webhook, <c>pasarela_no_disponible</c> al iniciar).</summary>
+    public bool Caida { get; set; }
+
     public Task<OrdenCreada> CrearOrdenAsync(string accessToken, SolicitudDeOrden solicitud, CancellationToken cancelacion)
     {
         ArgumentNullException.ThrowIfNull(solicitud);
+        FallarSiEstaCaida();
         var ordenId = "SIM" + solicitud.ClaveDeIdempotencia.ToString("N").ToUpperInvariant();
         var orden = _ordenes.GetOrAdd(ordenId, _ => new OrdenSimulada(solicitud.Referencia, solicitud.Monto.Monto, solicitud.Concepto, solicitud.UrlDeRetorno));
         var origen = Uri.TryCreate(solicitud.UrlDeRetorno, UriKind.Absolute, out var retorno) ? retorno.GetLeftPart(UriPartial.Authority) : string.Empty;
@@ -28,6 +32,7 @@ public sealed class PasarelaSimulada : IPasarelaDePagos
 
     public Task<OrdenConsultada?> ConsultarOrdenAsync(string accessToken, string ordenId, CancellationToken cancelacion)
     {
+        FallarSiEstaCaida();
         if (!_ordenes.TryGetValue(ordenId, out var orden))
         {
             return Task.FromResult<OrdenConsultada?>(null);
@@ -42,7 +47,18 @@ public sealed class PasarelaSimulada : IPasarelaDePagos
     }
 
     public Task<CuentaDeMercadoPago?> VerificarCuentaAsync(string accessToken, CancellationToken cancelacion)
-        => Task.FromResult<CuentaDeMercadoPago?>(new CuentaDeMercadoPago(CuentaDeMercadoPago.Peru));
+    {
+        FallarSiEstaCaida();
+        return Task.FromResult<CuentaDeMercadoPago?>(new CuentaDeMercadoPago(CuentaDeMercadoPago.Peru));
+    }
+
+    private void FallarSiEstaCaida()
+    {
+        if (Caida)
+        {
+            throw new PasarelaNoDisponibleException("Mercado Pago simulado no responde.");
+        }
+    }
 
     /// <summary>La orden creada, o nulo si no existe.</summary>
     public OrdenSimulada? Orden(string ordenId) => _ordenes.GetValueOrDefault(ordenId);

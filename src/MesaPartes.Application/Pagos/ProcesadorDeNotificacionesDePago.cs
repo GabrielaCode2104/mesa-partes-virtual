@@ -42,18 +42,18 @@ public sealed class ProcesadorDeNotificacionesDePago(
         var credenciales = await repositorio.CredencialesAsync(cancelacion);
         if (credenciales?.WebhookSecretEnClaro is not { Length: > 0 } secreto)
         {
-            return Rechazar("sin_credenciales");
+            return await RechazarAsync("sin_credenciales", cancelacion);
         }
 
         if (string.IsNullOrWhiteSpace(notificacion.XRequestId))
         {
-            return Rechazar("falta_encabezado");
+            return await RechazarAsync("falta_encabezado", cancelacion);
         }
 
         var firma = FirmaDeWebhook.Validar(notificacion.XSignature, notificacion.XRequestId, notificacion.DataId, secreto, ahora);
         if (!firma.EsValida)
         {
-            return Rechazar(MotivoEnTexto(firma.Motivo));
+            return await RechazarAsync(MotivoEnTexto(firma.Motivo), cancelacion);
         }
 
         var requestId = notificacion.XRequestId;
@@ -215,13 +215,15 @@ public sealed class ProcesadorDeNotificacionesDePago(
             : ResultadoDeNotificacion.Duplicada;
 
     /// <summary>Firma rechazada: solo un evento de auditoría con el motivo, sin el cuerpo ni los encabezados (R-202).</summary>
-    private ResultadoDeNotificacion Rechazar(string motivo)
+    private async Task<ResultadoDeNotificacion> RechazarAsync(string motivo, CancellationToken cancelacion)
     {
         auditoria.Registrar(new SolicitudDeAuditoria(CatalogoDeAcciones.PagoWebhookRechazado, ResultadoDeAuditoria.Fallo)
         {
             EntidadTipo = "webhook_mercadopago",
             Motivo = motivo,
         });
+        // T261: solo se guarda la auditoría; no hay otro cambio pendiente en este punto.
+        await repositorio.GuardarCambiosAsync(cancelacion);
         return ResultadoDeNotificacion.FirmaInvalida;
     }
 

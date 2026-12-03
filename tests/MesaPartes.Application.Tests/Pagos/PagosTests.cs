@@ -345,6 +345,7 @@ public sealed class PagosTests
     {
         var pago = await PagoIniciadoAsync();
         PrepararOrden(pago);
+        var guardadosAntes = _repositorio.Guardados;
 
         var resultado = await ProcesarAsync(new NotificacionDePago(pago.OrdenId, "order", encabezado, "req-1"));
 
@@ -354,6 +355,8 @@ public sealed class PagosTests
         Assert.Empty(_repositorio.Eventos);
         var auditado = Assert.Single(_auditoria.Eventos, e => e.Accion == CatalogoDeAcciones.PagoWebhookRechazado);
         Assert.Equal(ResultadoDeAuditoria.Fallo, auditado.Resultado);
+        // T261: la auditoría del rechazo se guarda (antes solo quedaba registrada en memoria y se perdía en la API real).
+        Assert.Equal(guardadosAntes + 1, _repositorio.Guardados);
     }
 
     [Fact]
