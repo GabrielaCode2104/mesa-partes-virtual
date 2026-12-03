@@ -12,6 +12,9 @@ public sealed class CredencialesDePago : IPerteneceAInstitucion
 {
     private const int LargoMinimoDelToken = 8;
 
+    /// <summary>Identificador de la fila (el cifrado de columnas lo usa como dato asociado); hay una sola fila por institución.</summary>
+    public Guid Id { get; set; }
+
     public Guid InstitucionId { get; set; }
 
     /// <summary><c>prueba</c> o <c>produccion</c>.</summary>
@@ -51,6 +54,7 @@ public sealed class CredencialesDePago : IPerteneceAInstitucion
 
         return Resultado.Exito(new CredencialesDePago
         {
+            Id = Guid.CreateVersion7(),
             InstitucionId = institucionId,
             Modo = modo,
             AccessTokenEnClaro = token,

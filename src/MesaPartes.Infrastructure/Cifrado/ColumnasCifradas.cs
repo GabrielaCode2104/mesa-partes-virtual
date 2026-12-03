@@ -99,6 +99,14 @@ public static class ColumnasCifradas
             nameof(BeneficiarioDeExpediente.DniEnClaro), nameof(BeneficiarioDeExpediente.Dni)),
         new ColumnaCifrada(typeof(Adjunto), "adjuntos", "nombre_original", nameof(Adjunto.NombreOriginalEnClaro), nameof(Adjunto.NombreOriginal)),
         new ColumnaCifrada(typeof(Movimiento), "movimientos", "comentario", nameof(Movimiento.Comentario), nameof(Movimiento.ComentarioCifrado)),
+
+        // Credenciales de Mercado Pago (T272, R-203): el token y la firma secreta del webhook.
+        new ColumnaCifrada(
+            typeof(MesaPartes.Domain.Pagos.CredencialesDePago), "credenciales_pago", "access_token",
+            nameof(MesaPartes.Domain.Pagos.CredencialesDePago.AccessTokenEnClaro), nameof(MesaPartes.Domain.Pagos.CredencialesDePago.AccessToken)),
+        new ColumnaCifrada(
+            typeof(MesaPartes.Domain.Pagos.CredencialesDePago), "credenciales_pago", "webhook_secret",
+            nameof(MesaPartes.Domain.Pagos.CredencialesDePago.WebhookSecretEnClaro), nameof(MesaPartes.Domain.Pagos.CredencialesDePago.WebhookSecret)),
     }.GroupBy(c => c.Entidad).ToDictionary(g => g.Key, g => g.ToArray());
 
     /// <summary>Todas las columnas cifradas del catálogo.</summary>
