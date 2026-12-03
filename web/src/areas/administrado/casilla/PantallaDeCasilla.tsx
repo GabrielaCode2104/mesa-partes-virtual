@@ -11,9 +11,10 @@ import { useState } from 'react'
 import { Link, Navigate } from 'react-router'
 import { clienteDeApi, resolver } from '../../../api/cliente'
 import { ErrorDeApi } from '../../../api/errores'
-import { textoDelEstado, useMisExpedientes } from '../../../api/presentacion'
+import { textoDelEstado, useMisConstancias, useMisExpedientes } from '../../../api/presentacion'
 import { Aviso, Boton, Filete, Sello } from '../../../componentes'
-import { RUTAS, rutaDelExpediente, rutaDelPago } from '../../../rutas/areas'
+import { RUTAS, rutaDeLaConstancia, rutaDelExpediente, rutaDelPago } from '../../../rutas/areas'
+import { TITULOS_DE_CONSTANCIA } from '../expedientes/PantallaDeSeguimiento'
 import { AdvertenciaDePagoEnCurso, SelloDePagoEnCurso } from '../pago/PagoEnCurso'
 
 const MESES_EN_ROMANO = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'] as const
@@ -123,7 +124,7 @@ const PESTANAS: readonly { id: Pestana; rotulo: string; contador: 'solicitudes' 
 
 /**
  * Pestañas de la casilla (pantalla 44, T256, FR-215, R-212): Solicitudes lista los expedientes del titular con su estado, para quién
- * son y el enlace al seguimiento; Avisos y Documentos explican dónde estará cada cosa hasta que el corte 5 deposite respuestas.
+ * son y el enlace al seguimiento; Documentos, sus constancias (T366); Avisos explica dónde estarán hasta el corte 5.
  */
 function PestanasDeLaCasilla({
   cliente,
@@ -160,14 +161,73 @@ function PestanasDeLaCasilla({
         {elegida === 'avisos' ? (
           <p className="py-2 text-base text-tinta-suave">No tiene avisos. Aquí verá los avisos de la institución sobre sus trámites, como un plazo por vencer.</p>
         ) : null}
-        {elegida === 'documentos' ? (
-          <p className="py-2 text-base text-tinta-suave">
-            Las constancias de cada trámite (de presentación, de pago y de notificación) están en su seguimiento: abra la solicitud en la pestaña
-            Solicitudes.
-          </p>
-        ) : null}
+        {elegida === 'documentos' ? <Documentos cliente={cliente} /> : null}
       </div>
     </div>
+  )
+}
+
+/**
+ * Pestaña Documentos (T366, FR-280): las constancias de todos los trámites del titular, de la más reciente a la más antigua, cada
+ * una con su tipo, el número de expediente, la fecha y los enlaces a la constancia y al seguimiento.
+ */
+function Documentos({ cliente }: { cliente: typeof clienteDeApi }) {
+  const consulta = useMisConstancias(cliente)
+  if (consulta.isPending) {
+    return (
+      <p role="status" aria-busy="true" className="py-2 text-base">
+        Cargando sus constancias…
+      </p>
+    )
+  }
+  if (consulta.isError) {
+    return (
+      <Aviso tono="error">
+        <p>{consulta.error instanceof ErrorDeApi ? consulta.error.message : 'No pudimos cargar sus constancias. Revise su conexión e inténtelo de nuevo.'}</p>
+        <Boton variante="secundario" className="mt-2" onClick={() => void consulta.refetch()}>
+          Reintentar
+        </Boton>
+      </Aviso>
+    )
+  }
+  if (consulta.data.length === 0) {
+    return (
+      <p className="py-2 text-base text-tinta-suave">
+        Todavía no tiene constancias. Cada trámite le deja aquí sus constancias de presentación, de pago y de notificación.
+      </p>
+    )
+  }
+  return (
+    <ul aria-label="Sus constancias" className="flex flex-col gap-2">
+      {consulta.data.map((constancia) => {
+        const titulo = TITULOS_DE_CONSTANCIA[constancia.tipo] ?? 'Constancia'
+        return (
+          <li key={constancia.id} className="flex flex-col gap-1 rounded-tarjeta border border-filete bg-papel-claro px-3 py-3">
+            <p className="font-titulo text-lg">{titulo}</p>
+            <p className="text-base">{`Expediente ${constancia.numeroExpediente}`}</p>
+            <p className="text-sm text-tinta-suave">{`Emitida el ${fechaLarga(constancia.emitidaEn)}`}</p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <Link
+                to={rutaDeLaConstancia(constancia.id)}
+                aria-label={`Ver la ${titulo.toLowerCase()} del ${constancia.numeroExpediente}`}
+                className="inline-flex min-h-11 items-center text-base text-lacre underline"
+              >
+                Ver la constancia
+              </Link>
+              {constancia.expedienteId ? (
+                <Link
+                  to={rutaDelExpediente(constancia.expedienteId)}
+                  aria-label={`Ver seguimiento del ${constancia.numeroExpediente}`}
+                  className="inline-flex min-h-11 items-center text-base text-lacre underline"
+                >
+                  Ver seguimiento
+                </Link>
+              ) : null}
+            </div>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 

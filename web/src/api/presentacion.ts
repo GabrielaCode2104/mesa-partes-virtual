@@ -93,6 +93,15 @@ export function useConstanciasDelExpediente(expedienteId: string, cliente: Clien
   })
 }
 
+/** Constancias de todos los expedientes del titular, de la más reciente a la más antigua (pestaña Documentos, T366, FR-280). */
+export function useMisConstancias(cliente: ClienteDeLaApi = clienteDeApi) {
+  return useQuery({
+    queryKey: [...CLAVE_DE_MIS_EXPEDIENTES, 'constancias'],
+    queryFn: async () => (await resolver(cliente.GET('/casilla/constancias'))).constancias,
+    retry: false,
+  })
+}
+
 export function useConstancia(constanciaId: string, cliente: ClienteDeLaApi = clienteDeApi) {
   return useQuery({
     queryKey: ['constancias', constanciaId],

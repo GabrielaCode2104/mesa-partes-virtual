@@ -174,6 +174,34 @@ public sealed partial class MisExpedientesTests(AccesorioPostgres postgres) : IA
         Assert.Equal(0, contadores.GetProperty("notificaciones").GetInt32());
     }
 
+    /// <summary>
+    /// T366 (enmienda 9, FR-280): la pestaña Documentos lista las constancias del titular, de la más reciente a la más antigua,
+    /// con el enlace a su expediente; su total es el contador <c>documentos</c> y nunca trae las de otro ni las de otra institución.
+    /// </summary>
+    [Fact]
+    public async Task Mis_constancias_son_las_del_titular_de_la_mas_reciente_a_la_mas_antigua_y_suman_el_contador()
+    {
+        var primero = (await PresentarAsync(_cookie)).GetProperty("id").GetGuid();
+        _escenario.Reloj.Avanzar(TimeSpan.FromMinutes(5));
+        var segundo = (await PresentarAsync(_cookie, estudiante: "Luis Quispe Ramos")).GetProperty("id").GetGuid();
+        await PresentarAsync(_cookieDeOtro);
+        var (_, cookieB) = await SiembraDePresentacion.AdministradoConCasillaAsync(_escenario, _escenario.InstitucionB, "40123456", "rosa-b@ejemplo.pe");
+
+        var (estado, cuerpo, texto) = await LeerAsync("/casilla/constancias", _cookie);
+        var (_, casilla, _) = await LeerAsync("/casilla", _cookie);
+        var deOtraInstitucion = await _escenario.PedirAsync(HttpMethod.Get, "/casilla/constancias", ApoyoDeAcceso.SubdominioB, cookie: cookieB);
+
+        Assert.Equal(HttpStatusCode.OK, estado);
+        var constancias = cuerpo.GetProperty("constancias").EnumerateArray().ToList();
+        Assert.Equal(casilla.GetProperty("contadores").GetProperty("documentos").GetInt32(), constancias.Count);
+        Assert.Equal([segundo, primero], constancias.Select(c => c.GetProperty("expedienteId").GetGuid()));
+        Assert.All(constancias, c => Assert.Equal("presentacion", c.GetProperty("tipo").GetString()));
+        Assert.Equal("2026-000002", constancias[0].GetProperty("numeroExpediente").GetString());
+        Assert.DoesNotContain("Luis", texto, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.OK, deOtraInstitucion.StatusCode);
+        Assert.Empty((await EscenarioDeInvitaciones.JsonAsync(deOtraInstitucion)).GetProperty("constancias").EnumerateArray());
+    }
+
     [GeneratedRegex("^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$")]
     private static partial Regex CodigoDeConstancia();
 

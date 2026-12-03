@@ -2,8 +2,6 @@ using MesaPartes.Application.Expedientes;
 using MesaPartes.Application.Tests.Presentacion;
 using MesaPartes.Domain.Compartido;
 using MesaPartes.Domain.Configuracion;
-using MesaPartes.Domain.Constancias;
-using MesaPartes.Domain.Documentos;
 using MesaPartes.Domain.Expedientes;
 using MesaPartes.Domain.Tramites;
 
@@ -91,44 +89,5 @@ public sealed class PagoEnCursoTests
         Assert.False(detalle.Resumen.PagoEnCurso);
         Assert.DoesNotContain(detalle.Avance, p => p.Nombre == "Pago");
         Assert.Equal("actual", detalle.Avance.Single(p => p.Nombre == "Revisión").Estado);
-    }
-
-    private sealed class RepositorioDeExpedientesFalso : IRepositorioDeExpedientes
-    {
-        public List<Expediente> Expedientes { get; } = [];
-
-        public HashSet<Guid> ConPagoEnCurso { get; } = [];
-
-        public DateTimeOffset? ConsultadoCon { get; private set; }
-
-        public Task<(IReadOnlyList<Expediente> Expedientes, int Total)> DelSolicitanteAsync(Guid solicitanteId, int saltar, int tomar, CancellationToken cancelacion)
-        {
-            var suyos = Expedientes.Where(e => e.SolicitanteId == solicitanteId).ToList();
-            return Task.FromResult<(IReadOnlyList<Expediente>, int)>(([.. suyos.Skip(saltar).Take(tomar)], suyos.Count));
-        }
-
-        public Task<Expediente?> ExpedienteAsync(Guid id, CancellationToken cancelacion) => Task.FromResult(Expedientes.SingleOrDefault(e => e.Id == id));
-
-        public Task<IReadOnlyDictionary<Guid, BeneficiarioDeExpediente>> BeneficiariosAsync(IReadOnlyCollection<Guid> expedienteIds, CancellationToken cancelacion)
-            => Task.FromResult<IReadOnlyDictionary<Guid, BeneficiarioDeExpediente>>(new Dictionary<Guid, BeneficiarioDeExpediente>());
-
-        public Task<IReadOnlyDictionary<Guid, DateTimeOffset>> UltimosMovimientosAsync(IReadOnlyCollection<Guid> expedienteIds, CancellationToken cancelacion)
-            => Task.FromResult<IReadOnlyDictionary<Guid, DateTimeOffset>>(new Dictionary<Guid, DateTimeOffset>());
-
-        public Task<IReadOnlySet<Guid>> ConPagoEnCursoAsync(IReadOnlyCollection<Guid> expedienteIds, DateTimeOffset ahora, CancellationToken cancelacion)
-        {
-            ConsultadoCon = ahora;
-            return Task.FromResult<IReadOnlySet<Guid>>(ConPagoEnCurso.Where(expedienteIds.Contains).ToHashSet());
-        }
-
-        public Task<IReadOnlyList<Constancia>> ConstanciasAsync(Guid expedienteId, CancellationToken cancelacion) => Task.FromResult<IReadOnlyList<Constancia>>([]);
-
-        public Task<Constancia?> ConstanciaAsync(Guid id, CancellationToken cancelacion) => Task.FromResult<Constancia?>(null);
-
-        public Task<Adjunto?> AdjuntoAsync(Guid expedienteId, Guid adjuntoId, CancellationToken cancelacion) => Task.FromResult<Adjunto?>(null);
-
-        public Task<string> NombreDeInstitucionAsync(CancellationToken cancelacion) => Task.FromResult("Colegio de Prueba");
-
-        public Task GuardarCambiosAsync(CancellationToken cancelacion) => Task.CompletedTask;
     }
 }

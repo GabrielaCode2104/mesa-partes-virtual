@@ -81,6 +81,20 @@ public sealed class ServicioDeMisExpedientes(
         return Resultado.Exito(Vista(constancia, expediente, await repositorio.NombreDeInstitucionAsync(cancelacion)));
     }
 
+    public async Task<IReadOnlyList<ConstanciaVista>> MisConstanciasAsync(Guid solicitanteId, CancellationToken cancelacion)
+    {
+        var constancias = await repositorio.ConstanciasDelSolicitanteAsync(solicitanteId, cancelacion);
+        if (constancias.Count == 0)
+        {
+            return [];
+        }
+
+        var institucion = await repositorio.NombreDeInstitucionAsync(cancelacion);
+        return [.. constancias
+            .OrderByDescending(c => c.Constancia.EmitidaEn).ThenByDescending(c => c.Constancia.Id)
+            .Select(c => Vista(c.Constancia, c.Expediente, institucion))];
+    }
+
     public async Task<Resultado<DocumentoDescargado>> DescargarAdjuntoAsync(
         Guid usuarioId, IReadOnlyCollection<string> roles, Guid expedienteId, Guid adjuntoId, string? direccionIp, CancellationToken cancelacion)
     {
@@ -168,7 +182,7 @@ public sealed class ServicioDeMisExpedientes(
     }
 
     private static ConstanciaVista Vista(Constancia c, Expediente e, string institucion)
-        => new(c.Id, c.Tipo, e.NumeroVisible, c.EmitidaEn, institucion, e.TramiteCongelado.Nombre, CodigoDeVerificacion.Formatear(c.Codigo), c.ContenidoHash);
+        => new(c.Id, c.Tipo, e.NumeroVisible, e.Id, c.EmitidaEn, institucion, e.TramiteCongelado.Nombre, CodigoDeVerificacion.Formatear(c.Codigo), c.ContenidoHash);
 
     private static string TipoDeContenido(string tipoCorto) => tipoCorto switch
     {

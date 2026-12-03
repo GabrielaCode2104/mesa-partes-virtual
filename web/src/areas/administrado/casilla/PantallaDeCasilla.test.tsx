@@ -39,11 +39,22 @@ const DOS_EXPEDIENTES = {
   ],
 }
 
+const CONSTANCIAS = 'GET /casilla/constancias'
+
+const CONSTANCIA_COMUN = { institucion: 'Colegio Los Andes', codigo: 'ABCD-EFGH-JKMN', huella: 'a'.repeat(64) }
+const DOS_CONSTANCIAS = {
+  constancias: [
+    { ...CONSTANCIA_COMUN, id: 'c2', tipo: 'pago', numeroExpediente: '2026-000002', expedienteId: 'e2', emitidaEn: '2026-12-02T16:00:00Z' },
+    { ...CONSTANCIA_COMUN, id: 'c1', tipo: 'presentacion', numeroExpediente: '2026-000001', expedienteId: 'e1', emitidaEn: '2026-12-01T15:00:00Z' },
+  ],
+}
+
 function mostrar(respuestas: Parameters<typeof simularApi>[0] = {}) {
   const api = simularApi({
     [CASILLA]: () => Response.json(VACIA),
     [SESION]: () => Response.json({ estado: 'activa', roles: ['administrado'], nombres: 'María Elena Quispe Huamán' }),
     [EXPEDIENTES]: () => Response.json({ total: 0, expedientes: [] }),
+    [CONSTANCIAS]: () => Response.json({ constancias: [] }),
     ...respuestas,
   })
   renderizar(<PantallaDeCasilla cliente={api.cliente} />, { ruta: '/casilla' })
@@ -149,14 +160,46 @@ describe('PantallaDeCasilla (pantalla 4)', () => {
     expect(screen.queryByRole('heading', { name: 'Su casilla está lista' })).toBeNull()
   })
 
-  it('en Avisos y Documentos explica dónde encontrar cada cosa', async () => {
+  it('en Avisos explica que todavía no tiene avisos', async () => {
     const usuario = userEvent.setup()
     mostrar()
 
     await usuario.click(await screen.findByRole('tab', { name: /Avisos/ }))
     expect(screen.getByRole('tabpanel')).toHaveTextContent('No tiene avisos')
-    await usuario.click(screen.getByRole('tab', { name: /Documentos/ }))
-    expect(screen.getByRole('tabpanel')).toHaveTextContent('constancias')
+  })
+
+  // ---------- T366 (enmienda 9, FR-280): pestaña Documentos ----------
+
+  it('Documentos lista cada constancia con su tipo, número de expediente, fecha y enlaces', async () => {
+    const usuario = userEvent.setup()
+    mostrar({
+      [CASILLA]: () => Response.json({ ...VACIA, contadores: { notificaciones: 0, solicitudes: 2, documentos: 2 } }),
+      [CONSTANCIAS]: () => Response.json(DOS_CONSTANCIAS),
+    })
+
+    await usuario.click(await screen.findByRole('tab', { name: 'Documentos (2)' }))
+
+    const lista = await screen.findByRole('list', { name: 'Sus constancias' })
+    const elementos = within(lista).getAllByRole('listitem')
+    expect(elementos).toHaveLength(2)
+    expect(elementos[0]).toHaveTextContent('Constancia de pago')
+    expect(elementos[0]).toHaveTextContent('2026-000002')
+    expect(elementos[0]).toHaveTextContent('2 de diciembre de 2026')
+    expect(within(elementos[0]!).getByRole('link', { name: 'Ver la constancia de pago del 2026-000002' })).toHaveAttribute('href', '/constancias/c2')
+    expect(within(elementos[0]!).getByRole('link', { name: 'Ver seguimiento del 2026-000002' })).toHaveAttribute('href', '/expedientes/e2')
+    expect(elementos[1]).toHaveTextContent('Constancia de presentación')
+    expect(elementos[1]).toHaveTextContent('2026-000001')
+    expect(elementos[1]).toHaveTextContent('1 de diciembre de 2026')
+  })
+
+  it('Documentos sin constancias explica que llegarán con cada trámite', async () => {
+    const usuario = userEvent.setup()
+    mostrar()
+
+    await usuario.click(await screen.findByRole('tab', { name: /Documentos/ }))
+
+    expect(await screen.findByText(/Todavía no tiene constancias/)).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Sus constancias' })).toBeNull()
   })
 
   it('sin perfil de administrado informa que no tiene casilla', async () => {

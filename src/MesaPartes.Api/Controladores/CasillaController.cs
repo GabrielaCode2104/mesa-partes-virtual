@@ -16,8 +16,17 @@ namespace MesaPartes.Api.Controladores;
 [ApiController]
 [Route("casilla")]
 [Authorize(Policy = Politicas.SesionActiva)]
-public sealed class CasillaController(ICasillas casillas, IContadoresDeCasilla contadores) : ControllerBase
+public sealed class CasillaController(ICasillas casillas, IContadoresDeCasilla contadores, IMisExpedientes expedientes) : ControllerBase
 {
+    /// <summary>Pestaña Documentos (T366, FR-280): las constancias del titular, de la más reciente a la más antigua.</summary>
+    [HttpGet("constancias")]
+    [Authorize(Policy = Politicas.AdministradoConCasilla)]
+    public async Task<IActionResult> MisConstancias(CancellationToken cancelacion)
+    {
+        var usuarioId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        return Ok(new { constancias = await expedientes.MisConstanciasAsync(usuarioId, cancelacion) });
+    }
+
     [HttpGet]
     public async Task<IActionResult> Obtener(CancellationToken cancelacion)
     {

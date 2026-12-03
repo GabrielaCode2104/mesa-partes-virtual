@@ -189,6 +189,18 @@ public sealed class RepositorioDeExpedientes(MesaPartesDbContext db) : Applicati
             .OrderBy(c => c.EmitidaEn).ThenBy(c => c.Id)
             .ToListAsync(cancelacion);
 
+    public async Task<IReadOnlyList<Application.Expedientes.ConstanciaDeExpediente>> ConstanciasDelSolicitanteAsync(Guid solicitanteId, CancellationToken cancelacion)
+    {
+        // Filtro global de la institución activa y RLS en las dos tablas; el mismo criterio que el contador «documentos».
+        var filas = await (
+            from c in db.Set<Constancia>().AsNoTracking()
+            join e in db.Set<Expediente>().AsNoTracking() on c.ExpedienteId equals e.Id
+            where e.SolicitanteId == solicitanteId
+            select new { Constancia = c, Expediente = e })
+            .ToListAsync(cancelacion);
+        return [.. filas.Select(f => new Application.Expedientes.ConstanciaDeExpediente(f.Constancia, f.Expediente))];
+    }
+
     public Task<Constancia?> ConstanciaAsync(Guid id, CancellationToken cancelacion)
         => db.Set<Constancia>().AsNoTracking().SingleOrDefaultAsync(c => c.Id == id, cancelacion);
 

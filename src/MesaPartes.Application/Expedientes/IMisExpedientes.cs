@@ -22,9 +22,16 @@ public sealed record ExpedienteDelAdministradoVista(
 
 public sealed record PaginaDeMisExpedientes(IReadOnlyList<ExpedienteResumenVista> Expedientes, int Total);
 
-/// <summary>Constancia (esquema <c>Constancia</c>): sin datos personales; el código va en grupos de cuatro.</summary>
+/// <summary>
+/// Constancia (esquema <c>Constancia</c>): sin datos personales; el código va en grupos de cuatro. <paramref name="ExpedienteId"/>
+/// enlaza al seguimiento desde la pestaña Documentos (T366, FR-280).
+/// </summary>
 public sealed record ConstanciaVista(
-    Guid Id, string Tipo, string NumeroExpediente, DateTimeOffset EmitidaEn, string Institucion, string? Detalle, string Codigo, string Huella);
+    Guid Id, string Tipo, string NumeroExpediente, Guid ExpedienteId, DateTimeOffset EmitidaEn, string Institucion, string? Detalle, string Codigo,
+    string Huella);
+
+/// <summary>Una constancia con el expediente al que pertenece.</summary>
+public sealed record ConstanciaDeExpediente(Constancia Constancia, Expediente Expediente);
 
 /// <summary>Documento descifrado listo para descargar.</summary>
 public sealed record DocumentoDescargado(byte[] Contenido, string TipoDeContenido, string NombreDeArchivo);
@@ -43,6 +50,12 @@ public interface IMisExpedientes
     Task<Resultado<IReadOnlyList<ConstanciaVista>>> ConstanciasAsync(Guid solicitanteId, Guid expedienteId, CancellationToken cancelacion);
 
     Task<Resultado<ConstanciaVista>> ConstanciaAsync(Guid solicitanteId, Guid constanciaId, CancellationToken cancelacion);
+
+    /// <summary>
+    /// Las constancias de todos los expedientes del solicitante, de la más reciente a la más antigua (pestaña Documentos, T366,
+    /// FR-280). Su cantidad es el contador <c>documentos</c> de la casilla.
+    /// </summary>
+    Task<IReadOnlyList<ConstanciaVista>> MisConstanciasAsync(Guid solicitanteId, CancellationToken cancelacion);
 
     /// <summary>
     /// Descifra un documento del expediente para el solicitante o para el personal con acceso (mesa de partes y dirección; el
@@ -69,6 +82,9 @@ public interface IRepositorioDeExpedientes
     Task<IReadOnlySet<Guid>> ConPagoEnCursoAsync(IReadOnlyCollection<Guid> expedienteIds, DateTimeOffset ahora, CancellationToken cancelacion);
 
     Task<IReadOnlyList<Constancia>> ConstanciasAsync(Guid expedienteId, CancellationToken cancelacion);
+
+    /// <summary>Las constancias de los expedientes del solicitante, cada una con su expediente (T366).</summary>
+    Task<IReadOnlyList<ConstanciaDeExpediente>> ConstanciasDelSolicitanteAsync(Guid solicitanteId, CancellationToken cancelacion);
 
     Task<Constancia?> ConstanciaAsync(Guid id, CancellationToken cancelacion);
 
