@@ -46,6 +46,7 @@ public sealed class PagosTests
             _repositorio, _pasarela, new CalendarioFalso(), new GeneradorDeCodigosFalso(), _bandeja, _auditoria, contexto, _reloj);
         _credenciales = new ServicioDeCredencialesDePago(_repositorio, _pasarela, enlaces, _auditoria, contexto, _reloj);
         _repositorio.Credenciales = CredencialesDePago.Crear(Institucion, ModoDePago.Prueba, Token, Secreto, Guid.NewGuid(), Ahora).Valor;
+        _repositorio.EventosDeAuditoria = () => _auditoria.Eventos.Count;
         _expediente = NuevoExpediente(25.50m);
     }
 
@@ -591,6 +592,8 @@ public sealed class PagosTests
         var auditado = Assert.Single(_auditoria.Eventos, e => e.Accion == CatalogoDeAcciones.CredencialesPagoActualizadas);
         Assert.DoesNotContain("APP_USR", auditado.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("secreto-nuevo", auditado.ToString(), StringComparison.Ordinal);
+        // T263: la auditoría entra en el mismo guardado que las credenciales (antes se registraba después y se perdía).
+        Assert.Equal(1, Assert.Single(_repositorio.AuditoriaAlGuardar));
     }
 
     [Theory]
@@ -605,6 +608,10 @@ public sealed class PagosTests
 
         Assert.Equal("credenciales_pago_invalidas", resultado.Error!.Codigo);
         Assert.Same(anteriores, _repositorio.Credenciales);
+        // T263: el intento rechazado por Mercado Pago queda auditado y guardado, sin guardar credenciales.
+        var auditado = Assert.Single(_auditoria.Eventos, e => e.Accion == CatalogoDeAcciones.CredencialesPagoActualizadas);
+        Assert.Equal(ResultadoDeAuditoria.Fallo, auditado.Resultado);
+        Assert.Equal(1, Assert.Single(_repositorio.AuditoriaAlGuardar));
     }
 
     [Fact]

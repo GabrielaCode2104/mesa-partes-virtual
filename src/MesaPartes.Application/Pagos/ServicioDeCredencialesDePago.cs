@@ -65,12 +65,15 @@ public sealed class ServicioDeCredencialesDePago(
 
         if (cuenta?.SiteId != CuentaDeMercadoPago.Peru)
         {
+            // T263: el intento rechazado se audita y se guarda solo la auditoría (las credenciales no se tocan).
             Auditar(actorId, ResultadoDeAuditoria.Fallo, "credenciales_pago_invalidas");
+            await repositorio.GuardarCambiosAsync(cancelacion);
             return Resultado.Fallo<EstadoDeCredencialesVista>(invalidas);
         }
 
-        await repositorio.GuardarCredencialesAsync(credenciales, cancelacion);
+        // T263: la auditoría se registra antes para que entre en el mismo guardado que las credenciales.
         Auditar(actorId, ResultadoDeAuditoria.Exito, credenciales.Modo);
+        await repositorio.GuardarCredencialesAsync(credenciales, cancelacion);
         return Resultado.Exito(await VistaAsync(credenciales, cancelacion));
     }
 

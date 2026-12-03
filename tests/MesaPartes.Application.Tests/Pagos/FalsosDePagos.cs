@@ -29,6 +29,12 @@ internal sealed class RepositorioDePagosFalso : IRepositorioDePagos
 
     public int Guardados { get; private set; }
 
+    /// <summary>T263: cuenta los eventos de auditoría registrados; se anota en cada guardado para saber si la auditoría entró.</summary>
+    public Func<int>? EventosDeAuditoria { get; set; }
+
+    /// <summary>Eventos de auditoría ya registrados en el momento de cada guardado.</summary>
+    public List<int> AuditoriaAlGuardar { get; } = [];
+
     public int TransaccionesRevertidas { get; private set; }
 
     public void Agregar(Expediente expediente, string correo = "rosa@ejemplo.pe") => Expedientes[expediente.Id] = (expediente, correo);
@@ -48,6 +54,7 @@ internal sealed class RepositorioDePagosFalso : IRepositorioDePagos
     {
         Credenciales = credenciales;
         Guardados++;
+        AuditoriaAlGuardar.Add(EventosDeAuditoria?.Invoke() ?? 0);
         return Task.CompletedTask;
     }
 
@@ -58,6 +65,7 @@ internal sealed class RepositorioDePagosFalso : IRepositorioDePagos
         Pagos.AddRange(_pendientesDeGuardar);
         _pendientesDeGuardar.Clear();
         Guardados++;
+        AuditoriaAlGuardar.Add(EventosDeAuditoria?.Invoke() ?? 0);
         return Task.CompletedTask;
     }
 
