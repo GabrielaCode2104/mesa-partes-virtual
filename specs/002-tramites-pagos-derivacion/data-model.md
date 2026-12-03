@@ -303,6 +303,7 @@ La solicitud (FR-207 a FR-215, FR-228 a FR-243, FR-253, FR-258).
 | `plazo_suspendido`, `dias_restantes_suspension` | Estado de la suspensión por observación (FR-243) |
 | `aviso_pago_en`, `archivo_pago_en` | Instantes del aviso del tercer día hábil y del archivo automático (FR-258), solo mientras esté `pendiente_pago` |
 | `clave_solicitud` | UUID del envío; **único `(institucion_id, solicitante_id, clave_solicitud)`** para que un reintento devuelva el mismo expediente (FR-212) |
+| `borrador_origen_id` | Enmienda 9 (FR-285). UUID del borrador del que salió el expediente, sin clave foránea porque el borrador se borra al enviar. Índice `(institucion_id, solicitante_id, borrador_origen_id)` para responder `borrador_ya_enviado`. Nulo en los expedientes anteriores a la enmienda |
 | `version` | Control optimista de concurrencia (R-207) |
 
 Índices: `(institucion_id, estado, area_actual_id, vence_en)`, `(institucion_id, estado, por_vencer_desde)`, `(institucion_id, solicitante_id, presentado_en desc)`.
@@ -330,6 +331,8 @@ Una por observación (FR-231, FR-263). `motivo` **[C]**, `requisitos_observados`
 ### pagos *(Institución)*
 
 Un intento de pago de un expediente (FR-216 a FR-225). `monto` = `expedientes.costo_congelado` (**nunca** un valor del cliente), `moneda` siempre `PEN`, `estado` (`pendiente`, `aprobado`, `rechazado`, `reembolsado`), `modo` (`simulado`, `prueba`, `produccion`), `orden_id` (la orden de Mercado Pago, único por institución; enmienda P111, R-222), `pago_proveedor_id` (el `id` de `transactions.payments[]` de la orden, único por institución cuando existe), `estado_proveedor` (el `status` y `status_detail` de la orden tal cual, sin datos del pagador), `medio_pago` (tipo, por ejemplo `credit_card`, **sin ningún dato de tarjeta**, FR-216), `requiere_revision` y `requiere_reembolso`. Varios intentos por expediente; a lo sumo **un** pago `aprobado` que hace avanzar el expediente (los demás aprobados quedan con `requiere_reembolso`, R-202).
+
+**Enmienda 9**: `url_de_pago` (la dirección de la página de pago de la orden, para devolver el mismo intento mientras siga vigente, FR-277; no es un secreto ni lleva datos personales), `estado_cambiado_en` (último cambio de estado, para el historial de intentos, FR-284; al crear es igual a `creado_en`) y la vigencia de la orden, que no se guarda porque es `creado_en` más 24 horas (R-222). El `medio_pago` guardado se traduce a `tarjeta`, `yape`, `dinero_en_cuenta` u `otro` al mostrarlo (FR-283).
 
 **Transiciones**: `pendiente → aprobado | rechazado`; `rechazado → aprobado` solo si el proveedor aprueba el mismo pago después (reintento del medio de pago); `aprobado → reembolsado` solo por confirmación del proveedor. No se retrocede. La transición a `aprobado` es una actualización condicionada (R-202).
 
@@ -366,7 +369,7 @@ Estados (FR-228): `pendiente_pago`, `en_revision`, `observado`, `derivado`, `en_
 | De | Acción | Quién | A | Efectos |
 |----|--------|-------|---|---------|
 | — | Presentar | Administrado | `pendiente_pago` o `en_revision` | Número, constancia de presentación, plazo si es gratuito |
-| `pendiente_pago` | Pago aprobado | Sistema (webhook) | `en_revision` | Inicia el plazo, comprobante de pago |
+| `pendiente_pago` | Pago aprobado | Sistema (webhook) | `en_revision` | Inicia el plazo, constancia de pago |
 | `pendiente_pago` | Archivo automático (5 días hábiles) | Sistema (barrido) | `archivado` | Aviso, movimiento a nombre del sistema |
 | `en_revision` | Verificar y derivar (todos conformes) | Mesa de partes | `derivado` | Área destino y, si cambia la ruta, desvío con motivo |
 | `en_revision` | Observar | Mesa de partes | `observado` | Suspende el plazo; plazo de subsanación; aviso |

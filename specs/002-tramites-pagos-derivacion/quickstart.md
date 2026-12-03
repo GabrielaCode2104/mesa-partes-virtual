@@ -30,7 +30,7 @@ Cada paso cita su historia o requerimiento. Las pantallas son las del lienzo ver
 | 3 | **Adjuntar** (39): subir una carta poder en PDF; probar un `.exe` renombrado a `.pdf`, un archivo de 6 MB y el onceavo archivo | Solo el PDF válido se acepta; los demás se rechazan con el formato y el límite (FR-209). Con relación **padre** o **madre** el paso dice que no hay nada que adjuntar (FR-270). Nunca se pide copia del DNI (FR-271) |
 | 4 | **Declarar y enviar** (40) | Número `2026-000001`, constancia de presentación y estado «pendiente de pago». Un doble clic crea un solo expediente (FR-210 a FR-213) |
 | 5 | **Pagar** (41): leer el aviso de que el pago no se devuelve automáticamente y pulsar el botón | Redirección a la página de pago simulada (42); el monto es el del TUPA, no uno del navegador (FR-216, FR-217, FR-259) |
-| 6 | En la página simulada, elegir **Aprobar** | El navegador vuelve a `/pago/retorno` y solo muestra «estamos confirmando»; **el estado cambia por el webhook firmado**, no por la redirección (FR-219, FR-220). Luego (43) aparece «pagado», el comprobante con su código y el expediente pasa a **en revisión** con el plazo corriendo |
+| 6 | En la página simulada, elegir **Aprobar** | El navegador vuelve a `/pago/retorno` y solo muestra «estamos confirmando»; **el estado cambia por el webhook firmado**, no por la redirección (FR-219, FR-220). Luego (43) aparece «pagado», la constancia de pago con su código y el expediente pasa a **en revisión** con el plazo corriendo |
 | 7 | Repetir el paso 6 con **Rechazar** en otro expediente, y volver a pagar | Estado «rechazado» con el motivo en lenguaje simple; el expediente sigue pendiente de pago y se puede pagar otra vez sin crear otro (escenario 8 de la historia 3) |
 | 8 | Como mesa de partes: abrir la bandeja (52) y el expediente (55); **Verificar los requisitos** (57) | Una fila por requisito que corresponda y, en representación, «Relación con el estudiante verificada con los registros de la institución» (FR-266). Con todo conforme se deriva a Secretaría; el cambio de área exige motivo y queda como desvío (FR-236) |
 | 9 | Repetir con un requisito **no conforme** y **Observar** (56) | Pasa a «observado» con el requisito preseleccionado; el plazo se suspende; el administrado recibe el aviso en su casilla (y en `/dev/mensajes`) (FR-231) |
@@ -47,7 +47,7 @@ Cada paso cita su historia o requerimiento. Las pantallas son las del lienzo ver
 En `Development`, `POST /dev/mercadopago/simular` envía mensajes al endpoint real. Comprobar:
 
 - **Firma válida** → el pago se aprueba una vez. **Firma inválida o ausente** → `401`, nada cambia y queda `pago.webhook_rechazado`.
-- **El mismo mensaje 10 veces** (`repeticiones: 10`) → un pago aprobado, un comprobante, un solo conjunto de avisos (SC-203).
+- **El mismo mensaje 10 veces** (`repeticiones: 10`) → un pago aprobado, una constancia de pago, un solo conjunto de avisos (SC-203).
 - **`ts` antiguo** (`firma: antigua`) → rechazado por tolerancia.
 - **Monto o referencia distintos** en la consulta simulada → `discrepancia`, el pago no se aprueba y queda marcado para revisión.
 - **Pago de un expediente archivado** → el pago queda registrado sin reabrir el expediente, aparece en **Pagos por reembolsar** (51) y el administrado recibe el aviso (FR-265).

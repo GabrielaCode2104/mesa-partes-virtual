@@ -86,10 +86,10 @@ Si algo no coincide, el pago **no se aprueba**: se marca `requiere_revision`, se
 **Idempotencia** (principio IV, FR-221), por capas:
 
 1. `eventos_pago` guarda cada notificación válida con una clave única `(institucion_id, orden_id, x_request_id)`; la repetición exacta de un mensaje se detecta con `INSERT ... ON CONFLICT DO NOTHING` y responde `200` sin más.
-2. La **transición del pago** es una actualización condicionada, `UPDATE pagos SET estado = 'aprobado' ... WHERE id = @id AND estado <> 'aprobado'`, dentro de una transacción con bloqueo de la fila del pago (`FOR UPDATE`). Solo la ejecución que cambia una fila (1 fila afectada) aplica los **efectos**: pasar el expediente a revisión y arrancar su plazo, emitir el comprobante, escribir el movimiento de la hoja de ruta y publicar los avisos en la bandeja de salida. Un mensaje distinto (otro `x-request-id`) para el mismo pago ya aprobado cambia 0 filas y no repite nada.
+2. La **transición del pago** es una actualización condicionada, `UPDATE pagos SET estado = 'aprobado' ... WHERE id = @id AND estado <> 'aprobado'`, dentro de una transacción con bloqueo de la fila del pago (`FOR UPDATE`). Solo la ejecución que cambia una fila (1 fila afectada) aplica los **efectos**: pasar el expediente a revisión y arrancar su plazo, emitir la constancia de pago, escribir el movimiento de la hoja de ruta y publicar los avisos en la bandeja de salida. Un mensaje distinto (otro `x-request-id`) para el mismo pago ya aprobado cambia 0 filas y no repite nada.
 3. Un **segundo pago aprobado** para un expediente que ya tiene uno (dos pagos distintos del mismo expediente) se registra como pago aprobado con `requiere_reembolso` y aparece en «Pagos por reembolsar» (caso límite del spec).
 4. Un pago aprobado de un expediente archivado se registra sin reabrirlo y dispara FR-265 (avisos y lista de reembolso).
-5. Una prueba de integración envía el mismo webhook 10 veces, en paralelo, y comprueba: un pago aprobado, un cambio de estado, un comprobante, un conjunto de avisos (SC-203).
+5. Una prueba de integración envía el mismo webhook 10 veces, en paralelo, y comprueba: un pago aprobado, un cambio de estado, una constancia de pago, un conjunto de avisos (SC-203).
 
 **`external_reference`** (FR-218; enmienda P111): identifica el **intento de pago** con el formato `p{uuid sin guiones}` (33 caracteres, dentro del límite de 64 de Orders). Cada intento crea una fila en `pagos` y una **orden** nueva; la fila de `pagos` apunta al expediente, así que la referencia queda ligada de forma única al expediente de la institución. Como Orders no tiene `metadata`, la referencia es lo único que viaja con la orden; la consulta debe devolverla igual y, si no coincide, el pago no se aprueba. La orden misma se guarda como `orden_id`.
 
@@ -246,7 +246,7 @@ Se reutiliza la infraestructura del módulo 1 (R-13): almacenamiento en el esque
 **Tres entornos** (PA-10, FR-224, FR-262):
 
 1. **Pruebas automatizadas y CI**: un adaptador **falso** del puerto (`PasarelaDePagosSimulada`) y un **firmador de webhooks** de prueba que genera mensajes con la firma válida (y también con firma inválida, repetidos, con `ts` antiguo y con referencia, monto o moneda distintos). No necesita red ni dirección pública. Las pruebas de integración con Testcontainers lo usan para ejercitar el endpoint real, desde la firma hasta los efectos (SC-203).
-2. **Desarrollo local sin conexión**: el mismo adaptador simulado más una **página de pago simulada** y un endpoint de simulación, **solo en `Development`** (mismo patrón del buzón `/dev/mensajes` del módulo 1): `GET /dev/mercadopago/checkout/{ordenId}` muestra una página con «Aprobar», «Rechazar» y «Dejar pendiente», y al elegir envía al propio endpoint de webhook un mensaje **con firma válida** firmado con el secreto de la institución de desarrollo. Así el recorrido completo (presentar, pagar, aprobar, comprobante) se ejecuta sin cuenta de Mercado Pago. El modo se elige con `MercadoPago:Modo` = `Simulado` | `Prueba` | `Produccion`.
+2. **Desarrollo local sin conexión**: el mismo adaptador simulado más una **página de pago simulada** y un endpoint de simulación, **solo en `Development`** (mismo patrón del buzón `/dev/mensajes` del módulo 1): `GET /dev/mercadopago/checkout/{ordenId}` muestra una página con «Aprobar», «Rechazar» y «Dejar pendiente», y al elegir envía al propio endpoint de webhook un mensaje **con firma válida** firmado con el secreto de la institución de desarrollo. Así el recorrido completo (presentar, pagar, aprobar, constancia de pago) se ejecuta sin cuenta de Mercado Pago. El modo se elige con `MercadoPago:Modo` = `Simulado` | `Prueba` | `Produccion`.
 3. **Demostración en vivo y despliegue**: Mercado Pago **real en modo de prueba** (credenciales y tarjetas de prueba) y un túnel de Cloudflare.
 
 **Garantía (FR-262)**: el adaptador simulado, los controladores `/dev/mercadopago/*` y el firmador solo se registran cuando el entorno es `Development` o `Testing`; si `MercadoPago:Modo` es `Simulado` en cualquier otro entorno, **la aplicación no arranca**. Una prueba de integración comprueba que en el entorno de producción esas rutas devuelven `404` y que el endpoint real rechaza todo mensaje sin firma válida. NetArchTest verifica que el simulado no es alcanzable desde el registro de producción.
@@ -491,3 +491,42 @@ El monto, la moneda y la referencia los fija el servidor; el cuerpo de la creaci
 ### Efectos en los artefactos
 
 `data-model.md` (`pagos.preferencia_id` pasa a `orden_id`, `proveedor_pago_id` a `pago_proveedor_id`, y la clave de `eventos_pago` usa `orden_id`), `contracts/openapi.yaml` (descripciones de `iniciarPago` y del webhook, `data.id` como identificador de la orden y rutas `/dev/mercadopago/*` con `ordenId`), `plan.md` y `tasks.md` (T258, T259, T270, T275, T276, T277 y T325), y `spec.md` (FR-218 y escenarios 1 y 12 de la historia 3, que dicen «preferencia» y pasan a «orden»).
+
+---
+
+## R-223 Días hábiles y feriados nacionales (enmienda 9)
+
+**Decisión**: un día hábil es de lunes a viernes, no es feriado nacional, no es día inhábil de la institución y la institución atiende ese día (FR-241 enmendado). Los feriados nacionales viven en Domain (`FeriadosNacionales`, función pura sin datos externos) y no se guardan en la base: son los mismos para todas las instituciones.
+
+**Regla del catálogo**: fechas fijas del 1 de enero, 1 de mayo, 7 de junio, 29 de junio, 23 de julio, 28 y 29 de julio, 6 de agosto, 30 de agosto, 8 de octubre, 1 de noviembre, 8, 9 y 25 de diciembre, más el Jueves y el Viernes Santo, que se calculan desde el domingo de Pascua (algoritmo gregoriano anónimo, de Meeus, Jones y Butcher). Las pruebas fijan las fechas de 2026 (Jueves y Viernes Santo el 2 y el 3 de abril) y de 2027 (el 25 y el 26 de marzo), y los 16 feriados de cada año.
+
+**Fuente**: la lista coincide con los feriados nacionales publicados para 2025 (Decreto Legislativo 713 y sus modificatorias, que agregaron el 7 de junio, el 23 de julio, el 6 de agosto y el 9 de diciembre). La persona responsable citó la Ley 31381 para el 8 y el 9 de diciembre. El número de cada ley modificatoria queda por confirmar en El Peruano y no se escribe en la interfaz. Si el Gobierno agrega o mueve un feriado, se cambia esta función con su prueba y el recálculo de FR-276 corrige los plazos abiertos en el siguiente despliegue.
+
+**Alternativas descartadas**: (a) que cada institución registre los feriados, como decía el módulo 1, porque deja la corrección del plazo en manos de quien puede olvidarlo, que es lo que pasó en el recorrido; (b) una tabla de feriados en la base con una pantalla para mantenerla, porque agrega una pantalla de plataforma sin pedido; (c) un servicio externo de feriados, porque agrega una dependencia de red al cálculo, que hoy es una función pura.
+
+**Días no laborables**: los días no laborables que decreta el Gobierno para el sector público no son feriados y cambian cada año. Se siguen registrando como días inhábiles de la institución (FR-031 del módulo 1).
+
+**Plazos ya guardados**: tarea idempotente al arrancar (FR-276). Recorre las instituciones con su contexto (RLS), recalcula desde `inicio_plazo_en` los expedientes abiertos con plazo en curso y guarda solo los que cambian, con la auditoría `plazo.recalculado`. La regla nueva solo quita días hábiles, así que un vencimiento corregido nunca es anterior al guardado.
+
+## R-224 Propuesta: constancias en PDF generado por el servidor (espera aprobación)
+
+Pedido de la observación 24: «Descargar constancia en PDF» generado por el servidor. Versiones y licencias consultadas en NuGet el 03/12/2026. **No se instala nada hasta la aprobación.**
+
+| Librería | Versión propuesta | Publicada | Licencia | Costo | Observaciones |
+|----------|-------------------|-----------|----------|-------|---------------|
+| QuestPDF | 2026.9.2 | 12/11/2026 | Licencia QuestPDF Community (propia, no OSI) | Gratis para organizaciones con ingresos anuales menores a 1 millón de dólares y para proyectos académicos o de código abierto. Si no, la licencia Professional o Enterprise es de pago | API fluida en C#, sin dependencias nativas que instalar aparte (incluye SkiaSharp). Es la más simple para una constancia de una página con logotipo, código y huella. Hay que declarar la licencia en el arranque (`QuestPDF.Settings.License = LicenseType.Community`) |
+| PDFsharp y MigraDoc (`PDFsharp-MigraDoc`) | 6.2.4 | 06/01/2026 | MIT | Gratis | Puramente .NET. Más trabajo manual de maquetación. **Atención**: la versión 6.5.0 (14/10/2026) aparece en NuGet con licencia `AGPL-3.0-only`. Por eso se propone la 6.2.4, que es MIT, y antes de instalarla se debe confirmar el cambio de licencia en el sitio del proyecto |
+| iText Core (`itext`) | 9.8.0 | 30/09/2026 | AGPL-3.0 o licencia comercial | Gratis solo si todo el sistema se publica con AGPL. Si no, la licencia comercial es de pago con precio a cotizar | La más completa (PDF/A, firmas). La AGPL obliga a publicar el código del servicio, así que no conviene sin licencia comercial |
+
+**Recomendación**: QuestPDF 2026.9.2 si el proyecto califica como académico o de bajos ingresos, que es el caso de la entrega del curso. Si la institución que lo adopte supera el umbral, PDFsharp-MigraDoc 6.2.4 (MIT) evita el costo a cambio de más código de maquetación. El PDF se genera en Infrastructure detrás de un puerto de Application (RNF-24), con el mismo contenido canónico que ya firma la huella de la constancia, y se descarga desde un endpoint nuevo que se agregará al contrato al aprobarse.
+
+## R-225 Propuesta: Playwright y axe para T267 y las pruebas de extremo a extremo (espera aprobación)
+
+Versiones consultadas en el registro de npm el 03/12/2026, con al menos 7 días de publicadas. **La persona responsable las instala.**
+
+| Paquete | Versión propuesta | Publicada | Licencia | Notas |
+|---------|-------------------|-----------|----------|-------|
+| `@playwright/test` | 1.65.1 | 13/11/2026 | Apache-2.0 | La 1.65.2 salió el 01/12/2026 y aún no cumple los 7 días. Requiere Node 20 o superior. Después de instalarlo se descargan los navegadores con `npx playwright install chromium` |
+| `@axe-core/playwright` | 4.14.1 | 24/11/2026 | MPL-2.0 | Depende de `axe-core ~4.14.1` (publicada el 16/11/2026), que llega con él. Pide `playwright-core` 1.0.0 o superior, que trae `@playwright/test` |
+
+Instalación sugerida en `web/` como dependencias de desarrollo y con versión exacta: `npm install --save-dev --save-exact @playwright/test@1.65.1 @axe-core/playwright@4.14.1`. Las pruebas van en `e2e/` (T267) y usan el simulador de pagos.

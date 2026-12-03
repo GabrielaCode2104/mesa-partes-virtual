@@ -1627,6 +1627,12 @@ components:
             permite imágenes del propio origen y de ese dominio.
         colorInstitucional:
           $ref: '#/components/schemas/ColorHex'
+        avisosPorSms:
+          type: boolean
+          description: >-
+            Enmienda 9 del módulo 2 (FR-287). Verdadero si el despliegue activa los avisos por SMS
+            (`Mensajeria:AvisosPorSms`, falso por defecto). Hoy no hay ajuste por institución. Los textos de avisos para
+            el administrado mencionan el SMS solo si es verdadero. Los códigos de verificación del registro no cambian.
         horario:
           type: array
           description: >-

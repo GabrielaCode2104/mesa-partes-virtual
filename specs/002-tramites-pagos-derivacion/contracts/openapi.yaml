@@ -31,7 +31,12 @@ info:
     `beneficiario_invalido`, `dni_igual_al_solicitante`, `declaracion_requerida`, `pagos_no_habilitados`,
     `pago_no_pendiente`, `credenciales_pago_invalidas`, `firma_invalida`, `transicion_no_permitida`,
     `conflicto_de_estado`, `expediente_propio`, `documento_de_respuesta_requerido`,
-    `reembolso_no_permitido`, `tramite_duplicado`, `pasarela_no_disponible`, `demasiadas_solicitudes`.
+    `reembolso_no_permitido`, `tramite_duplicado`, `pasarela_no_disponible`, `demasiadas_solicitudes`,
+    `borrador_ya_enviado`.
+
+    `borrador_ya_enviado` (`409`, enmienda 9, FR-285): la misma persona ya envió ese borrador. El problema trae
+    `expedienteId` y `numero` para enlazar al seguimiento. Mensaje en español (RNF-16): «Este trámite ya fue
+    presentado.»
 
     `pasarela_no_disponible` (`503`, enmienda P120): Mercado Pago no respondió al iniciar un pago o al verificar
     las credenciales; no se cobró ni se guardó nada y se puede reintentar. Mensaje en español (RNF-16): «No pudimos
@@ -165,6 +170,15 @@ paths:
                 $ref: '#/components/schemas/Borrador'
         '404':
           $ref: '#/components/responses/NoEncontrado'
+        '409':
+          description: |
+            Enmienda 9 (FR-285). La misma persona ya envió este borrador (`borrador_ya_enviado`). Se responde con el
+            expediente que se creó para que la interfaz diga que el trámite ya fue presentado. Un borrador ajeno o
+            inexistente sigue respondiendo `404`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BorradorYaEnviado'
   /presentaciones/borradores/{borradorId}/adjuntos:
     post:
       tags: [Presentación]
@@ -501,6 +515,10 @@ paths:
         orden de Checkout Pro (API de Orders, `POST /v1/orders`, research R-222) con `external_reference` ligada al intento de pago
         y, por él, al expediente, y devuelve la dirección de la
         página de pago de Mercado Pago. La institución debe tener credenciales (`pagos_no_habilitados`).
+
+        **Un solo intento vigente** (enmienda 9, FR-277): si el último intento del expediente está `pendiente` y su
+        orden sigue vigente (24 horas desde su creación), no se crea otra orden. Responde `200` con el mismo
+        `pagoId` y la misma `urlDePago`, y `reutilizado = true`. Pasada la vigencia se crea un intento nuevo (`201`).
       operationId: iniciarPago
       parameters:
         - $ref: '#/components/parameters/ExpedienteId'
@@ -513,6 +531,12 @@ paths:
               maxProperties: 0
               additionalProperties: false
       responses:
+        '200':
+          description: Intento pendiente con orden vigente, reutilizado sin crear otra orden (FR-277)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagoIniciado'
         '201':
           description: Pago iniciado
           content:
@@ -543,7 +567,8 @@ paths:
       summary: Estado del pago guardado en el servidor
       description: |
         FR-220. Lo consulta la pantalla de retorno de Mercado Pago. **Solo lee** el estado que ya tiene el
-        servidor; nunca confirma ni cambia un pago a partir de lo que trae el navegador.
+        servidor; nunca confirma ni cambia un pago a partir de lo que trae el navegador. Enmienda 9: trae además
+        los datos del pago aprobado (FR-283) y el historial de intentos (FR-284), que usa el seguimiento.
       operationId: obtenerEstadoDelPago
       parameters:
         - $ref: '#/components/parameters/ExpedienteId'
@@ -620,6 +645,28 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problema'
+  /casilla/constancias:
+    get:
+      tags: [Casilla]
+      summary: Todas las constancias del titular de la casilla
+      description: |
+        Enmienda 9 (FR-280). Pestaña Documentos de la casilla. Lista las constancias de presentación, de pago y de
+        notificación de todos los expedientes en que la persona de la sesión es solicitante, de la más reciente a la
+        más antigua. Su total es el contador `documentos` de `GET /casilla`. Solo el titular.
+      operationId: listarMisConstancias
+      responses:
+        '200':
+          description: Constancias
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [constancias]
+                properties:
+                  constancias:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Constancia'
   /casilla/notificaciones:
     get:
       tags: [Casilla]
@@ -1491,6 +1538,18 @@ components:
                 type: string
               codigo:
                 type: string
+    BorradorYaEnviado:
+      description: Enmienda 9 (FR-285). Problema `borrador_ya_enviado` con el expediente que se creó.
+      allOf:
+        - $ref: '#/components/schemas/Problema'
+        - type: object
+          required: [expedienteId, numero]
+          properties:
+            expedienteId:
+              type: string
+              format: uuid
+            numero:
+              type: string
     Dinero:
       type: string
       pattern: '^[0-9]+\.[0-9]{2}$'
@@ -1798,11 +1857,21 @@ components:
         actualizadoEn:
           type: string
           format: date-time
+        pagoEnCurso:
+          type: boolean
+          description: |
+            Enmienda 9 (FR-278). El último intento de pago está pendiente y su orden sigue vigente. La interfaz
+            muestra «Pago en curso» con la advertencia de no pagar otra vez y ofrece «Continuar el pago».
     ExpedienteDelAdministrado:
       allOf:
         - $ref: '#/components/schemas/ExpedienteResumen'
         - type: object
           properties:
+            costo:
+              $ref: '#/components/schemas/Dinero'
+            debePagar:
+              type: boolean
+              description: Enmienda 9 (FR-282). El expediente está pendiente de pago.
             presentadoEn:
               type: string
               format: date-time
@@ -1856,6 +1925,45 @@ components:
           enum: [simulado, prueba, produccion]
         monto:
           $ref: '#/components/schemas/Dinero'
+        reutilizado:
+          type: boolean
+          description: Enmienda 9 (FR-277). Es el intento pendiente con su orden vigente, no uno nuevo.
+    MedioDePago:
+      type: string
+      description: |
+        Enmienda 9 (FR-283). Medio de pago en categorías simples, traducido del tipo y el identificador que informa
+        Mercado Pago. Nunca lleva datos de la tarjeta ni del celular.
+      enum: [tarjeta, yape, dinero_en_cuenta, otro]
+    PagoAprobado:
+      type: object
+      description: Enmienda 9 (FR-283). Datos del pago aprobado, sin datos personales.
+      required: [monto, aprobadoEn, medio]
+      properties:
+        monto:
+          $ref: '#/components/schemas/Dinero'
+        aprobadoEn:
+          type: string
+          format: date-time
+        medio:
+          $ref: '#/components/schemas/MedioDePago'
+        numeroOperacion:
+          type: string
+          description: Identificador del pago en Mercado Pago
+    IntentoDePago:
+      type: object
+      description: Enmienda 9 (FR-284). Un intento de pago del expediente para el historial del seguimiento.
+      required: [estado, ocurridoEn]
+      properties:
+        estado:
+          type: string
+          enum: [pendiente, aprobado, rechazado, reembolsado]
+        ocurridoEn:
+          type: string
+          format: date-time
+          description: Último cambio de estado del intento (su creación si sigue pendiente)
+        motivoRechazo:
+          type: string
+          description: En lenguaje simple, sin códigos del proveedor
     EstadoDePago:
       type: object
       required: [estado, expedienteEstado]
@@ -1876,6 +1984,13 @@ components:
           enum: [simulado, prueba, produccion]
         pagoRecibidoConExpedienteArchivado:
           type: boolean
+        pagoAprobado:
+          $ref: '#/components/schemas/PagoAprobado'
+        intentos:
+          type: array
+          description: Enmienda 9 (FR-284). Del más reciente al más antiguo. Vacío si no hay intentos.
+          items:
+            $ref: '#/components/schemas/IntentoDePago'
     Constancia:
       type: object
       required: [id, tipo, numeroExpediente, emitidaEn, institucion, codigo, huella]
@@ -1888,6 +2003,10 @@ components:
           enum: [presentacion, pago, notificacion]
         numeroExpediente:
           type: string
+        expedienteId:
+          type: string
+          format: uuid
+          description: Enmienda 9 (FR-280). Para enlazar al seguimiento desde la pestaña Documentos.
         emitidaEn:
           type: string
           format: date-time
@@ -1896,6 +2015,11 @@ components:
         detalle:
           type: string
           description: Trámite o monto; sin datos personales
+        pago:
+          $ref: '#/components/schemas/PagoAprobado'
+          description: |
+            Enmienda 9 (FR-283). Solo en la constancia de pago. La pantalla agrega la línea «Esta constancia no
+            reemplaza la boleta o el recibo de la institución.».
         codigo:
           type: string
           pattern: '^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$'

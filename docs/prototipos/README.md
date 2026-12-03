@@ -359,6 +359,20 @@ La versión 40 del lienzo (identificador `1796173717-bc04`, 2026-12-01) recoge l
 
 Regla única al guardar (RNF-27 b): crear o editar en una pantalla propia vuelve a la lista con el mensaje y la advertencia; lo que se hace dentro de una lista o en un diálogo sobre ella se queda en la lista; las pantallas de configuración sin lista (26, Horario de atención; 11 y 36, Mi cuenta) se quedan con el mensaje; un error deja a la persona en el formulario con lo que escribió. Los requisitos se muestran en el orden que definió la institución; el lienzo ya los muestra así y no cambia por eso.
 
+## Versión 41 del lienzo: recorrido manual del módulo 2
+
+La versión 41 del lienzo (identificador `1796331930-0e7f`, 2026-12-03) recoge la enmienda 9 del spec del módulo 2, que sale del recorrido manual del 03/12/2026 (P123):
+
+| Pantalla | Cambio |
+|----------|--------|
+| 44 (casilla) | «Presentar un trámite» arriba como botón principal, ya no al final de la lista. La tarjeta pendiente de pago lleva el botón «Pagar ahora» y la nota «Falta pagar el trámite para que empiece la atención.». Tarjeta nueva con el sello «PAGO EN CURSO», la advertencia de no pagar otra vez y «Continuar el pago». Cada tarjeta es un bloque con su enlace («Ver seguimiento», «Subsanar»…) en lugar de un enlace que envuelve todo. El estado vacío dice «Su casilla está lista» con «Presentar mi primer trámite». La pestaña Documentos dice «Constancia de pago» y cada constancia tiene su enlace. Fechas en `dd/mm/aaaa` y horas con «a. m.» o «p. m.» |
+| 45 (seguimiento) | Selector `situacion` con dos valores nuevos, `pagoEnCurso` (sello «PAGO EN CURSO», advertencia y «Continuar el pago») y `pagoRechazado`. Sección «Pagos» con el historial de intentos («Pago rechazado por el banco el 03/12/2026 a las 3:39 p. m. Fondos insuficientes.»). El avance es una línea de tiempo con el estado de cada paso entre paréntesis, y el paso se llama «Pago»: «en curso» solo con un intento pendiente, si no «pendiente». «Pagar ahora» sin monto en el botón. Vencimiento de ejemplo el 14/12/2026 a las 5:00 p. m. |
+| 43 (resultado del pago) | Aprobado con monto, fecha y hora, medio de pago («Tarjeta»), número de operación de Mercado Pago, código de la constancia y la línea «Esta constancia no reemplaza la boleta o el recibo de la institución.». «Ver la constancia de pago» en lugar de «comprobante». El estado pendiente es «Su pago aún no se confirma» con «Consultando…» y «Última consulta a las 3:27 p. m.». Sin mención del SMS |
+| 40 (trámite presentado) | Con costo, «Pagar ahora» es el único botón principal. Gratis, el principal es «Ir a mi casilla». Textos sin dos puntos y fechas en `dd/mm/aaaa` |
+| Constancia | Con `tipo = pago` el título es «CONSTANCIA DE PAGO» y lleva monto, medio de pago, número de operación y la línea de que no reemplaza la boleta o el recibo |
+
+Las pantallas 41 y 51 no cambian. La 41 ya mostraba el monto en grande y la 51 ya decía «Mostrar credencial». La implementación se corrige para seguirlas (T368 y T383). Las variantes de escritorio de las pantallas del administrado no se dibujan en esta versión. Las rige RNF-30 (encabezado a todo lo ancho con la navegación, columnas dentro de 72 rem y la barra de desplazamiento reservada), con la casilla en laptop (pantalla 31) como referencia del encabezado. Los textos y fechas de las demás pantallas del lienzo se corrigen en la implementación (T372 y T373) sin otra versión del lienzo.
+
 ## Identidad visual de los prototipos
 
 Paleta base (RNF-14): pergamino `#F3EBDD`, papel viejo `#E6D7B8`, tinta sepia `#3B2A1A`, lacre `#7A2E22`, cuero verde `#2F4A3A` y dorado `#A8823F` (solo decorativo). Tipografías: Libre Baskerville para títulos y Source Serif 4 para textos y formularios. Los estados se muestran como sellos y los separadores como filetes. El color y el logotipo de cada institución se aplican como acento. Los tokens quedan definidos en `specs/001-instituciones-auth-casilla/plan.md`.
