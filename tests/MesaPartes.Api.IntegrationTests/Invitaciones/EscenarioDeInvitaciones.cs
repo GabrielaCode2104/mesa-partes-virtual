@@ -15,6 +15,7 @@ using MesaPartes.Infrastructure.TareasEnSegundoPlano;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 
 namespace MesaPartes.Api.IntegrationTests.Invitaciones;
@@ -34,7 +35,8 @@ internal sealed partial class EscenarioDeInvitaciones : IAsyncDisposable
     private readonly string _nombreBase = "t064_" + Guid.NewGuid().ToString("N")[..16];
     private readonly WebApplicationFactory<Program> _fabrica;
 
-    private EscenarioDeInvitaciones(AccesorioPostgres postgres, Guid institucionA, Guid institucionB, Action<IDictionary<string, string>>? ajustes)
+    private EscenarioDeInvitaciones(
+        AccesorioPostgres postgres, Guid institucionA, Guid institucionB, Action<IDictionary<string, string>>? ajustes, RegistrosCapturados? registros)
     {
         _postgres = postgres;
         InstitucionA = institucionA;
@@ -63,6 +65,15 @@ internal sealed partial class EscenarioDeInvitaciones : IAsyncDisposable
                 servicios.AddSingleton<IReloj>(Reloj);
                 servicios.AddSingleton<IPublicadorDeEnvios>(Publicador);
             });
+
+            // T265: captura opcional de todos los registros, con el nivel más detallado y sin los filtros de la configuración.
+            if (registros is not null)
+            {
+                // La regla propia del proveedor gana a las generales de appsettings (Logging:LogLevel).
+                constructor.ConfigureLogging(registro => registro
+                    .AddProvider(registros)
+                    .AddFilter<RegistrosCapturados>(null, LogLevel.Trace));
+            }
         });
         Cliente = _fabrica.CreateClient();
     }
@@ -84,11 +95,12 @@ internal sealed partial class EscenarioDeInvitaciones : IAsyncDisposable
 
     public IServiceProvider Servicios => _fabrica.Services;
 
-    public static async Task<EscenarioDeInvitaciones> CrearAsync(AccesorioPostgres postgres, Action<IDictionary<string, string>>? ajustes = null)
+    public static async Task<EscenarioDeInvitaciones> CrearAsync(
+        AccesorioPostgres postgres, Action<IDictionary<string, string>>? ajustes = null, RegistrosCapturados? registros = null)
     {
         var a = Guid.CreateVersion7();
         var b = Guid.CreateVersion7();
-        var escenario = new EscenarioDeInvitaciones(postgres, a, b, ajustes);
+        var escenario = new EscenarioDeInvitaciones(postgres, a, b, ajustes, registros);
         var cancelacion = TestContext.Current.CancellationToken;
         await EsquemaInicial.PrepararAsync(postgres, escenario._nombreBase, cancelacion);
         await postgres.EjecutarEnBaseAsync(
