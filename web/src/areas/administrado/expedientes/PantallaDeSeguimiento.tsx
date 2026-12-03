@@ -1,7 +1,8 @@
 /*
  * Pantalla 45: seguimiento del expediente para el administrado (T256, FR-215, FR-233). Muestra el número, el trámite, para quién
  * es, el estado en lenguaje simple con su nota, el plazo y el avance por pasos, sin comentarios internos ni nombres del personal.
- * Enlaza a las constancias del expediente. Uno ajeno o inexistente se informa sin detalles.
+ * Enlaza a las constancias del expediente. Uno ajeno o inexistente se informa sin detalles. Con un pago en curso (T364, FR-278)
+ * muestra el sello, la advertencia de no pagar otra vez y «Continuar el pago» en lugar de «Pagar ahora».
  */
 import { Link } from 'react-router'
 import { clienteDeApi } from '../../../api/cliente'
@@ -10,6 +11,7 @@ import { fechaLarga, textoDelEstado, useConstanciasDelExpediente, useMiExpedient
 import { Boton, Sello, Tarjeta } from '../../../componentes'
 import { RUTAS, rutaDeLaConstancia, rutaDelPago } from '../../../rutas/areas'
 import { ErrorDeCarga } from '../../institucion/comunes'
+import { AdvertenciaDePagoEnCurso, SelloDePagoEnCurso } from '../pago/PagoEnCurso'
 import { Cargando } from '../presentacion/comunes'
 
 export interface PropiedadesDelSeguimiento {
@@ -70,6 +72,7 @@ export function PantallaDeSeguimiento({ cliente = clienteDeApi, expedienteId }: 
   }
 
   const expediente = consulta.data
+  const pagoEnCurso = expediente.estado === 'pendiente_pago' && expediente.pagoEnCurso === true
   return (
     <div className="flex flex-col gap-4 py-4">
       <div>
@@ -78,8 +81,12 @@ export function PantallaDeSeguimiento({ cliente = clienteDeApi, expedienteId }: 
         {expediente.paraBeneficiario ? <p className="mt-1 text-base">{`Para ${expediente.paraBeneficiario}`}</p> : null}
       </div>
       <Tarjeta>
-        <Sello className="self-start">{textoDelEstado(expediente.estado)}</Sello>
+        <div className="flex flex-wrap gap-2">
+          <Sello className="self-start">{textoDelEstado(expediente.estado)}</Sello>
+          {pagoEnCurso ? <SelloDePagoEnCurso className="self-start" /> : null}
+        </div>
         <p className="mt-2 text-base">{expediente.nota}</p>
+        {pagoEnCurso ? <AdvertenciaDePagoEnCurso className="mt-2 text-base text-tinta-sepia" /> : null}
         <p className="mt-2 text-sm text-tinta-suave">{`Presentado el ${fechaLarga(expediente.presentadoEn ?? expediente.actualizadoEn)}`}</p>
         <p className="text-sm text-tinta-suave">
           {expediente.plazoSuspendido
@@ -90,9 +97,9 @@ export function PantallaDeSeguimiento({ cliente = clienteDeApi, expedienteId }: 
         </p>
       </Tarjeta>
       {expediente.estado === 'pendiente_pago' ? (
-        // T274: pantalla 41; el monto lo toma el servidor del expediente.
+        // T274: pantalla 41; el monto lo toma el servidor del expediente. T364: con un pago en curso, la misma orden.
         <Boton asChild anchoCompleto>
-          <Link to={rutaDelPago(expediente.id)}>Pagar ahora</Link>
+          <Link to={rutaDelPago(expediente.id)}>{pagoEnCurso ? 'Continuar el pago' : 'Pagar ahora'}</Link>
         </Boton>
       ) : null}
       <section aria-labelledby="avance" className="flex flex-col gap-2">

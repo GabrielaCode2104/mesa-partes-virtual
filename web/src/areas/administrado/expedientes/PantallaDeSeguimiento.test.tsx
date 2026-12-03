@@ -73,6 +73,23 @@ describe('PantallaDeSeguimiento (pantalla 45)', () => {
     expect(await screen.findByRole('link', { name: 'Pagar ahora' })).toHaveAttribute('href', '/expedientes/e1/pagar')
   })
 
+  it('con un pago en curso muestra el sello, la advertencia y «Continuar el pago» en lugar de «Pagar ahora» (T364, FR-278)', async () => {
+    mostrar({ [OBTENER]: () => Response.json({ ...EXPEDIENTE, estado: 'pendiente_pago', venceEn: undefined, pagoEnCurso: true }) })
+
+    expect(await screen.findByRole('link', { name: 'Continuar el pago' })).toHaveAttribute('href', '/expedientes/e1/pagar')
+    expect(screen.getByText('Pago en curso')).toBeInTheDocument()
+    expect(screen.getByText('Si ya pagó, espere la confirmación. No pague otra vez porque el cobro podría repetirse.')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Pagar ahora' })).not.toBeInTheDocument()
+  })
+
+  it('pendiente de pago sin pago en curso no muestra la advertencia', async () => {
+    mostrar({ [OBTENER]: () => Response.json({ ...EXPEDIENTE, estado: 'pendiente_pago', venceEn: undefined, pagoEnCurso: false }) })
+
+    await screen.findByRole('link', { name: 'Pagar ahora' })
+    expect(screen.queryByText('Pago en curso')).not.toBeInTheDocument()
+    expect(screen.queryByText(/No pague otra vez/)).not.toBeInTheDocument()
+  })
+
   it('en revisión no ofrece pagar', async () => {
     mostrar()
 

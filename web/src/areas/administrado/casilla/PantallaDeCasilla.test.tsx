@@ -92,6 +92,32 @@ describe('PantallaDeCasilla (pantalla 4)', () => {
     expect(screen.getByRole('tab', { name: /Documentos/ })).toHaveAttribute('aria-selected', 'false')
   })
 
+  it('la tarjeta pendiente de pago ofrece «Pagar ahora» en lugar de la nota (T364, observación 16)', async () => {
+    mostrar({ [EXPEDIENTES]: () => Response.json(DOS_EXPEDIENTES) })
+
+    const lista = await screen.findByRole('list', { name: 'Sus solicitudes' })
+    const [pendiente, enRevision] = within(lista).getAllByRole('listitem')
+    expect(within(pendiente!).getByRole('link', { name: 'Pagar ahora el 2026-000002' })).toHaveAttribute('href', '/expedientes/e2/pagar')
+    expect(pendiente).not.toHaveTextContent('Pague el trámite')
+    expect(within(enRevision!).queryByRole('link', { name: /Pagar ahora/ })).toBeNull()
+    expect(enRevision).toHaveTextContent('Mesa de partes está revisando sus documentos.')
+  })
+
+  it('con un pago en curso la tarjeta muestra el sello, la advertencia y «Continuar el pago» (T364, FR-278)', async () => {
+    const conPagoEnCurso = {
+      ...DOS_EXPEDIENTES,
+      expedientes: [{ ...DOS_EXPEDIENTES.expedientes[0], pagoEnCurso: true }, DOS_EXPEDIENTES.expedientes[1]],
+    }
+    mostrar({ [EXPEDIENTES]: () => Response.json(conPagoEnCurso) })
+
+    const lista = await screen.findByRole('list', { name: 'Sus solicitudes' })
+    const [pendiente] = within(lista).getAllByRole('listitem')
+    expect(within(pendiente!).getByRole('link', { name: 'Continuar el pago del 2026-000002' })).toHaveAttribute('href', '/expedientes/e2/pagar')
+    expect(within(pendiente!).getByText('Pago en curso')).toBeInTheDocument()
+    expect(pendiente).toHaveTextContent('Si ya pagó, espere la confirmación. No pague otra vez porque el cobro podría repetirse.')
+    expect(within(pendiente!).queryByRole('link', { name: /Pagar ahora/ })).toBeNull()
+  })
+
   it('lista los expedientes del titular, el más reciente primero, con su estado, para quién es y el seguimiento', async () => {
     mostrar({
       [CASILLA]: () => Response.json({ ...VACIA, contadores: { notificaciones: 0, solicitudes: 2, documentos: 2 } }),

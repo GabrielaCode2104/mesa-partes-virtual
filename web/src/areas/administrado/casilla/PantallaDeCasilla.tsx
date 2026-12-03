@@ -2,7 +2,8 @@
  * Casilla electrónica del administrado (pantalla 4 de T072, T098; FR-016, FR-017), ampliada en el módulo 2 como pantalla 44 (T256,
  * FR-215, R-212): sello con la fecha de activación, contadores reales y pestañas Solicitudes, Avisos y Documentos. Sin expedientes
  * muestra que la casilla está lista e invita a ver los trámites. «Cómo funciona la casilla» no se muestra. La casilla es siempre la
- * de la sesión: la ruta no lleva identificadores.
+ * de la sesión: la ruta no lleva identificadores. La tarjeta pendiente de pago ofrece «Pagar ahora» en lugar de la nota y, con un
+ * pago en curso, el sello, la advertencia y «Continuar el pago» (T364, FR-278).
  */
 import { useQuery } from '@tanstack/react-query'
 import { Mail } from 'lucide-react'
@@ -12,7 +13,8 @@ import { clienteDeApi, resolver } from '../../../api/cliente'
 import { ErrorDeApi } from '../../../api/errores'
 import { textoDelEstado, useMisExpedientes } from '../../../api/presentacion'
 import { Aviso, Boton, Filete, Sello } from '../../../componentes'
-import { RUTAS, rutaDelExpediente } from '../../../rutas/areas'
+import { RUTAS, rutaDelExpediente, rutaDelPago } from '../../../rutas/areas'
+import { AdvertenciaDePagoEnCurso, SelloDePagoEnCurso } from '../pago/PagoEnCurso'
 
 const MESES_EN_ROMANO = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'] as const
 const ZONA = 'America/Lima'
@@ -199,24 +201,45 @@ function Solicitudes({ consulta }: { consulta: ReturnType<typeof useMisExpedient
   }
   return (
     <ul aria-label="Sus solicitudes" className="flex flex-col gap-2">
-      {consulta.data.expedientes.map((expediente) => (
-        <li key={expediente.id} className="flex flex-col gap-1 rounded-tarjeta border border-filete bg-papel-claro px-3 py-3">
-          <div className="flex items-start justify-between gap-2">
-            <p className="font-titulo text-lg">{expediente.numero}</p>
-            <Sello>{textoDelEstado(expediente.estado)}</Sello>
-          </div>
-          <p className="text-base">{expediente.tramite}</p>
-          {expediente.paraBeneficiario ? <p className="text-sm text-tinta-suave">{`Para ${expediente.paraBeneficiario}`}</p> : null}
-          {expediente.nota ? <p className="text-sm text-tinta-suave">{expediente.nota}</p> : null}
-          <Link
-            to={rutaDelExpediente(expediente.id)}
-            aria-label={`Ver seguimiento del ${expediente.numero}`}
-            className="inline-flex min-h-11 items-center self-start text-base text-lacre underline"
-          >
-            Ver seguimiento
-          </Link>
-        </li>
-      ))}
+      {consulta.data.expedientes.map((expediente) => {
+        const porPagar = expediente.estado === 'pendiente_pago'
+        const pagoEnCurso = porPagar && expediente.pagoEnCurso === true
+        return (
+          <li key={expediente.id} className="flex flex-col gap-1 rounded-tarjeta border border-filete bg-papel-claro px-3 py-3">
+            <div className="flex items-start justify-between gap-2">
+              <p className="font-titulo text-lg">{expediente.numero}</p>
+              <div className="flex flex-wrap justify-end gap-1.5">
+                <Sello>{textoDelEstado(expediente.estado)}</Sello>
+                {pagoEnCurso ? <SelloDePagoEnCurso /> : null}
+              </div>
+            </div>
+            <p className="text-base">{expediente.tramite}</p>
+            {expediente.paraBeneficiario ? <p className="text-sm text-tinta-suave">{`Para ${expediente.paraBeneficiario}`}</p> : null}
+            {/* T364 (observación 16): pendiente de pago, el botón reemplaza a la nota. */}
+            {!porPagar && expediente.nota ? <p className="text-sm text-tinta-suave">{expediente.nota}</p> : null}
+            {pagoEnCurso ? <AdvertenciaDePagoEnCurso /> : null}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              {porPagar ? (
+                <Boton asChild>
+                  <Link
+                    to={rutaDelPago(expediente.id)}
+                    aria-label={pagoEnCurso ? `Continuar el pago del ${expediente.numero}` : `Pagar ahora el ${expediente.numero}`}
+                  >
+                    {pagoEnCurso ? 'Continuar el pago' : 'Pagar ahora'}
+                  </Link>
+                </Boton>
+              ) : null}
+              <Link
+                to={rutaDelExpediente(expediente.id)}
+                aria-label={`Ver seguimiento del ${expediente.numero}`}
+                className="inline-flex min-h-11 items-center self-start text-base text-lacre underline"
+              >
+                Ver seguimiento
+              </Link>
+            </div>
+          </li>
+        )
+      })}
     </ul>
   )
 }
