@@ -22,6 +22,34 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("MesaPartes.Domain.Compartido.EjecucionUnica", b =>
+                {
+                    b.Property<Guid>("InstitucionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("institucion_id");
+
+                    b.Property<string>("Clave")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("clave");
+
+                    b.Property<int>("Cantidad")
+                        .HasColumnType("integer")
+                        .HasColumnName("cantidad");
+
+                    b.Property<DateTimeOffset>("EjecutadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ejecutada_en");
+
+                    b.HasKey("InstitucionId", "Clave")
+                        .HasName("pk_ejecuciones_unicas");
+
+                    b.ToTable("ejecuciones_unicas", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_ejecuciones_unicas_cantidad", "cantidad >= 0");
+                        });
+                });
+
             modelBuilder.Entity("MesaPartes.Domain.Configuracion.Area", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2069,6 +2097,16 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                         .HasName("pk_tokens_usuario");
 
                     b.ToTable("tokens_usuario", (string)null);
+                });
+
+            modelBuilder.Entity("MesaPartes.Domain.Compartido.EjecucionUnica", b =>
+                {
+                    b.HasOne("MesaPartes.Domain.Instituciones.Institucion", null)
+                        .WithMany()
+                        .HasForeignKey("InstitucionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ejecuciones_unicas_instituciones_institucion_id");
                 });
 
             modelBuilder.Entity("MesaPartes.Domain.Configuracion.Area", b =>

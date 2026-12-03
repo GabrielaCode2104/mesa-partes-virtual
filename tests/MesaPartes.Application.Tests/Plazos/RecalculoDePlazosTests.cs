@@ -20,12 +20,15 @@ public sealed class RecalculoDePlazosTests
     private static readonly Guid Area = Guid.NewGuid();
     private static readonly DateTimeOffset Presentado = new(2026, 9, 1, 15, 0, 0, TimeSpan.Zero); // martes 01/09/2026, 10:00 en Lima
 
+    private static readonly DateTimeOffset Ahora = new(2026, 12, 3, 20, 0, 0, TimeSpan.Zero);
+
     private readonly RepositorioDeRecalculoFalso _repositorio = new();
     private readonly CalendarioFalso _calendario = new();
     private readonly AuditoriaDePresentacionFalsa _auditoria = new();
     private readonly RecalculoDePlazos _recalculo;
 
-    public RecalculoDePlazosTests() => _recalculo = new RecalculoDePlazos(_repositorio, _calendario, _auditoria);
+    public RecalculoDePlazosTests()
+        => _recalculo = new RecalculoDePlazos(_repositorio, _calendario, _auditoria, new ContextoDePresentacionFalso(Institucion), new RelojDePresentacion(Ahora));
 
     private Expediente Presentar(int dias)
     {
@@ -72,11 +75,14 @@ public sealed class RecalculoDePlazosTests
         AgregarDiaInhabil(new DateOnly(2026, 9, 3));
         await _recalculo.RecalcularAsync(CancellationToken.None);
         _auditoria.Eventos.Clear();
+        var lecturas = _repositorio.Lecturas;
 
         var cambiados = await _recalculo.RecalcularAsync(CancellationToken.None);
 
         Assert.Equal(0, cambiados);
         Assert.Empty(_auditoria.Eventos);
+        Assert.Equal(lecturas, _repositorio.Lecturas);
+        Assert.Single(_repositorio.Ejecuciones);
     }
 
     [Fact]
@@ -91,19 +97,81 @@ public sealed class RecalculoDePlazosTests
         Assert.Equal(0, cambiados);
         Assert.Equal(vence, expediente.VenceEn);
         Assert.Empty(_auditoria.Eventos);
+        Assert.Empty(_repositorio.Ejecuciones); // T386: sin registro, se reintenta en el siguiente arranque
+    }
+
+    // ---------- una sola vez por institución (T386, enmienda 10, R-226) ----------
+
+    [Fact]
+    public async Task Con_el_registro_de_la_clave_no_lee_expedientes_ni_audita_ni_guarda()
+    {
+        Presentar(3);
+        AgregarDiaInhabil(new DateOnly(2026, 9, 3));
+        _repositorio.Ejecuciones.Add(EjecucionUnica.Registrar(Institucion, RecalculoDePlazos.Clave, Ahora.AddDays(-1), 0));
+
+        var cambiados = await _recalculo.RecalcularAsync(CancellationToken.None);
+
+        Assert.Equal(0, cambiados);
+        Assert.Equal(0, _repositorio.Lecturas);
+        Assert.Empty(_auditoria.Eventos);
+        Assert.Equal(0, _repositorio.Guardados);
+    }
+
+    [Fact]
+    public async Task La_primera_corrida_deja_el_registro_con_la_cantidad_en_el_mismo_guardado_que_los_vencimientos()
+    {
+        Presentar(1);
+        Presentar(3);
+        AgregarDiaInhabil(new DateOnly(2026, 9, 3));
+
+        await _recalculo.RecalcularAsync(CancellationToken.None);
+
+        var registro = Assert.Single(_repositorio.Ejecuciones);
+        Assert.Equal(Institucion, registro.InstitucionId);
+        Assert.Equal("plazos.dias_habiles_r223", registro.Clave);
+        Assert.Equal(Ahora, registro.EjecutadaEn);
+        Assert.Equal(1, registro.Cantidad);
+        Assert.Equal(1, _repositorio.Guardados);
+    }
+
+    [Fact]
+    public async Task Sin_expedientes_que_cambiar_tambien_deja_el_registro()
+    {
+        Presentar(3);
+
+        await _recalculo.RecalcularAsync(CancellationToken.None);
+
+        Assert.Equal(0, Assert.Single(_repositorio.Ejecuciones).Cantidad);
+        Assert.Empty(_auditoria.Eventos);
     }
 
     private sealed class RepositorioDeRecalculoFalso : IRepositorioDeRecalculoDePlazos
     {
+        private readonly List<EjecucionUnica> _sinGuardar = [];
+
         public List<Expediente> Expedientes { get; } = [];
+
+        public List<EjecucionUnica> Ejecuciones { get; } = [];
 
         public int Guardados { get; private set; }
 
+        public int Lecturas { get; private set; }
+
+        public Task<bool> YaEjecutadaAsync(string clave, CancellationToken cancelacion)
+            => Task.FromResult(Ejecuciones.Any(e => e.Clave == clave));
+
         public Task<IReadOnlyList<Expediente>> ExpedientesConPlazoEnCursoAsync(CancellationToken cancelacion)
-            => Task.FromResult<IReadOnlyList<Expediente>>(Expedientes);
+        {
+            Lecturas++;
+            return Task.FromResult<IReadOnlyList<Expediente>>(Expedientes);
+        }
+
+        public void Agregar(EjecucionUnica ejecucion) => _sinGuardar.Add(ejecucion);
 
         public Task GuardarCambiosAsync(CancellationToken cancelacion)
         {
+            Ejecuciones.AddRange(_sinGuardar);
+            _sinGuardar.Clear();
             Guardados++;
             return Task.CompletedTask;
         }

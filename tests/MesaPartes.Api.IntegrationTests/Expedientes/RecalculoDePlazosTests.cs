@@ -77,6 +77,52 @@ public sealed class RecalculoDePlazosTests(AccesorioPostgres postgres) : IAsyncL
         Assert.Equal(0, await _escenario.ContarAsync($"SELECT count(*) FROM auditoria WHERE accion = '{CatalogoDeAcciones.PlazoRecalculado}'"));
     }
 
+    // ---------- una sola vez por institución (T386, enmienda 10, R-226) ----------
+
+    [Fact]
+    public async Task La_primera_corrida_deja_una_fila_por_institucion_y_la_segunda_ya_no_recalcula()
+    {
+        await _escenario.EjecutarComoPropietarioAsync("UPDATE expedientes SET vence_en = vence_en - interval '1 day'");
+        await EjecutarAsync();
+        Assert.Equal(2, await _escenario.ContarAsync(
+            "SELECT count(*) FROM ejecuciones_unicas WHERE clave = 'plazos.dias_habiles_r223' AND cantidad = 1"));
+
+        // Un vencimiento alterado después ya no se toca: el recálculo de esta clave ya corrió.
+        await _escenario.EjecutarComoPropietarioAsync($"UPDATE expedientes SET vence_en = vence_en - interval '1 day' WHERE id = '{_expedienteDeA}'");
+        var alterado = await VencimientoAsync(_escenario.InstitucionA, _expedienteDeA);
+        await EjecutarAsync();
+
+        Assert.Equal(alterado, await VencimientoAsync(_escenario.InstitucionA, _expedienteDeA));
+        Assert.Equal(2, await _escenario.ContarAsync($"SELECT count(*) FROM auditoria WHERE accion = '{CatalogoDeAcciones.PlazoRecalculado}'"));
+        Assert.Equal(2, await _escenario.ContarAsync("SELECT count(*) FROM ejecuciones_unicas"));
+    }
+
+    [Fact]
+    public async Task Dos_corridas_simultaneas_dejan_una_fila_y_una_auditoria_por_expediente()
+    {
+        await _escenario.EjecutarComoPropietarioAsync("UPDATE expedientes SET vence_en = vence_en - interval '1 day'");
+
+        await Task.WhenAll(EjecutarAsync(), EjecutarAsync(), EjecutarAsync());
+
+        Assert.Equal(2, await _escenario.ContarAsync("SELECT count(*) FROM ejecuciones_unicas WHERE clave = 'plazos.dias_habiles_r223'"));
+        Assert.Equal(1, await _escenario.ContarAsync(
+            $"SELECT count(*) FROM auditoria WHERE accion = '{CatalogoDeAcciones.PlazoRecalculado}' AND entidad_id = '{_expedienteDeA}'"));
+        Assert.Equal(1, await _escenario.ContarAsync(
+            $"SELECT count(*) FROM auditoria WHERE accion = '{CatalogoDeAcciones.PlazoRecalculado}' AND entidad_id = '{_expedienteDeB}'"));
+    }
+
+    [Fact]
+    public async Task La_aplicacion_no_puede_modificar_ni_borrar_el_registro()
+    {
+        await EjecutarAsync();
+        await using var conexion = await _escenario.AbrirComoAplicacionAsync("institucion", _escenario.InstitucionA);
+
+        await using var borrar = new Npgsql.NpgsqlCommand("DELETE FROM ejecuciones_unicas", conexion);
+        var error = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => borrar.ExecuteNonQueryAsync(TestContext.Current.CancellationToken));
+
+        Assert.Equal(Npgsql.PostgresErrorCodes.InsufficientPrivilege, error.SqlState);
+    }
+
     private async Task EjecutarAsync()
     {
         await using var ambito = _escenario.Ambito(null);

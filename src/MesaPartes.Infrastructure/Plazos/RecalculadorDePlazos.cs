@@ -1,19 +1,23 @@
 using MesaPartes.Application.Plazos;
 using MesaPartes.Application.Puertos;
+using MesaPartes.Domain.Compartido;
 using MesaPartes.Domain.Expedientes;
 using MesaPartes.Domain.Instituciones;
 using MesaPartes.Infrastructure.Persistencia;
+using MesaPartes.Infrastructure.Persistencia.Configuraciones;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
 namespace MesaPartes.Infrastructure.Plazos;
 
 /// <summary>
 /// Recorre todas las instituciones y recalcula sus plazos guardados con la regla vigente (T361, FR-276, R-223). Cada institución
 /// se procesa en su propio ámbito con su contexto fijado, así el filtro global y RLS limitan cada recálculo a sus expedientes y
-/// la auditoría queda en la institución del expediente. Es idempotente: si nada cambió, no escribe nada.
+/// la auditoría queda en la institución del expediente. Corre una sola vez por institución: después solo comprueba el registro en
+/// <c>ejecuciones_unicas</c> (T386, R-226).
 /// </summary>
 public sealed partial class RecalculadorDePlazos(IServiceScopeFactory ambitos, ILogger<RecalculadorDePlazos> registro)
 {
@@ -31,21 +35,38 @@ public sealed partial class RecalculadorDePlazos(IServiceScopeFactory ambitos, I
         {
             await using var ambito = ambitos.CreateAsyncScope();
             ambito.ServiceProvider.GetRequiredService<IFijadorDeContexto>().FijarInstitucion(institucion);
-            var cambiados = await ambito.ServiceProvider.GetRequiredService<RecalculoDePlazos>().RecalcularAsync(cancelacion);
-            if (cambiados > 0)
+            try
             {
-                Recalculados(registro, cambiados, institucion);
+                var cambiados = await ambito.ServiceProvider.GetRequiredService<RecalculoDePlazos>().RecalcularAsync(cancelacion);
+                if (cambiados > 0)
+                {
+                    Recalculados(registro, cambiados, institucion);
+                }
+            }
+            catch (DbUpdateException error) when (error is DbUpdateConcurrencyException || error.InnerException is PostgresException
+            {
+                SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: EjecucionUnicaConfiguracion.ClavePrimaria,
+            })
+            {
+                // T386 (R-226): otra instancia guardó primero. Su guardado ya llevó los vencimientos, la auditoría y el registro.
+                // El de esta instancia se revirtió completo, ya sea al chocar con la clave primaria del registro o con la
+                // versión de un expediente que la otra ya cambió.
+                YaRecalculadaPorOtraInstancia(registro, institucion);
             }
         }
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Se recalcularon {Cantidad} plazos de la institución {InstitucionId}.")]
     private static partial void Recalculados(ILogger registro, int cantidad, Guid institucionId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Otra instancia ya recalculó los plazos de la institución {InstitucionId}.")]
+    private static partial void YaRecalculadaPorOtraInstancia(ILogger registro, Guid institucionId);
 }
 
 /// <summary>
-/// Corre <see cref="RecalculadorDePlazos"/> una vez al arrancar la API, en segundo plano para no retrasar el arranque (FR-276).
-/// Un error se registra y no detiene la API: el recálculo vuelve a intentarse en el siguiente arranque.
+/// Al arrancar la API, en segundo plano para no retrasar el arranque, comprueba con <see cref="RecalculadorDePlazos"/> qué
+/// instituciones no tienen todavía el registro del recálculo y solo en esas recalcula (FR-276, R-226). Un error se registra y no
+/// detiene la API: la institución sin registro se reintenta en el siguiente arranque.
 /// </summary>
 public sealed partial class RecalculoDePlazosAlArrancar(RecalculadorDePlazos recalculador, ILogger<RecalculoDePlazosAlArrancar> registro) : BackgroundService
 {
@@ -83,6 +104,11 @@ public sealed class RepositorioDeRecalculoDePlazos(MesaPartesDbContext db) : IRe
             .ToListAsync(cancelacion);
 
     public Task GuardarCambiosAsync(CancellationToken cancelacion) => db.SaveChangesAsync(cancelacion);
+
+    public Task<bool> YaEjecutadaAsync(string clave, CancellationToken cancelacion)
+        => db.Set<EjecucionUnica>().AsNoTracking().AnyAsync(e => e.Clave == clave, cancelacion);
+
+    public void Agregar(EjecucionUnica ejecucion) => db.Add(ejecucion);
 }
 
 /// <summary>Registro del recálculo de plazos (T361).</summary>
