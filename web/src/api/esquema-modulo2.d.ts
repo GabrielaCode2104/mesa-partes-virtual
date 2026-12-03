@@ -313,6 +313,10 @@ export interface paths {
          *     orden de Checkout Pro (API de Orders, `POST /v1/orders`, research R-222) con `external_reference` ligada al intento de pago
          *     y, por él, al expediente, y devuelve la dirección de la
          *     página de pago de Mercado Pago. La institución debe tener credenciales (`pagos_no_habilitados`).
+         *
+         *     **Un solo intento vigente** (enmienda 9, FR-277): si el último intento del expediente está `pendiente` y su
+         *     orden sigue vigente (24 horas desde su creación), no se crea otra orden. Responde `200` con el mismo
+         *     `pagoId` y la misma `urlDePago`, y `reutilizado = true`. Pasada la vigencia se crea un intento nuevo (`201`).
          */
         post: operations["iniciarPago"];
         delete?: never;
@@ -331,7 +335,8 @@ export interface paths {
         /**
          * Estado del pago guardado en el servidor
          * @description FR-220. Lo consulta la pantalla de retorno de Mercado Pago. **Solo lee** el estado que ya tiene el
-         *     servidor; nunca confirma ni cambia un pago a partir de lo que trae el navegador.
+         *     servidor; nunca confirma ni cambia un pago a partir de lo que trae el navegador. Enmienda 9: trae además
+         *     los datos del pago aprobado (FR-283) y el historial de intentos (FR-284), que usa el seguimiento.
          */
         get: operations["obtenerEstadoDelPago"];
         put?: never;
@@ -364,6 +369,28 @@ export interface paths {
          *     `401` firma inválida; `503` la API de Mercado Pago no respondió (el proveedor reintenta).
          */
         post: operations["recibirNotificacionDeMercadoPago"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/casilla/constancias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Todas las constancias del titular de la casilla
+         * @description Enmienda 9 (FR-280). Pestaña Documentos de la casilla. Lista las constancias de presentación, de pago y de
+         *     notificación de todos los expedientes en que la persona de la sesión es solicitante, de la más reciente a la
+         *     más antigua. Su total es el contador `documentos` de `GET /casilla`. Solo el titular.
+         */
+        get: operations["listarMisConstancias"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -915,6 +942,12 @@ export interface components {
                 codigo?: string;
             }[];
         };
+        /** @description Enmienda 9 (FR-285). Problema `borrador_ya_enviado` con el expediente que se creó. */
+        BorradorYaEnviado: components["schemas"]["Problema"] & {
+            /** Format: uuid */
+            expedienteId: string;
+            numero: string;
+        };
         /** @description Monto en soles con dos decimales */
         Dinero: string;
         Dni: string;
@@ -1070,8 +1103,16 @@ export interface components {
             nota?: string;
             /** Format: date-time */
             actualizadoEn: string;
+            /**
+             * @description Enmienda 9 (FR-278). El último intento de pago está pendiente y su orden sigue vigente. La interfaz
+             *     muestra «Pago en curso» con la advertencia de no pagar otra vez y ofrece «Continuar el pago».
+             */
+            pagoEnCurso?: boolean;
         };
         ExpedienteDelAdministrado: components["schemas"]["ExpedienteResumen"] & {
+            costo?: components["schemas"]["Dinero"];
+            /** @description Enmienda 9 (FR-282). El expediente está pendiente de pago. */
+            debePagar?: boolean;
             /** Format: date-time */
             presentadoEn?: string;
             /** Format: date-time */
@@ -1104,6 +1145,35 @@ export interface components {
             /** @enum {string} */
             modo: "simulado" | "prueba" | "produccion";
             monto?: components["schemas"]["Dinero"];
+            /** @description Enmienda 9 (FR-277). Es el intento pendiente con su orden vigente, no uno nuevo. */
+            reutilizado?: boolean;
+        };
+        /**
+         * @description Enmienda 9 (FR-283). Medio de pago en categorías simples, traducido del tipo y el identificador que informa
+         *     Mercado Pago. Nunca lleva datos de la tarjeta ni del celular.
+         * @enum {string}
+         */
+        MedioDePago: "tarjeta" | "yape" | "dinero_en_cuenta" | "otro";
+        /** @description Enmienda 9 (FR-283). Datos del pago aprobado, sin datos personales. */
+        PagoAprobado: {
+            monto: components["schemas"]["Dinero"];
+            /** Format: date-time */
+            aprobadoEn: string;
+            medio: components["schemas"]["MedioDePago"];
+            /** @description Identificador del pago en Mercado Pago */
+            numeroOperacion?: string;
+        };
+        /** @description Enmienda 9 (FR-284). Un intento de pago del expediente para el historial del seguimiento. */
+        IntentoDePago: {
+            /** @enum {string} */
+            estado: "pendiente" | "aprobado" | "rechazado" | "reembolsado";
+            /**
+             * Format: date-time
+             * @description Último cambio de estado del intento (su creación si sigue pendiente)
+             */
+            ocurridoEn: string;
+            /** @description En lenguaje simple, sin códigos del proveedor */
+            motivoRechazo?: string;
         };
         EstadoDePago: {
             /** @enum {string} */
@@ -1116,6 +1186,9 @@ export interface components {
             /** @enum {string} */
             modo?: "simulado" | "prueba" | "produccion";
             pagoRecibidoConExpedienteArchivado?: boolean;
+            pagoAprobado?: components["schemas"]["PagoAprobado"];
+            /** @description Enmienda 9 (FR-284). Del más reciente al más antiguo. Vacío si no hay intentos. */
+            intentos?: components["schemas"]["IntentoDePago"][];
         };
         Constancia: {
             /** Format: uuid */
@@ -1123,11 +1196,21 @@ export interface components {
             /** @enum {string} */
             tipo: "presentacion" | "pago" | "notificacion";
             numeroExpediente: string;
+            /**
+             * Format: uuid
+             * @description Enmienda 9 (FR-280). Para enlazar al seguimiento desde la pestaña Documentos.
+             */
+            expedienteId?: string;
             /** Format: date-time */
             emitidaEn: string;
             institucion: string;
             /** @description Trámite o monto; sin datos personales */
             detalle?: string;
+            /**
+             * @description Enmienda 9 (FR-283). Solo en la constancia de pago. La pantalla agrega la línea «Esta constancia no
+             *     reemplaza la boleta o el recibo de la institución.».
+             */
+            pago?: components["schemas"]["PagoAprobado"];
             codigo: string;
             /** @description SHA-256 del contenido canónico (abreviado en pantalla) */
             huella: string;
@@ -1514,6 +1597,19 @@ export interface operations {
                 };
             };
             404: components["responses"]["NoEncontrado"];
+            /**
+             * @description Enmienda 9 (FR-285). La misma persona ya envió este borrador (`borrador_ya_enviado`). Se responde con el
+             *     expediente que se creó para que la interfaz diga que el trámite ya fue presentado. Un borrador ajeno o
+             *     inexistente sigue respondiendo `404`.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["BorradorYaEnviado"];
+                };
+            };
         };
     };
     subirAdjuntoDeBorrador: {
@@ -1905,6 +2001,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Intento pendiente con orden vigente, reutilizado sin crear otra orden (FR-277) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagoIniciado"];
+                };
+            };
             /** @description Pago iniciado */
             201: {
                 headers: {
@@ -2012,6 +2117,28 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listarMisConstancias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Constancias */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        constancias: components["schemas"]["Constancia"][];
+                    };
                 };
             };
         };

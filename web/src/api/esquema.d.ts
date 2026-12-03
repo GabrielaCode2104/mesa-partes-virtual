@@ -975,6 +975,8 @@ export interface components {
              */
             logotipoUrl?: string;
             colorInstitucional: components["schemas"]["ColorHex"];
+            /** @description Enmienda 9 del módulo 2 (FR-287). Verdadero si el despliegue activa los avisos por SMS (`Mensajeria:AvisosPorSms`, falso por defecto). Hoy no hay ajuste por institución. Los textos de avisos para el administrado mencionan el SMS solo si es verdadero. Los códigos de verificación del registro no cambian. */
+            avisosPorSms?: boolean;
             /** @description Horario de atención (P081): los mismos tramos de `GET /admin/horario`. Es información pública, sin datos personales. Ausente o vacío si la institución no tiene horario configurado; la portada entonces no muestra el renglón de atención. */
             horario?: {
                 /** @description 1 lunes a 7 domingo */
@@ -1049,12 +1051,16 @@ export interface components {
             estado: "activa" | "cerrada";
             /** Format: date-time */
             activadaEn: string;
+            /** @description Solo del titular y de la institución activa. En el módulo 1 valen cero; el módulo 2 (T254, R-212) los llena. */
             contadores: {
+                /** @description Respuestas depositadas en la casilla (módulo 2, corte 5); cero hasta entonces */
                 notificaciones: number;
+                /** @description Expedientes que presentó el titular (módulo 2) */
                 solicitudes: number;
+                /** @description Constancias depositadas en la casilla del titular (módulo 2) */
                 documentos: number;
             };
-            /** @description Vacío en el módulo 1; módulos posteriores añaden notificaciones, solicitudes y documentos */
+            /** @description Vacío en el módulo 1 y también en el módulo 2: la casilla del módulo 2 muestra sus solicitudes con `GET /expedientes` */
             elementos: Record<string, never>[];
         };
         Invitacion: {
