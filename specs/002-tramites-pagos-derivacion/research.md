@@ -530,3 +530,19 @@ Versiones consultadas en el registro de npm el 03/12/2026, con al menos 7 días 
 | `@axe-core/playwright` | 4.14.1 | 24/11/2026 | MPL-2.0 | Depende de `axe-core ~4.14.1` (publicada el 16/11/2026), que llega con él. Pide `playwright-core` 1.0.0 o superior, que trae `@playwright/test` |
 
 Instalación sugerida en `web/` como dependencias de desarrollo y con versión exacta: `npm install --save-dev --save-exact @playwright/test@1.65.1 @axe-core/playwright@4.14.1`. Las pruebas van en `e2e/` (T267) y usan el simulador de pagos.
+
+## R-226 El recálculo de plazos corre una sola vez y deja registro (enmienda 10)
+
+**Decisión**: cada recálculo de FR-276 tiene una clave (`plazos.dias_habiles_r223` para la regla de R-223) y corre una sola vez por institución. Al terminar escribe una fila en `ejecuciones_unicas` en la misma transacción que los vencimientos nuevos y su auditoría `plazo.recalculado`. Al arrancar, la API solo comprueba si esa fila existe.
+
+**Por qué no en cada arranque** (lo que hacía T361):
+
+1. **Un arranque no es un despliegue.** La API se reinicia por caídas, por escalado y por mantenimiento de la plataforma, y puede haber varias instancias a la vez. FR-276 pide corregir los plazos *porque cambió la regla*, y eso pasa una vez por despliegue de esa regla, no cada vez que arranca un proceso.
+2. **El plazo es un dato con efecto jurídico.** El vencimiento que ve el administrado y que usa el personal no debe moverse por algo tan ajeno como un reinicio. Si el recálculo corre siempre, cualquier diferencia futura entre lo guardado y lo que da la calculadora (un error corregido en otra parte o un dato de calendario editado a mano) movería vencimientos abiertos sin una decisión ni una enmienda que lo respalde. Los cambios de horario y de días inhábiles de la institución ya tienen su propia regla y su propio registro en la hoja de ruta (FR-257). La clave hace que cada recálculo masivo sea una decisión explícita y fechada.
+3. **Concurrencia entre instancias.** Dos instancias que arrancan juntas recalcularían los mismos expedientes a la vez. Con el registro en la misma transacción, la clave primaria `(institucion_id, clave)` deja pasar a una sola: la otra choca, revierte todo y no deja auditoría duplicada. La columna `version` del expediente, que es token de concurrencia, ya impide que se pisen los vencimientos.
+4. **Costo.** Recalcular recorre todos los expedientes abiertos de cada institución en cada arranque, un trabajo que crece con el uso y retrasa el sistema justo cuando acaba de levantar. Comprobar una fila por institución cuesta casi nada.
+5. **Trazabilidad.** La fila dice cuándo corrió y cuántos expedientes cambió en cada institución. Con las líneas `plazo.recalculado` de la auditoría, eso responde quién movió un vencimiento y por qué.
+
+**Por institución y no global**: cada institución se procesa en su propio contexto con RLS (principio II). Con un registro por institución, una falla en una no obliga a repetir las demás, y una institución creada después corre el recálculo la primera vez que arranca la API. Como no tiene expedientes, termina enseguida y solo deja su fila.
+
+**Alternativas descartadas**: un trabajo de Hangfire `fire-and-forget`, porque Hangfire es opcional en los entornos (`ConnectionStrings:Hangfire`) y su historial caduca, así que no sirve de registro permanente. Una migración de EF Core con SQL, porque la regla de días hábiles y los feriados móviles viven en C# (`CalculadoraDePlazos`, `FeriadosNacionales`) y no conviene duplicarlos en SQL. Una marca en la auditoría, porque la auditoría es un registro de hechos con catálogo cerrado y no un mecanismo de control.

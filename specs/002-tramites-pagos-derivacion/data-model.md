@@ -334,6 +334,12 @@ Un intento de pago de un expediente (FR-216 a FR-225). `monto` = `expedientes.co
 
 **Enmienda 9**: `url_de_pago` (la dirección de la página de pago de la orden, para devolver el mismo intento mientras siga vigente, FR-277; no es un secreto ni lleva datos personales), `estado_cambiado_en` (último cambio de estado, para el historial de intentos, FR-284; al crear es igual a `creado_en`) y la vigencia de la orden, que no se guarda porque es `creado_en` más 24 horas (R-222). El `medio_pago` guardado se traduce a `tarjeta`, `yape`, `dinero_en_cuenta` u `otro` al mostrarlo (FR-283).
 
+**Enmienda 10**: índice único parcial `ux_pagos_pendiente_con_orden` sobre `(institucion_id, expediente_id)` donde `estado = 'pendiente' AND url_de_pago IS NOT NULL`, para un solo intento pendiente con orden por expediente (FR-277). Al crear un intento nuevo, el pendiente vencido queda con `url_de_pago` nula, sale del índice y sigue `pendiente` por si llega una aprobación tardía.
+
+### ejecuciones_unicas *(Institución, solo inserción)*
+
+Registro de las tareas que deben correr una sola vez por institución (enmienda 10, FR-276, R-226): `institucion_id`, `clave` (texto corto, por ejemplo `plazos.dias_habiles_r223`), `ejecutada_en` y `cantidad` (expedientes cambiados). **Clave primaria `(institucion_id, clave)`**. Se escribe en la misma transacción que los cambios de la tarea. Sin datos personales.
+
 **Transiciones**: `pendiente → aprobado | rechazado`; `rechazado → aprobado` solo si el proveedor aprueba el mismo pago después (reintento del medio de pago); `aprobado → reembolsado` solo por confirmación del proveedor. No se retrocede. La transición a `aprobado` es una actualización condicionada (R-202).
 
 ### eventos_pago *(Institución, solo inserción)*

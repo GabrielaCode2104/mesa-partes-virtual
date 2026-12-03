@@ -317,6 +317,8 @@ export interface paths {
          *     **Un solo intento vigente** (enmienda 9, FR-277): si el último intento del expediente está `pendiente` y su
          *     orden sigue vigente (24 horas desde su creación), no se crea otra orden. Responde `200` con el mismo
          *     `pagoId` y la misma `urlDePago`, y `reutilizado = true`. Pasada la vigencia se crea un intento nuevo (`201`).
+         *     Dos solicitudes simultáneas nunca dejan dos intentos pendientes: la que pierde la carrera recibe el intento
+         *     ganador con `200` y `reutilizado = true`, nunca un error (enmienda 10).
          */
         post: operations["iniciarPago"];
         delete?: never;
