@@ -18,10 +18,11 @@ public static class EstadoDeExpediente
     public const string Archivado = "archivado";
 }
 
-/// <summary>Acciones de la hoja de ruta (data-model.md <c>movimientos.accion</c>); el corte 2 solo escribe <c>presentado</c>.</summary>
+/// <summary>Acciones de la hoja de ruta (data-model.md <c>movimientos.accion</c>); el corte 2 escribe <c>presentado</c> y el 3, <c>pago_aprobado</c>.</summary>
 public static class AccionDeMovimiento
 {
     public const string Presentado = "presentado";
+    public const string PagoAprobado = "pago_aprobado";
 }
 
 /// <summary>
@@ -172,5 +173,47 @@ public sealed class Expediente : IPerteneceAInstitucion
         };
 
         return Resultado.Exito(new ExpedientePresentado(expediente, movimiento));
+    }
+
+    /// <summary>Rol con que figura el sistema en la hoja de ruta cuando actúa sin persona (webhook, barrido).</summary>
+    public const string RolDelSistema = "sistema";
+
+    /// <summary>
+    /// Pago aprobado por webhook (PA-03, FR-213; data-model.md, transición <c>pendiente_pago → en_revision</c>): el expediente pasa
+    /// a revisión, el plazo corre desde la aprobación y se escribe el movimiento <c>pago_aprobado</c> a nombre del sistema con la
+    /// <paramref name="secuencia"/> indicada. Si el expediente ya no espera pago (por ejemplo, archivado), no cambia y devuelve
+    /// nulo: el pago se registra sin reabrirlo (FR-265).
+    /// </summary>
+    public Resultado<Movimiento?> RegistrarPagoAprobado(
+        DateTimeOffset aprobadoEn, HorarioDeAtencion horario, IReadOnlySet<DateOnly> diasInhabiles, int secuencia)
+    {
+        if (Estado != EstadoDeExpediente.PendientePago)
+        {
+            return Resultado.Exito<Movimiento?>(null);
+        }
+
+        var plazo = CalculadoraDePlazos.Calcular(aprobadoEn, TramiteCongelado.PlazoDiasHabiles, horario, diasInhabiles);
+        if (plazo.EsFallo)
+        {
+            return Resultado.Fallo<Movimiento?>(plazo.Error!);
+        }
+
+        Estado = EstadoDeExpediente.EnRevision;
+        InicioPlazoEn = aprobadoEn;
+        VenceEn = plazo.Valor.VenceEn;
+        PorVencerDesde = plazo.Valor.PorVencerDesde;
+        Version++;
+
+        return Resultado.Exito<Movimiento?>(new Movimiento
+        {
+            Id = Guid.CreateVersion7(),
+            InstitucionId = InstitucionId,
+            ExpedienteId = Id,
+            Secuencia = secuencia,
+            Accion = AccionDeMovimiento.PagoAprobado,
+            ActorId = null,
+            ActorRol = RolDelSistema,
+            OcurridoEn = aprobadoEn,
+        });
     }
 }
