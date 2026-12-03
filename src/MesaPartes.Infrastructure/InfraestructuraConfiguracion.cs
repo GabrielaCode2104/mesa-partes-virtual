@@ -11,6 +11,7 @@ using MesaPartes.Infrastructure.Identidad;
 using MesaPartes.Infrastructure.Mensajeria;
 using MesaPartes.Infrastructure.Pagos;
 using MesaPartes.Infrastructure.Persistencia;
+using MesaPartes.Infrastructure.Plazos;
 using MesaPartes.Infrastructure.TareasEnSegundoPlano;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -109,6 +110,7 @@ public static class InfraestructuraConfiguracion
         servicios.AgregarAlmacenDeLogotipos(configuracion, dominioBase, esDesarrollo, hayServidorDeTrabajos);
         servicios.AgregarAlmacenDeDocumentos(configuracion, esDesarrollo); // T250: documentos adjuntos cifrados
         servicios.AgregarPagos(configuracion, entorno); // T271: Mercado Pago real o simulado según MercadoPago:Modo y el entorno
+        servicios.AgregarRecalculoDePlazos(entorno); // T361: recálculo de los plazos guardados al arrancar (FR-276)
         servicios.AgregarMensajeria(
             usarAdaptadoresFalsos: esDesarrollo || configuracion.GetValue<bool>("Mensajeria:UsarAdaptadoresFalsos"),
             registrarPublicadorDeHangfire: hayServidorDeTrabajos);

@@ -60,6 +60,9 @@ public sealed class Movimiento : IPerteneceAInstitucion
 /// <summary>Resultado de presentar: el expediente nuevo y su primer movimiento, que se guardan en la misma transacción.</summary>
 public sealed record ExpedientePresentado(Expediente Expediente, Movimiento Movimiento);
 
+/// <summary>Vencimiento que tenía guardado el expediente y el que le corresponde con la regla vigente (T361, FR-276).</summary>
+public sealed record PlazoRecalculado(DateTimeOffset Anterior, DateTimeOffset Nuevo);
+
 /// <summary>
 /// Expediente: la solicitud presentada (FR-207, FR-210, FR-213, FR-253; data-model.md <c>expedientes.*</c>). En el corte 2 solo
 /// nace; las transiciones de la hoja de ruta llegan en el corte 4.
@@ -173,6 +176,39 @@ public sealed class Expediente : IPerteneceAInstitucion
         };
 
         return Resultado.Exito(new ExpedientePresentado(expediente, movimiento));
+    }
+
+    /// <summary>
+    /// Recalcula el vencimiento guardado con la regla vigente de días hábiles (T361, FR-276, R-223), desde el mismo inicio del
+    /// plazo y con los días hábiles del trámite congelado. Solo aplica a expedientes con plazo en curso (en revisión, derivado,
+    /// en atención o para aprobación); en cualquier otro caso, o si el vencimiento no cambia, devuelve nulo sin tocar nada. Si
+    /// cambia, guarda el nuevo vencimiento y su aviso de «por vencer», sube la versión y devuelve la fecha anterior y la nueva.
+    /// </summary>
+    public Resultado<PlazoRecalculado?> RecalcularPlazo(HorarioDeAtencion horario, IReadOnlySet<DateOnly> diasInhabiles)
+    {
+        if (Estado is not (EstadoDeExpediente.EnRevision or EstadoDeExpediente.Derivado or EstadoDeExpediente.EnAtencion
+                or EstadoDeExpediente.ParaAprobacion)
+            || InicioPlazoEn is not { } inicio
+            || VenceEn is not { } anterior)
+        {
+            return Resultado.Exito<PlazoRecalculado?>(null);
+        }
+
+        var plazo = CalculadoraDePlazos.Calcular(inicio, TramiteCongelado.PlazoDiasHabiles, horario, diasInhabiles);
+        if (plazo.EsFallo)
+        {
+            return Resultado.Fallo<PlazoRecalculado?>(plazo.Error!);
+        }
+
+        if (plazo.Valor.VenceEn == anterior && plazo.Valor.PorVencerDesde == PorVencerDesde)
+        {
+            return Resultado.Exito<PlazoRecalculado?>(null);
+        }
+
+        VenceEn = plazo.Valor.VenceEn;
+        PorVencerDesde = plazo.Valor.PorVencerDesde;
+        Version++;
+        return Resultado.Exito<PlazoRecalculado?>(new PlazoRecalculado(anterior, plazo.Valor.VenceEn));
     }
 
     /// <summary>Rol con que figura el sistema en la hoja de ruta cuando actúa sin persona (webhook, barrido).</summary>
