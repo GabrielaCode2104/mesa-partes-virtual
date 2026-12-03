@@ -56,9 +56,11 @@ public static class ErroresDelModuloDos
         ErrorDeDominio.Conflicto("reembolso_no_permitido",
             "No se puede solicitar este reembolso porque ya se solicitó o ya se realizó. Revise el estado del pago."),
         TramiteDuplicado,
+        ErrorDeDominio.ServicioNoDisponible("pasarela_no_disponible", // P120
+            "No pudimos comunicarnos con Mercado Pago. No se realizó ningún cobro. Intente de nuevo en unos minutos."),
     ];
 
-    /// <summary>Los 20 errores del módulo 2.</summary>
+    /// <summary>Los 21 errores del módulo 2.</summary>
     public static IReadOnlyList<ErrorDeDominio> Todos { get; } = Lista;
 
     /// <summary>Error del catálogo por su código; <see cref="ArgumentException"/> si el código no existe.</summary>

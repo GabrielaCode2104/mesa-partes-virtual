@@ -12,7 +12,7 @@ namespace MesaPartes.Application.Pagos;
 /// <summary>
 /// Iniciar el pago y leer su estado guardado (FR-216 a FR-218, FR-220). El monto, la moneda y el trámite salen siempre del
 /// expediente: el caso de uso no recibe ninguno de ellos. El pago se guarda solo después de crear la orden; si Mercado Pago no
-/// responde, no queda nada guardado y la excepción sale hacia el controlador (502).
+/// responde, no queda nada guardado y se devuelve <c>pasarela_no_disponible</c> (503, P120).
 /// </summary>
 public sealed class ServicioDePagos(
     IRepositorioDePagos repositorio,
@@ -56,8 +56,17 @@ public sealed class ServicioDePagos(
 
         var pago = iniciado.Valor;
         var subdominio = await repositorio.SubdominioAsync(cancelacion);
-        var orden = await pasarela.CrearOrdenAsync(token, new SolicitudDeOrden(
-            pago.Referencia, pago.Monto, expediente.TramiteCongelado.Nombre, pago.Id, enlaces.RetornoDePago(subdominio, expediente.Id)), cancelacion);
+        OrdenCreada orden;
+        try
+        {
+            orden = await pasarela.CrearOrdenAsync(token, new SolicitudDeOrden(
+                pago.Referencia, pago.Monto, expediente.TramiteCongelado.Nombre, pago.Id, enlaces.RetornoDePago(subdominio, expediente.Id)), cancelacion);
+        }
+        catch (PasarelaNoDisponibleException)
+        {
+            // P120: 503 pasarela_no_disponible; no se guardó nada y la persona puede reintentar.
+            return Resultado.Fallo<PagoIniciadoVista>(ErroresDelModuloDos.Obtener("pasarela_no_disponible"));
+        }
 
         pago.AsignarOrden(orden.OrdenId);
         repositorio.Agregar(pago);

@@ -52,7 +52,17 @@ public sealed class ServicioDeCredencialesDePago(
         }
 
         var credenciales = creadas.Valor;
-        var cuenta = await pasarela.VerificarCuentaAsync(credenciales.AccessTokenEnClaro!, cancelacion);
+        CuentaDeMercadoPago? cuenta;
+        try
+        {
+            cuenta = await pasarela.VerificarCuentaAsync(credenciales.AccessTokenEnClaro!, cancelacion);
+        }
+        catch (PasarelaNoDisponibleException)
+        {
+            // P120: 503 pasarela_no_disponible; no se guardó nada y no hubo cambio que auditar.
+            return Resultado.Fallo<EstadoDeCredencialesVista>(ErroresDelModuloDos.Obtener("pasarela_no_disponible"));
+        }
+
         if (cuenta?.SiteId != CuentaDeMercadoPago.Peru)
         {
             Auditar(actorId, ResultadoDeAuditoria.Fallo, "credenciales_pago_invalidas");

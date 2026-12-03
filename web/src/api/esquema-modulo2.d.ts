@@ -1932,8 +1932,8 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problema"];
                 };
             };
-            /** @description No se pudo conectar con Mercado Pago; no se cobró nada */
-            502: {
+            /** @description No se pudo conectar con Mercado Pago (`pasarela_no_disponible`); no se cobró ni se guardó nada */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2744,6 +2744,15 @@ export interface operations {
             };
             /** @description Mercado Pago no reconoció las credenciales (`credenciales_pago_invalidas`) */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description No se pudo conectar con Mercado Pago para verificarlas (`pasarela_no_disponible`); no se guardó nada */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

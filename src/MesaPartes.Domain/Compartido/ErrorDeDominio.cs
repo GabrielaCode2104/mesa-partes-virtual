@@ -29,6 +29,9 @@ public enum TipoDeError
 
     /// <summary>El tipo de archivo enviado no está permitido, por ejemplo un formato que el trámite no admite (415).</summary>
     TipoDeContenidoNoSoportado,
+
+    /// <summary>Un servicio externo no respondió, por ejemplo Mercado Pago al iniciar un pago; se puede reintentar (503, P120).</summary>
+    ServicioNoDisponible,
 }
 
 /// <summary>
@@ -91,6 +94,9 @@ public sealed record ErrorDeDominio
 
     public static ErrorDeDominio TipoDeContenidoNoSoportado(string codigo, string mensaje)
         => Crear(codigo, mensaje, TipoDeError.TipoDeContenidoNoSoportado);
+
+    public static ErrorDeDominio ServicioNoDisponible(string codigo, string mensaje)
+        => Crear(codigo, mensaje, TipoDeError.ServicioNoDisponible);
 
     private static ErrorDeDominio Crear(string codigo, string mensaje, TipoDeError tipo)
     {

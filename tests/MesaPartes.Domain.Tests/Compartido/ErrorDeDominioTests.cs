@@ -26,6 +26,16 @@ public class ErrorDeDominioTests
     }
 
     [Fact]
+    public void ServicioNoDisponible_crea_un_error_de_un_servicio_externo_caido()
+    {
+        // P120: Mercado Pago no respondió; la API lo traduce a 503.
+        var error = ErrorDeDominio.ServicioNoDisponible("pasarela_no_disponible", "Mensaje.");
+
+        Assert.Equal(TipoDeError.ServicioNoDisponible, error.Tipo);
+        Assert.Equal("pasarela_no_disponible", error.Codigo);
+    }
+
+    [Fact]
     public void Las_extensiones_no_pueden_pisar_los_campos_estandar_del_problema()
     {
         var error = ErrorDeDominio.Conflicto("x_y", "Mensaje.");

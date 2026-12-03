@@ -34,7 +34,10 @@ public sealed class ProteccionCsrfMiddleware(RequestDelegate siguiente)
     {
         ArgumentNullException.ThrowIfNull(contexto);
 
-        if (!MetodosSeguros.Contains(contexto.Request.Method) && !EsLegitima(contexto.Request))
+        // T273: solo el webhook de Mercado Pago (llamado por el proveedor, no por un navegador, y autenticado por su firma) lleva
+        // ExentoDeCsrf; una prueba de arquitectura impide ponerlo en otro endpoint.
+        var exento = contexto.GetEndpoint()?.Metadata.GetMetadata<ExentoDeCsrfAttribute>() is not null;
+        if (!exento && !MetodosSeguros.Contains(contexto.Request.Method) && !EsLegitima(contexto.Request))
         {
             await RespuestaProblema.EscribirAsync(contexto.Response, StatusCodes.Status403Forbidden, "prohibido", "Solicitud no permitida.");
             return;
@@ -75,3 +78,10 @@ public sealed class ProteccionCsrfMiddleware(RequestDelegate siguiente)
         return string.Equals(uri.Host, esperado.Host, StringComparison.OrdinalIgnoreCase) && puertoDelOrigen == puertoEsperado;
     }
 }
+
+/// <summary>
+/// Exime una acción de la protección CSRF (T273). Solo para el webhook de Mercado Pago: lo llama el proveedor sin sesión ni
+/// <c>X-Requested-With</c> y se autentica por la firma <c>x-signature</c>. No usar en ningún endpoint con sesión.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
+public sealed class ExentoDeCsrfAttribute : Attribute;

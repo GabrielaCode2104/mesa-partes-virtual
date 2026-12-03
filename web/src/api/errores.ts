@@ -106,6 +106,8 @@ export const MENSAJES_POR_CODIGO: Readonly<Record<string, string>> = {
   documento_de_respuesta_requerido: 'Falta el documento de respuesta. Adjunte el documento antes de continuar.',
   reembolso_no_permitido: 'No se puede solicitar este reembolso porque ya se solicitó o ya se realizó. Revise el estado del pago.',
   tramite_duplicado: 'Ya existe un trámite con ese nombre en la institución. Elija otro nombre.',
+  // P120: Mercado Pago no respondió al iniciar el pago o al verificar las credenciales (503).
+  pasarela_no_disponible: 'No pudimos comunicarnos con Mercado Pago. No se realizó ningún cobro. Intente de nuevo en unos minutos.',
   area_invalida: 'Elija un área activa de la institución. Hágalo para el trámite y para cada paso de la ruta.',
   nombre_invalido: 'El nombre del trámite no es válido. Use un nombre de al menos 3 letras y no demasiado largo.',
   descripcion_invalida: 'Falta la descripción o es demasiado larga. Escriba una descripción breve del trámite.',

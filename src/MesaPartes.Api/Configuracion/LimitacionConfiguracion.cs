@@ -22,6 +22,12 @@ public sealed class LimitesOptions
 
     /// <summary>Búsquedas de administrados por DNI del administrador de la institución (T125, FR-023), por IP e institución.</summary>
     public int BusquedaDeAdministradosPorMinuto { get; set; } = 10;
+
+    /// <summary>
+    /// Notificaciones de Mercado Pago por IP e institución (T273, FR-219). Holgado: el proveedor reintenta y agrupa avisos, y un
+    /// rechazo de más solo hace que reintente; limita ráfagas de mensajes falsos que obligarían a validar firmas sin parar.
+    /// </summary>
+    public int NotificacionesDePagoPorMinuto { get; set; } = 120;
 }
 
 /// <summary>Nombres de las políticas de limitación.</summary>
@@ -32,6 +38,7 @@ public static class PoliticasDeLimite
     public const string Recuperacion = "limite_recuperacion";
     public const string Codigos = "limite_codigos";
     public const string BusquedaDeAdministrados = "limite_busqueda_administrados";
+    public const string NotificacionesDePago = "limite_notificaciones_pago";
 }
 
 /// <summary>
@@ -56,6 +63,8 @@ public static class LimitacionConfiguracion
             opciones.AddPolicy(PoliticasDeLimite.Codigos, contexto => Ventana(contexto, "codigos", limites.CodigosPorMinuto));
             opciones.AddPolicy(
                 PoliticasDeLimite.BusquedaDeAdministrados, contexto => Ventana(contexto, "busqueda_administrados", limites.BusquedaDeAdministradosPorMinuto));
+            opciones.AddPolicy(
+                PoliticasDeLimite.NotificacionesDePago, contexto => Ventana(contexto, "notificaciones_pago", limites.NotificacionesDePagoPorMinuto));
             opciones.OnRejected = async (contexto, cancelacion) =>
             {
                 if (contexto.Lease.TryGetMetadata(MetadataName.RetryAfter, out var espera))

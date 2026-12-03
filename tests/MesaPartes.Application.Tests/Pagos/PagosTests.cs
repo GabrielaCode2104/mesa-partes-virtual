@@ -1,6 +1,7 @@
 using System.Globalization;
 using MesaPartes.Application.Pagos;
 using MesaPartes.Application.Tests.Presentacion;
+using MesaPartes.Application.Tramites;
 using MesaPartes.Domain.Auditoria;
 using MesaPartes.Domain.Compartido;
 using MesaPartes.Domain.Configuracion;
@@ -193,12 +194,16 @@ public sealed class PagosTests
     }
 
     [Fact]
-    public async Task Si_mercado_pago_no_responde_no_se_guarda_ningun_pago()
+    public async Task Si_mercado_pago_no_responde_responde_pasarela_no_disponible_y_no_se_guarda_ningun_pago()
     {
+        // P120: un fallo con código (503) y mensaje en español, nunca una excepción sin código.
         _pasarela.Caida = true;
 
-        await Assert.ThrowsAsync<PasarelaNoDisponibleException>(() => _pagos.IniciarAsync(_solicitante, _expediente.Id, CancellationToken.None));
+        var resultado = await _pagos.IniciarAsync(_solicitante, _expediente.Id, CancellationToken.None);
 
+        Assert.Equal("pasarela_no_disponible", resultado.Error!.Codigo);
+        Assert.Equal(TipoDeError.ServicioNoDisponible, resultado.Error.Tipo);
+        Assert.Equal(ErroresDelModuloDos.Obtener("pasarela_no_disponible").Mensaje, resultado.Error.Mensaje);
         Assert.Empty(_repositorio.Pagos);
     }
 
@@ -597,6 +602,21 @@ public sealed class PagosTests
 
         Assert.Equal("credenciales_pago_invalidas", resultado.Error!.Codigo);
         Assert.Same(anteriores, _repositorio.Credenciales);
+    }
+
+    [Fact]
+    public async Task Si_mercado_pago_no_responde_al_verificar_las_credenciales_responde_pasarela_no_disponible_sin_guardar()
+    {
+        // P120: un fallo con código (503) y mensaje en español, nunca una excepción sin código.
+        var anteriores = _repositorio.Credenciales;
+        _pasarela.Caida = true;
+
+        var resultado = await GuardarAsync();
+
+        Assert.Equal("pasarela_no_disponible", resultado.Error!.Codigo);
+        Assert.Equal(TipoDeError.ServicioNoDisponible, resultado.Error.Tipo);
+        Assert.Same(anteriores, _repositorio.Credenciales);
+        Assert.DoesNotContain(_auditoria.Eventos, e => e.Accion == CatalogoDeAcciones.CredencialesPagoActualizadas);
     }
 
     [Fact]
