@@ -85,7 +85,7 @@ internal sealed class RepositorioDePagosFalso : IRepositorioDePagos
         => Task.FromResult(1 + Movimientos.Count(m => m.ExpedienteId == expedienteId) + 1);
 
     public Task<string?> CorreoDelSolicitanteAsync(Guid solicitanteId, CancellationToken cancelacion)
-        => Task.FromResult(Expedientes.Values.FirstOrDefault(e => e.Expediente.SolicitanteId == solicitanteId).Correo);
+        => Task.FromResult<string?>(Expedientes.Values.FirstOrDefault(e => e.Expediente.SolicitanteId == solicitanteId).Correo);
 
     public void Agregar(Movimiento movimiento) => _movimientosSinConfirmar.Add(movimiento);
 

@@ -1,0 +1,101 @@
+using MesaPartes.Domain.Compartido;
+
+namespace MesaPartes.Application.Pagos;
+
+/// <summary>
+/// Lo que se envía para crear la orden (R-201, R-222): referencia del intento, monto (el costo congelado), concepto (el nombre del
+/// trámite), clave de idempotencia y dirección de retorno. <b>Sin datos personales</b> del solicitante ni del beneficiario.
+/// </summary>
+public sealed record SolicitudDeOrden(string Referencia, Dinero Monto, string Concepto, Guid ClaveDeIdempotencia, string UrlDeRetorno);
+
+/// <summary>Orden creada: su identificador y la página de pago (<c>checkout_url</c>).</summary>
+public sealed record OrdenCreada(string OrdenId, string UrlDePago);
+
+/// <summary>Orden consultada (<c>GET /v1/orders/{id}</c>), con lo único que el sistema usa; sin datos del pagador.</summary>
+public sealed record OrdenConsultada(
+    string OrdenId, string? Status, string? StatusDetail, string? ExternalReference, decimal? TotalAmount, string? Currency,
+    string? PagoProveedorId, string? MedioPago);
+
+/// <summary>Cuenta de Mercado Pago del token (<c>site_id</c>; Perú es <c>MPE</c>).</summary>
+public sealed record CuentaDeMercadoPago(string SiteId)
+{
+    public const string Peru = "MPE";
+}
+
+/// <summary>Mercado Pago no respondió o respondió con un error del servidor; no se cambió nada.</summary>
+public sealed class PasarelaNoDisponibleException : Exception
+{
+    public PasarelaNoDisponibleException()
+    {
+    }
+
+    public PasarelaNoDisponibleException(string message)
+        : base(message)
+    {
+    }
+
+    public PasarelaNoDisponibleException(string message, Exception innerException)
+        : base(message, innerException)
+    {
+    }
+}
+
+/// <summary>Pago iniciado (contrato <c>PagoIniciado</c>).</summary>
+public sealed record PagoIniciadoVista(Guid PagoId, string UrlDePago, string Modo, string Monto);
+
+/// <summary>Estado guardado del pago de un expediente (contrato <c>EstadoDePago</c>); <c>sin_pago</c> si no hubo intentos.</summary>
+public sealed record EstadoDelPagoVista(
+    string Estado, string? MotivoRechazo, string ExpedienteEstado, Guid? ConstanciaPagoId, string? Modo, bool PagoRecibidoConExpedienteArchivado);
+
+/// <summary>Estado de las credenciales (contrato <c>EstadoDeCredenciales</c>): nunca el token ni el secreto.</summary>
+public sealed record EstadoDeCredencialesVista(bool Configuradas, string Modo, string? TokenFin, DateTimeOffset? VerificadasEn, string UrlDeNotificacion);
+
+/// <summary>Credenciales que escribe el administrador (contrato <c>CredencialesDePagoEntrada</c>).</summary>
+public sealed record EntradaDeCredencialesDePago(string? AccessToken, string? WebhookSecret, string? Modo)
+{
+    /// <summary>Nunca muestra los valores.</summary>
+    public override string ToString() => $"EntradaDeCredencialesDePago(modo={Modo})";
+}
+
+/// <summary>Lo que llega del webhook y se usa: <c>data.id</c> y <c>type</c> de la consulta y los encabezados de la firma.</summary>
+public sealed record NotificacionDePago(string? DataId, string? Tipo, string? XSignature, string? XRequestId);
+
+/// <summary>Resultado de procesar una notificación; el controlador lo traduce a 200, 401 o 503 (R-202).</summary>
+public enum ResultadoDeNotificacion
+{
+    Aplicada,
+    Duplicada,
+    Ignorada,
+    Discrepancia,
+    FirmaInvalida,
+    ProveedorNoDisponible,
+}
+
+/// <summary>Plantillas de mensajes de los pagos.</summary>
+public static class PlantillasDePagos
+{
+    public const string PagoAprobado = "pago_aprobado";
+}
+
+/// <summary>Casos de uso del administrado: iniciar el pago y leer su estado guardado (FR-216 a FR-218, FR-220).</summary>
+public interface IPagos
+{
+    Task<Resultado<PagoIniciadoVista>> IniciarAsync(Guid solicitanteId, Guid expedienteId, CancellationToken cancelacion);
+
+    Task<Resultado<EstadoDelPagoVista>> ObtenerEstadoAsync(Guid solicitanteId, Guid expedienteId, CancellationToken cancelacion);
+}
+
+/// <summary>Procesa el webhook de Mercado Pago (FR-219, FR-221, FR-254).</summary>
+public interface IProcesadorDeNotificacionesDePago
+{
+    Task<ResultadoDeNotificacion> ProcesarAsync(NotificacionDePago notificacion, CancellationToken cancelacion);
+}
+
+/// <summary>Credenciales de Mercado Pago de la institución (FR-223).</summary>
+public interface ICredencialesDePago
+{
+    Task<Resultado<EstadoDeCredencialesVista>> ObtenerEstadoAsync(string actorRol, CancellationToken cancelacion);
+
+    Task<Resultado<EstadoDeCredencialesVista>> GuardarAsync(
+        Guid actorId, string actorRol, EntradaDeCredencialesDePago entrada, CancellationToken cancelacion);
+}

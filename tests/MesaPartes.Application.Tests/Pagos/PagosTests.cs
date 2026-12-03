@@ -76,7 +76,7 @@ public sealed class PagosTests
         return orden;
     }
 
-    private NotificacionDePago Firmada(string ordenId, string requestId = "req-1", string? tipo = "order", string secreto = Secreto, DateTimeOffset? cuando = null)
+    private static NotificacionDePago Firmada(string ordenId, string requestId = "req-1", string? tipo = "order", string secreto = Secreto, DateTimeOffset? cuando = null)
     {
         var ts = (cuando ?? Ahora).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
         var firma = FirmaDeWebhook.Calcular(secreto, FirmaDeWebhook.Manifiesto(ordenId, requestId, ts));
