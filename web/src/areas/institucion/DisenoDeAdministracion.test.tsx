@@ -13,6 +13,7 @@ describe('DisenoDeAdministracion', () => {
       'Horario de atención',
       'Días inhábiles',
       'Trámites',
+      'Pagos en línea',
       'Auditoría',
       'Mi cuenta',
     ])
@@ -26,6 +27,7 @@ describe('DisenoDeAdministracion', () => {
       '/institucion/horario',
       '/institucion/dias-inhabiles',
       '/institucion/tramites',
+      '/institucion/pagos',
       '/institucion/auditoria',
       '/cuenta',
     ])

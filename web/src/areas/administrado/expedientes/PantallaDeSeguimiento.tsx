@@ -8,7 +8,7 @@ import { clienteDeApi } from '../../../api/cliente'
 import { ErrorDeApi } from '../../../api/errores'
 import { fechaLarga, textoDelEstado, useConstanciasDelExpediente, useMiExpediente } from '../../../api/presentacion'
 import { Boton, Sello, Tarjeta } from '../../../componentes'
-import { RUTAS, rutaDeLaConstancia } from '../../../rutas/areas'
+import { RUTAS, rutaDeLaConstancia, rutaDelPago } from '../../../rutas/areas'
 import { ErrorDeCarga } from '../../institucion/comunes'
 import { Cargando } from '../presentacion/comunes'
 
@@ -89,6 +89,12 @@ export function PantallaDeSeguimiento({ cliente = clienteDeApi, expedienteId }: 
               : 'El plazo de atención empieza cuando se confirme el pago.'}
         </p>
       </Tarjeta>
+      {expediente.estado === 'pendiente_pago' ? (
+        // T274: pantalla 41; el monto lo toma el servidor del expediente.
+        <Boton asChild anchoCompleto>
+          <Link to={rutaDelPago(expediente.id)}>Pagar ahora</Link>
+        </Boton>
+      ) : null}
       <section aria-labelledby="avance" className="flex flex-col gap-2">
         <h2 id="avance" className="font-titulo text-lg">
           Avance

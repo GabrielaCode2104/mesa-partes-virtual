@@ -265,6 +265,7 @@ describe('rutas de una institución', () => {
         'Horario de atención',
         'Días inhábiles',
         'Trámites',
+        'Pagos en línea',
         'Auditoría',
         'Mi cuenta',
       ])

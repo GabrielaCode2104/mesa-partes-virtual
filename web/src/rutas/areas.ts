@@ -34,6 +34,8 @@ export const RUTAS = {
     desactivarSegundoFactor: '/cuenta/desactivar-segundo-factor',
     /** Pantalla 37 (T232): catálogo público de trámites, sin sesión. */
     tramites: '/tramites',
+    /** Pantallas 42 y 43 (T274): dirección de retorno de Mercado Pago (`IEnlacesDePago`), con `?expediente=`. */
+    retornoDelPago: '/pago/retorno',
   },
   institucion: {
     /** Pantallas 7 y 25 (T126): personal de la institución, la sección con que abre el panel de administración. */
@@ -56,6 +58,8 @@ export const RUTAS = {
     tramites: '/institucion/tramites',
     /** Pantalla 50 (T233): formulario para crear un trámite. */
     tramiteNuevo: '/institucion/tramites/nuevo',
+    /** Pantalla 51 (T274): pagos en línea (credenciales de Mercado Pago). */
+    pagos: '/institucion/pagos',
   },
   plataforma: {
     inicio: '/plataforma',
@@ -86,6 +90,11 @@ export function rutaDeEnvio(borradorId: string): string {
 /** Seguimiento de un expediente del administrado (pantalla 45, T256). */
 export function rutaDelExpediente(expedienteId: string): string {
   return `/expedientes/${expedienteId}`
+}
+
+/** Pago de un expediente pendiente de pago (pantallas 41 y 42, T274). */
+export function rutaDelPago(expedienteId: string): string {
+  return `/expedientes/${expedienteId}/pagar`
 }
 
 /** Constancia imprimible (pantalla 48, T256). */

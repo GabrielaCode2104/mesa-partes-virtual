@@ -12,7 +12,7 @@ import { clienteDeApi, resolver } from '../../../api/cliente'
 import { ErrorDeApi, mensajeParaCodigo } from '../../../api/errores'
 import { CLAVE_DE_MIS_EXPEDIENTES, useBorrador, type ExpedientePresentado } from '../../../api/presentacion'
 import { Aviso, Boton, Sello, Tarjeta } from '../../../componentes'
-import { RUTAS, rutaDeLaConstancia, rutaDelExpediente } from '../../../rutas/areas'
+import { RUTAS, rutaDeLaConstancia, rutaDelExpediente, rutaDelPago } from '../../../rutas/areas'
 import { ErrorDeCarga } from '../../institucion/comunes'
 import { formatearCosto } from '../tramites/formatos'
 import { CabeceraDelPaso, Cargando, SolicitudNoDisponible } from './comunes'
@@ -78,6 +78,14 @@ export function PantallaDeDeclarar({ cliente = clienteDeApi, borradorId }: Propi
               : 'Su expediente ya está en revisión. El plazo de atención empezó a contar.'}
           </p>
         </Tarjeta>
+        {presentado.debePagar === true ? (
+          // T274: el monto viaja solo para mostrarlo en la pantalla 41; el pago se inicia sin él.
+          <Boton asChild anchoCompleto>
+            <Link to={rutaDelPago(presentado.id)} state={{ monto: presentado.costo }}>
+              Pagar ahora
+            </Link>
+          </Boton>
+        ) : null}
         {presentado.constanciaId === undefined ? null : (
           <Boton asChild anchoCompleto>
             <Link to={rutaDeLaConstancia(presentado.constanciaId)}>Ver constancia de presentación</Link>

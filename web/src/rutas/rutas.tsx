@@ -29,6 +29,7 @@ import { PantallaDeDiasInhabiles } from '../areas/institucion/PantallaDeDiasInha
 import { PantallaDeHorario } from '../areas/institucion/PantallaDeHorario'
 import { PantallaDeInvitarPersonal } from '../areas/institucion/PantallaDeInvitarPersonal'
 import { PantallaDePersonal } from '../areas/institucion/PantallaDePersonal'
+import { PantallaDePagosEnLinea } from '../areas/institucion/pagos/PantallaDePagosEnLinea'
 import { PantallaDeListaDeInstituciones } from '../areas/plataforma/instituciones/PantallaDeListaDeInstituciones'
 import { PantallaDeRegistroDeInstitucion } from '../areas/plataforma/instituciones/PantallaDeRegistroDeInstitucion'
 import { EstadoVacio } from '../componentes'
@@ -38,7 +39,9 @@ import {
   AdjuntarDeLaRuta,
   ConstanciaDeLaRuta,
   DeclararDeLaRuta,
+  PagoDeLaRuta,
   ParaQuienDeLaRuta,
+  RetornoDelPagoDeLaRuta,
   SeguimientoDeLaRuta,
 } from './pantallasDePresentacion'
 import {
@@ -102,7 +105,11 @@ function rutasDeInstitucion(cliente?: ClienteDeApi): RouteObject[] {
             { path: '/presentar/:borradorId/documentos', element: <AdjuntarDeLaRuta {...(cliente === undefined ? {} : { cliente })} /> },
             { path: '/presentar/:borradorId/enviar', element: <DeclararDeLaRuta {...(cliente === undefined ? {} : { cliente })} /> },
             { path: '/expedientes/:expedienteId', element: <SeguimientoDeLaRuta {...(cliente === undefined ? {} : { cliente })} /> },
-            { path: '/constancias/:constanciaId', element: <ConstanciaDeLaRuta {...(cliente === undefined ? {} : { cliente })} /> },            {
+            { path: '/constancias/:constanciaId', element: <ConstanciaDeLaRuta {...(cliente === undefined ? {} : { cliente })} /> },
+            // Pago (pantallas 41 a 43, T274): con sesión; el retorno de Mercado Pago solo consulta el estado guardado.
+            { path: '/expedientes/:expedienteId/pagar', element: <PagoDeLaRuta {...(cliente === undefined ? {} : { cliente })} /> },
+            { path: RUTAS.administrado.retornoDelPago, element: <RetornoDelPagoDeLaRuta {...(cliente === undefined ? {} : { cliente })} /> },
+            {
               path: RUTAS.administrado.desactivarSegundoFactor,
               element: <PantallaDeDesactivarSegundoFactor {...(cliente === undefined ? {} : { cliente })} />,
             },
@@ -139,6 +146,8 @@ function rutasDeInstitucion(cliente?: ClienteDeApi): RouteObject[] {
                       path: `${RUTAS.institucion.tramites}/:tramiteId`,
                       element: <FormularioDeTramiteDeLaRuta {...(cliente === undefined ? {} : { cliente })} />,
                     },
+                    // Pantalla 51 (T274): credenciales de Mercado Pago.
+                    { path: RUTAS.institucion.pagos, element: <PantallaDePagosEnLinea {...(cliente === undefined ? {} : { cliente })} /> },
                     { path: RUTAS.institucion.auditoria, element: <PantallaDeAuditoria {...(cliente === undefined ? {} : { cliente })} /> },
                     {
                       path: RUTAS.institucion.administrados,

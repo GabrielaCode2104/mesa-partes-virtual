@@ -67,6 +67,19 @@ describe('PantallaDeSeguimiento (pantalla 45)', () => {
     expect(screen.getByText(/Plazo de atención hasta el 4 de diciembre de 2026/)).toBeInTheDocument()
   })
 
+  it('pendiente de pago ofrece pagar (pantalla 41, T274); en otro estado no', async () => {
+    mostrar({ [OBTENER]: () => Response.json({ ...EXPEDIENTE, estado: 'pendiente_pago', venceEn: undefined }) })
+
+    expect(await screen.findByRole('link', { name: 'Pagar ahora' })).toHaveAttribute('href', '/expedientes/e1/pagar')
+  })
+
+  it('en revisión no ofrece pagar', async () => {
+    mostrar()
+
+    await screen.findByRole('heading', { level: 1, name: 'Expediente 2026-000001' })
+    expect(screen.queryByRole('link', { name: 'Pagar ahora' })).not.toBeInTheDocument()
+  })
+
   it('marca en el avance el paso actual', async () => {
     mostrar()
 

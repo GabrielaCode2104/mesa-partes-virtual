@@ -23,6 +23,8 @@ export const SECCIONES_DE_ADMINISTRACION: readonly SeccionDeAdministracion[] = [
   { etiqueta: 'Días inhábiles', ruta: RUTAS.institucion.diasInhabiles },
   // T233: el rótulo (TUPA o Tarifario) lo muestra el título de la pantalla; el menú usa el nombre común.
   { etiqueta: 'Trámites', ruta: RUTAS.institucion.tramites, prefijo: `${RUTAS.institucion.tramites}/` },
+  // T274: pantalla 51, credenciales de Mercado Pago.
+  { etiqueta: 'Pagos en línea', ruta: RUTAS.institucion.pagos },
   { etiqueta: 'Auditoría', ruta: RUTAS.institucion.auditoria },
   // T176: el administrador también llega a su cuenta desde el panel (pantallas 7 y 11, versión 30).
   { etiqueta: 'Mi cuenta', ruta: RUTAS.administrado.cuenta },

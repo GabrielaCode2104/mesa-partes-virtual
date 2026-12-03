@@ -74,6 +74,23 @@ describe('PantallaDeDeclarar (pantalla 40)', () => {
     expect(await screen.findByText(/pendiente de pago de S\/ 15\.00/)).toBeInTheDocument()
   })
 
+  it('con costo ofrece pagar ahora (pantalla 41, T274); sin costo no', async () => {
+    mostrar({ [ENVIAR]: () => Response.json({ ...PRESENTADO, estado: 'pendiente_pago', costo: '15.00', debePagar: true }, { status: 201 }) })
+
+    await declararYEnviar()
+
+    expect(await screen.findByRole('link', { name: 'Pagar ahora' })).toHaveAttribute('href', '/expedientes/e1/pagar')
+  })
+
+  it('sin costo no ofrece pagar', async () => {
+    mostrar()
+
+    await declararYEnviar()
+
+    await screen.findByRole('heading', { level: 1, name: 'Trámite presentado' })
+    expect(screen.queryByRole('link', { name: 'Pagar ahora' })).not.toBeInTheDocument()
+  })
+
   it('mientras envía deshabilita el botón, así que un doble clic no envía dos veces', async () => {
     let responder: (respuesta: Response) => void = () => undefined
     const api = mostrar({ [ENVIAR]: () => new Promise<Response>((resolver) => (responder = resolver)) })
