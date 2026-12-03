@@ -1,11 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { ProveedorDeInstitucion } from '../areas/comun/ContextoDeInstitucion'
-import { renderizar, simularApi } from '../pruebas/ayudas'
-import { DisenoDeAcceso, DisenoDeCelular, DisenoDeEscritorioDeInstitucion, DisenoDeEscritorioDePlataforma } from './disenos'
+import { problema, renderizar, simularApi } from '../pruebas/ayudas'
+import { DisenoDeAcceso, DisenoDeCelular, DisenoDelCatalogo, DisenoDeEscritorioDeInstitucion, DisenoDeEscritorioDePlataforma } from './disenos'
 
 const INSTITUCION = { nombre: 'Colegio Los Andes', tipo: 'privada', subdominio: 'losandes', colorInstitucional: '#1F4E79' }
 
@@ -33,15 +33,15 @@ describe('DisenoDeCelular', () => {
     expect(columna).toHaveClass('mx-auto', 'w-full', 'max-w-lg', 'bg-pergamino')
   })
 
-  function mostrarCelular(tieneCasilla: boolean) {
+  function mostrarCelular(tieneCasilla: boolean, ruta = '/') {
     const api = simularApi({
       'GET /institucion/actual': () => Response.json(INSTITUCION),
       'GET /cuenta': () => Response.json({ roles: ['administrado'], tieneCasilla }),
     })
     const consultas = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const enrutador = createMemoryRouter(
-      [{ element: <DisenoDeCelular cliente={api.cliente} />, children: [{ path: '/', element: <p>Contenido</p> }] }],
-      { initialEntries: ['/'] },
+      [{ element: <DisenoDeCelular cliente={api.cliente} />, children: [{ path: '*', element: <p>Contenido</p> }] }],
+      { initialEntries: [ruta] },
     )
 
     return render(
@@ -53,14 +53,25 @@ describe('DisenoDeCelular', () => {
     )
   }
 
-  it('con casilla activa muestra la navegación inferior con Casilla y Mi cuenta (T098, T115, T176), y sin Trámites', async () => {
+  it('con casilla activa muestra la navegación inferior con Casilla, Trámites y Mi cuenta (T365, FR-279)', async () => {
     mostrarCelular(true)
     await screen.findByText('Contenido')
 
     const navegacion = await screen.findByRole('navigation', { name: 'Navegación principal' })
+    const enlaces = within(navegacion).getAllByRole('link')
+    expect(enlaces.map((enlace) => enlace.textContent)).toEqual(['Casilla', 'Trámites', 'Mi cuenta'])
     expect(within(navegacion).getByRole('link', { name: 'Casilla' })).toHaveAttribute('href', '/casilla')
+    expect(within(navegacion).getByRole('link', { name: 'Trámites' })).toHaveAttribute('href', '/tramites')
     expect(within(navegacion).getByRole('link', { name: 'Mi cuenta' })).toHaveAttribute('href', '/cuenta')
-    expect(within(navegacion).queryByText(/trámites/i)).toBeNull()
+  })
+
+  it('marca Trámites también dentro de un trámite, como al presentarlo (T365)', async () => {
+    mostrarCelular(true, '/tramites/t1/presentar')
+    await screen.findByText('Contenido')
+
+    const navegacion = await screen.findByRole('navigation', { name: 'Navegación principal' })
+    expect(within(navegacion).getByRole('link', { name: 'Trámites' })).toHaveAttribute('aria-current', 'page')
+    expect(within(navegacion).getByRole('link', { name: 'Casilla' })).not.toHaveAttribute('aria-current')
   })
 
   it('sin casilla activa no muestra la pestaña Casilla ni una navegación de una sola pestaña (T176)', async () => {
@@ -84,6 +95,39 @@ function mostrarConInstitucion(diseno: ReactElement) {
     </QueryClientProvider>,
   )
 }
+
+describe('DisenoDelCatalogo (T365, FR-279)', () => {
+  function mostrarCatalogo(cuenta: () => Response) {
+    const api = simularApi({ 'GET /institucion/actual': () => Response.json(INSTITUCION), 'GET /cuenta': cuenta })
+    const consultas = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const enrutador = createMemoryRouter(
+      [{ element: <DisenoDelCatalogo cliente={api.cliente} />, children: [{ path: '*', element: <p>Catálogo</p> }] }],
+      { initialEntries: ['/tramites/t1'] },
+    )
+    return render(
+      <QueryClientProvider client={consultas}>
+        <ProveedorDeInstitucion cliente={api.cliente}>
+          <RouterProvider router={enrutador} />
+        </ProveedorDeInstitucion>
+      </QueryClientProvider>,
+    )
+  }
+
+  it('con sesión y casilla, el detalle de un trámite lleva la navegación con Trámites marcada', async () => {
+    mostrarCatalogo(() => Response.json({ roles: ['administrado'], tieneCasilla: true }))
+    await screen.findByText('Catálogo')
+
+    const navegacion = await screen.findByRole('navigation', { name: 'Navegación principal' })
+    expect(within(navegacion).getByRole('link', { name: 'Trámites' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('sin sesión el catálogo público no muestra navegación', async () => {
+    mostrarCatalogo(() => problema(401, 'no_autenticado'))
+    await screen.findByText('Catálogo')
+
+    await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Navegación principal' })).toBeNull())
+  })
+})
 
 describe('DisenoDeCelular (T098, versión 24 del lienzo, FR-018)', () => {
   it('el encabezado de la casilla lleva «Cerrar sesión» y las pantallas de acceso no', async () => {

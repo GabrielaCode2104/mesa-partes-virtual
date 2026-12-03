@@ -95,6 +95,10 @@ export function PantallaDeCasilla({ cliente = clienteDeApi }: PropiedadesDeLaCas
           </span>
         </div>
       </div>
+      {/* T365 (FR-279): presentar otro trámite es la acción principal de la casilla. */}
+      <Boton asChild anchoCompleto>
+        <Link to={RUTAS.administrado.tramites}>Presentar un trámite</Link>
+      </Boton>
       <div className="grid grid-cols-3 gap-2">
         {contadoresVisibles.map(({ rotulo, cantidad }) => (
           <div key={rotulo} className="rounded-tarjeta bg-papel-viejo px-2 py-3 text-center">
@@ -194,7 +198,7 @@ function Solicitudes({ consulta }: { consulta: ReturnType<typeof useMisExpedient
           Aquí recibirá las respuestas de la institución. Cada notificación llegará con su constancia, y le avisaremos por correo y SMS.
         </p>
         <Boton asChild variante="secundario">
-          <Link to={RUTAS.administrado.tramites}>Ver los trámites</Link>
+          <Link to={RUTAS.administrado.tramites}>Presentar mi primer trámite</Link>
         </Boton>
       </div>
     )

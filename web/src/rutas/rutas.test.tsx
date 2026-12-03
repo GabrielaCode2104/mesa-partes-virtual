@@ -117,13 +117,13 @@ describe('rutas de una institución', () => {
     expect(screen.getAllByRole('button', { name: 'Cerrar sesión' })).toHaveLength(1)
   })
 
-  it('el administrado con sesión ve la navegación inferior con Casilla y Mi cuenta, nunca con trámites (T098, T115)', async () => {
+  it('el administrado con sesión ve la navegación inferior con Casilla, Trámites y Mi cuenta (T098, T115; T365, FR-279)', async () => {
     mostrar('institucion', '/cuenta', clienteDelAdministrado())
 
     expect(await screen.findByRole('heading', { name: 'Mi cuenta' })).toBeInTheDocument()
     const navegacion = await screen.findByRole('navigation', { name: 'Navegación principal' })
-    expect(within(navegacion).getAllByRole('link').map((enlace) => enlace.textContent)).toEqual(['Casilla', 'Mi cuenta'])
-    expect(screen.queryByText(/trámites/i)).toBeNull()
+    expect(within(navegacion).getAllByRole('link').map((enlace) => enlace.textContent)).toEqual(['Casilla', 'Trámites', 'Mi cuenta'])
+    expect(within(navegacion).getByRole('link', { name: 'Mi cuenta' })).toHaveAttribute('aria-current', 'page')
   })
 
   describe('Mi cuenta usa el diseño del inicio de cada rol (T176, escenario 20)', () => {

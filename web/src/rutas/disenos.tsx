@@ -1,7 +1,6 @@
 /*
  * Diseños de las áreas (T070, RNF-14): celular para el administrado (390 px de ancho en los prototipos) y escritorio para
- * el personal y la plataforma (1280 px). La navegación inferior solo incluye lo que existe en el módulo 1: la pestaña
- * «Trámites» pertenece a un módulo posterior y no se muestra.
+ * el personal y la plataforma (1280 px). La navegación inferior del administrado tiene Casilla, Trámites y Mi cuenta (T365).
  */
 import type { ReactNode } from 'react'
 import { Link, Outlet } from 'react-router'
@@ -16,12 +15,13 @@ import { useCuentaDelPersonal } from '../areas/institucion/GuardiaDelPanel'
 import { enlaceDisponible, RUTAS } from './areas'
 
 /**
- * Pestañas del administrado (la de «Trámites» es de un módulo posterior). La navegación inferior se muestra solo cuando existen
- * todas: una navegación con una sola pestaña no sirve y llevaría a pantallas que todavía no están (T070, T098). La pestaña
- * «Casilla» además exige que la cuenta tenga una casilla activa (T176).
+ * Pestañas del administrado: Casilla, Trámites y Mi cuenta (T365, FR-279). Trámites queda marcada también dentro de un trámite
+ * (detalle y presentación). La navegación inferior se muestra solo cuando existen todas las pantallas (T070, T098) y la cuenta
+ * tiene una casilla activa (T176).
  */
 const NAVEGACION_DEL_ADMINISTRADO: readonly ElementoDeNavegacion[] = [
   { etiqueta: 'Casilla', ruta: RUTAS.administrado.casilla },
+  { etiqueta: 'Trámites', ruta: RUTAS.administrado.tramites, incluyeSubrutas: true },
   { etiqueta: 'Mi cuenta', ruta: RUTAS.administrado.cuenta },
 ]
 const HAY_NAVEGACION = NAVEGACION_DEL_ADMINISTRADO.every((elemento) => enlaceDisponible(elemento.ruta))
@@ -53,7 +53,11 @@ export function RaizDeInstitucion() {
  * Columna adaptable del administrado (RNF-14): en el celular ocupa todo el ancho; en una pantalla ancha es una columna
  * centrada de ancho máximo sobre papel viejo, como las variantes de laptop de los prototipos (pantallas 30 y 31).
  */
-function ColumnaDelAdministrado({ conSesion, cliente }: { conSesion: boolean } & PropiedadesConCliente) {
+function ColumnaDelAdministrado({
+  conSesion,
+  conNavegacion = conSesion,
+  cliente,
+}: { conSesion: boolean; conNavegacion?: boolean } & PropiedadesConCliente) {
   const institucion = useInstitucion()
 
   return (
@@ -69,7 +73,7 @@ function ColumnaDelAdministrado({ conSesion, cliente }: { conSesion: boolean } &
         <main className="flex-1 p-4 md:p-8">
           <Outlet />
         </main>
-        {conSesion ? <NavegacionConCasilla {...(cliente === undefined ? {} : { cliente })} /> : null}
+        {conNavegacion ? <NavegacionConCasilla {...(cliente === undefined ? {} : { cliente })} /> : null}
       </div>
     </div>
   )
@@ -86,6 +90,14 @@ export function DisenoDeCelular({ cliente }: PropiedadesConCliente) {
  */
 export function DisenoDeAcceso() {
   return <ColumnaDelAdministrado conSesion={false} />
+}
+
+/**
+ * Diseño del catálogo público (pantallas 37 y 38, T365): sin sesión es como el de acceso. Si quien lo abre tiene sesión con
+ * casilla, lleva la navegación inferior con «Trámites» marcada, así puede volver a su casilla.
+ */
+export function DisenoDelCatalogo({ cliente }: PropiedadesConCliente) {
+  return <ColumnaDelAdministrado conSesion={false} conNavegacion {...(cliente === undefined ? {} : { cliente })} />
 }
 
 /** Diseño de escritorio del personal de la institución (con sesión): su encabezado lleva «Cerrar sesión» (T146, FR-018, pantallas 7 y 23 a 29). */

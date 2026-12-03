@@ -53,6 +53,7 @@ import {
 import {
   DisenoDeAcceso,
   DisenoDeCelular,
+  DisenoDelCatalogo,
   DisenoDeEscritorioDeInstitucion,
   DisenoDeEscritorioDePlataforma,
   DisenoDeMiCuenta,
@@ -80,9 +81,6 @@ function rutasDeInstitucion(cliente?: ClienteDeApi): RouteObject[] {
           element: <DisenoDeAcceso />,
           children: [
             { path: RUTAS.administrado.portada, element: <PantallaDePortada /> },
-            // Pantallas 37 y 38 (T232): el catálogo público no necesita sesión.
-            { path: RUTAS.administrado.tramites, element: <CatalogoDeLaInstitucion {...(cliente === undefined ? {} : { cliente })} /> },
-            { path: `${RUTAS.administrado.tramites}/:tramiteId`, element: <DetalleDelTramiteDeLaRuta {...(cliente === undefined ? {} : { cliente })} /> },
             { path: RUTAS.administrado.ingresar, element: <PantallaDeInicioDeSesion {...(cliente === undefined ? {} : { cliente })} /> },
             { path: RUTAS.administrado.verificacion, element: <PantallaDeVerificacion {...(cliente === undefined ? {} : { cliente })} /> },
             {
@@ -94,6 +92,14 @@ function rutasDeInstitucion(cliente?: ClienteDeApi): RouteObject[] {
             { path: RUTAS.administrado.olvideContrasena, element: <PantallaDeOlvideContrasena {...(cliente === undefined ? {} : { cliente })} /> },
             // El enlace del correo de recuperación llega aquí con el token en el fragmento (T115, FR-019).
             { path: RUTAS.administrado.restablecerContrasena, element: <PantallaDeContrasenaNueva {...(cliente === undefined ? {} : { cliente })} /> },
+          ],
+        },
+        {
+          // Pantallas 37 y 38 (T232): el catálogo público no necesita sesión; con sesión y casilla lleva la navegación (T365).
+          element: <DisenoDelCatalogo {...(cliente === undefined ? {} : { cliente })} />,
+          children: [
+            { path: RUTAS.administrado.tramites, element: <CatalogoDeLaInstitucion {...(cliente === undefined ? {} : { cliente })} /> },
+            { path: `${RUTAS.administrado.tramites}/:tramiteId`, element: <DetalleDelTramiteDeLaRuta {...(cliente === undefined ? {} : { cliente })} /> },
           ],
         },
         {

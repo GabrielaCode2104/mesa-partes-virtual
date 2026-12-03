@@ -75,11 +75,22 @@ describe('PantallaDeCasilla (pantalla 4)', () => {
     expect(await screen.findByText('Casilla de María Elena Quispe Huamán')).toBeInTheDocument()
   })
 
-  it('sin expedientes invita a ver los trámites y no muestra «Cómo funciona la casilla»', async () => {
+  it('sin expedientes invita a presentar el primer trámite y no muestra «Cómo funciona la casilla» (T365, FR-279)', async () => {
     mostrar()
 
-    expect(await screen.findByRole('link', { name: 'Ver los trámites' })).toHaveAttribute('href', '/tramites')
+    expect(await screen.findByRole('link', { name: 'Presentar mi primer trámite' })).toHaveAttribute('href', '/tramites')
+    expect(screen.queryByRole('link', { name: 'Ver los trámites' })).toBeNull()
     expect(screen.queryByText(/Cómo funciona la casilla/)).toBeNull()
+  })
+
+  it('arriba ofrece el botón principal «Presentar un trámite» hacia el catálogo (T365, FR-279)', async () => {
+    mostrar({ [EXPEDIENTES]: () => Response.json(DOS_EXPEDIENTES) })
+
+    const boton = await screen.findByRole('link', { name: 'Presentar un trámite' })
+    expect(boton).toHaveAttribute('href', '/tramites')
+    // Está antes de las pestañas: es lo primero que se ofrece al abrir la casilla.
+    const pestanas = screen.getByRole('tablist', { name: 'Contenido de la casilla' })
+    expect(boton.compareDocumentPosition(pestanas) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   // ---------- módulo 2: pantalla 44 (T245, FR-215, R-212) ----------

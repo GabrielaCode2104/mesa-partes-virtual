@@ -6,6 +6,8 @@ export interface ElementoDeNavegacion {
   etiqueta: string
   ruta: string
   icono?: ReactNode
+  /** Si también se marca en las rutas que cuelgan de la suya (por ejemplo, el detalle de un trámite). Por defecto, solo la exacta. */
+  incluyeSubrutas?: boolean
 }
 
 /**
@@ -21,7 +23,7 @@ export function NavegacionInferior({ elementos }: { elementos: readonly Elemento
           <li key={elemento.ruta} className="flex-1">
             <NavLink
               to={elemento.ruta}
-              end
+              end={elemento.incluyeSubrutas !== true}
               className={({ isActive }) =>
                 cn(
                   'flex min-h-14 flex-col items-center justify-center gap-0.5 px-2 py-1 font-texto text-sm',
