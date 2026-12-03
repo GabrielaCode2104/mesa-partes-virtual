@@ -60,6 +60,22 @@ public sealed class Pago : IPerteneceAInstitucion
 
     public DateTimeOffset? AprobadoEn { get; private set; }
 
+    /// <summary>Vigencia de la orden de Mercado Pago desde su creación (R-222): pasada, ya no se puede pagar.</summary>
+    public static readonly TimeSpan VigenciaDeLaOrden = TimeSpan.FromHours(24);
+
+    /// <summary>Dirección de la página de pago de la orden (T362, FR-277); no es un secreto ni lleva datos personales.</summary>
+    public string? UrlDePago { get; private set; }
+
+    /// <summary>Último cambio de estado (T362, FR-284); al crear es igual a <see cref="CreadoEn"/>.</summary>
+    public DateTimeOffset EstadoCambiadoEn { get; private set; }
+
+    /// <summary>
+    /// El intento se puede seguir pagando (FR-277): está pendiente, tiene la dirección de su orden y la orden no venció (menos de
+    /// <see cref="VigenciaDeLaOrden"/> desde su creación).
+    /// </summary>
+    public bool EstaVigente(DateTimeOffset ahora)
+        => Estado == EstadoDePago.Pendiente && UrlDePago is not null && ahora < CreadoEn + VigenciaDeLaOrden;
+
     /// <summary>
     /// Inicia un intento de pago de un expediente en <c>pendiente_pago</c> con costo (FR-216, FR-217). Error:
     /// <c>pago_no_pendiente</c> si el expediente no espera un pago.
@@ -89,11 +105,15 @@ public sealed class Pago : IPerteneceAInstitucion
             Modo = modo,
             Referencia = ReferenciaDeExpediente.Desde(id),
             CreadoEn = ahora,
+            EstadoCambiadoEn = ahora,
         });
     }
 
     /// <summary>Guarda la orden creada en el proveedor; un intento tiene una sola orden.</summary>
-    public void AsignarOrden(string ordenId)
+    public void AsignarOrden(string ordenId) => AsignarOrden(ordenId, null);
+
+    /// <summary>Guarda la orden creada en el proveedor y la dirección de su página de pago (FR-277); una sola orden por intento.</summary>
+    public void AsignarOrden(string ordenId, string? urlDePago)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(ordenId);
         if (OrdenId is not null)
@@ -102,6 +122,7 @@ public sealed class Pago : IPerteneceAInstitucion
         }
 
         OrdenId = ordenId;
+        UrlDePago = urlDePago;
     }
 
     /// <summary>
@@ -136,6 +157,7 @@ public sealed class Pago : IPerteneceAInstitucion
         }
 
         Estado = traducido.Estado;
+        EstadoCambiadoEn = ahora ?? EstadoCambiadoEn;
         if (Estado == EstadoDePago.Aprobado)
         {
             AprobadoEn = ahora ?? AprobadoEn;

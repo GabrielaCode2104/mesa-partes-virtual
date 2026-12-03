@@ -1243,6 +1243,10 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("character varying(20)")
                         .HasColumnName("estado");
 
+                    b.Property<DateTimeOffset>("EstadoCambiadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("estado_cambiado_en");
+
                     b.Property<string>("EstadoProveedor")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
@@ -1300,6 +1304,11 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                     b.Property<bool>("RequiereRevision")
                         .HasColumnType("boolean")
                         .HasColumnName("requiere_revision");
+
+                    b.Property<string>("UrlDePago")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("url_de_pago");
 
                     b.HasKey("Id")
                         .HasName("pk_pagos");

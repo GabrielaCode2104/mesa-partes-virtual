@@ -134,6 +134,44 @@ public sealed class PagoTests
         Assert.Throws<InvalidOperationException>(() => pago.AsignarOrden("ORD02"));
     }
 
+    // ---------- intento vigente e historial (T362, FR-277, FR-284) ----------
+
+    [Fact]
+    public void Un_pendiente_con_direccion_de_pago_esta_vigente_menos_de_24_horas()
+    {
+        var pago = PagoPendiente();
+        pago.AsignarOrden("ORD01", "https://pago.ejemplo/checkout/ORD01");
+
+        Assert.Equal("https://pago.ejemplo/checkout/ORD01", pago.UrlDePago);
+        Assert.Equal(Presentado, pago.EstadoCambiadoEn);
+        Assert.True(pago.EstaVigente(Presentado.AddHours(24).AddSeconds(-1)));
+        Assert.False(pago.EstaVigente(Presentado.AddHours(24)));
+    }
+
+    [Fact]
+    public void Sin_direccion_de_pago_o_fuera_de_pendiente_no_esta_vigente()
+    {
+        var sinDireccion = PagoPendiente();
+        sinDireccion.AsignarOrden("ORD01");
+        var rechazado = PagoPendiente();
+        rechazado.AsignarOrden("ORD02", "https://pago.ejemplo/checkout/ORD02");
+        rechazado.Aplicar(new EstadoTraducido(EstadoDePago.Rechazado, false), "failed", null, null, Presentado.AddMinutes(5));
+
+        Assert.False(sinDireccion.EstaVigente(Presentado));
+        Assert.False(rechazado.EstaVigente(Presentado.AddMinutes(6)));
+        Assert.Equal(Presentado.AddMinutes(5), rechazado.EstadoCambiadoEn);
+    }
+
+    [Fact]
+    public void Un_estado_repetido_no_mueve_la_hora_del_ultimo_cambio()
+    {
+        var pago = PagoPendiente();
+
+        pago.Aplicar(new EstadoTraducido(EstadoDePago.Pendiente, false), "action_required", null, null, Presentado.AddMinutes(3));
+
+        Assert.Equal(Presentado, pago.EstadoCambiadoEn);
+    }
+
     // ---------- transiciones (data-model.md, pagos) ----------
 
     [Fact]

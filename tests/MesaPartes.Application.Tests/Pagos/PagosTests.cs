@@ -115,6 +115,9 @@ public sealed class PagosTests
         Assert.Equal("https://pago.ejemplo/checkout/ORD001", iniciado.UrlDePago);
         Assert.Equal(ModoDePago.Prueba, iniciado.Modo);
         Assert.Equal("25.50", iniciado.Monto);
+        Assert.False(iniciado.Reutilizado);
+        Assert.Equal(iniciado.UrlDePago, pago.UrlDePago);
+        Assert.Equal(Ahora, pago.EstadoCambiadoEn);
         Assert.Contains(_auditoria.Eventos, e => e.Accion == CatalogoDeAcciones.PagoIniciado && e.EntidadId == pago.Id);
     }
 
@@ -141,13 +144,51 @@ public sealed class PagosTests
         Assert.Equal(ModoDePago.Simulado, Assert.Single(_repositorio.Pagos).Modo);
     }
 
-    [Fact]
-    public async Task Cada_intento_crea_un_pago_y_una_orden_nuevos()
-    {
-        await IniciarAsync();
-        await IniciarAsync();
+    // ---------- un solo intento vigente (T362, FR-277) ----------
 
+    [Fact]
+    public async Task Un_intento_pendiente_de_menos_de_24_horas_se_reutiliza_sin_llamar_a_la_pasarela()
+    {
+        var primero = await IniciarAsync();
+        _reloj.AhoraUtc = Ahora.AddHours(24).AddSeconds(-1);
+
+        var segundo = await IniciarAsync();
+
+        Assert.False(primero.Reutilizado);
+        Assert.True(segundo.Reutilizado);
+        Assert.Equal(primero.PagoId, segundo.PagoId);
+        Assert.Equal(primero.UrlDePago, segundo.UrlDePago);
+        Assert.Equal(primero.Monto, segundo.Monto);
+        Assert.Single(_repositorio.Pagos);
+        Assert.Single(_pasarela.OrdenesCreadas);
+        Assert.Single(_auditoria.Eventos, e => e.Accion == CatalogoDeAcciones.PagoIniciado);
+    }
+
+    [Fact]
+    public async Task Un_intento_pendiente_de_24_horas_ya_vencio_y_se_crea_uno_nuevo()
+    {
+        var primero = await IniciarAsync();
+        _reloj.AhoraUtc = Ahora.AddHours(24);
+
+        var segundo = await IniciarAsync();
+
+        Assert.False(segundo.Reutilizado);
+        Assert.NotEqual(primero.PagoId, segundo.PagoId);
         Assert.Equal(2, _repositorio.Pagos.Select(p => p.Referencia).Distinct().Count());
+        Assert.Equal(2, _pasarela.OrdenesCreadas.Count);
+    }
+
+    [Fact]
+    public async Task Tras_un_rechazo_se_crea_un_intento_nuevo()
+    {
+        var rechazado = await PagoIniciadoAsync();
+        PrepararOrden(rechazado, "failed", "insufficient_amount");
+        await ProcesarAsync(Firmada(rechazado.OrdenId!));
+
+        var nuevo = await IniciarAsync();
+
+        Assert.False(nuevo.Reutilizado);
+        Assert.NotEqual(rechazado.Id, nuevo.PagoId);
         Assert.Equal(2, _pasarela.OrdenesCreadas.Count);
     }
 
@@ -514,12 +555,13 @@ public sealed class PagosTests
     public async Task Un_segundo_pago_aprobado_del_mismo_expediente_queda_para_reembolsar()
     {
         var primero = await PagoIniciadoAsync();
+        _reloj.AhoraUtc = Ahora.AddHours(24); // T362: el segundo intento solo se crea cuando la orden del primero venció
         var segundo = await PagoIniciadoAsync();
         PrepararOrden(primero);
         PrepararOrden(segundo);
-        await ProcesarAsync(Firmada(primero.OrdenId!));
+        await ProcesarAsync(Firmada(primero.OrdenId!, cuando: _reloj.AhoraUtc));
 
-        Assert.Equal(ResultadoDeNotificacion.Aplicada, await ProcesarAsync(Firmada(segundo.OrdenId!)));
+        Assert.Equal(ResultadoDeNotificacion.Aplicada, await ProcesarAsync(Firmada(segundo.OrdenId!, "req-2", cuando: _reloj.AhoraUtc)));
 
         Assert.Equal(EstadoDePago.Aprobado, segundo.Estado);
         Assert.True(segundo.RequiereReembolso);

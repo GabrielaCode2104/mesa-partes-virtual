@@ -40,8 +40,8 @@ public sealed class PasarelaNoDisponibleException : Exception
     }
 }
 
-/// <summary>Pago iniciado (contrato <c>PagoIniciado</c>).</summary>
-public sealed record PagoIniciadoVista(Guid PagoId, string UrlDePago, string Modo, string Monto);
+/// <summary>Pago iniciado (contrato <c>PagoIniciado</c>); <paramref name="Reutilizado"/> si es el intento pendiente vigente (FR-277).</summary>
+public sealed record PagoIniciadoVista(Guid PagoId, string UrlDePago, string Modo, string Monto, bool Reutilizado);
 
 /// <summary>Estado guardado del pago de un expediente (contrato <c>EstadoDePago</c>); <c>sin_pago</c> si no hubo intentos.</summary>
 public sealed record EstadoDelPagoVista(

@@ -1,0 +1,107 @@
+using System.Net;
+using MesaPartes.Api.IntegrationTests.Autenticacion;
+using MesaPartes.Api.IntegrationTests.Invitaciones;
+using MesaPartes.Api.IntegrationTests.Presentacion;
+using MesaPartes.Api.IntegrationTests.Soporte;
+using MesaPartes.Domain.Configuracion;
+using MesaPartes.Domain.Expedientes;
+using MesaPartes.Domain.Pagos;
+using MesaPartes.Domain.Tramites;
+using MesaPartes.Infrastructure.Persistencia;
+using MesaPartes.Infrastructure.Persistencia.Expedientes;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace MesaPartes.Api.IntegrationTests.Pagos;
+
+/// <summary>
+/// T362 (enmienda 9, FR-277): mientras el último intento esté pendiente y su orden vigente, <c>iniciarPago</c> responde
+/// <c>200</c> con el mismo intento, la misma dirección de pago y <c>reutilizado</c>; el primero responde <c>201</c>. Dos clics
+/// seguidos dejan una sola orden, y pasadas 24 horas se crea un intento nuevo.
+/// </summary>
+[Collection(ColeccionPostgres.Nombre)]
+public sealed class IntentoVigenteTests(AccesorioPostgres postgres) : IAsyncLifetime
+{
+    private EscenarioDeInvitaciones _escenario = null!;
+    private Guid _tramite;
+    private Guid _solicitante;
+    private string _cookie = null!;
+
+    public async ValueTask InitializeAsync()
+    {
+        _escenario = await EscenarioDeInvitaciones.CrearAsync(postgres, EscenarioDeInvitaciones.SubirLimites);
+        (_tramite, _) = await SiembraDePresentacion.SembrarTramiteActivoAsync(_escenario, ApoyoDeAcceso.SubdominioA, null, "60000001", "a@ejemplo.pe", "15.00");
+        var (cuenta, cookie) = await SiembraDePresentacion.AdministradoConCasillaAsync(_escenario, _escenario.InstitucionA, "70000001", "solicitante@ejemplo.pe");
+        _solicitante = cuenta.Id;
+        _cookie = cookie;
+        await using var ambito = _escenario.Ambito(_escenario.InstitucionA);
+        var db = ambito.ServiceProvider.GetRequiredService<MesaPartesDbContext>();
+        db.Add(CredencialesDePago.Crear(
+            _escenario.InstitucionA, ModoDePago.Prueba, "APP_USR-token-de-prueba-7c2d", "firma-secreta-de-prueba", Guid.NewGuid(), _escenario.Reloj.AhoraUtc).Valor);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
+    public async ValueTask DisposeAsync() => await _escenario.DisposeAsync();
+
+    [Fact]
+    public async Task Dos_clics_seguidos_dejan_una_sola_orden_y_el_segundo_responde_200_con_el_mismo_intento()
+    {
+        var expediente = await PresentarAsync();
+
+        var primero = await IniciarAsync(expediente);
+        var segundo = await IniciarAsync(expediente);
+
+        Assert.Equal(HttpStatusCode.Created, primero.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, segundo.StatusCode);
+        var a = await EscenarioDeInvitaciones.JsonAsync(primero);
+        var b = await EscenarioDeInvitaciones.JsonAsync(segundo);
+        Assert.False(a.GetProperty("reutilizado").GetBoolean());
+        Assert.True(b.GetProperty("reutilizado").GetBoolean());
+        Assert.Equal(a.GetProperty("pagoId").GetGuid(), b.GetProperty("pagoId").GetGuid());
+        Assert.Equal(a.GetProperty("urlDePago").GetString(), b.GetProperty("urlDePago").GetString());
+        Assert.Equal(1, await _escenario.ContarAsync($"SELECT count(*) FROM pagos WHERE expediente_id = '{expediente}'"));
+        Assert.Equal(1, await _escenario.ContarAsync(
+            $"SELECT count(*) FROM pagos WHERE expediente_id = '{expediente}' AND url_de_pago IS NOT NULL AND estado_cambiado_en = creado_en"));
+    }
+
+    [Fact]
+    public async Task Pasadas_24_horas_se_crea_un_intento_nuevo_con_201()
+    {
+        var expediente = await PresentarAsync();
+        Assert.Equal(HttpStatusCode.Created, (await IniciarAsync(expediente)).StatusCode);
+        // Se envejece el intento en la base y no el reloj, para que la sesión del solicitante siga vigente.
+        await _escenario.EjecutarComoPropietarioAsync(
+            $"UPDATE pagos SET creado_en = creado_en - interval '24 hours', estado_cambiado_en = estado_cambiado_en - interval '24 hours' WHERE expediente_id = '{expediente}'");
+
+        var nuevo = await IniciarAsync(expediente);
+
+        Assert.Equal(HttpStatusCode.Created, nuevo.StatusCode);
+        Assert.False((await EscenarioDeInvitaciones.JsonAsync(nuevo)).GetProperty("reutilizado").GetBoolean());
+        Assert.Equal(2, await _escenario.ContarAsync($"SELECT count(*) FROM pagos WHERE expediente_id = '{expediente}'"));
+    }
+
+    private Task<HttpResponseMessage> IniciarAsync(Guid expediente)
+        => _escenario.PedirAsync(HttpMethod.Post, $"/expedientes/{expediente}/pagos", ApoyoDeAcceso.SubdominioA, null, _cookie);
+
+    /// <summary>Presenta directamente un expediente de S/ 15.00, que queda en <c>pendiente_pago</c>.</summary>
+    private async Task<Guid> PresentarAsync()
+    {
+        var cancelacion = TestContext.Current.CancellationToken;
+        var ahora = _escenario.Reloj.AhoraUtc;
+        await using var ambito = _escenario.Ambito(_escenario.InstitucionA);
+        var db = ambito.ServiceProvider.GetRequiredService<MesaPartesDbContext>();
+        var contador = ActivatorUtilities.CreateInstance<ContadorDeExpedientes>(ambito.ServiceProvider);
+        var tramite = await db.Set<Tramite>().Include(t => t.Requisitos).Include(t => t.Ruta).AsNoTracking().SingleAsync(t => t.Id == _tramite, cancelacion);
+
+        await using var transaccion = await db.Database.BeginTransactionAsync(cancelacion);
+        var numero = await contador.SiguienteAsync(ahora, cancelacion);
+        var presentado = Expediente.Presentar(
+            _escenario.InstitucionA, numero, TramiteCongelado.Desde(tramite), _solicitante, Guid.NewGuid(), ahora,
+            HorarioDeAtencion.Crear([]).Valor, new HashSet<DateOnly>()).Valor;
+        db.Add(presentado.Expediente);
+        db.Add(presentado.Movimiento);
+        await db.SaveChangesAsync(cancelacion);
+        await transaccion.CommitAsync(cancelacion);
+        return presentado.Expediente.Id;
+    }
+}

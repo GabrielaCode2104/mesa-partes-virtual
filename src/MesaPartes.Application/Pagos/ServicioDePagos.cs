@@ -49,6 +49,13 @@ public sealed class ServicioDePagos(
             return Resultado.Fallo<PagoIniciadoVista>(ErroresDelModuloDos.Obtener(iniciado.Error!.Codigo));
         }
 
+        // T362 (FR-277): mientras el último intento siga pendiente con su orden vigente, se devuelve ese mismo intento y no se
+        // crea otra orden, para que un segundo clic o una pestaña repetida no abran un segundo cobro.
+        if (await repositorio.UltimoPagoAsync(expediente.Id, cancelacion) is { } ultimo && ultimo.EstaVigente(reloj.AhoraUtc))
+        {
+            return Resultado.Exito(new PagoIniciadoVista(ultimo.Id, ultimo.UrlDePago!, ultimo.Modo, ultimo.Monto.ToString(), Reutilizado: true));
+        }
+
         if (credenciales?.AccessTokenEnClaro is not { Length: > 0 } token)
         {
             return Resultado.Fallo<PagoIniciadoVista>(ErroresDelModuloDos.Obtener("pagos_no_habilitados"));
@@ -68,7 +75,7 @@ public sealed class ServicioDePagos(
             return Resultado.Fallo<PagoIniciadoVista>(ErroresDelModuloDos.Obtener("pasarela_no_disponible"));
         }
 
-        pago.AsignarOrden(orden.OrdenId);
+        pago.AsignarOrden(orden.OrdenId, orden.UrlDePago);
         repositorio.Agregar(pago);
         auditoria.Registrar(new SolicitudDeAuditoria(CatalogoDeAcciones.PagoIniciado, ResultadoDeAuditoria.Exito)
         {
@@ -78,7 +85,7 @@ public sealed class ServicioDePagos(
             EntidadId = pago.Id,
         });
         await repositorio.GuardarCambiosAsync(cancelacion);
-        return Resultado.Exito(new PagoIniciadoVista(pago.Id, orden.UrlDePago, pago.Modo, pago.Monto.ToString()));
+        return Resultado.Exito(new PagoIniciadoVista(pago.Id, orden.UrlDePago, pago.Modo, pago.Monto.ToString(), Reutilizado: false));
     }
 
     public async Task<Resultado<EstadoDelPagoVista>> ObtenerEstadoAsync(Guid solicitanteId, Guid expedienteId, CancellationToken cancelacion)

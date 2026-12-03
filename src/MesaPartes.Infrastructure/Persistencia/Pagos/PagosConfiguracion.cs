@@ -47,6 +47,8 @@ public sealed class PagoConfiguracion : IEntityTypeConfiguration<Pago>
         builder.Property(p => p.RequiereReembolso).HasColumnName("requiere_reembolso").IsRequired();
         builder.Property(p => p.CreadoEn).HasColumnName("creado_en").IsRequired();
         builder.Property(p => p.AprobadoEn).HasColumnName("aprobado_en");
+        builder.Property(p => p.UrlDePago).HasColumnName("url_de_pago").HasMaxLength(500); // T362, FR-277
+        builder.Property(p => p.EstadoCambiadoEn).HasColumnName("estado_cambiado_en").IsRequired(); // T362, FR-284
 
         builder.HasOne<Institucion>().WithMany().HasForeignKey(p => p.InstitucionId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Expediente>().WithMany().HasForeignKey(p => p.ExpedienteId).OnDelete(DeleteBehavior.Restrict);

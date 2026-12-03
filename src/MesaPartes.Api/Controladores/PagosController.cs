@@ -18,14 +18,20 @@ public sealed class PagosController(IPagos pagos) : ControllerBase
 {
     private Guid UsuarioId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
-    /// <summary><c>iniciarPago</c>: sin cuerpo; si lo trae, no se lee.</summary>
+    /// <summary>
+    /// <c>iniciarPago</c>: sin cuerpo; si lo trae, no se lee. <c>201</c> con un intento nuevo y <c>200</c> con el intento pendiente
+    /// vigente que se reutiliza (T362, FR-277).
+    /// </summary>
     [HttpPost]
     public async Task<IActionResult> Iniciar(Guid expedienteId, CancellationToken cancelacion)
     {
         var resultado = await pagos.IniciarAsync(UsuarioId, expedienteId, cancelacion);
-        return resultado.EsFallo
-            ? RespuestasDeError.De(resultado.Error!)
-            : Created($"/expedientes/{expedienteId}/pagos/estado", resultado.Valor);
+        if (resultado.EsFallo)
+        {
+            return RespuestasDeError.De(resultado.Error!);
+        }
+
+        return resultado.Valor.Reutilizado ? Ok(resultado.Valor) : Created($"/expedientes/{expedienteId}/pagos/estado", resultado.Valor);
     }
 
     /// <summary><c>obtenerEstadoDelPago</c>: solo lee lo guardado; nunca confirma un pago por lo que trae el navegador (FR-220).</summary>
