@@ -31,7 +31,11 @@ info:
     `beneficiario_invalido`, `dni_igual_al_solicitante`, `declaracion_requerida`, `pagos_no_habilitados`,
     `pago_no_pendiente`, `credenciales_pago_invalidas`, `firma_invalida`, `transicion_no_permitida`,
     `conflicto_de_estado`, `expediente_propio`, `documento_de_respuesta_requerido`,
-    `reembolso_no_permitido`, `tramite_duplicado`, `demasiadas_solicitudes`.
+    `reembolso_no_permitido`, `tramite_duplicado`, `pasarela_no_disponible`, `demasiadas_solicitudes`.
+
+    `pasarela_no_disponible` (`503`, enmienda P120): Mercado Pago no respondió al iniciar un pago o al verificar
+    las credenciales; no se cobró ni se guardó nada y se puede reintentar. Mensaje en español (RNF-16): «No pudimos
+    comunicarnos con Mercado Pago. No se realizó ningún cobro. Intente de nuevo en unos minutos.»
 
     `tramite_duplicado` (`409`): ya existe un trámite con ese nombre en la institución, sin distinguir
     mayúsculas. Mensaje en español (RNF-16): «Ya existe un trámite con ese nombre en la institución. Elija otro
@@ -527,8 +531,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problema'
-        '502':
-          description: No se pudo conectar con Mercado Pago; no se cobró nada
+        '503':
+          description: No se pudo conectar con Mercado Pago (`pasarela_no_disponible`); no se cobró ni se guardó nada
           content:
             application/problem+json:
               schema:
@@ -1204,6 +1208,12 @@ paths:
                 $ref: '#/components/schemas/EstadoDeCredenciales'
         '422':
           description: Mercado Pago no reconoció las credenciales (`credenciales_pago_invalidas`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '503':
+          description: No se pudo conectar con Mercado Pago para verificarlas (`pasarela_no_disponible`); no se guardó nada
           content:
             application/problem+json:
               schema:
