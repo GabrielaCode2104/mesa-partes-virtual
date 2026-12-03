@@ -24,6 +24,9 @@ public static class CifradoConfiguracion
             throw new InvalidOperationException("Falta la configuración Worker:SecretoOrigen; la API no puede arrancar sin ella.");
         }
 
+        // T358 (RNF-28): MVC nunca registra por debajo de Information, sin importar la configuración.
+        builder.Logging.FijarNivelMinimoDeMvc();
+
         var limites = configuracion.GetSection("Limites").Get<LimitesOptions>() ?? new LimitesOptions();
 
         // Contexto de institución con ámbito de solicitud (T032) y su forma para trabajos en segundo plano.

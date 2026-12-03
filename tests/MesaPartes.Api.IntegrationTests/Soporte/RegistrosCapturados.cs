@@ -86,7 +86,8 @@ internal sealed class RegistrosCapturados : ILoggerProvider
         public void Log<TState>(
             LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
-            var texto = new StringBuilder().Append(categoria).Append(": ").Append(formatter(state, exception));
+            // T358: el nivel va entre corchetes para comprobar qué niveles llegan de cada categoría.
+            var texto = new StringBuilder().Append(categoria).Append(" [").Append(logLevel).Append("]: ").Append(formatter(state, exception));
             AgregarValores(texto, state);
             if (exception is not null)
             {
