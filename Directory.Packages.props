@@ -64,4 +64,9 @@
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
   </ItemGroup>
 
+  <!-- T387 (enmienda 11, research R-224): constancias en PDF, solo en Infrastructure. Community License v3.0 con condiciones en docs/licencias.md. -->
+  <ItemGroup>
+    <PackageVersion Include="QuestPDF" Version="2026.9.2" />
+  </ItemGroup>
+
 </Project>

@@ -38,6 +38,26 @@ La licencia se verificó leyendo el `.nuspec` (y, cuando es un archivo, su `LICE
 
 Hangfire se usa bajo LGPL-3.0 como biblioteca sin modificar (enlace dinámico por NuGet); no se adquiere ni se usa la edición comercial.
 
+## T387: constancias en PDF y pruebas de extremo a extremo (enmienda 11, research R-224 y R-225)
+
+Aprobados por la persona responsable el 03/12/2026 e instalados por ella. La licencia de QuestPDF se verificó en el `LICENSE.md` del paquete en la caché local de NuGet. Las de npm, en `web/package-lock.json`.
+
+| Paquete | Versión | Licencia | Uso |
+|---|---|---|---|
+| QuestPDF | 2026.9.2 | QuestPDF Community License v3.0 (propia, de código disponible, no OSI; `LICENSE.md` del paquete) | Constancias en PDF generadas por el servidor (FR-291, T388). Solo en Infrastructure. Para `net10.0` no tiene dependencias de NuGet. Trae sus bibliotecas nativas (`libquestpdf_skia`, `libquestpdf_qpdf`) por plataforma. |
+| @playwright/test | 1.65.1 | Apache-2.0 | Pruebas de extremo a extremo de la web (T267). Dependencia de desarrollo en `web/`. Trae `playwright` 1.65.1 y su `playwright-core` 1.65.1 anidado. |
+| @axe-core/playwright | 4.14.1 | MPL-2.0 | Revisión de accesibilidad con axe dentro de Playwright (T267). Dependencia de desarrollo en `web/`. Trae `axe-core` 4.14.1 (MPL-2.0). |
+
+**Condiciones de QuestPDF** (R-224):
+
+- La Community License v3.0 permite el uso sin costo a organizaciones con ingresos brutos anuales menores a USD 1 000 000, a instituciones académicas, a organizaciones benéficas y a proyectos de código abierto. **Excluye al sector público y a las entidades de gobierno, salvo las instituciones académicas**, sin importar sus ingresos.
+- **Licenciataria**: la persona responsable del proyecto, como operadora del servicio en la nube, con ingresos anuales menores a USD 1 000 000. Las instituciones que usan el servicio no instalan ni ejecutan QuestPDF.
+- La API declara `QuestPDF.Settings.License = LicenseType.Community` al registrar el adaptador (T388).
+- **Revisión obligatoria**: si algún día el sistema se instala en servidores de una institución pública, o la operadora deja de cumplir el umbral de ingresos, se revisa la licencia antes de desplegar. Las salidas son comprar la licencia que corresponda o pasar a PDFsharp-MigraDoc 6.2.4 (MIT). Si la operadora deja de calificar, la licencia da 90 días de transición.
+- El MPL-2.0 de axe es una licencia de copyleft por archivo. Solo obliga a publicar los cambios que se hagan a sus propios archivos, y aquí se usa sin modificar y solo en las pruebas.
+
+**Observación de la instalación**: `@axe-core/playwright` pide `playwright-core >= 1.0.0` como dependencia propia, y npm dejó en la raíz de `node_modules` la versión **1.65.2** (Apache-2.0, publicada el 01/12/2026), que todavía no cumple los 7 días de publicada de R-225. `@playwright/test` usa su copia anidada 1.65.1. Pendiente de decisión: fijarla en 1.65.1 con `overrides` en `web/package.json`.
+
 ## T059: lista de contraseñas comunes
 
 | Dato | Valor |
