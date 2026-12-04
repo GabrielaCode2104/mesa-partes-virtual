@@ -1,6 +1,7 @@
 /*
  * Pantalla 45: seguimiento del expediente para el administrado (T256, FR-215, FR-233). Muestra el número, el trámite, para quién
- * es, el estado en lenguaje simple con su nota, el plazo y el avance por pasos, sin comentarios internos ni nombres del personal.
+ * es, el estado en lenguaje simple con su nota, el plazo y el avance como línea de tiempo (T377, FR-286), sin comentarios internos
+ * ni nombres del personal.
  * Enlaza a las constancias del expediente. Uno ajeno o inexistente se informa sin detalles. Con un pago en curso (T364, FR-278)
  * muestra el sello, la advertencia de no pagar otra vez y «Continuar el pago» en lugar de «Pagar ahora». Con costo, el historial de
  * intentos de pago en oraciones (T370, FR-284).
@@ -17,13 +18,12 @@ import { ErrorDeCarga } from '../../institucion/comunes'
 import { HistorialDePagos } from '../pago/HistorialDePagos'
 import { AdvertenciaDePagoEnCurso, SelloDePagoEnCurso } from '../pago/PagoEnCurso'
 import { Cargando } from '../presentacion/comunes'
+import { LineaDeTiempo } from './LineaDeTiempo'
 
 export interface PropiedadesDelSeguimiento {
   cliente?: typeof clienteDeApi
   expedienteId: string
 }
-
-const ESTADOS_DEL_PASO = { hecho: 'hecho', actual: 'en curso', pendiente: 'pendiente' } as const
 
 export const TITULOS_DE_CONSTANCIA: Record<string, string> = {
   presentacion: 'Constancia de presentación',
@@ -116,20 +116,7 @@ export function PantallaDeSeguimiento({ cliente = clienteDeApi, expedienteId }: 
         <h2 id="avance" className="font-titulo text-lg">
           Avance
         </h2>
-        <ol aria-label="Avance del trámite" className="flex flex-col gap-1.5">
-          {(expediente.avance ?? []).map((paso, indice) => {
-            const estado = paso.estado ?? 'pendiente'
-            return (
-              <li
-                key={paso.nombre ?? indice}
-                aria-current={estado === 'actual' ? 'step' : undefined}
-                className={estado === 'actual' ? 'font-semibold text-tinta-sepia' : estado === 'hecho' ? 'text-cuero-verde' : 'text-tinta-tenue'}
-              >
-                {`${paso.nombre ?? ''} (${ESTADOS_DEL_PASO[estado]})`}
-              </li>
-            )
-          })}
-        </ol>
+        <LineaDeTiempo pasos={expediente.avance ?? []} />
       </section>
       <Pagos cliente={cliente} expedienteId={expedienteId} conCosto={expediente.costo !== undefined && !/^0+(\.0+)?$/.test(expediente.costo)} />
       <Constancias cliente={cliente} expedienteId={expedienteId} />

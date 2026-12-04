@@ -141,8 +141,43 @@ describe('PantallaDeSeguimiento (pantalla 45)', () => {
     mostrar()
 
     const pasos = within(await screen.findByRole('list', { name: 'Avance del trámite' })).getAllByRole('listitem')
-    expect(pasos.map((p) => p.textContent)).toEqual(['Presentado (hecho)', 'Revisión (en curso)', 'Atención (pendiente)', 'Respuesta (pendiente)'])
+    expect(pasos).toHaveLength(4)
     expect(pasos[1]).toHaveAttribute('aria-current', 'step')
+    for (const indice of [0, 2, 3]) {
+      expect(pasos[indice]).not.toHaveAttribute('aria-current')
+    }
+  })
+
+  it('dibuja el avance como línea de tiempo: una lista ordenada con el nombre y el estado de cada paso en texto (FR-286)', async () => {
+    mostrar()
+
+    const lista = await screen.findByRole('list', { name: 'Avance del trámite' })
+    expect(lista.tagName).toBe('OL')
+    const pasos = within(lista).getAllByRole('listitem')
+    const nombres = ['Presentado', 'Revisión', 'Atención', 'Respuesta']
+    const estados = ['Hecho', 'En curso', 'Pendiente', 'Pendiente']
+    pasos.forEach((paso, indice) => {
+      expect(within(paso).getByText(nombres[indice]!)).toBeInTheDocument()
+      expect(within(paso).getByText(estados[indice]!)).toBeInTheDocument()
+    })
+  })
+
+  it('cada paso lleva un marcador según su estado, oculto a lectores de pantalla porque el estado ya está en texto (FR-286)', async () => {
+    mostrar()
+
+    const pasos = within(await screen.findByRole('list', { name: 'Avance del trámite' })).getAllByRole('listitem')
+    const marcadores = pasos.map((paso) => paso.querySelector('[data-marcador]'))
+    expect(marcadores.map((m) => m?.getAttribute('data-marcador'))).toEqual(['hecho', 'actual', 'pendiente', 'pendiente'])
+    for (const marcador of marcadores) {
+      expect(marcador?.closest('[aria-hidden="true"]')).not.toBeNull()
+    }
+  })
+
+  it('los pasos que no son el último llevan una línea que los une con el siguiente', async () => {
+    mostrar()
+
+    const pasos = within(await screen.findByRole('list', { name: 'Avance del trámite' })).getAllByRole('listitem')
+    expect(pasos.map((paso) => paso.querySelector('[data-conector]') !== null)).toEqual([true, true, true, false])
   })
 
   it('con el plazo suspendido lo dice en lugar de la fecha', async () => {
