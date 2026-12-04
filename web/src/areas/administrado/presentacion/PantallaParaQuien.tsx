@@ -1,22 +1,59 @@
 /*
  * Pantalla 60, paso 2 de 4 de la presentación: «¿Para quién es el trámite?» (T255, FR-268, FR-269, RNF-16). «Para mí» pide la
  * situación propia (estudiante con su grado o exalumno con su año de egreso); «Para un estudiante que represento» pide sus nombres,
- * su DNI, su situación y la relación (padre, madre o apoderado). Un error deja a la persona en el formulario con lo que escribió y
- * mueve el foco al mensaje. Al continuar se crea el borrador y se pasa a adjuntar.
+ * su DNI, su situación y la relación (padre, madre o apoderado). Un error deja a la persona en el formulario con lo que escribió. El
+ * error de un campo, sea que lo detecte la interfaz o lo devuelva la API en `errores[].campo`, se muestra junto a ese campo y el foco
+ * pasa a él (T374, RNF-29 c). Los demás errores van en el aviso general con el foco en el mensaje. Al continuar se crea el borrador
+ * y se pasa a adjuntar.
  */
 import { useMutation } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { clienteDeApi, resolver } from '../../../api/cliente'
 import { ErrorDeApi, mensajeParaCodigo } from '../../../api/errores'
 import type { CrearBorrador } from '../../../api/presentacion'
-import { Aviso, Boton, CampoDeFormulario } from '../../../componentes'
+import { Aviso, Boton, CampoDeFormulario, cn } from '../../../componentes'
 import { RUTAS, rutaDeDocumentos } from '../../../rutas/areas'
 import { CabeceraDelPaso } from './comunes'
 
 type ParaQuien = 'propio' | 'representacion'
 type Situacion = 'estudiante' | 'exalumno'
 type Relacion = 'padre' | 'madre' | 'apoderado'
+
+/** Campos del formulario que pueden tener su propio error. */
+type Campo = 'nombres' | 'dni' | 'relacion' | 'grado' | 'anioEgreso'
+
+const MENSAJES_DE_CAMPO: Readonly<Record<Campo, string>> = {
+  nombres: 'Escriba los nombres y apellidos del estudiante.',
+  dni: 'El DNI del estudiante tiene 8 dígitos. Revíselo y vuelva a intentarlo.',
+  relacion: 'Elija su relación con el estudiante. Puede ser padre, madre o apoderado.',
+  grado: 'Escriba el grado que cursa.',
+  anioEgreso: 'Escriba el año de egreso con cuatro cifras (por ejemplo, 2019).',
+}
+
+/** Último tramo del nombre de campo de la API en minúsculas (`beneficiario.dni`, `condicionPropia.anioEgreso`) y el campo de la pantalla. */
+const CAMPO_POR_NOMBRE_DE_LA_API: Readonly<Record<string, Campo>> = {
+  nombres: 'nombres',
+  dni: 'dni',
+  relacion: 'relacion',
+  grado: 'grado',
+  anioegreso: 'anioEgreso',
+}
+
+/** El campo de la pantalla al que pertenece un error de la API, si lo hay. */
+function campoDelError(fallo: ErrorDeApi): Campo | undefined {
+  if (fallo.codigo === 'dni_igual_al_solicitante') {
+    return 'dni'
+  }
+  for (const error of fallo.errores) {
+    const nombre = error.campo?.split('.').pop()?.toLowerCase()
+    const campo = nombre === undefined ? undefined : CAMPO_POR_NOMBRE_DE_LA_API[nombre]
+    if (campo !== undefined) {
+      return campo
+    }
+  }
+  return undefined
+}
 
 export interface PropiedadesParaQuien {
   cliente?: typeof clienteDeApi
@@ -45,6 +82,18 @@ export function PantallaParaQuien({ cliente = clienteDeApi, tramiteId }: Propied
   const [dni, setDni] = useState('')
   const [relacion, setRelacion] = useState<Relacion | ''>('')
   const [error, setError] = useState<{ mensaje: string; vez: number } | undefined>()
+  const [errorDeCampo, setErrorDeCampo] = useState<{ campo: Campo; mensaje: string; vez: number } | undefined>()
+  const campos = useRef<Partial<Record<Campo, HTMLElement | null>>>({})
+
+  // El foco pasa al campo con error cada vez que aparece uno nuevo, también si es el mismo campo otra vez.
+  useEffect(() => {
+    if (errorDeCampo === undefined) {
+      return
+    }
+    const elemento = campos.current[errorDeCampo.campo]
+    elemento?.scrollIntoView?.({ block: 'center' })
+    elemento?.focus({ preventScroll: true })
+  }, [errorDeCampo])
 
   const crear = useMutation({
     mutationFn: (cuerpo: CrearBorrador) => resolver(cliente.POST('/presentaciones/borradores', { body: cuerpo })),
@@ -54,39 +103,58 @@ export function PantallaParaQuien({ cliente = clienteDeApi, tramiteId }: Propied
         void navegar(RUTAS.administrado.ingresar) // sin sesión: primero inicia sesión
         return
       }
+      if (fallo instanceof ErrorDeApi) {
+        const campo = campoDelError(fallo)
+        if (campo !== undefined) {
+          // El mensaje del servidor solo se usa si dice algo de ese campo; si no, el de la pantalla.
+          mostrarErrorDeCampo(campo, fallo.codigo === 'dni_igual_al_solicitante' ? fallo.message : MENSAJES_DE_CAMPO[campo])
+          return
+        }
+      }
       mostrarError(fallo instanceof ErrorDeApi ? fallo.message : mensajeParaCodigo(undefined))
     },
   })
 
   function mostrarError(mensaje: string) {
+    setErrorDeCampo(undefined)
     setError((anterior) => ({ mensaje, vez: (anterior?.vez ?? 0) + 1 }))
   }
 
+  function mostrarErrorDeCampo(campo: Campo, mensaje: string) {
+    setError(undefined)
+    setErrorDeCampo((anterior) => ({ campo, mensaje, vez: (anterior?.vez ?? 0) + 1 }))
+  }
+
+  /** Quita el error de un campo cuando la persona lo corrige. */
+  function corregir(campo: Campo) {
+    setErrorDeCampo((anterior) => (anterior?.campo === campo ? undefined : anterior))
+  }
+
   /** Valida en el navegador lo mismo que la API, para no hacer esperar a la persona; la API vuelve a validarlo todo. */
-  function validar(): string | undefined {
+  function validar(): { campo?: Campo; mensaje: string } | undefined {
     if (paraQuien === undefined) {
-      return 'Elija para quién es el trámite. Puede ser para usted o para un estudiante que representa.'
+      return { mensaje: 'Elija para quién es el trámite. Puede ser para usted o para un estudiante que representa.' }
     }
     if (paraQuien === 'representacion') {
       if (nombres.trim().length < 3) {
-        return 'Escriba los nombres y apellidos del estudiante.'
+        return { campo: 'nombres', mensaje: MENSAJES_DE_CAMPO.nombres }
       }
       if (!/^\d{8}$/.test(dni)) {
-        return 'El DNI del estudiante tiene 8 dígitos. Revíselo y vuelva a intentarlo.'
+        return { campo: 'dni', mensaje: MENSAJES_DE_CAMPO.dni }
       }
       if (relacion === '') {
-        return 'Elija su relación con el estudiante. Puede ser padre, madre o apoderado.'
+        return { campo: 'relacion', mensaje: MENSAJES_DE_CAMPO.relacion }
       }
     }
     if (situacion === undefined) {
-      return 'Elija si es estudiante o exalumno.'
+      return { mensaje: 'Elija si es estudiante o exalumno.' }
     }
     if (situacion === 'estudiante' && grado.trim() === '') {
-      return 'Escriba el grado que cursa.'
+      return { campo: 'grado', mensaje: MENSAJES_DE_CAMPO.grado }
     }
     const anio = Number(anioEgreso)
     if (situacion === 'exalumno' && (!Number.isInteger(anio) || anio < 1950 || anio > new Date().getFullYear())) {
-      return 'Escriba el año de egreso con cuatro cifras (por ejemplo, 2019).'
+      return { campo: 'anioEgreso', mensaje: MENSAJES_DE_CAMPO.anioEgreso }
     }
     return undefined
   }
@@ -95,9 +163,15 @@ export function PantallaParaQuien({ cliente = clienteDeApi, tramiteId }: Propied
     evento.preventDefault()
     const problema = validar()
     if (problema !== undefined) {
-      mostrarError(problema)
+      if (problema.campo === undefined) {
+        mostrarError(problema.mensaje)
+      } else {
+        mostrarErrorDeCampo(problema.campo, problema.mensaje)
+      }
       return
     }
+    setError(undefined)
+    setErrorDeCampo(undefined)
     const condicion =
       situacion === 'estudiante' ? { situacion: 'estudiante' as const, grado: grado.trim() } : { situacion: 'exalumno' as const, anioEgreso: Number(anioEgreso) }
     crear.mutate(
@@ -105,6 +179,11 @@ export function PantallaParaQuien({ cliente = clienteDeApi, tramiteId }: Propied
         ? { tramiteId, paraQuien: 'propio', condicionPropia: condicion }
         : { tramiteId, paraQuien: 'representacion', beneficiario: { nombres: nombres.trim(), dni, ...condicion }, relacion: relacion as Relacion },
     )
+  }
+
+  /** El error del campo, o nada si el error vigente es de otro campo. */
+  function mensajeDe(campo: Campo): string | undefined {
+    return errorDeCampo?.campo === campo ? errorDeCampo.mensaje : undefined
   }
 
   const esPropio = paraQuien === 'propio'
@@ -132,7 +211,19 @@ export function PantallaParaQuien({ cliente = clienteDeApi, tramiteId }: Propied
 
       {paraQuien === 'representacion' ? (
         <>
-          <CampoDeFormulario etiqueta="Nombres y apellidos del estudiante" autoComplete="off" value={nombres} onChange={(e) => setNombres(e.target.value)} />
+          <CampoDeFormulario
+            etiqueta="Nombres y apellidos del estudiante"
+            autoComplete="off"
+            value={nombres}
+            error={mensajeDe('nombres')}
+            ref={(elemento) => {
+              campos.current.nombres = elemento
+            }}
+            onChange={(e) => {
+              setNombres(e.target.value)
+              corregir('nombres')
+            }}
+          />
           <CampoDeFormulario
             etiqueta="DNI del estudiante"
             ayuda="8 dígitos. Se escribe como dato y no se pide copia del DNI."
@@ -140,7 +231,14 @@ export function PantallaParaQuien({ cliente = clienteDeApi, tramiteId }: Propied
             maxLength={8}
             autoComplete="off"
             value={dni}
-            onChange={(e) => setDni(e.target.value.replace(/\D/g, ''))}
+            error={mensajeDe('dni')}
+            ref={(elemento) => {
+              campos.current.dni = elemento
+            }}
+            onChange={(e) => {
+              setDni(e.target.value.replace(/\D/g, ''))
+              corregir('dni')
+            }}
           />
           <div className="flex flex-col gap-1.5">
             <label htmlFor="relacion" className="text-base font-semibold text-tinta-sepia">
@@ -149,14 +247,30 @@ export function PantallaParaQuien({ cliente = clienteDeApi, tramiteId }: Propied
             <select
               id="relacion"
               value={relacion}
-              onChange={(e) => setRelacion(e.target.value as Relacion | '')}
-              className="min-h-11 rounded-control border-2 border-borde-campo bg-papel-claro px-3 py-2 text-campo focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta-sepia"
+              ref={(elemento) => {
+                campos.current.relacion = elemento
+              }}
+              aria-invalid={mensajeDe('relacion') === undefined ? undefined : true}
+              aria-describedby={mensajeDe('relacion') === undefined ? undefined : 'relacion-error'}
+              onChange={(e) => {
+                setRelacion(e.target.value as Relacion | '')
+                corregir('relacion')
+              }}
+              className={cn(
+                'min-h-11 rounded-control border-2 bg-papel-claro px-3 py-2 text-campo focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta-sepia',
+                mensajeDe('relacion') === undefined ? 'border-borde-campo' : 'border-lacre',
+              )}
             >
               <option value="">Elija una opción</option>
               <option value="padre">Padre</option>
               <option value="madre">Madre</option>
               <option value="apoderado">Apoderado</option>
             </select>
+            {mensajeDe('relacion') === undefined ? null : (
+              <p id="relacion-error" role="alert" className="text-sm font-semibold text-lacre">
+                {mensajeDe('relacion')}
+              </p>
+            )}
             {relacion === 'apoderado' ? <p className="text-sm text-tinta-tenue">Como apoderado, le pediremos una carta poder simple.</p> : null}
           </div>
         </>
@@ -172,10 +286,35 @@ export function PantallaParaQuien({ cliente = clienteDeApi, tramiteId }: Propied
             Exalumno
           </Opcion>
           {situacion === 'estudiante' ? (
-            <CampoDeFormulario etiqueta="Grado" ayuda="Por ejemplo, 3.º de secundaria." value={grado} onChange={(e) => setGrado(e.target.value)} />
+            <CampoDeFormulario
+              etiqueta="Grado"
+              ayuda="Por ejemplo, 3.º de secundaria."
+              value={grado}
+              error={mensajeDe('grado')}
+              ref={(elemento) => {
+                campos.current.grado = elemento
+              }}
+              onChange={(e) => {
+                setGrado(e.target.value)
+                corregir('grado')
+              }}
+            />
           ) : null}
           {situacion === 'exalumno' ? (
-            <CampoDeFormulario etiqueta="Año de egreso" inputMode="numeric" maxLength={4} value={anioEgreso} onChange={(e) => setAnioEgreso(e.target.value.replace(/\D/g, ''))} />
+            <CampoDeFormulario
+              etiqueta="Año de egreso"
+              inputMode="numeric"
+              maxLength={4}
+              value={anioEgreso}
+              error={mensajeDe('anioEgreso')}
+              ref={(elemento) => {
+                campos.current.anioEgreso = elemento
+              }}
+              onChange={(e) => {
+                setAnioEgreso(e.target.value.replace(/\D/g, ''))
+                corregir('anioEgreso')
+              }}
+            />
           ) : null}
         </fieldset>
       )}

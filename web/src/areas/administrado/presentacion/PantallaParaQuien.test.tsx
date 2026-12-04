@@ -74,37 +74,118 @@ describe('PantallaParaQuien (pantalla 60)', () => {
     expect(api.total()).toBe(0)
   })
 
-  it('un DNI que no tiene 8 dígitos se señala sin llamar a la API', async () => {
+  /** Llena la representación con un estudiante exalumno; el DNI y los nombres se pueden cambiar. */
+  async function llenarRepresentacion(usuario: ReturnType<typeof userEvent.setup>, { dni = '40123456', nombres = 'Luis Quispe Ramos' } = {}) {
+    await usuario.click(screen.getByRole('radio', { name: 'Para un estudiante que represento' }))
+    if (nombres !== '') await usuario.type(screen.getByLabelText('Nombres y apellidos del estudiante'), nombres)
+    await usuario.type(screen.getByLabelText('DNI del estudiante'), dni)
+    await usuario.click(screen.getByRole('radio', { name: 'Exalumno' }))
+    await usuario.type(screen.getByLabelText('Año de egreso'), '2020')
+    await usuario.selectOptions(screen.getByLabelText('Su relación con el estudiante'), 'madre')
+  }
+
+  /** Respuesta 422 `validacion` de la API con los errores por campo (`campo` y `codigo`). */
+  function validacion(...campos: string[]): Response {
+    return new Response(
+      JSON.stringify({
+        type: 'about:blank',
+        title: 'Revise los datos ingresados.',
+        status: 422,
+        codigo: 'validacion',
+        errores: campos.map((campo) => ({ campo, codigo: 'valor_invalido' })),
+      }),
+      { status: 422, headers: { 'Content-Type': 'application/problem+json' } },
+    )
+  }
+
+  /** El error de un campo está junto a él, enlazado con `aria-describedby`, y el foco está en el campo (RNF-29 c). */
+  function esperarErrorJuntoAlCampo(campo: HTMLElement, texto: string | RegExp) {
+    expect(campo).toHaveAttribute('aria-invalid', 'true')
+    expect(campo).toHaveFocus()
+    const alerta = screen.getByRole('alert')
+    expect(alerta).toHaveTextContent(texto)
+    expect(campo.getAttribute('aria-describedby')).toContain(alerta.id)
+  }
+
+  it('un DNI que no tiene 8 dígitos se señala junto al campo, con el foco en él y sin llamar a la API', async () => {
     const usuario = userEvent.setup()
     const api = mostrar()
 
-    await usuario.click(screen.getByRole('radio', { name: 'Para un estudiante que represento' }))
-    await usuario.type(screen.getByLabelText('Nombres y apellidos del estudiante'), 'Luis Quispe Ramos')
-    await usuario.type(screen.getByLabelText('DNI del estudiante'), '7123')
-    await usuario.click(screen.getByRole('radio', { name: 'Exalumno' }))
-    await usuario.type(screen.getByLabelText('Año de egreso'), '2020')
-    await usuario.selectOptions(screen.getByLabelText('Su relación con el estudiante'), 'madre')
+    await llenarRepresentacion(usuario, { dni: '7123' })
     await usuario.click(screen.getByRole('button', { name: 'Continuar' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('El DNI del estudiante tiene 8 dígitos')
+    await screen.findByRole('alert')
+    esperarErrorJuntoAlCampo(screen.getByLabelText('DNI del estudiante'), 'El DNI del estudiante tiene 8 dígitos')
     expect(api.total()).toBe(0)
   })
 
-  it('un DNI igual al del solicitante muestra el mensaje del servidor con el foco y conserva lo escrito', async () => {
+  it('un DNI igual al del solicitante muestra el mensaje del servidor junto al campo, con el foco en él y conserva lo escrito', async () => {
     const usuario = userEvent.setup()
     mostrar({ [CREAR]: () => problema(422, 'dni_igual_al_solicitante') })
 
-    await usuario.click(screen.getByRole('radio', { name: 'Para un estudiante que represento' }))
-    await usuario.type(screen.getByLabelText('Nombres y apellidos del estudiante'), 'Luis Quispe Ramos')
-    await usuario.type(screen.getByLabelText('DNI del estudiante'), '40123456')
-    await usuario.click(screen.getByRole('radio', { name: 'Exalumno' }))
-    await usuario.type(screen.getByLabelText('Año de egreso'), '2020')
-    await usuario.selectOptions(screen.getByLabelText('Su relación con el estudiante'), 'madre')
+    await llenarRepresentacion(usuario)
+    await usuario.click(screen.getByRole('button', { name: 'Continuar' }))
+
+    await screen.findByRole('alert')
+    const dni = screen.getByLabelText('DNI del estudiante')
+    esperarErrorJuntoAlCampo(dni, 'Elija la opción «Para mí» si el trámite es para usted.')
+    expect(dni).toHaveValue('40123456')
+  })
+
+  it.each([
+    ['beneficiario.dni', 'DNI del estudiante', 'El DNI del estudiante tiene 8 dígitos'],
+    ['beneficiario.nombres', 'Nombres y apellidos del estudiante', 'Escriba los nombres y apellidos del estudiante.'],
+    ['beneficiario.anioEgreso', 'Año de egreso', 'Escriba el año de egreso con cuatro cifras'],
+    ['relacion', 'Su relación con el estudiante', 'Elija su relación con el estudiante.'],
+  ])('el error de %s que devuelve la API se muestra junto a «%s» con el foco en el campo', async (campoDeLaApi, etiqueta, texto) => {
+    const usuario = userEvent.setup()
+    mostrar({ [CREAR]: () => validacion(campoDeLaApi) })
+
+    await llenarRepresentacion(usuario)
+    await usuario.click(screen.getByRole('button', { name: 'Continuar' }))
+
+    await screen.findByRole('alert')
+    esperarErrorJuntoAlCampo(screen.getByLabelText(etiqueta), texto)
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+  })
+
+  it('el error del grado que devuelve la API se muestra junto al grado de quien presenta para sí', async () => {
+    const usuario = userEvent.setup()
+    mostrar({ [CREAR]: () => validacion('condicionPropia.grado') })
+
+    await usuario.click(screen.getByRole('radio', { name: 'Para mí' }))
+    await usuario.click(screen.getByRole('radio', { name: 'Estudiante' }))
+    await usuario.type(screen.getByLabelText('Grado'), '3.º de secundaria')
+    await usuario.click(screen.getByRole('button', { name: 'Continuar' }))
+
+    await screen.findByRole('alert')
+    esperarErrorJuntoAlCampo(screen.getByLabelText('Grado'), 'Escriba el grado que cursa.')
+  })
+
+  it('un campo que la pantalla no tiene deja el aviso general con el foco en el mensaje', async () => {
+    const usuario = userEvent.setup()
+    mostrar({ [CREAR]: () => validacion('campoDesconocido') })
+
+    await llenarRepresentacion(usuario)
     await usuario.click(screen.getByRole('button', { name: 'Continuar' }))
 
     const alerta = await screen.findByRole('alert')
-    expect(alerta).toHaveTextContent('Elija la opción «Para mí» si el trámite es para usted.')
+    expect(alerta).toHaveTextContent('Algunos datos no son válidos')
     expect(alerta).toHaveFocus()
-    expect(screen.getByLabelText('DNI del estudiante')).toHaveValue('40123456')
+    expect(screen.getByLabelText('DNI del estudiante')).not.toHaveAttribute('aria-invalid')
+  })
+
+  it('al corregir el campo se quita su error', async () => {
+    const usuario = userEvent.setup()
+    mostrar({ [CREAR]: () => problema(422, 'dni_igual_al_solicitante') })
+
+    await llenarRepresentacion(usuario)
+    await usuario.click(screen.getByRole('button', { name: 'Continuar' }))
+    await screen.findByRole('alert')
+
+    await usuario.type(screen.getByLabelText('DNI del estudiante'), '{Backspace}')
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('DNI del estudiante')).not.toHaveAttribute('aria-invalid')
   })
 })
