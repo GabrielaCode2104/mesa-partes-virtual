@@ -789,6 +789,29 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Alertas'
+  /gestion/areas:
+    get:
+      tags: [Gestión]
+      summary: Áreas activas de la institución para elegir el destino de una derivación
+      description: |
+        FR-236, enmienda 14 (P130). Para mesa de partes, responsables de área y dirección. Devuelve solo las áreas
+        activas de la institución activa, con su identificador y su nombre, ordenadas por nombre. Con ellas la
+        pantalla 57 ofrece «Derivar a» y marca como desvío el área que no es el siguiente paso de la ruta sugerida.
+        Otros roles reciben `403`.
+      operationId: obtenerAreasDeGestion
+      responses:
+        '200':
+          description: Áreas activas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AreasDeGestion'
+        '403':
+          description: La persona no es del personal de gestión (`sin_permiso`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
   /gestion/expedientes/{expedienteId}:
     get:
       tags: [Gestión]
@@ -2174,6 +2197,21 @@ components:
               type: integer
             observados:
               type: integer
+    AreasDeGestion:
+      type: object
+      required: [areas]
+      properties:
+        areas:
+          type: array
+          items:
+            type: object
+            required: [id, nombre]
+            properties:
+              id:
+                type: string
+                format: uuid
+              nombre:
+                type: string
     Alertas:
       type: object
       required: [porVencer, vencidos]
@@ -2260,6 +2298,10 @@ components:
           items:
             type: object
             properties:
+              areaId:
+                type: string
+                format: uuid
+                description: Enmienda 14 (P130). Para comparar con el destino elegido y saber si es un desvío (FR-236)
               area:
                 type: string
               accion:

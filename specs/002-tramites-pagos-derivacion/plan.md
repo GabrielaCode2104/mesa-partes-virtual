@@ -209,7 +209,7 @@ Las 24 pantallas nuevas del lienzo versión 37 y su correspondencia con el dise�
 | 26 Horario (módulo 1, ampliada) | `institucion/*` | `actualizarHorarioConTramites` (409 `horario_con_tramites_activos`) |
 | 52 a 54 Bandejas | `personal/bandejas` | `obtenerBandeja`, `obtenerAlertas` |
 | 55 Expediente y hoja de ruta | `personal/expediente` | `obtenerExpedienteDeGestion`, `tomarExpediente`, `adjuntarRespuesta`, `enviarAAprobacion`, `devolverExpediente`, `archivarExpediente` |
-| 57 Verificar y derivar, 56 Observar | `personal/expediente` | `verificarYDerivar`, `observarExpediente` |
+| 57 Verificar y derivar, 56 Observar | `personal/expediente` | `verificarYDerivar`, `observarExpediente`, `obtenerAreasDeGestion` (enmienda 14, P130) |
 | 58 Aprobar y firmar, 59 Notificar | `personal/expediente` | `resolverExpediente`, `notificarExpediente` |
 
 **Reglas de interfaz heredadas**: tokens de RNF-14 (Tailwind 4), mensajes claros y foco en errores (RNF-16, lo verifican las pruebas de interfaz), encabezado institucional (RNF-17), `CampoDeContrasena` en los campos de credenciales de pago (RNF-15), subida de archivos con progreso mediante `XMLHttpRequest` (sin paquetes nuevos).
