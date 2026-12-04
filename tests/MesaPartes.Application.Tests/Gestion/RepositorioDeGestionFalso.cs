@@ -1,0 +1,122 @@
+using MesaPartes.Application.Gestion;
+using MesaPartes.Domain.Documentos;
+using MesaPartes.Domain.Expedientes;
+
+namespace MesaPartes.Application.Tests.Gestion;
+
+/// <summary>
+/// Repositorio de gestión en memoria (T280). Guarda lo agregado solo al llamar a <see cref="GuardarCambiosAsync"/>; con
+/// <see cref="OtraSolicitudGanaLaCarrera"/> el guardado responde falso y descarta la unidad de trabajo, como el control optimista
+/// por versión de Infrastructure.
+/// </summary>
+internal sealed class RepositorioDeGestionFalso : IRepositorioDeGestion
+{
+    private readonly List<object> _porGuardar = [];
+
+    public Dictionary<(Guid Usuario, string Rol), ActorDeGestion> Actores { get; } = [];
+
+    public Dictionary<Guid, ExpedienteParaGestion> Expedientes { get; } = [];
+
+    public List<Movimiento> Movimientos { get; } = [];
+
+    public List<VerificacionDeRequisito> Verificaciones { get; } = [];
+
+    public List<Observacion> Observaciones { get; } = [];
+
+    public List<Adjunto> Adjuntos { get; } = [];
+
+    public int PlazoSubsanacionDias { get; set; } = 2;
+
+    public bool OtraSolicitudGanaLaCarrera { get; set; }
+
+    public int Guardados { get; private set; }
+
+    public FiltroDeBandeja? UltimoFiltro { get; private set; }
+
+    public int? UltimaPagina { get; private set; }
+
+    public void Agregar(ActorDeGestion actor) => Actores[(actor.Id, actor.Rol)] = actor;
+
+    public void Agregar(ExpedienteParaGestion expediente) => Expedientes[expediente.Expediente.Id] = expediente;
+
+    public Task<ActorDeGestion?> ActorAsync(Guid usuarioId, string rol, CancellationToken cancelacion)
+        => Task.FromResult(Actores.GetValueOrDefault((usuarioId, rol)));
+
+    public Task<ExpedienteParaGestion?> ExpedienteAsync(Guid expedienteId, CancellationToken cancelacion)
+        => Task.FromResult(Expedientes.GetValueOrDefault(expedienteId));
+
+    public Task<IReadOnlyList<Movimiento>> HojaDeRutaAsync(Guid expedienteId, CancellationToken cancelacion)
+        => Task.FromResult<IReadOnlyList<Movimiento>>([.. Movimientos.Where(m => m.ExpedienteId == expedienteId).OrderBy(m => m.Secuencia)]);
+
+    public Task<Observacion?> ObservacionPendienteAsync(Guid expedienteId, CancellationToken cancelacion)
+        => Task.FromResult(Observaciones.LastOrDefault(o => o.ExpedienteId == expedienteId && o.Estado == EstadoDeObservacion.Pendiente));
+
+    public Task<bool> TieneDocumentoDeRespuestaAsync(Guid expedienteId, CancellationToken cancelacion)
+        => Task.FromResult(Adjuntos.Any(a => a.ExpedienteId == expedienteId && a.Rol == RolDeAdjunto.Respuesta));
+
+    public Task<CupoDeAdjuntos> CupoDelExpedienteAsync(Guid expedienteId, CancellationToken cancelacion)
+    {
+        var delExpediente = Adjuntos.Where(a => a.ExpedienteId == expedienteId).ToList();
+        return Task.FromResult(new CupoDeAdjuntos(delExpediente.Count, delExpediente.Sum(a => a.TamanoBytes)));
+    }
+
+    public Task<int> SiguienteSecuenciaAsync(Guid expedienteId, CancellationToken cancelacion)
+        => Task.FromResult(Movimientos.Where(m => m.ExpedienteId == expedienteId).Select(m => m.Secuencia).DefaultIfEmpty(0).Max() + 1);
+
+    public Task<int> PlazoSubsanacionDiasAsync(CancellationToken cancelacion) => Task.FromResult(PlazoSubsanacionDias);
+
+    public void Agregar(Movimiento movimiento) => _porGuardar.Add(movimiento);
+
+    public void Agregar(VerificacionDeRequisito verificacion) => _porGuardar.Add(verificacion);
+
+    public void Agregar(Observacion observacion) => _porGuardar.Add(observacion);
+
+    public void Agregar(Adjunto adjunto) => _porGuardar.Add(adjunto);
+
+    public Task<bool> GuardarCambiosAsync(CancellationToken cancelacion)
+    {
+        Guardados++;
+        if (OtraSolicitudGanaLaCarrera)
+        {
+            OtraSolicitudGanaLaCarrera = false;
+            _porGuardar.Clear();
+            return Task.FromResult(false);
+        }
+
+        Movimientos.AddRange(_porGuardar.OfType<Movimiento>());
+        Verificaciones.AddRange(_porGuardar.OfType<VerificacionDeRequisito>());
+        Observaciones.AddRange(_porGuardar.OfType<Observacion>());
+        Adjuntos.AddRange(_porGuardar.OfType<Adjunto>());
+        _porGuardar.Clear();
+        return Task.FromResult(true);
+    }
+
+    public Task<BandejaVista> BandejaAsync(FiltroDeBandeja filtro, int pagina, DateTimeOffset ahora, CancellationToken cancelacion)
+    {
+        UltimoFiltro = filtro;
+        UltimaPagina = pagina;
+        var elementos = Expedientes.Values
+            .Where(e => filtro.Estados.Contains(e.Expediente.Estado) && (filtro.AreaId is null || e.Expediente.AreaActualId == filtro.AreaId))
+            .Select(e => new ElementoDeBandejaVista(
+                e.Expediente.Id, e.Expediente.NumeroVisible, e.Expediente.TramiteCongelado.Nombre, e.Expediente.Estado, e.Expediente.PresentadoEn,
+                e.Expediente.VenceEn, null, false, false, false, null, null, e.Expediente.Version))
+            .ToList();
+        return Task.FromResult(new BandejaVista(elementos, elementos.Count, pagina, null));
+    }
+
+    public Task<ExpedienteDeGestionVista?> VistaAsync(Guid expedienteId, CancellationToken cancelacion)
+    {
+        if (!Expedientes.TryGetValue(expedienteId, out var datos))
+        {
+            return Task.FromResult<ExpedienteDeGestionVista?>(null);
+        }
+
+        var e = datos.Expediente;
+        return Task.FromResult<ExpedienteDeGestionVista?>(new ExpedienteDeGestionVista(
+            e.Id, e.NumeroVisible, e.TramiteCongelado.Nombre, e.Estado, e.Version,
+            new PersonaDeGestionVista("Rosa", "4•••••78"),
+            new BeneficiarioDeGestionVista("Rosa", "4•••••78", "estudiante", "5.º de secundaria", datos.Relacion),
+            e.PresentadoEn, e.VenceEn, e.PlazoSuspendido, e.DiasRestantesSuspension,
+            [], [], [], [], []));
+    }
+}

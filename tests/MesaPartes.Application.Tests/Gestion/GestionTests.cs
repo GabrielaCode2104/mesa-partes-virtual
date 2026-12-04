@@ -1,0 +1,415 @@
+using System.Text;
+using MesaPartes.Application.Gestion;
+using MesaPartes.Application.Tests.Presentacion;
+using MesaPartes.Domain.Auditoria;
+using MesaPartes.Domain.Compartido;
+using MesaPartes.Domain.Configuracion;
+using MesaPartes.Domain.Documentos;
+using MesaPartes.Domain.Expedientes;
+using MesaPartes.Domain.Seguridad;
+using MesaPartes.Domain.Tramites;
+
+namespace MesaPartes.Application.Tests.Gestion;
+
+/// <summary>
+/// T280 (FR-229 a FR-240, FR-263, FR-266): casos de uso de <c>Application.Gestion</c> con puertos en memoria. Cada comando
+/// identifica a la persona por su cuenta y su rol, aplica la regla del propio expediente antes de todo, compara la versión que vio
+/// la persona, delega la transición en el expediente y audita lo que ocurrió, también los rechazos. Septiembre de 2026, lunes a
+/// viernes de 8:00 a 17:00; el expediente gratuito de 10 días se presentó el martes 01/09 a las 10:00.
+/// </summary>
+public sealed class GestionTests
+{
+    private static readonly Guid Institucion = Guid.NewGuid();
+    private static readonly Guid AreaMesa = Guid.NewGuid();
+    private static readonly Guid AreaSecretaria = Guid.NewGuid();
+    private static readonly Guid AreaDireccion = Guid.NewGuid();
+    private static readonly Guid AreaTesoreria = Guid.NewGuid();
+    private static readonly DateTimeOffset Presentado = new(2026, 9, 1, 15, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset Ahora = new(2026, 9, 2, 15, 0, 0, TimeSpan.Zero); // miércoles 10:00 en Lima
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private readonly RepositorioDeGestionFalso _repositorio = new();
+    private readonly AlmacenDeDocumentosFalso _almacen = new();
+    private readonly BandejaFalsa _bandeja = new();
+    private readonly AuditoriaDePresentacionFalsa _auditoria = new();
+    private readonly RelojDePresentacion _reloj = new(Ahora);
+    private readonly ServicioDeGestion _gestion;
+    private readonly Guid _solicitante = Guid.NewGuid();
+    private readonly ActorDeGestion _mesa = new(Guid.NewGuid(), Roles.MesaDePartes, AreaMesa, "idx-mesa");
+    private readonly ActorDeGestion _responsable = new(Guid.NewGuid(), Roles.ResponsableDeArea, AreaSecretaria, "idx-responsable");
+    private readonly ActorDeGestion _director = new(Guid.NewGuid(), Roles.Director, AreaDireccion, "idx-director");
+    private readonly Expediente _expediente;
+
+    public GestionTests()
+    {
+        _gestion = new ServicioDeGestion(
+            _repositorio, _almacen, new CalendarioFalso(), _bandeja, _auditoria, new ContextoDePresentacionFalso(Institucion), _reloj);
+        _repositorio.Agregar(_mesa);
+        _repositorio.Agregar(_responsable);
+        _repositorio.Agregar(_director);
+        _expediente = NuevoExpediente();
+    }
+
+    private Expediente NuevoExpediente(string relacion = RelacionConElBeneficiario.Propio)
+    {
+        var tramite = Tramite.Crear(Institucion, "Constancia de estudios", "Constancia.", Dinero.Crear(0m).Valor, 10, AreaMesa,
+            [new NuevoRequisito("Solicitud dirigida al director", true, ModalidadDeRequisito.Adjuntar, "Solicitud", CondicionDeRequisito.Siempre)],
+            [
+                new NuevoPaso(AreaMesa, AccionDePaso.RevisarRequisitos),
+                new NuevoPaso(AreaSecretaria, AccionDePaso.Atender),
+                new NuevoPaso(AreaDireccion, AccionDePaso.AprobarFirmar),
+            ]).Valor;
+        var horario = HorarioDeAtencion.Crear([.. Enumerable.Range(1, 5).Select(d => new TramoDeAtencion(d, new TimeOnly(8, 0), new TimeOnly(17, 0)))]).Valor;
+        var expediente = Expediente.Presentar(Institucion, NumeroDeExpediente.Crear(2026, 7), TramiteCongelado.Desde(tramite), _solicitante,
+            Guid.NewGuid(), Presentado, horario, new HashSet<DateOnly>()).Valor.Expediente;
+        _repositorio.Agregar(new ExpedienteParaGestion(expediente, "idx-solicitante", "idx-beneficiario", relacion, "rosa@ejemplo.pe"));
+        return expediente;
+    }
+
+    private string Solicitud => _expediente.TramiteCongelado.Requisitos[0].Id.ToString();
+
+    private EntradaVerificarYDerivar TodoConforme(int version = 1, Guid? area = null, string? motivoDesvio = null)
+        => new(version, [new FilaDeVerificacion(Solicitud, true)], area, null, null, motivoDesvio);
+
+    private async Task DerivarASecretariaAsync()
+        => Assert.True((await _gestion.VerificarYDerivarAsync(_mesa.Id, _mesa.Rol, _expediente.Id, TodoConforme(), Ct)).EsExito);
+
+    private async Task TomarAsync()
+    {
+        await DerivarASecretariaAsync();
+        Assert.True((await _gestion.TomarAsync(_responsable.Id, _responsable.Rol, _expediente.Id, _expediente.Version, Ct)).EsExito);
+    }
+
+    private static byte[] Pdf() => Encoding.ASCII.GetBytes("%PDF-1.7\nrespuesta del colegio\n%%EOF");
+
+    private List<string> Acciones() => [.. _auditoria.Eventos.Select(e => e.Accion)];
+
+    // Bandejas (FR-237)
+
+    [Fact]
+    public async Task Mesa_de_partes_ve_los_expedientes_en_revision_sin_filtro_de_area_y_excluyendo_los_suyos()
+    {
+        var bandeja = await _gestion.BandejaAsync(_mesa.Id, _mesa.Rol, "en_revision", 1, Ct);
+
+        Assert.True(bandeja.EsExito);
+        Assert.Equal(_expediente.Id, Assert.Single(bandeja.Valor.Elementos).Id);
+        var filtro = _repositorio.UltimoFiltro!;
+        Assert.Equal([EstadoDeExpediente.EnRevision], filtro.Estados);
+        Assert.Null(filtro.AreaId);
+        Assert.Equal(_mesa.Id, filtro.ActorId);
+        Assert.Equal("idx-mesa", filtro.ActorDniIdx);
+    }
+
+    [Fact]
+    public async Task La_vista_observados_de_mesa_de_partes_pide_los_observados()
+    {
+        await _gestion.BandejaAsync(_mesa.Id, _mesa.Rol, "observados", 2, Ct);
+
+        Assert.Equal([EstadoDeExpediente.Observado], _repositorio.UltimoFiltro!.Estados);
+        Assert.Equal(2, _repositorio.UltimaPagina);
+    }
+
+    [Theory]
+    [InlineData("derivados", EstadoDeExpediente.Derivado)]
+    [InlineData("en_atencion", EstadoDeExpediente.EnAtencion)]
+    public async Task El_responsable_de_area_ve_solo_su_area(string vista, string estado)
+    {
+        await _gestion.BandejaAsync(_responsable.Id, _responsable.Rol, vista, 1, Ct);
+
+        Assert.Equal([estado], _repositorio.UltimoFiltro!.Estados);
+        Assert.Equal(AreaSecretaria, _repositorio.UltimoFiltro.AreaId);
+    }
+
+    [Fact]
+    public async Task El_director_ve_los_expedientes_para_aprobacion()
+    {
+        await _gestion.BandejaAsync(_director.Id, _director.Rol, "para_aprobacion", 1, Ct);
+
+        Assert.Equal([EstadoDeExpediente.ParaAprobacion], _repositorio.UltimoFiltro!.Estados);
+    }
+
+    [Theory]
+    [InlineData(Roles.MesaDePartes, "derivados")]
+    [InlineData(Roles.ResponsableDeArea, "en_revision")]
+    [InlineData(Roles.Director, "observados")]
+    [InlineData(Roles.MesaDePartes, "otra")]
+    public async Task Una_vista_que_no_corresponde_al_rol_responde_sin_permiso(string rol, string vista)
+    {
+        var actor = rol == Roles.MesaDePartes ? _mesa : rol == Roles.Director ? _director : _responsable;
+
+        var bandeja = await _gestion.BandejaAsync(actor.Id, rol, vista, 1, Ct);
+
+        Assert.Equal("sin_permiso", bandeja.Error!.Codigo);
+        Assert.Null(_repositorio.UltimoFiltro);
+    }
+
+    [Fact]
+    public async Task Quien_no_es_personal_de_la_institucion_no_tiene_bandeja()
+    {
+        var bandeja = await _gestion.BandejaAsync(Guid.NewGuid(), Roles.AdministradorDeInstitucion, "en_revision", 1, Ct);
+
+        Assert.Equal("sin_permiso", bandeja.Error!.Codigo);
+    }
+
+    // Expediente de gestión y regla del propio expediente (FR-233, FR-240)
+
+    [Fact]
+    public async Task El_expediente_trae_las_acciones_permitidas_para_el_rol_y_el_estado()
+    {
+        var vista = await _gestion.ObtenerAsync(_mesa.Id, _mesa.Rol, _expediente.Id, Ct);
+
+        Assert.True(vista.EsExito);
+        Assert.Equal(
+            [AccionDeTransicion.VerificarYDerivar, AccionDeTransicion.Observar],
+            vista.Valor.AccionesPermitidas);
+    }
+
+    [Fact]
+    public async Task Un_expediente_inexistente_responde_no_encontrado()
+    {
+        var vista = await _gestion.ObtenerAsync(_mesa.Id, _mesa.Rol, Guid.NewGuid(), Ct);
+
+        Assert.Equal("no_encontrado", vista.Error!.Codigo);
+    }
+
+    [Theory]
+    [InlineData("idx-solicitante")]
+    [InlineData("idx-beneficiario")]
+    public async Task Ver_o_mover_un_expediente_propio_responde_expediente_propio_y_queda_auditado(string dniIdx)
+    {
+        var propio = new ActorDeGestion(Guid.NewGuid(), Roles.MesaDePartes, AreaMesa, dniIdx);
+        _repositorio.Agregar(propio);
+
+        var vista = await _gestion.ObtenerAsync(propio.Id, propio.Rol, _expediente.Id, Ct);
+        var derivar = await _gestion.VerificarYDerivarAsync(propio.Id, propio.Rol, _expediente.Id, TodoConforme(), Ct);
+
+        Assert.Equal("expediente_propio", vista.Error!.Codigo);
+        Assert.Equal("expediente_propio", derivar.Error!.Codigo);
+        Assert.Equal(EstadoDeExpediente.EnRevision, _expediente.Estado);
+        Assert.Empty(_repositorio.Movimientos);
+        Assert.Equal([CatalogoDeAcciones.ExpedienteAccesoDenegadoPropio, CatalogoDeAcciones.ExpedienteAccesoDenegadoPropio], Acciones());
+        Assert.All(_auditoria.Eventos, e => Assert.Equal(_expediente.Id, e.EntidadId));
+        Assert.Equal(2, _repositorio.Guardados);
+    }
+
+    // Verificar y derivar (FR-235, FR-236, FR-266)
+
+    [Fact]
+    public async Task Verificar_y_derivar_guarda_la_hoja_de_ruta_las_filas_y_la_auditoria()
+    {
+        var resultado = await _gestion.VerificarYDerivarAsync(_mesa.Id, _mesa.Rol, _expediente.Id, TodoConforme(), Ct);
+
+        Assert.True(resultado.EsExito, resultado.Error?.Codigo);
+        Assert.Equal(EstadoDeExpediente.Derivado, resultado.Valor.Estado);
+        Assert.Equal(2, resultado.Valor.Version);
+        Assert.Equal([AccionDeMovimiento.Verificado, AccionDeMovimiento.Derivado], _repositorio.Movimientos.Select(m => m.Accion));
+        Assert.Equal([1, 2], _repositorio.Movimientos.Select(m => m.Secuencia));
+        Assert.Equal(Solicitud, Assert.Single(_repositorio.Verificaciones).RequisitoClave);
+        Assert.Equal([CatalogoDeAcciones.ExpedienteVerificado, CatalogoDeAcciones.ExpedienteDerivado], Acciones());
+        Assert.All(_auditoria.Eventos, e =>
+        {
+            Assert.Equal(_mesa.Id, e.ActorUsuarioId);
+            Assert.Equal(Roles.MesaDePartes, e.ActorRol);
+        });
+    }
+
+    [Fact]
+    public async Task Un_desvio_con_motivo_se_audita_ademas_como_desvio()
+    {
+        var resultado = await _gestion.VerificarYDerivarAsync(
+            _mesa.Id, _mesa.Rol, _expediente.Id, TodoConforme(area: AreaTesoreria, motivoDesvio: "Revisar la deuda primero."), Ct);
+
+        Assert.True(resultado.EsExito);
+        Assert.Contains(CatalogoDeAcciones.ExpedienteDesvio, Acciones());
+        Assert.True(_repositorio.Movimientos.Single(m => m.Accion == AccionDeMovimiento.Derivado).EsDesvio);
+    }
+
+    [Fact]
+    public async Task Con_un_requisito_no_conforme_responde_requisito_faltante_sin_guardar_nada()
+    {
+        var entrada = new EntradaVerificarYDerivar(1, [new FilaDeVerificacion(Solicitud, false)], null, null, null, null);
+
+        var resultado = await _gestion.VerificarYDerivarAsync(_mesa.Id, _mesa.Rol, _expediente.Id, entrada, Ct);
+
+        Assert.Equal("requisito_faltante", resultado.Error!.Codigo);
+        Assert.Empty(_repositorio.Movimientos);
+        Assert.Equal(0, _repositorio.Guardados);
+    }
+
+    [Fact]
+    public async Task Con_una_version_distinta_de_la_vista_responde_conflicto_de_estado_y_lo_audita()
+    {
+        var resultado = await _gestion.VerificarYDerivarAsync(_mesa.Id, _mesa.Rol, _expediente.Id, TodoConforme(version: 7), Ct);
+
+        Assert.Equal("conflicto_de_estado", resultado.Error!.Codigo);
+        Assert.Equal(EstadoDeExpediente.EnRevision, _expediente.Estado);
+        Assert.Empty(_repositorio.Movimientos);
+        Assert.Equal([CatalogoDeAcciones.ExpedienteConflictoDeEstado], Acciones());
+    }
+
+    [Fact]
+    public async Task Si_otra_solicitud_guarda_primero_responde_conflicto_de_estado_sin_hoja_de_ruta_y_lo_audita()
+    {
+        _repositorio.OtraSolicitudGanaLaCarrera = true;
+
+        var resultado = await _gestion.VerificarYDerivarAsync(_mesa.Id, _mesa.Rol, _expediente.Id, TodoConforme(), Ct);
+
+        Assert.Equal("conflicto_de_estado", resultado.Error!.Codigo);
+        Assert.Empty(_repositorio.Movimientos);
+        Assert.Equal(CatalogoDeAcciones.ExpedienteConflictoDeEstado, Acciones()[^1]);
+        Assert.Equal(2, _repositorio.Guardados);
+    }
+
+    [Fact]
+    public async Task Una_transicion_no_permitida_responde_409_y_se_audita_como_rechazada()
+    {
+        var resultado = await _gestion.TomarAsync(_responsable.Id, _responsable.Rol, _expediente.Id, 1, Ct);
+
+        Assert.Equal("transicion_no_permitida", resultado.Error!.Codigo);
+        Assert.Equal([CatalogoDeAcciones.ExpedienteTransicionRechazada], Acciones());
+        Assert.Equal(1, _repositorio.Guardados);
+    }
+
+    // Observar (FR-231, FR-243, FR-263)
+
+    [Fact]
+    public async Task Observar_usa_el_plazo_de_la_institucion_guarda_la_observacion_y_avisa_al_solicitante()
+    {
+        _repositorio.PlazoSubsanacionDias = 3;
+
+        var resultado = await _gestion.ObservarAsync(
+            _mesa.Id, _mesa.Rol, _expediente.Id, new EntradaObservar(1, "La solicitud no está firmada.", [Solicitud]), Ct);
+
+        Assert.True(resultado.EsExito, resultado.Error?.Codigo);
+        Assert.Equal(EstadoDeExpediente.Observado, _expediente.Estado);
+        var observacion = Assert.Single(_repositorio.Observaciones);
+        Assert.Equal(new DateTimeOffset(2026, 9, 7, 22, 0, 0, TimeSpan.Zero), observacion.PlazoSubsanacionHasta); // 3, 4 y 7
+        Assert.Equal([AccionDeMovimiento.Observado, AccionDeMovimiento.PlazoSuspendido], _repositorio.Movimientos.Select(m => m.Accion));
+        Assert.Equal([CatalogoDeAcciones.ExpedienteObservado], Acciones());
+
+        var aviso = Assert.Single(_bandeja.Mensajes);
+        Assert.Equal(PlantillasDeGestion.ExpedienteObservado, aviso.Plantilla);
+        Assert.Equal("rosa@ejemplo.pe", aviso.Destinatario);
+        Assert.Equal("2026-000007", aviso.Parametros["numero"]);
+        Assert.DoesNotContain("no está firmada", string.Join(' ', aviso.Parametros.Values), StringComparison.Ordinal);
+    }
+
+    // Tomar, devolver, respuesta y aprobación (FR-234, FR-239)
+
+    [Fact]
+    public async Task El_responsable_toma_el_expediente_de_su_area()
+    {
+        await DerivarASecretariaAsync();
+
+        var resultado = await _gestion.TomarAsync(_responsable.Id, _responsable.Rol, _expediente.Id, 2, Ct);
+
+        Assert.True(resultado.EsExito, resultado.Error?.Codigo);
+        Assert.Equal(EstadoDeExpediente.EnAtencion, _expediente.Estado);
+        Assert.Equal(_responsable.Id, _expediente.PersonaAsignadaId);
+        Assert.Equal(CatalogoDeAcciones.ExpedienteTomado, Acciones()[^1]);
+    }
+
+    [Fact]
+    public async Task Devolver_usa_la_hoja_de_ruta_guardada_para_volver_a_mesa_de_partes()
+    {
+        await DerivarASecretariaAsync();
+
+        var resultado = await _gestion.DevolverAsync(
+            _responsable.Id, _responsable.Rol, _expediente.Id, new EntradaConMotivo(2, "No corresponde a esta área."), Ct);
+
+        Assert.True(resultado.EsExito, resultado.Error?.Codigo);
+        Assert.Equal(EstadoDeExpediente.EnRevision, _expediente.Estado);
+        Assert.Equal(AreaMesa, _expediente.AreaActualId);
+        Assert.Equal(3, _repositorio.Movimientos[^1].Secuencia);
+        Assert.Equal(CatalogoDeAcciones.ExpedienteDevuelto, Acciones()[^1]);
+    }
+
+    [Fact]
+    public async Task La_persona_asignada_adjunta_la_respuesta_en_PDF_cifrada_en_el_almacen()
+    {
+        await TomarAsync();
+
+        var adjunto = await _gestion.AdjuntarRespuestaAsync(
+            _responsable.Id, _responsable.Rol, _expediente.Id, "respuesta.pdf", Pdf(), _expediente.Version, Ct);
+
+        Assert.True(adjunto.EsExito, adjunto.Error?.Codigo);
+        Assert.Equal(RolDeAdjunto.Respuesta, adjunto.Valor.Rol);
+        Assert.Equal("respuesta.pdf", adjunto.Valor.Nombre);
+        var guardado = Assert.Single(_repositorio.Adjuntos);
+        Assert.Equal(_expediente.Id, guardado.ExpedienteId);
+        Assert.Null(guardado.BorradorId);
+        Assert.Equal(ReglasDeDocumentos.Huella(Pdf()), guardado.Sha256);
+        Assert.Equal(Pdf(), _almacen.Objetos[guardado.ClaveObjeto]);
+        Assert.StartsWith($"instituciones/{Institucion:D}/expedientes/{_expediente.Id:D}/", guardado.ClaveObjeto, StringComparison.Ordinal);
+        Assert.Equal(CatalogoDeAcciones.AdjuntoSubido, Acciones()[^1]);
+    }
+
+    [Fact]
+    public async Task La_respuesta_solo_se_acepta_en_PDF()
+    {
+        await TomarAsync();
+        byte[] png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00];
+
+        var adjunto = await _gestion.AdjuntarRespuestaAsync(
+            _responsable.Id, _responsable.Rol, _expediente.Id, "respuesta.png", png, null, Ct);
+
+        Assert.Equal("archivo_no_permitido", adjunto.Error!.Codigo);
+        Assert.Empty(_repositorio.Adjuntos);
+        Assert.Empty(_almacen.Objetos);
+    }
+
+    [Fact]
+    public async Task Solo_la_persona_asignada_y_en_atencion_adjunta_la_respuesta()
+    {
+        await DerivarASecretariaAsync();
+
+        var sinTomar = await _gestion.AdjuntarRespuestaAsync(
+            _responsable.Id, _responsable.Rol, _expediente.Id, "respuesta.pdf", Pdf(), null, Ct);
+
+        Assert.Equal("transicion_no_permitida", sinTomar.Error!.Codigo);
+        Assert.Empty(_almacen.Objetos);
+    }
+
+    [Fact]
+    public async Task Enviar_a_aprobacion_exige_la_respuesta_y_despues_pasa_a_para_aprobacion()
+    {
+        await TomarAsync();
+
+        var sinRespuesta = await _gestion.EnviarAAprobacionAsync(_responsable.Id, _responsable.Rol, _expediente.Id, 3, Ct);
+        Assert.Equal("documento_de_respuesta_requerido", sinRespuesta.Error!.Codigo);
+
+        await _gestion.AdjuntarRespuestaAsync(_responsable.Id, _responsable.Rol, _expediente.Id, "respuesta.pdf", Pdf(), 3, Ct);
+        var enviado = await _gestion.EnviarAAprobacionAsync(_responsable.Id, _responsable.Rol, _expediente.Id, 3, Ct);
+
+        Assert.True(enviado.EsExito, enviado.Error?.Codigo);
+        Assert.Equal(EstadoDeExpediente.ParaAprobacion, _expediente.Estado);
+        Assert.Equal(AccionDeMovimiento.EnviadoAAprobacion, _repositorio.Movimientos[^1].Accion);
+    }
+
+    // Archivar como no presentado (FR-231)
+
+    [Fact]
+    public async Task Un_observado_con_la_subsanacion_vencida_se_archiva_como_no_presentado()
+    {
+        await _gestion.ObservarAsync(_mesa.Id, _mesa.Rol, _expediente.Id, new EntradaObservar(1, "Falta la firma.", [Solicitud]), Ct);
+        _reloj.AhoraUtc = new DateTimeOffset(2026, 9, 8, 14, 0, 0, TimeSpan.Zero); // martes 08/09: venció el viernes 04/09
+
+        var resultado = await _gestion.ArchivarAsync(_mesa.Id, _mesa.Rol, _expediente.Id, new EntradaConMotivo(2, "No subsanó en el plazo."), Ct);
+
+        Assert.True(resultado.EsExito, resultado.Error?.Codigo);
+        Assert.Equal(EstadoDeExpediente.Archivado, _expediente.Estado);
+        Assert.Equal(CatalogoDeAcciones.ExpedienteArchivado, Acciones()[^1]);
+    }
+
+    [Fact]
+    public async Task Un_observado_aun_en_plazo_no_se_archiva()
+    {
+        await _gestion.ObservarAsync(_mesa.Id, _mesa.Rol, _expediente.Id, new EntradaObservar(1, "Falta la firma.", [Solicitud]), Ct);
+
+        var resultado = await _gestion.ArchivarAsync(_mesa.Id, _mesa.Rol, _expediente.Id, new EntradaConMotivo(2, "No subsanó en el plazo."), Ct);
+
+        Assert.Equal("transicion_no_permitida", resultado.Error!.Codigo);
+        Assert.Equal(EstadoDeExpediente.Observado, _expediente.Estado);
+    }
+}
