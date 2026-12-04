@@ -100,6 +100,38 @@ describe('PantallaDeDeclarar (pantalla 40)', () => {
     expect(screen.queryByRole('link', { name: 'Pagar ahora' })).not.toBeInTheDocument()
   })
 
+  /** Los enlaces con aspecto de botón principal (lacre). El secundario lleva contorno en tinta sepia. */
+  function enlacesPrincipales(): string[] {
+    return screen
+      .getAllByRole('link')
+      .filter((enlace) => enlace.className.includes('bg-lacre'))
+      .map((enlace) => enlace.textContent ?? '')
+  }
+
+  it('con costo solo «Pagar ahora» es el botón principal y la constancia y el seguimiento son secundarios (observación 14)', async () => {
+    mostrar({ [ENVIAR]: () => Response.json({ ...PRESENTADO, estado: 'pendiente_pago', costo: '15.00', debePagar: true }, { status: 201 }) })
+
+    await declararYEnviar()
+
+    await screen.findByRole('link', { name: 'Pagar ahora' })
+    expect(enlacesPrincipales()).toEqual(['Pagar ahora'])
+    expect(screen.getByRole('link', { name: 'Ver constancia de presentación' }).className).toContain('border-tinta-sepia')
+    expect(screen.getByRole('link', { name: 'Ver el seguimiento' }).className).toContain('border-tinta-sepia')
+    expect(screen.queryByRole('link', { name: 'Ir a mi casilla' })).not.toBeInTheDocument()
+  })
+
+  it('sin costo «Ir a mi casilla» es el único botón principal y lleva a la casilla (observación 14)', async () => {
+    mostrar()
+
+    await declararYEnviar()
+
+    await screen.findByRole('heading', { level: 1, name: 'Trámite presentado' })
+    expect(enlacesPrincipales()).toEqual(['Ir a mi casilla'])
+    expect(screen.getByRole('link', { name: 'Ir a mi casilla' })).toHaveAttribute('href', '/casilla')
+    expect(screen.getByRole('link', { name: 'Ver constancia de presentación' }).className).toContain('border-tinta-sepia')
+    expect(screen.getByRole('link', { name: 'Ver el seguimiento' }).className).toContain('border-tinta-sepia')
+  })
+
   it('mientras envía deshabilita el botón, así que un doble clic no envía dos veces', async () => {
     let responder: (respuesta: Response) => void = () => undefined
     const api = mostrar({ [ENVIAR]: () => new Promise<Response>((resolver) => (responder = resolver)) })

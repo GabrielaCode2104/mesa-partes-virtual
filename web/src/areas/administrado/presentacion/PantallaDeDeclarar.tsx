@@ -78,14 +78,19 @@ export function PantallaDeDeclarar({ cliente = clienteDeApi, borradorId }: Propi
               : 'Su expediente ya está en revisión. El plazo de atención empezó a contar.'}
           </p>
         </Tarjeta>
+        {/* T376 (observación 14): un solo botón principal. Con costo es «Pagar ahora»; sin costo, «Ir a mi casilla». */}
         {presentado.debePagar === true ? (
           // T368: la pantalla 41 lee el monto del expediente; no viaja en la navegación.
           <Boton asChild anchoCompleto>
             <Link to={rutaDelPago(presentado.id)}>Pagar ahora</Link>
           </Boton>
-        ) : null}
-        {presentado.constanciaId === undefined ? null : (
+        ) : (
           <Boton asChild anchoCompleto>
+            <Link to={RUTAS.administrado.casilla}>Ir a mi casilla</Link>
+          </Boton>
+        )}
+        {presentado.constanciaId === undefined ? null : (
+          <Boton asChild variante="secundario" anchoCompleto>
             <Link to={rutaDeLaConstancia(presentado.constanciaId)}>Ver constancia de presentación</Link>
           </Boton>
         )}
