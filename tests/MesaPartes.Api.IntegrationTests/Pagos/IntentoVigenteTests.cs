@@ -140,6 +140,18 @@ public sealed class IntentoVigenteTests(AccesorioPostgres postgres) : IAsyncLife
         Assert.False(await PagoEnCursoEnElSeguimientoAsync(expediente));
     }
 
+    [Fact]
+    public async Task El_seguimiento_trae_el_costo_y_debe_pagar_para_mostrar_el_monto_en_la_pantalla_41()
+    {
+        // T368 (enmienda 9, FR-282): la pantalla 41 toma el monto del expediente y no de la navegación.
+        var expediente = await PresentarAsync();
+
+        var cuerpo = await SeguimientoAsync(expediente);
+
+        Assert.Equal("15.00", cuerpo.GetProperty("costo").GetString());
+        Assert.True(cuerpo.GetProperty("debePagar").GetBoolean());
+    }
+
     private async Task<bool> PagoEnCursoEnElSeguimientoAsync(Guid expediente)
         => (await SeguimientoAsync(expediente)).GetProperty("pagoEnCurso").GetBoolean();
 

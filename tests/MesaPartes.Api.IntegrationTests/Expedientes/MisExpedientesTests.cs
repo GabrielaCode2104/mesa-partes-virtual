@@ -107,6 +107,9 @@ public sealed partial class MisExpedientesTests(AccesorioPostgres postgres) : IA
         Assert.DoesNotContain("comentario", texto, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("actor", texto, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("personaAsignada", texto, StringComparison.OrdinalIgnoreCase);
+        // T368 (enmienda 9, FR-282): un trámite gratuito declara su costo en cero y no debe pagarse.
+        Assert.Equal("0.00", cuerpo.GetProperty("costo").GetString());
+        Assert.False(cuerpo.GetProperty("debePagar").GetBoolean());
     }
 
     [Fact]

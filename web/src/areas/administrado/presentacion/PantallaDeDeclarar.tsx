@@ -79,11 +79,9 @@ export function PantallaDeDeclarar({ cliente = clienteDeApi, borradorId }: Propi
           </p>
         </Tarjeta>
         {presentado.debePagar === true ? (
-          // T274: el monto viaja solo para mostrarlo en la pantalla 41; el pago se inicia sin él.
+          // T368: la pantalla 41 lee el monto del expediente; no viaja en la navegación.
           <Boton asChild anchoCompleto>
-            <Link to={rutaDelPago(presentado.id)} state={{ monto: presentado.costo }}>
-              Pagar ahora
-            </Link>
+            <Link to={rutaDelPago(presentado.id)}>Pagar ahora</Link>
           </Boton>
         ) : null}
         {presentado.constanciaId === undefined ? null : (

@@ -2,7 +2,7 @@
  * Envoltorios para el router de la presentación y de los expedientes del administrado (T255, T256): cada uno lee su identificador
  * de la ruta; sin él vuelve al catálogo o a la casilla.
  */
-import { Navigate, useLocation, useParams, useSearchParams } from 'react-router'
+import { Navigate, useParams, useSearchParams } from 'react-router'
 import type { crearClienteDeApi } from '../api/cliente'
 import { PantallaDeConstancia } from '../areas/administrado/expedientes/PantallaDeConstancia'
 import { PantallaDeSeguimiento } from '../areas/administrado/expedientes/PantallaDeSeguimiento'
@@ -45,15 +45,13 @@ export function SeguimientoDeLaRuta({ cliente }: Propiedades) {
   )
 }
 
-/** Pantallas 41 y 42 (T274): el monto llega en el estado de la navegación desde la pantalla 40, solo para mostrarlo. */
+/** Pantallas 41 y 42 (T274, T368): el monto lo lee la pantalla del expediente, no del estado de la navegación. */
 export function PagoDeLaRuta({ cliente }: Propiedades) {
   const { expedienteId } = useParams()
-  const { state } = useLocation()
-  const monto = typeof (state as { monto?: unknown } | null)?.monto === 'string' ? (state as { monto: string }).monto : undefined
   return expedienteId === undefined ? (
     <Navigate to={RUTAS.administrado.casilla} replace />
   ) : (
-    <PantallaDePago {...conCliente(cliente)} expedienteId={expedienteId} {...(monto === undefined ? {} : { monto })} />
+    <PantallaDePago {...conCliente(cliente)} expedienteId={expedienteId} />
   )
 }
 

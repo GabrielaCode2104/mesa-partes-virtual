@@ -4,8 +4,8 @@
  * que el pago no se devuelve automáticamente si el trámite se deniega. El aviso de entorno de prueba depende del modo de la
  * credencial guardada (`obtenerEstadoDelPago`), no de un selector de la interfaz.
  *
- * El contrato no entrega el monto antes de iniciar el pago: llega desde la pantalla 40 (estado de la navegación) o, después de
- * iniciar, en `PagoIniciado.monto`. Sin él, el botón no muestra un monto inventado (decisión de T266).
+ * El monto sale del expediente (`costo`, enmienda 9, FR-282), así se ve también al entrar directo, sin pasar por la pantalla 40.
+ * Solo se muestra: nunca se envía al iniciar el pago. Después de iniciar, manda el de `PagoIniciado.monto`.
  */
 import { useMutation } from '@tanstack/react-query'
 import { CreditCard, LockKeyhole } from 'lucide-react'
@@ -22,8 +22,6 @@ import { formatearCosto } from '../tramites/formatos'
 
 interface Propiedades {
   expedienteId: string
-  /** Monto del TUPA ya conocido (por ejemplo, desde la pantalla 40); solo se muestra, nunca se envía. */
-  monto?: string
   cliente?: typeof clienteDeApi
   /** Lleva el navegador a la página de pago; las pruebas lo reemplazan. */
   irA?: (url: string) => void
@@ -31,7 +29,7 @@ interface Propiedades {
 
 const irAPorDefecto = (url: string) => window.location.assign(url)
 
-export function PantallaDePago({ expedienteId, monto, cliente = clienteDeApi, irA = irAPorDefecto }: Propiedades) {
+export function PantallaDePago({ expedienteId, cliente = clienteDeApi, irA = irAPorDefecto }: Propiedades) {
   const expediente = useMiExpediente(expedienteId, cliente)
   const estado = useEstadoDelPago(expedienteId, cliente)
   const [error, setError] = useState<{ codigo: string; vez: number }>()
@@ -52,7 +50,7 @@ export function PantallaDePago({ expedienteId, monto, cliente = clienteDeApi, ir
   }, [iniciado, irA])
 
   if (iniciado !== undefined) {
-    const aPagar = iniciado.monto ?? monto
+    const aPagar = iniciado.monto ?? expediente.data?.costo
     return (
       <div role="status" className="flex flex-col items-center gap-4 py-10 text-center">
         <div aria-hidden="true" className="size-14 animate-spin rounded-full border-[5px] border-filete border-t-lacre" />
@@ -91,6 +89,7 @@ export function PantallaDePago({ expedienteId, monto, cliente = clienteDeApi, ir
   }
 
   const datos = expediente.data
+  const monto = datos.costo
   const volver = (
     <Link to={rutaDelExpediente(expedienteId)} className="inline-flex min-h-11 items-center text-base">
       ‹ Volver a mi expediente

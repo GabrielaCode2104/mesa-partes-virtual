@@ -7,11 +7,20 @@ import { PantallaDePago } from './PantallaDePago'
 const EXPEDIENTE = 'GET /expedientes/e1'
 const ESTADO = 'GET /expedientes/e1/pagos/estado'
 const INICIAR = 'POST /expedientes/e1/pagos'
-const PENDIENTE = { id: 'e1', numero: '2026-000123', tramite: 'Certificado de estudios', estado: 'pendiente_pago', actualizadoEn: '2026-12-01T15:00:00Z' }
+const PENDIENTE = {
+  id: 'e1',
+  numero: '2026-000123',
+  tramite: 'Certificado de estudios',
+  estado: 'pendiente_pago',
+  actualizadoEn: '2026-12-01T15:00:00Z',
+  costo: '30.00',
+  debePagar: true,
+}
 const SIN_PAGO = { estado: 'sin_pago', expedienteEstado: 'pendiente_pago', modo: 'prueba' }
 const INICIADO = { pagoId: 'p1', urlDePago: 'https://www.mercadopago.com.pe/checkout/o1', modo: 'prueba', monto: '30.00' }
+const PAGAR = 'Pagar S/ 30.00 con Mercado Pago'
 
-function mostrar(respuestas: Parameters<typeof simularApi>[0] = {}, monto?: string) {
+function mostrar(respuestas: Parameters<typeof simularApi>[0] = {}) {
   const irA = vi.fn<(url: string) => void>()
   const api = simularApi({
     [EXPEDIENTE]: () => Response.json(PENDIENTE),
@@ -19,16 +28,14 @@ function mostrar(respuestas: Parameters<typeof simularApi>[0] = {}, monto?: stri
     [INICIAR]: () => Response.json(INICIADO, { status: 201 }),
     ...respuestas,
   })
-  renderizar(<PantallaDePago cliente={api.cliente} expedienteId="e1" irA={irA} {...(monto === undefined ? {} : { monto })} />, {
-    ruta: '/expedientes/e1/pagar',
-  })
+  renderizar(<PantallaDePago cliente={api.cliente} expedienteId="e1" irA={irA} />, { ruta: '/expedientes/e1/pagar' })
   return { api, irA }
 }
 
 /** Pantallas 41 y 42 (T266, FR-216, FR-217, FR-259, RNF-16): resumen antes de pagar y redirección a Mercado Pago. */
 describe('PantallaDePago (pantallas 41 y 42)', () => {
   it('resume el expediente, ofrece tarjeta o Yape y avisa antes del botón que el pago no se devuelve automáticamente', async () => {
-    mostrar({}, '30.00')
+    mostrar()
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Pagar su trámite' })).toBeInTheDocument()
     expect(screen.getByText('2026-000123')).toBeInTheDocument()
@@ -36,16 +43,21 @@ describe('PantallaDePago (pantallas 41 y 42)', () => {
     expect(screen.getByText(/Puede pagar con tarjeta o Yape/)).toBeInTheDocument()
     expect(screen.getByText(/nunca recibe ni guarda los datos de su tarjeta/)).toBeInTheDocument()
     const aviso = screen.getByText(/no se devuelve automáticamente/)
-    const boton = screen.getByRole('button', { name: 'Pagar S/ 30.00 con Mercado Pago' })
+    const boton = screen.getByRole('button', { name: PAGAR })
     expect(aviso.compareDocumentPosition(boton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByText(/Este monto lo fija la institución/)).toBeInTheDocument()
   })
 
-  it('sin el monto a la mano no lo inventa: el botón dice solo «Pagar con Mercado Pago»', async () => {
+  it('al entrar directo, sin estado de navegación, muestra el monto del expediente en grande junto al número y el trámite (FR-282)', async () => {
     mostrar()
 
-    expect(await screen.findByRole('button', { name: 'Pagar con Mercado Pago' })).toBeEnabled()
-    expect(screen.queryByText(/S\/ /)).not.toBeInTheDocument()
+    const monto = await screen.findByText('S/ 30.00')
+    expect(monto).toHaveClass('text-3xl')
+    const resumen = monto.closest('section')
+    expect(resumen).not.toBeNull()
+    expect(resumen).toHaveTextContent('2026-000123')
+    expect(resumen).toHaveTextContent('Certificado de estudios')
+    expect(screen.getByText('Monto a pagar')).toBeInTheDocument()
   })
 
   it('muestra el aviso de entorno de prueba solo si el modo no es de producción', async () => {
@@ -56,7 +68,7 @@ describe('PantallaDePago (pantallas 41 y 42)', () => {
   it('en producción no muestra el aviso de entorno de prueba', async () => {
     mostrar({ [ESTADO]: () => Response.json({ ...SIN_PAGO, modo: 'produccion' }) })
 
-    await screen.findByRole('button', { name: 'Pagar con Mercado Pago' })
+    await screen.findByRole('button', { name: PAGAR })
     expect(screen.queryByText('Entorno de prueba')).not.toBeInTheDocument()
   })
 
@@ -64,7 +76,7 @@ describe('PantallaDePago (pantallas 41 y 42)', () => {
     const usuario = userEvent.setup()
     const { api, irA } = mostrar()
 
-    await usuario.click(await screen.findByRole('button', { name: 'Pagar con Mercado Pago' }))
+    await usuario.click(await screen.findByRole('button', { name: PAGAR }))
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Lo llevamos a Mercado Pago' })).toBeInTheDocument()
     expect(screen.getByText(/Pagará S\/ 30.00 en la página segura de Mercado Pago/)).toBeInTheDocument()
@@ -78,12 +90,12 @@ describe('PantallaDePago (pantallas 41 y 42)', () => {
     const usuario = userEvent.setup()
     mostrar({ [INICIAR]: () => problema(422, 'pagos_no_habilitados') })
 
-    await usuario.click(await screen.findByRole('button', { name: 'Pagar con Mercado Pago' }))
+    await usuario.click(await screen.findByRole('button', { name: PAGAR }))
 
     const alerta = await screen.findByRole('alert')
     expect(alerta).toHaveTextContent('No se puede pagar en línea por ahora')
     expect(alerta).toHaveTextContent('Su expediente sigue registrado')
-    expect(screen.getByRole('button', { name: 'Pagar con Mercado Pago' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: PAGAR })).toBeDisabled()
   })
 
   it('si Mercado Pago no responde avisa que no se cobró nada y permite reintentar', async () => {
@@ -93,13 +105,13 @@ describe('PantallaDePago (pantallas 41 y 42)', () => {
       [INICIAR]: () => (++veces === 1 ? problema(503, 'pasarela_no_disponible') : Response.json(INICIADO, { status: 201 })),
     })
 
-    await usuario.click(await screen.findByRole('button', { name: 'Pagar con Mercado Pago' }))
+    await usuario.click(await screen.findByRole('button', { name: PAGAR }))
     const alerta = await screen.findByRole('alert')
     expect(alerta).toHaveTextContent('No se pudo iniciar el pago')
     expect(alerta).toHaveTextContent('No se le cobró nada')
     expect(alerta).toHaveFocus()
 
-    await usuario.click(screen.getByRole('button', { name: 'Pagar con Mercado Pago' }))
+    await usuario.click(screen.getByRole('button', { name: PAGAR }))
     await waitFor(() => expect(irA).toHaveBeenCalledOnce())
     expect(api.veces(INICIAR)).toBe(2)
   })
