@@ -37,6 +37,16 @@ describe('PantallaDeAdjuntar (pantalla 39)', () => {
     expect(screen.queryByText('Carta poder simple')).toBeNull()
   })
 
+  it('un nombre de archivo largo se acorta con la extensión y el nombre completo sigue disponible (RNF-29 d)', async () => {
+    const nombre = 'partida-de-nacimiento-del-estudiante.pdf'
+    mostrar(() => borrador('madre', [{ ...ADJUNTO, nombre }]))
+
+    const lista = await screen.findByRole('list', { name: 'Documentos que pide el trámite' })
+    expect(within(lista).getByText('partida-de-naci….pdf')).toBeInTheDocument()
+    expect(within(lista).getByTitle(nombre)).toBeInTheDocument()
+    expect(within(lista).getByRole('button', { name: `Quitar ${nombre}` })).toBeInTheDocument()
+  })
+
   it('muestra el progreso de la subida y luego el archivo con el contador de archivos y megabytes', async () => {
     const usuario = userEvent.setup()
     let adjuntos: object[] = []

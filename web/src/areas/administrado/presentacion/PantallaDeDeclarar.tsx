@@ -11,7 +11,7 @@ import { Link } from 'react-router'
 import { clienteDeApi, resolver } from '../../../api/cliente'
 import { ErrorDeApi, mensajeParaCodigo } from '../../../api/errores'
 import { CLAVE_DE_MIS_EXPEDIENTES, useBorrador, type ExpedientePresentado } from '../../../api/presentacion'
-import { Aviso, Boton, Sello, Tarjeta } from '../../../componentes'
+import { Aviso, Boton, NombreDeArchivo, Sello, Tarjeta } from '../../../componentes'
 import { RUTAS, rutaDeLaConstancia, rutaDelExpediente, rutaDelPago } from '../../../rutas/areas'
 import { ErrorDeCarga } from '../../institucion/comunes'
 import { formatearCosto } from '../tramites/formatos'
@@ -149,8 +149,8 @@ export function PantallaDeDeclarar({ cliente = clienteDeApi, borradorId }: Propi
                 ) : (
                   <ul className="flex flex-col gap-1">
                     {borrador.adjuntos.map((adjunto) => (
-                      <li key={adjunto.id} className="break-all">
-                        {adjunto.nombre}
+                      <li key={adjunto.id}>
+                        <NombreDeArchivo nombre={adjunto.nombre} />
                       </li>
                     ))}
                   </ul>

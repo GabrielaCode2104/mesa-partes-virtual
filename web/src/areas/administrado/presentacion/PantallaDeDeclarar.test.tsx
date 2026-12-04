@@ -41,6 +41,15 @@ describe('PantallaDeDeclarar (pantalla 40)', () => {
     expect(resumen).toHaveTextContent('Gratuito')
   })
 
+  it('un nombre de archivo largo se acorta con la extensión y el nombre completo sigue disponible (RNF-29 d)', async () => {
+    const nombre = 'partida-de-nacimiento-del-estudiante.pdf'
+    mostrar({}, borrador('apoderado', [{ ...ADJUNTO, nombre }]))
+
+    const resumen = await screen.findByRole('region', { name: 'Resumen' })
+    expect(within(resumen).getByText('partida-de-naci….pdf')).toBeInTheDocument()
+    expect(within(resumen).getByTitle(nombre)).toBeInTheDocument()
+  })
+
   it('sin marcar la declaración avisa con el foco y no envía', async () => {
     const usuario = userEvent.setup()
     const api = mostrar()

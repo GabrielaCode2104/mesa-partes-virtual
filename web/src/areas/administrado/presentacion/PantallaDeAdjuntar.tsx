@@ -10,7 +10,7 @@ import { useNavigate } from 'react-router'
 import { clienteDeApi, resolver } from '../../../api/cliente'
 import { ErrorDeApi, mensajeParaCodigo } from '../../../api/errores'
 import { claveDelBorrador, megabytes, subirConProgreso, useBorrador, type AdjuntoDeBorrador, type SubirArchivo } from '../../../api/presentacion'
-import { Aviso, Boton, Tarjeta } from '../../../componentes'
+import { Aviso, Boton, NombreDeArchivo, Tarjeta } from '../../../componentes'
 import { RUTAS, rutaDeEnvio } from '../../../rutas/areas'
 import { ErrorDeCarga } from '../../institucion/comunes'
 import { avisoDeBorrador, CabeceraDelPaso, Cargando } from './comunes'
@@ -126,7 +126,7 @@ export function PantallaDeAdjuntar({ cliente = clienteDeApi, borradorId, subir =
                     <ul className="mt-2 flex flex-col gap-1">
                       {adjuntos.map((adjunto) => (
                         <li key={adjunto.id} className="flex items-center justify-between gap-2 text-base">
-                          <span className="min-w-0 break-all">{adjunto.nombre}</span>
+                          <NombreDeArchivo nombre={adjunto.nombre} className="min-w-0" />
                           <Boton variante="secundario" aria-label={`Quitar ${adjunto.nombre}`} cargando={quitar.isPending} onClick={() => quitar.mutate(adjunto)}>
                             Quitar
                           </Boton>

@@ -8,5 +8,6 @@ export { EncabezadoInstitucional, type PropiedadesDelEncabezado } from './Encabe
 export { EstadoVacio, type PropiedadesDelEstadoVacio } from './EstadoVacio'
 export { Filete } from './Filete'
 export { NavegacionInferior, type ElementoDeNavegacion } from './NavegacionInferior'
+export { NombreDeArchivo, type PropiedadesDelNombreDeArchivo } from './NombreDeArchivo'
 export { Sello, type PropiedadesDelSello } from './Sello'
 export { Tarjeta, type PropiedadesDeLaTarjeta } from './Tarjeta'
