@@ -66,7 +66,7 @@ public sealed partial class ServicioDeRegistro(
     // ---------- primer paso: validar los datos (FR-049) ----------
 
     private const string MotivoConAviso = "Se avisó al titular por correo.";
-    private const string MotivoSinAviso = "No se avisó al titular: ya se le avisó en la última hora.";
+    private const string MotivoSinAviso = "No se avisó al titular. Ya se le avisó en la última hora.";
 
     private static ErrorDeDominio DniYaRegistrado => ErrorDeDominio.Conflicto(
         "dni_ya_registrado",
@@ -88,7 +88,7 @@ public sealed partial class ServicioDeRegistro(
         if (!ReglasDeRegistro.DniValido(dni) || !ReglasDeRegistro.CorreoValido(correo) || !ReglasDeRegistro.CelularValido(datos.Celular?.Trim())
             || !ReglasDeRegistro.NombresValidos(datos.Nombres?.Trim()))
         {
-            return Resultado.Fallo(ErrorDeDominio.Validacion("validacion", "Revise los datos ingresados: hay campos con errores."));
+            return Resultado.Fallo(ErrorDeDominio.Validacion("validacion", "Revise los datos ingresados. Hay campos con errores."));
         }
 
         var rechazo = await RechazarSiYaExisteAsync(indices.DeDni(dni!), indices.DeCorreo(correo!), direccionIp, cancelacion);
@@ -164,7 +164,7 @@ public sealed partial class ServicioDeRegistro(
         if (!ReglasDeRegistro.DniValido(dni) || !ReglasDeRegistro.CorreoValido(correo) || !ReglasDeRegistro.CelularValido(celular)
             || !ReglasDeRegistro.NombresValidos(nombres) || contrasena.Length == 0)
         {
-            return Resultado.Fallo<RegistroIniciado>(ErrorDeDominio.Validacion("validacion", "Revise los datos ingresados: hay campos con errores."));
+            return Resultado.Fallo<RegistroIniciado>(ErrorDeDominio.Validacion("validacion", "Revise los datos ingresados. Hay campos con errores."));
         }
 
         var vigentes = await VigentesAsync(cancelacion);
@@ -182,7 +182,7 @@ public sealed partial class ServicioDeRegistro(
         if (faltantes.Count > 0)
         {
             return Resultado.Fallo<RegistroIniciado>(ErrorDeDominio.Validacion(
-                "aceptacion_requerida", $"Debe aceptar para continuar: {string.Join(", ", faltantes.Select(NombreDeLaAceptacion))}."));
+                "aceptacion_requerida", $"Para continuar, debe aceptar {string.Join(", ", faltantes.Select(NombreDeLaAceptacion))}."));
         }
 
         if (politica.Validar(contrasena, dni!).Count > 0)
@@ -412,7 +412,7 @@ public sealed partial class ServicioDeRegistro(
         if (faltantes.Count > 0)
         {
             return Resultado.Fallo<DatosDeCasilla>(ErrorDeDominio.Validacion(
-                "aceptacion_requerida", $"Debe aceptar para continuar: {string.Join(", ", faltantes.Select(NombreDeLaAceptacion))}."));
+                "aceptacion_requerida", $"Para continuar, debe aceptar {string.Join(", ", faltantes.Select(NombreDeLaAceptacion))}."));
         }
 
         var ahora = reloj.AhoraUtc;

@@ -96,14 +96,14 @@ public static class PlantillasDeMensajes
                 esSms
                     ? $"Mesa de Partes Virtual: se desactivó la verificación en dos pasos de su cuenta en {parametros["institucion"]}. Si no fue usted, use «¿Olvidó su contraseña?»."
                     : $"La verificación en dos pasos de su cuenta en {parametros["institucion"]} se desactivó, y se borraron la clave de su " +
-                      "aplicación autenticadora y sus códigos de recuperación. Si fue usted, no tiene que hacer nada; puede volver a " +
+                      "aplicación autenticadora y sus códigos de recuperación. Si fue usted, no tiene que hacer nada. Puede volver a " +
                       "activarla cuando quiera desde «Mi cuenta». Si no fue usted, use «¿Olvidó su contraseña?» en la página de la " +
                       "institución para crear una contraseña nueva y comuníquese con la institución."),
             IntentoDeRegistro => new MensajeRenderizado(
                 "Alguien intentó crear una casilla con su DNI",
                 $"Alguien intentó crear una casilla en {parametros["institucion"]} con su DNI, que ya tiene una casilla. " +
                 "No se creó nada y su casilla sigue como estaba. Si fue usted, inicie sesión o use «¿Olvidó su contraseña?» " +
-                "en la página de la institución. Si no fue usted, no tiene que hacer nada: su contraseña sigue siendo la misma, " +
+                "en la página de la institución. Si no fue usted, no tiene que hacer nada, porque su contraseña sigue siendo la misma, " +
                 "pero puede comunicárselo a la institución."),
             PlantillasDeLaPresentacion.ExpedientePresentado => new MensajeRenderizado(
                 $"Expediente {parametros["numero"]} presentado",

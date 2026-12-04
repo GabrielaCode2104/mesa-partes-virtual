@@ -76,7 +76,7 @@ describe('PantallaDeHorario', () => {
     await usuario.click(screen.getByRole('button', { name: 'Guardar horario' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'El horario no es válido: el miércoles el cierre debe ser posterior a la apertura. No se guardó ningún cambio.',
+      'El horario no es válido. El miércoles el cierre debe ser posterior a la apertura. No se guardó ningún cambio.',
     )
     expect(screen.getByLabelText('Apertura del primer tramo del miércoles')).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByLabelText('Cierre del primer tramo del miércoles')).toHaveAttribute('aria-invalid', 'true')
@@ -240,7 +240,7 @@ describe('PantallaDeHorario', () => {
       await usuario.click(screen.getByRole('button', { name: 'Guardar horario' }))
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        'El horario no es válido: dos tramos del miércoles se cruzan. El segundo debe empezar cuando el primero termina o después. No se guardó ningún cambio.',
+        'El horario no es válido. Dos tramos del miércoles se cruzan. El segundo debe empezar cuando el primero termina o después. No se guardó ningún cambio.',
       )
       expect(screen.getByLabelText('Cierre del primer tramo del miércoles')).toHaveAttribute('aria-invalid', 'true')
       expect(screen.getByLabelText('Apertura del segundo tramo del miércoles')).toHaveAttribute('aria-invalid', 'true')
@@ -257,7 +257,7 @@ describe('PantallaDeHorario', () => {
       await usuario.click(screen.getByRole('button', { name: 'Guardar horario' }))
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        'El horario no es válido: el miércoles, en el segundo tramo, el cierre debe ser posterior a la apertura. No se guardó ningún cambio.',
+        'El horario no es válido. El miércoles, en el segundo tramo, el cierre debe ser posterior a la apertura. No se guardó ningún cambio.',
       )
       expect(screen.getByLabelText('Cierre del segundo tramo del miércoles')).toHaveAttribute('aria-invalid', 'true')
       expect(screen.getByLabelText('Cierre del primer tramo del miércoles')).not.toHaveAttribute('aria-invalid', 'true')

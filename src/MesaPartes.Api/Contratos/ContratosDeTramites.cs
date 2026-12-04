@@ -7,7 +7,7 @@ namespace MesaPartes.Api.Contratos;
 public sealed record AdvertenciaRespuesta(string Codigo, string Mensaje, int RequisitoIndice)
 {
     private const string MensajeDelDni =
-        "Este requisito menciona el DNI. Según el Decreto Legislativo 1246 no se debe exigir copia del DNI: revise si de verdad la necesita.";
+        "Este requisito menciona el DNI. Según el Decreto Legislativo 1246 no se debe exigir copia del DNI. Revise si de verdad la necesita.";
 
     public static AdvertenciaRespuesta De(AdvertenciaDeRequisito advertencia)
     {

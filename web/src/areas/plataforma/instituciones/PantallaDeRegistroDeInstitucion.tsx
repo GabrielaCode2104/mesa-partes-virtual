@@ -23,7 +23,7 @@ import type { EstadoDeLaListaDeInstituciones } from './PantallaDeListaDeInstituc
 
 const FORMATO_DE_SUBDOMINIO = /^[a-z0-9]([a-z0-9-]{1,28}[a-z0-9])$/
 const MENSAJE_DE_FORMATO =
-  'Use de 3 a 30 caracteres: letras minúsculas, números y guiones, sin guion al inicio ni al final.'
+  'Use de 3 a 30 caracteres. Pueden ser letras minúsculas, números y guiones, sin guion al inicio ni al final.'
 
 const esquema = esquemaDeIdentidad.extend({
   subdominio: z.string().min(1, 'Escriba el subdominio.').regex(FORMATO_DE_SUBDOMINIO, MENSAJE_DE_FORMATO),

@@ -207,7 +207,7 @@ export function PantallaDeRetornoDelPago({
         </Aviso>
         <p className="text-base">
           {numero === undefined ? 'Su expediente' : <>Su expediente <strong>{numero}</strong></>} sigue pendiente de pago. Puede intentarlo de
-          nuevo; no necesita presentar el trámite otra vez.
+          nuevo. No necesita presentar el trámite otra vez.
         </p>
         <Boton asChild anchoCompleto>
           <Link to={rutaDelPago(expedienteId)}>Intentar pagar de nuevo</Link>
@@ -238,7 +238,7 @@ export function PantallaDeRetornoDelPago({
         <Clock aria-hidden="true" className="size-12 text-tinta-suave" />
         <h1 className="font-titulo text-2xl leading-snug">Su pago aún no se confirma</h1>
         <Aviso>
-          No pague otra vez: podría cobrarle dos veces. Si Mercado Pago le cobró, su pago se confirmará solo y se lo avisaremos por correo y
+          No pague otra vez, porque podría cobrarle dos veces. Si Mercado Pago le cobró, su pago se confirmará solo y se lo avisaremos por correo y
           SMS.
         </Aviso>
         <p className="text-base text-tinta-suave">Puede cerrar esta pantalla. Revise el estado en su casilla en unos minutos.</p>
@@ -254,7 +254,7 @@ export function PantallaDeRetornoDelPago({
       <div aria-hidden="true" className="size-14 animate-spin rounded-full border-[5px] border-filete border-t-lacre" />
       <h1 className="font-titulo text-2xl leading-snug">Estamos confirmando su pago</h1>
       <p className="text-base text-tinta-suave">
-        Volver de Mercado Pago no basta para confirmar el pago: esperamos el aviso seguro del proveedor. Suele tardar unos segundos.
+        Volver de Mercado Pago no basta para confirmar el pago. Esperamos el aviso seguro del proveedor. Suele tardar unos segundos.
       </p>
       {numero === undefined ? null : (
         <p className="text-base">

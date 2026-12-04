@@ -110,7 +110,7 @@ export function PantallaDePersonal({ cliente = clienteDeApi }: PropiedadesDelPer
         </p>
       ) : lista.data.length === 0 ? (
         <div className="rounded-tarjeta border-2 border-dashed border-dorado bg-papel-claro">
-          <EstadoVacio titulo="Aún no hay personal" descripcion="Invite a la primera persona: recibirá un enlace por correo para activar su cuenta." />
+          <EstadoVacio titulo="Aún no hay personal" descripcion="Invite a la primera persona. Recibirá un enlace por correo para activar su cuenta." />
         </div>
       ) : (
         <div className={CAJA_DE_TABLA}>

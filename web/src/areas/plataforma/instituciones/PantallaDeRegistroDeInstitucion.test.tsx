@@ -160,15 +160,15 @@ describe('PantallaDeRegistroDeInstitucion: subdominio y color', () => {
 
   it('informa si el color tiene contraste suficiente con el pergamino y bloquea el que no', async () => {
     const api = mostrar()
-    expect(screen.getByText('Contraste con el pergamino: suficiente para texto (WCAG AA).')).toBeInTheDocument()
+    expect(screen.getByText('Contraste suficiente con el pergamino para texto (WCAG AA).')).toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText('Color institucional'), { target: { value: '#ffffff' } })
-    expect(screen.getByText('Contraste con el pergamino: insuficiente. Elija un color más oscuro.')).toBeInTheDocument()
+    expect(screen.getByText('Contraste insuficiente con el pergamino. Elija un color más oscuro.')).toBeInTheDocument()
 
     const usuario = userEvent.setup()
     await completar(usuario)
     await usuario.click(registrar())
-    expect(await screen.findByText('Elija un color más oscuro: debe cumplir el contraste AA.')).toBeInTheDocument()
+    expect(await screen.findByText('Elija un color más oscuro. Debe cumplir el contraste AA.')).toBeInTheDocument()
     expect(api.veces(REGISTRAR)).toBe(0)
   })
 })

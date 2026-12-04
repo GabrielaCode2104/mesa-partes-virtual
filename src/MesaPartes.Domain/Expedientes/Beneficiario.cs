@@ -57,7 +57,7 @@ public sealed record Beneficiario(string Nombres, string Dni, string Situacion, 
     {
         if (!RelacionConElBeneficiario.EsDeRepresentacion(relacion))
         {
-            return Invalido("Elija su relación con el estudiante: padre, madre o apoderado.");
+            return Invalido("Elija su relación con el estudiante. Puede ser padre, madre o apoderado.");
         }
 
         var validado = Validar(nombres, dni, situacion, grado, anioEgreso, relacion!, anioActual);
@@ -106,7 +106,7 @@ public sealed record Beneficiario(string Nombres, string Dni, string Situacion, 
                 return Resultado.Exito(new Beneficiario(nombresLimpios, dniLimpio, situacion, null, anio, relacion));
 
             default:
-                return Invalido("Elija la situación del estudiante: estudiante o exalumno.");
+                return Invalido("Elija la situación del estudiante. Puede ser estudiante o exalumno.");
         }
     }
 

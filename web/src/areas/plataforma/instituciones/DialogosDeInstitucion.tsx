@@ -93,7 +93,7 @@ export function DialogoDeReenvioDeInvitacion({ institucion, cliente, alTerminar,
         <p className="font-titulo text-lg">{institucion.nombre}</p>
         <p className="text-base leading-relaxed text-tinta-suave">
           Use esta acción si la invitación no llegó, venció o se envió a un correo equivocado. Las invitaciones anteriores dejan de
-          servir. Solo se piden nombres y correo: la persona completa su DNI y su celular al aceptar la invitación.
+          servir. Solo se piden nombres y correo. La persona completa su DNI y su celular al aceptar la invitación.
         </p>
         <MensajeDeError error={reenviar.error} />
         <CampoDeFormulario etiqueta="Nombres y apellidos" autoComplete="off" error={formState.errors.nombres?.message} {...register('nombres')} />

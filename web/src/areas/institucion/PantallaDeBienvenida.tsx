@@ -56,7 +56,7 @@ export function PantallaDeBienvenida({ cliente }: PropiedadesDeLaBienvenida) {
       </dl>
       <p className="text-lg leading-relaxed">{(rol !== undefined && QUE_RECIBIRA[rol]) || 'Aquí recibirá los trámites que le correspondan.'}</p>
       <p className="text-base leading-relaxed text-tinta-suave">
-        Esa bandeja todavía no está disponible: llegará con el módulo de trámites. Mientras tanto su cuenta ya está activa y protegida
+        Esa bandeja todavía no está disponible. Llegará con el módulo de trámites. Mientras tanto su cuenta ya está activa y protegida
         con la verificación en dos pasos. Aquí solo puede revisar sus datos y cerrar la sesión.
       </p>
       <div className="flex flex-wrap gap-3 pt-1">

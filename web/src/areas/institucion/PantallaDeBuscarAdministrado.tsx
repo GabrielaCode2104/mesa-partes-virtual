@@ -123,10 +123,10 @@ export function PantallaDeBuscarAdministrado({ cliente = clienteDeApi }: Propied
       <aside aria-label="Qué ocurre al restablecer" className="flex flex-[1_1_16rem] flex-col gap-2.5">
         <p className="text-xs font-semibold tracking-[0.15em] text-tinta-tenue">QUÉ OCURRE AL RESTABLECER</p>
         <ul className="flex list-disc flex-col gap-2.5 rounded-tarjeta bg-papel-viejo py-4 pr-4 pl-9 text-base leading-relaxed">
-          <li>Solo se busca por DNI exacto; no hay listas ni búsquedas parciales.</li>
+          <li>Solo se busca por DNI exacto. No hay listas ni búsquedas parciales.</li>
           <li>Se quita el segundo factor actual de la persona.</li>
           <li>La persona decide si lo configura de nuevo.</li>
-          <li>Esta función no sirve para el administrador de la institución: eso lo hace la plataforma.</li>
+          <li>Esta función no sirve para el administrador de la institución. Eso lo hace la plataforma.</li>
         </ul>
       </aside>
     </div>
@@ -174,7 +174,7 @@ function PersonaEncontrada({
           {restablecer.isError ? <Aviso tono="error">{mensajeDe(restablecer.error)}</Aviso> : null}
           <CampoDeFormulario
             etiqueta="Referencia de la solicitud de la persona"
-            ayuda="Es obligatoria: indique cómo la persona hizo su solicitud, por ejemplo el número de la hoja de atención. Máximo 200 caracteres."
+            ayuda="Es obligatoria. Indique cómo la persona hizo su solicitud, por ejemplo el número de la hoja de atención. Máximo 200 caracteres."
             maxLength={200}
             value={referencia}
             onChange={(evento) => setReferencia(evento.target.value)}

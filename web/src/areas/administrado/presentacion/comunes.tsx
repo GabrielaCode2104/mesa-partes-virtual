@@ -24,7 +24,7 @@ export function SolicitudNoDisponible({ destino, rotulo }: { destino: string; ro
     <div className="flex flex-col items-center gap-3 rounded-tarjeta border-2 border-dashed border-dorado bg-papel-claro px-4 py-8 text-center">
       <h1 className="font-titulo text-xl font-bold">Esta solicitud ya no está disponible</h1>
       <p className="max-w-prose text-base text-tinta-suave">
-        Las solicitudes sin enviar se guardan 24 horas. Si ya la envió, la encontrará en su casilla; si no, empiece de nuevo desde el trámite.
+        Las solicitudes sin enviar se guardan 24 horas. Si ya la envió, la encontrará en su casilla. Si no la envió, empiece de nuevo desde el trámite.
       </p>
       <Boton asChild>
         <Link to={destino}>{rotulo}</Link>

@@ -19,7 +19,7 @@ export interface Problema {
  * puede hacer la persona, sin mostrar códigos técnicos.
  */
 export const MENSAJE_GENERICO =
-  'No pudimos completar la operación porque ocurrió un problema inesperado de nuestro lado. Espere unos minutos e inténtelo de nuevo; si sigue igual, comuníquese con la institución.'
+  'No pudimos completar la operación porque ocurrió un problema inesperado de nuestro lado. Espere unos minutos e inténtelo de nuevo. Si sigue igual, comuníquese con la institución.'
 
 /** Mensaje cuando no hay respuesta de la API (sin red, corte o tiempo agotado). */
 export const MENSAJE_SIN_CONEXION = 'No pudimos conectarnos. Revise su conexión a internet e inténtelo de nuevo.'
@@ -31,7 +31,7 @@ export const MENSAJES_POR_CODIGO: Readonly<Record<string, string>> = {
   no_autenticado: 'Su sesión no está activa. Inicie sesión para continuar.',
   prohibido: 'Su cuenta no tiene permiso para hacer esto. Si cree que es un error, pida ayuda al administrador de su institución.',
   accion_no_permitida: 'Esta acción no se puede realizar en este momento. Vuelva a la pantalla anterior y elija otra opción.',
-  no_encontrado: 'No encontramos lo que busca. Puede que ya no exista: vuelva al inicio e inténtelo de nuevo.',
+  no_encontrado: 'No encontramos lo que busca. Puede que ya no exista. Vuelva al inicio e inténtelo de nuevo.',
   demasiadas_solicitudes: 'Hizo demasiados intentos. Espere un momento e inténtelo de nuevo.',
 
   // Los emite el Worker de Cloudflare, no la API (contrato, esquema Problema).

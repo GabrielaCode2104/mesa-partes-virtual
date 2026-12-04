@@ -65,7 +65,7 @@ export function PantallaParaQuien({ cliente = clienteDeApi, tramiteId }: Propied
   /** Valida en el navegador lo mismo que la API, para no hacer esperar a la persona; la API vuelve a validarlo todo. */
   function validar(): string | undefined {
     if (paraQuien === undefined) {
-      return 'Elija para quién es el trámite: para usted o para un estudiante que representa.'
+      return 'Elija para quién es el trámite. Puede ser para usted o para un estudiante que representa.'
     }
     if (paraQuien === 'representacion') {
       if (nombres.trim().length < 3) {
@@ -75,7 +75,7 @@ export function PantallaParaQuien({ cliente = clienteDeApi, tramiteId }: Propied
         return 'El DNI del estudiante tiene 8 dígitos. Revíselo y vuelva a intentarlo.'
       }
       if (relacion === '') {
-        return 'Elija su relación con el estudiante: padre, madre o apoderado.'
+        return 'Elija su relación con el estudiante. Puede ser padre, madre o apoderado.'
       }
     }
     if (situacion === undefined) {
@@ -135,7 +135,7 @@ export function PantallaParaQuien({ cliente = clienteDeApi, tramiteId }: Propied
           <CampoDeFormulario etiqueta="Nombres y apellidos del estudiante" autoComplete="off" value={nombres} onChange={(e) => setNombres(e.target.value)} />
           <CampoDeFormulario
             etiqueta="DNI del estudiante"
-            ayuda="8 dígitos. Se escribe como dato: no se pide copia del DNI."
+            ayuda="8 dígitos. Se escribe como dato y no se pide copia del DNI."
             inputMode="numeric"
             maxLength={8}
             autoComplete="off"

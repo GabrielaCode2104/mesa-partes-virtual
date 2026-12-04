@@ -150,7 +150,7 @@ describe('PantallaDeListaDeInstituciones: acciones por institución', () => {
 
     await usuario.click(screen.getByRole('button', { name: 'Desactivar I.E. Demo Los Andes' }))
     const dialogo = screen.getByRole('dialog', { name: 'Desactivar I.E. Demo Los Andes' })
-    expect(dialogo).toHaveTextContent('Se cerrarán las sesiones de la institución; sus datos se conservan.')
+    expect(dialogo).toHaveTextContent('Se cerrarán las sesiones de la institución. Sus datos se conservan.')
     await usuario.click(within(dialogo).getByRole('button', { name: 'Desactivar' }))
 
     expect(await screen.findByRole('status')).toHaveTextContent('Institución desactivada.')

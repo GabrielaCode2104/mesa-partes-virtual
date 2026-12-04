@@ -47,7 +47,7 @@ export function PantallaDeDiasInhabiles({ cliente = clienteDeApi }: PropiedadesD
         : resolver(cliente.PUT('/admin/dias-inhabiles/{diaId}', { params: { path: { diaId: editando.id } }, body: datos })),
     onSuccess: async (dia) => {
       await consultas.invalidateQueries({ queryKey: CLAVE_DE_LOS_DIAS })
-      setAviso(`Día inhábil ${editando === null ? 'registrado' : 'actualizado'}: ${fechaCorta(dia.fecha)} · ${dia.motivo}.`)
+      setAviso(`Día inhábil ${editando === null ? 'registrado' : 'actualizado'} para el ${fechaCorta(dia.fecha)} (${dia.motivo}).`)
       setEditando(null)
       setFecha('')
       setMotivo('')

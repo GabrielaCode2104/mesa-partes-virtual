@@ -105,7 +105,7 @@ public sealed partial class ServicioDeInvitaciones(
         if (await db.Set<Usuario>().AnyAsync(u => u.EsSuperadministrador, cancelacion))
         {
             return Resultado.Fallo<IReadOnlyList<InvitacionCreada>>(ErrorDeDominio.Conflicto(
-                "configuracion_inicial_ya_realizada", "Ya existe un superadministrador: la configuración inicial no se repite."));
+                "configuracion_inicial_ya_realizada", "Ya existe un superadministrador. La configuración inicial no se repite."));
         }
 
         var ahora = reloj.AhoraUtc;

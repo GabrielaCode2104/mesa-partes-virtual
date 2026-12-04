@@ -44,7 +44,7 @@ export function DialogoDeCambioDelPersonal({ persona, cliente, alCerrar, alTermi
     onSuccess: () => {
       alTerminar(
         cambioElRol
-          ? `Rol y área de ${persona.nombres} actualizados. Sus sesiones abiertas se cerraron: deberá iniciar sesión de nuevo. La acción quedó registrada en la auditoría.`
+          ? `Rol y área de ${persona.nombres} actualizados. Sus sesiones abiertas se cerraron. Deberá iniciar sesión de nuevo. La acción quedó registrada en la auditoría.`
           : `Área de ${persona.nombres} actualizada. Sus sesiones siguen abiertas. La acción quedó registrada en la auditoría.`,
       )
     },
@@ -67,7 +67,7 @@ export function DialogoDeCambioDelPersonal({ persona, cliente, alCerrar, alTermi
       <div className="flex flex-col gap-4">
         <p className="text-base leading-relaxed">
           Hoy es {ROLES[persona.rol]}
-          {persona.areaNombre === undefined ? ' sin área' : ` en el área ${persona.areaNombre}`}. Elija el rol y el área nuevos; puede cambiar
+          {persona.areaNombre === undefined ? ' sin área' : ` en el área ${persona.areaNombre}`}. Elija el rol y el área nuevos. Puede cambiar
           solo uno de los dos.
         </p>
         {mensaje !== null ? <Aviso tono="error">{mensaje}</Aviso> : null}

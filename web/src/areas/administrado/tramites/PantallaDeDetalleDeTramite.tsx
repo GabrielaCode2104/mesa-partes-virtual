@@ -96,7 +96,7 @@ export function PantallaDeDetalleDeTramite({ cliente = clienteDeApi, tramiteId, 
       {/* Enmienda 6: el aviso contradiría a un requisito que sí pide el DNI, así que solo se muestra si ninguno lo menciona. */}
       {tramite.requisitos.some((r) => mencionaElDni(r.texto) || mencionaElDni(r.nombreDocumento)) ? null : (
         <Aviso tono="nota">
-          No se pide copia del DNI: su identidad ya está registrada en su casilla, y la del estudiante se escribe como dato.
+          No se pide copia del DNI. Su identidad ya está registrada en su casilla, y la del estudiante se escribe como dato.
         </Aviso>
       )}
       {/* T255: paso 1 de 4 de la presentación; sin sesión, la ruta lleva a iniciar sesión. */}

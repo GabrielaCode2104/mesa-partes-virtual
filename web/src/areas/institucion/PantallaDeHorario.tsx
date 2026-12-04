@@ -147,10 +147,10 @@ function problemaDelDia(dia: DiaEditable): { motivo: 'cierre' | 'cruce'; tramos:
 
 function mensajeDelProblema(nombre: string, dia: DiaEditable, problema: NonNullable<ReturnType<typeof problemaDelDia>>): string {
   if (problema.motivo === 'cruce') {
-    return `El horario no es válido: dos tramos del ${nombre} se cruzan. El segundo debe empezar cuando el primero termina o después. ${MENSAJE_SIN_CAMBIOS}`
+    return `El horario no es válido. Dos tramos del ${nombre} se cruzan. El segundo debe empezar cuando el primero termina o después. ${MENSAJE_SIN_CAMBIOS}`
   }
   const donde = dia.tramos.length > 1 ? `, en el ${ordinal((problema.tramos[0] ?? 0) + 1)} tramo,` : ''
-  return `El horario no es válido: el ${nombre}${donde} el cierre debe ser posterior a la apertura. ${MENSAJE_SIN_CAMBIOS}`
+  return `El horario no es válido. El ${nombre}${donde} el cierre debe ser posterior a la apertura. ${MENSAJE_SIN_CAMBIOS}`
 }
 
 export interface PropiedadesDelHorario {
@@ -227,7 +227,7 @@ function EditorDeHorario({ cliente, inicial }: { cliente: typeof clienteDeApi; i
     const origen = dias[indice]
     const nombre = DIAS_DE_LA_SEMANA[indice] ?? ''
     if (origen === undefined || !dias.some((dia, i) => i !== indice && dia.atiende)) {
-      setAviso('No hay otros días marcados: marque primero los días a los que quiere copiar el horario.')
+      setAviso('No hay otros días marcados. Marque primero los días a los que quiere copiar el horario.')
       return
     }
     setDias((actuales) =>

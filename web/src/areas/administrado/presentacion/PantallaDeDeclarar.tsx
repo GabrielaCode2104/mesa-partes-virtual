@@ -181,7 +181,7 @@ export function PantallaDeDeclarar({ cliente = clienteDeApi, borradorId }: Propi
       </label>
       {Number(borrador.tramite.costo) === 0 ? null : (
         <Sello tono="aviso" className="self-start">
-          {`Con costo: ${formatearCosto(borrador.tramite.costo)}`}
+          {`Trámite con costo de ${formatearCosto(borrador.tramite.costo)}`}
         </Sello>
       )}
       <Boton anchoCompleto cargando={enviar.isPending} onClick={alEnviar}>

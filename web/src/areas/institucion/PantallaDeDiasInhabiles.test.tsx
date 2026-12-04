@@ -62,7 +62,7 @@ describe('PantallaDeDiasInhabiles', () => {
 
     await usuario.click(screen.getByRole('button', { name: 'Agregar día inhábil' }))
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Día inhábil registrado: 1 de enero · Año Nuevo.')
+    expect(await screen.findByRole('status')).toHaveTextContent('Día inhábil registrado para el 1 de enero (Año Nuevo).')
     expect(await api.cuerpoDe(CREAR)).toEqual({ fecha: '2100-01-01', motivo: 'Año Nuevo' })
     expect(screen.getByLabelText('Motivo')).toHaveValue('')
   })
@@ -125,7 +125,7 @@ describe('PantallaDeDiasInhabiles', () => {
     await usuario.type(screen.getByLabelText('Motivo'), 'Navidad del Señor')
     await usuario.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Día inhábil actualizado: 25 de diciembre · Navidad del Señor.')
+    expect(await screen.findByRole('status')).toHaveTextContent('Día inhábil actualizado para el 25 de diciembre (Navidad del Señor).')
     expect(await api.cuerpoDe(EDITAR)).toEqual({ fecha: '2099-12-25', motivo: 'Navidad del Señor' })
   })
 

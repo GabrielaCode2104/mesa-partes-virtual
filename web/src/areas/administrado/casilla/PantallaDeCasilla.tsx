@@ -84,7 +84,7 @@ export function PantallaDeCasilla({ cliente = clienteDeApi }: PropiedadesDeLaCas
         </div>
         <div
           role="img"
-          aria-label={`Sello: casilla activa desde el ${fechaLarga(activadaEn)}`}
+          aria-label={`Casilla activa desde el ${fechaLarga(activadaEn)}`}
           className="flex size-19 shrink-0 -rotate-12 items-center justify-center rounded-full border-2 border-cuero-verde text-center text-[0.6875rem] leading-snug tracking-widest text-cuero-verde"
         >
           <span aria-hidden="true">

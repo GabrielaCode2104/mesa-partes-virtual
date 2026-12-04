@@ -112,7 +112,7 @@ describe('PantallaDeAdjuntar (pantalla 39)', () => {
     mostrar(() => borrador('apoderado', [ADJUNTO]))
 
     expect(await screen.findByRole('button', { name: 'Continuar' })).toBeDisabled()
-    expect(screen.getByText('Falta adjuntar: Carta poder simple')).toBeInTheDocument()
+    expect(screen.getByText('Falta adjuntar «Carta poder simple».')).toBeInTheDocument()
   })
 
   it('un borrador vencido o ajeno se informa y ofrece volver a los trámites', async () => {

@@ -169,7 +169,7 @@ export function PantallaDeAdjuntar({ cliente = clienteDeApi, borradorId, subir =
         </ul>
       )}
 
-      {faltan.length === 0 ? null : <p className="text-sm text-tinta-suave">{`Falta adjuntar: ${faltan.map((r) => r.texto).join(', ')}`}</p>}
+      {faltan.length === 0 ? null : <p className="text-sm text-tinta-suave">{`Falta adjuntar ${faltan.map((r) => `«${r.texto}»`).join(', ')}.`}</p>}
       <Boton anchoCompleto disabled={faltan.length > 0 || subida !== undefined} onClick={() => void navegar(rutaDeEnvio(borradorId))}>
         Continuar
       </Boton>

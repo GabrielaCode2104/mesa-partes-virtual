@@ -28,7 +28,7 @@ public sealed class RestablecimientosDeSegundoFactor(
     IReloj reloj) : IRestablecimientosDeSegundoFactor
 {
     private static ErrorDeDominio SinSegundoFactor => ErrorDeDominio.Validacion(
-        "sin_segundo_factor", "La persona no tiene la verificación en dos pasos activa; no hay nada que restablecer.");
+        "sin_segundo_factor", "La persona no tiene la verificación en dos pasos activa. No hay nada que restablecer.");
 
     public async Task<Resultado> RestablecerDePersonalOAdministradoAsync(
         Guid actorId, Guid usuarioId, string? referenciaSolicitud, string? direccionIp, CancellationToken cancelacion)

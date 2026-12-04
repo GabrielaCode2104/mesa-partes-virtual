@@ -70,7 +70,7 @@ export function PantallaDeSeguimiento({ cliente = clienteDeApi, expedienteId }: 
       return (
         <div className="flex flex-col items-center gap-3 rounded-tarjeta border-2 border-dashed border-dorado bg-papel-claro px-4 py-8 text-center">
           <h1 className="font-titulo text-xl font-bold">No encontramos este expediente</h1>
-          <p className="max-w-prose text-base text-tinta-suave">Revise sus solicitudes en la casilla: ahí están todos los expedientes que presentó.</p>
+          <p className="max-w-prose text-base text-tinta-suave">Revise sus solicitudes en la casilla. Ahí están todos los expedientes que presentó.</p>
           <Boton asChild>
             <Link to={RUTAS.administrado.casilla}>Ir a mi casilla</Link>
           </Boton>

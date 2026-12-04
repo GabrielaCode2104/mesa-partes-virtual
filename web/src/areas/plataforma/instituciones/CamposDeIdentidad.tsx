@@ -18,7 +18,7 @@ export const esquemaDeIdentidad = z.object({
   colorInstitucional: z
     .string()
     .regex(/^#[0-9a-fA-F]{6}$/, 'Elija un color válido.')
-    .refine(contrasteSuficiente, 'Elija un color más oscuro: debe cumplir el contraste AA.'),
+    .refine(contrasteSuficiente, 'Elija un color más oscuro. Debe cumplir el contraste AA.'),
 })
 
 export type DatosDeIdentidad = z.infer<typeof esquemaDeIdentidad>
@@ -62,8 +62,8 @@ export function CamposDeIdentidad({ registrar, errores, color, errorDeLogotipo, 
         etiqueta="Color institucional"
         ayuda={
           suficiente
-            ? 'Contraste con el pergamino: suficiente para texto (WCAG AA).'
-            : 'Contraste con el pergamino: insuficiente. Elija un color más oscuro.'
+            ? 'Contraste suficiente con el pergamino para texto (WCAG AA).'
+            : 'Contraste insuficiente con el pergamino. Elija un color más oscuro.'
         }
         type="color"
         className="h-12 w-28 cursor-pointer p-1"

@@ -123,7 +123,7 @@ function VerificacionEnDosPasos({ cuenta }: { cuenta: Cuenta }) {
       ) : (
         <>
           <p className="text-base leading-relaxed text-tinta-suave">
-            Agregue una capa más de seguridad: además de su contraseña, le pediremos un código de una aplicación autenticadora en su
+            Agregue una capa más de seguridad. Además de su contraseña, le pediremos un código de una aplicación autenticadora en su
             celular.
           </p>
           <Boton asChild variante="secundario" anchoCompleto>
@@ -262,7 +262,7 @@ function FormularioDeContrasena({ cuenta, cliente, alCancelar, alTerminar }: Pro
         <CampoDeContrasena
           etiqueta="Contraseña nueva"
           autoComplete="new-password"
-          ayuda="De 12 a 128 caracteres. Puede ser una frase; no debe ser común ni contener su DNI."
+          ayuda="De 12 a 128 caracteres. Puede ser una frase. No debe ser común ni contener su DNI."
           error={formState.errors.contrasenaNueva?.message}
           {...register('contrasenaNueva')}
         />

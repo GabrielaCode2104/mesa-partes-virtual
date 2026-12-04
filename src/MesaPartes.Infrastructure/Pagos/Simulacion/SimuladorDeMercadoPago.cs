@@ -35,7 +35,7 @@ public sealed class SimuladorDeMercadoPago(
             <body>
             <main>
             <h1>Pago simulado (solo desarrollo)</h1>
-            <p>{concepto}: S/ {monto}</p>
+            <p>Pago de S/ {monto} por {concepto}.</p>
             <p>Esta página reemplaza a Mercado Pago en desarrollo. Elija el resultado:</p>
             <ul>
             <li><a href="{enlace}/resultado/aprobado">Aprobar</a></li>

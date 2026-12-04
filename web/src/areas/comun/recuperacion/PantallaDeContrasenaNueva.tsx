@@ -49,7 +49,7 @@ export function PantallaDeContrasenaNueva({ cliente = clienteDeApi }: Propiedade
         <CircleCheck aria-hidden="true" className="size-10 text-cuero-verde" />
         <h1 className="font-titulo text-2xl">Contraseña actualizada</h1>
         <p className="text-base leading-relaxed text-tinta-suave">
-          Ya puede usar su contraseña nueva. Por su seguridad cerramos todas sus sesiones abiertas: inicie sesión de nuevo.
+          Ya puede usar su contraseña nueva. Por su seguridad cerramos todas sus sesiones abiertas. Inicie sesión de nuevo.
         </p>
         <Boton asChild anchoCompleto>
           <Link to={RUTAS.administrado.ingresar}>Iniciar sesión</Link>
@@ -68,7 +68,7 @@ export function PantallaDeContrasenaNueva({ cliente = clienteDeApi }: Propiedade
       <Filete />
       <form noValidate onSubmit={handleSubmit((datos) => guardar.mutate(datos))} className="flex flex-col gap-4">
         <ul className="list-disc space-y-1 pl-6 text-base text-tinta-suave">
-          <li>De 12 a 128 caracteres. No hace falta usar mayúsculas ni símbolos: puede escribir una frase.</li>
+          <li>De 12 a 128 caracteres. No hace falta usar mayúsculas ni símbolos. Puede escribir una frase.</li>
           <li>No debe ser una contraseña común ni contener su DNI.</li>
         </ul>
         <Aviso tono="nota">

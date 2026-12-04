@@ -67,7 +67,7 @@ describe('PantallaDeCasilla (pantalla 4)', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Su casilla electrónica' })).toBeInTheDocument()
     expect(screen.getByText('Domicilio digital ante la institución')).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Sello: casilla activa desde el 22 de noviembre de 2026' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Casilla activa desde el 22 de noviembre de 2026' })).toBeInTheDocument()
     for (const rotulo of ['Notificaciones', 'Solicitudes', 'Documentos']) {
       expect(screen.getByText(rotulo).previousElementSibling).toHaveTextContent('0')
     }

@@ -198,7 +198,7 @@ export function PantallaDeListaDeInstituciones({ cliente = clienteDeApi }: Propi
       {accion?.tipo === 'desactivar' ? (
         <DialogoDeConfirmacion
           titulo={`Desactivar ${accion.institucion.nombre}`}
-          descripcion="Se cerrarán las sesiones de la institución; sus datos se conservan."
+          descripcion="Se cerrarán las sesiones de la institución. Sus datos se conservan."
           etiquetaDeConfirmar="Desactivar"
           alConfirmar={() =>
             resolver(cliente.POST('/plataforma/instituciones/{institucionId}/desactivar', { params: { path: { institucionId: accion.institucion.id } } }))

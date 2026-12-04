@@ -42,7 +42,7 @@ export interface EstadoDeLaListaDeTramites {
 
 /** Advertencia, sin bloquear, de un requisito que menciona el DNI (FR-271); la muestra la lista al volver de crear o editar. */
 export function advertenciaDeDni(numeroDeRequisito: number | string): string {
-  return `El requisito ${numeroDeRequisito} menciona el DNI. Según el Decreto Legislativo 1246 no se debe exigir copia del DNI: el trámite se guardó igual, pero revise si de verdad la necesita.`
+  return `El requisito ${numeroDeRequisito} menciona el DNI. Según el Decreto Legislativo 1246 no se debe exigir copia del DNI. El trámite se guardó igual, pero revise si de verdad la necesita.`
 }
 
 function leerEstado(estado: unknown): EstadoDeLaListaDeTramites | null {
@@ -59,7 +59,7 @@ function leerEstado(estado: unknown): EstadoDeLaListaDeTramites | null {
 /** Texto del aviso que sigue a cargar la semilla: cuántos trámites y si hubo que crear el horario. */
 function resumenDeLaSemilla(creados: number, horarioCreado: boolean): string {
   if (creados === 0 && !horarioCreado) {
-    return 'Los trámites de ejemplo ya estaban cargados: no se creó ninguno nuevo.'
+    return 'Los trámites de ejemplo ya estaban cargados. No se creó ninguno nuevo.'
   }
   const tramites = creados === 1 ? 'Se creó 1 trámite de ejemplo' : `Se crearon ${creados} trámites de ejemplo`
   return horarioCreado ? `${tramites} y un horario de demostración.` : `${tramites}.`

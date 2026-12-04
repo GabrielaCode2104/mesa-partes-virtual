@@ -141,8 +141,8 @@ function PasoDeEscanear({ cliente, alConfirmar }: { cliente: typeof clienteDeApi
           {claveCopiada === false ? <p className="text-sm text-lacre">No se pudo copiar. Escríbala a mano.</p> : null}
           {cuentaEnLaAplicacion !== null ? (
             <p className="text-sm leading-relaxed text-tinta-suave">
-              En su aplicación la cuenta aparecerá como «{cuentaEnLaAplicacion.emisor}» y con su correo ({cuentaEnLaAplicacion.cuenta}):
-              así la distingue de otras cuentas. El DNI no se registra en la aplicación.
+              En su aplicación la cuenta aparecerá como «{cuentaEnLaAplicacion.emisor}» y con su correo ({cuentaEnLaAplicacion.cuenta}).
+              Así la distingue de otras cuentas. El DNI no se registra en la aplicación.
             </p>
           ) : null}
         </div>

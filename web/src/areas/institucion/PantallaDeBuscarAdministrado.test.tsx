@@ -33,7 +33,7 @@ describe('PantallaDeBuscarAdministrado', () => {
     mostrar()
 
     expect(screen.getByRole('heading', { name: 'Restablecer el segundo factor de un administrado' })).toBeInTheDocument()
-    expect(screen.getByText(/Solo se busca por DNI exacto; no hay listas ni búsquedas parciales\./)).toBeInTheDocument()
+    expect(screen.getByText(/Solo se busca por DNI exacto\. No hay listas ni búsquedas parciales\./)).toBeInTheDocument()
     expect(screen.getByText(/no sirve para el administrador de la institución/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Personal' })).toHaveAttribute('href', '/institucion')
   })

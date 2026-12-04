@@ -278,7 +278,7 @@ function Editor({ cliente, rotulo, tramite }: { cliente: typeof clienteDeApi; ro
       {sinHorario ? (
         <Aviso tono="nota">
           <p>
-            La institución no tiene horario de atención: no podrá activar este trámite hasta configurar el horario, porque los plazos
+            La institución no tiene horario de atención. No podrá activar este trámite hasta configurar el horario, porque los plazos
             se cuentan con él. Puede guardarlo ahora y activarlo después.
           </p>
           <Link to={RUTAS.institucion.horario} className="mt-2 inline-block min-h-11 py-2 text-lacre underline">
@@ -530,7 +530,7 @@ function Editor({ cliente, rotulo, tramite }: { cliente: typeof clienteDeApi; ro
               className="mt-1 size-5"
               aria-label="Activar al guardar"
             />
-            <span>Activar al guardar: el trámite aparecerá en el catálogo público.</span>
+            <span>Activar al guardar. El trámite aparecerá en el catálogo público.</span>
           </label>
         ) : null}
 
