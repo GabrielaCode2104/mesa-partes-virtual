@@ -117,8 +117,8 @@ public static class PlantillasDeMensajes
                 esSms
                     ? $"Mesa de Partes Virtual: {parametros["institucion"]} recibió su pago de S/ {parametros["monto"]} del expediente {parametros["numero"]}."
                     : $"{parametros["institucion"]} recibió su pago de S/ {parametros["monto"]} por el trámite «{parametros["tramite"]}» " +
-                      $"(expediente {parametros["numero"]}). Su expediente pasó a revisión y el plazo empezó a correr. Puede ver el " +
-                      "constancia de pago en su casilla."),
+                      $"(expediente {parametros["numero"]}). Su expediente pasó a revisión y el plazo empezó a correr. Puede ver " +
+                      "la constancia de pago en su casilla."),
             Application.Gestion.PlantillasDeGestion.ExpedienteObservado => new MensajeRenderizado(
                 $"Su expediente {parametros["numero"]} tiene una observación",
                 esSms

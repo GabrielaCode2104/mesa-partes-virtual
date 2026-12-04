@@ -36,4 +36,14 @@ public sealed class PlantillasDePagosTests
 
         Assert.Contains("constancia de pago en su casilla", mensaje.Texto, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void El_correo_de_pago_aprobado_dice_la_constancia_con_el_articulo_femenino()
+    {
+        // T390 (RNF-29): «constancia» es femenino.
+        var mensaje = PlantillasDeMensajes.Renderizar(PlantillasDePagos.PagoAprobado, CanalDeMensaje.Correo, Parametros);
+
+        Assert.DoesNotContain("el constancia", mensaje.Texto, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("la constancia de pago en su casilla", mensaje.Texto, StringComparison.Ordinal);
+    }
 }

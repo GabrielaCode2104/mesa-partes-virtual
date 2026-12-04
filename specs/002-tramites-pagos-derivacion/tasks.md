@@ -521,7 +521,8 @@ T287 dejó «enviar a aprobación» solo en la hoja de ruta porque el catálogo 
 
 El correo de pago aprobado de `PlantillasDeMensajes` dice «Puede ver el constancia de pago en su casilla». «Constancia» es femenino, así que debe decir «la constancia de pago» (RNF-29).
 
-- [ ] T390 [US3] (P128) Concordancia «la constancia de pago» en el correo de pago aprobado (FR-283, RNF-29). Prueba primero (debe fallar): en `PlantillasDePagosTests`, el correo de pago aprobado no contiene «el constancia» y dice «la constancia de pago en su casilla». Implementación: corregir el texto en `PlantillasDeMensajes`. Archivos: `src/MesaPartes.Infrastructure/Mensajeria/Plantillas/PlantillasDeMensajes.cs`, `tests/MesaPartes.Application.Tests/Mensajeria/PlantillasDePagosTests.cs`. Depende de T271.
+- [x] T390 [US3] (P128) Concordancia «la constancia de pago» en el correo de pago aprobado (FR-283, RNF-29). Prueba primero (debe fallar): en `PlantillasDePagosTests`, el correo de pago aprobado no contiene «el constancia» y dice «la constancia de pago en su casilla». Implementación: corregir el texto en `PlantillasDeMensajes`. Archivos: `src/MesaPartes.Infrastructure/Mensajeria/Plantillas/PlantillasDeMensajes.cs`, `tests/MesaPartes.Application.Tests/Mensajeria/PlantillasDePagosTests.cs`. Depende de T271.
+  - Hecho: `El_correo_de_pago_aprobado_dice_la_constancia_con_el_articulo_femenino` en rojo antes y en verde después. El correo dice ahora «Puede ver la constancia de pago en su casilla.». En verde: mensajería de Application 36 y arquitectura 55 (incluye la regla de textos sin dos puntos ni punto y coma).
 
 ---
 
