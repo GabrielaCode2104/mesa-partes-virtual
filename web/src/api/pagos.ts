@@ -20,10 +20,11 @@ export const claveDelEstadoDelPago = (expedienteId: string) => ['pagos', 'estado
 export const CLAVE_DE_CREDENCIALES_DE_PAGO = ['admin', 'pagos', 'credenciales'] as const
 
 /** Estado del pago guardado en el servidor; nunca cambia nada. */
-export function useEstadoDelPago(expedienteId: string, cliente: ClienteDeLaApi = clienteDeApi) {
+export function useEstadoDelPago(expedienteId: string, cliente: ClienteDeLaApi = clienteDeApi, habilitado = true) {
   return useQuery({
     queryKey: claveDelEstadoDelPago(expedienteId),
     queryFn: () => resolver(cliente.GET('/expedientes/{expedienteId}/pagos/estado', { params: { path: { expedienteId } } })),
+    enabled: habilitado,
   })
 }
 

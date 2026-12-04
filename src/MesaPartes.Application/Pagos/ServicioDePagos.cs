@@ -116,18 +116,25 @@ public sealed class ServicioDePagos(
             return Resultado.Fallo<EstadoDelPagoVista>(NoExiste);
         }
 
-        var pago = await repositorio.UltimoPagoAsync(expediente.Id, cancelacion);
+        // T370: todos los intentos, del más reciente al más antiguo; el primero es el último intento.
+        var intentos = await repositorio.IntentosAsync(expediente.Id, cancelacion);
+        var pago = intentos.Count == 0 ? null : intentos[0];
         if (pago is null)
         {
-            return Resultado.Exito(new EstadoDelPagoVista(SinPago, null, expediente.Estado, null, null, false));
+            return Resultado.Exito(new EstadoDelPagoVista(SinPago, null, expediente.Estado, null, null, false, null, []));
         }
 
-        var motivo = pago.Estado == EstadoDePago.Rechazado ? TraductorDeEstados.MotivoDeRechazo(DetalleDelProveedor(pago.EstadoProveedor)) : null;
         var constancia = await repositorio.ConstanciaDePagoAsync(expediente.Id, cancelacion);
         var tardio = pago.Estado == EstadoDePago.Aprobado && expediente.Estado == EstadoDeExpediente.Archivado;
         var aprobado = pago.Estado == EstadoDePago.Aprobado ? PagoAprobadoVista.Desde(pago) : null;
-        return Resultado.Exito(new EstadoDelPagoVista(pago.Estado, motivo, expediente.Estado, constancia, pago.Modo, tardio, aprobado));
+        return Resultado.Exito(new EstadoDelPagoVista(
+            pago.Estado, Motivo(pago), expediente.Estado, constancia, pago.Modo, tardio, aprobado,
+            [.. intentos.Select(i => new IntentoDePagoVista(i.Estado, i.EstadoCambiadoEn, Motivo(i)))]));
     }
+
+    /// <summary>El motivo de un rechazo en lenguaje simple; nulo si el intento no está rechazado.</summary>
+    private static string? Motivo(Pago pago)
+        => pago.Estado == EstadoDePago.Rechazado ? TraductorDeEstados.MotivoDeRechazo(DetalleDelProveedor(pago.EstadoProveedor)) : null;
 
     /// <summary>El <c>status_detail</c> de lo guardado como <c>status/status_detail</c>.</summary>
     private static string? DetalleDelProveedor(string? estadoProveedor)

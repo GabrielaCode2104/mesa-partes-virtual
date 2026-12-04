@@ -58,12 +58,19 @@ public sealed record PagoAprobadoVista(string Monto, DateTimeOffset AprobadoEn, 
 }
 
 /// <summary>
+/// Un intento de pago del historial del seguimiento (contrato <c>IntentoDePago</c>, enmienda 9, FR-284): su estado, el instante de
+/// su último cambio (su creación si sigue pendiente) y, si fue rechazado, el motivo en lenguaje simple.
+/// </summary>
+public sealed record IntentoDePagoVista(string Estado, DateTimeOffset OcurridoEn, string? MotivoRechazo);
+
+/// <summary>
 /// Estado guardado del pago de un expediente (contrato <c>EstadoDePago</c>); <c>sin_pago</c> si no hubo intentos.
-/// <paramref name="PagoAprobado"/> solo con el último intento aprobado (T369).
+/// <paramref name="PagoAprobado"/> solo con el último intento aprobado (T369). <paramref name="Intentos"/> va del más reciente al
+/// más antiguo y está vacío si no hubo intentos (T370).
 /// </summary>
 public sealed record EstadoDelPagoVista(
     string Estado, string? MotivoRechazo, string ExpedienteEstado, Guid? ConstanciaPagoId, string? Modo, bool PagoRecibidoConExpedienteArchivado,
-    PagoAprobadoVista? PagoAprobado = null);
+    PagoAprobadoVista? PagoAprobado, IReadOnlyList<IntentoDePagoVista> Intentos);
 
 /// <summary>Estado de las credenciales (contrato <c>EstadoDeCredenciales</c>): nunca el token ni el secreto.</summary>
 public sealed record EstadoDeCredencialesVista(bool Configuradas, string Modo, string? TokenFin, DateTimeOffset? VerificadasEn, string UrlDeNotificacion);

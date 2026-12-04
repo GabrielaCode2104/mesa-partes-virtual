@@ -5,6 +5,7 @@ import { PantallaDeSeguimiento } from './PantallaDeSeguimiento'
 
 const OBTENER = 'GET /expedientes/e1'
 const CONSTANCIAS = 'GET /expedientes/e1/constancias'
+const ESTADO_DEL_PAGO = 'GET /expedientes/e1/pagos/estado'
 
 const EXPEDIENTE = {
   id: 'e1',
@@ -88,6 +89,45 @@ describe('PantallaDeSeguimiento (pantalla 45)', () => {
     await screen.findByRole('link', { name: 'Pagar ahora' })
     expect(screen.queryByText('Pago en curso')).not.toBeInTheDocument()
     expect(screen.queryByText(/No pague otra vez/)).not.toBeInTheDocument()
+  })
+
+  it('con costo muestra el historial de intentos de pago en oraciones, del más reciente al más antiguo (T370, FR-284)', async () => {
+    const intentos = [
+      { estado: 'aprobado', ocurridoEn: '2026-12-03T20:52:00Z' },
+      { estado: 'pendiente', ocurridoEn: '2026-12-03T20:45:00Z' },
+      { estado: 'rechazado', ocurridoEn: '2026-12-03T20:39:00Z', motivoRechazo: 'El banco emisor rechazó el pago.' },
+    ]
+    mostrar({
+      [OBTENER]: () => Response.json({ ...EXPEDIENTE, costo: '15.00' }),
+      [ESTADO_DEL_PAGO]: () => Response.json({ estado: 'aprobado', expedienteEstado: 'en_revision', intentos }),
+    })
+
+    const historial = await screen.findByRole('list', { name: 'Historial de pagos' })
+    const lineas = within(historial).getAllByRole('listitem').map((linea) => linea.textContent)
+    expect(lineas).toEqual([
+      'Pago aprobado el 03/12/2026 a las 3:52 p. m.',
+      'Pago iniciado el 03/12/2026 a las 3:45 p. m. No se completó.',
+      'Pago rechazado el 03/12/2026 a las 3:39 p. m. El banco emisor rechazó el pago.',
+    ])
+  })
+
+  it('el intento pendiente que es el último dice que aún no se confirma', async () => {
+    mostrar({
+      [OBTENER]: () => Response.json({ ...EXPEDIENTE, estado: 'pendiente_pago', costo: '15.00', venceEn: undefined, pagoEnCurso: true }),
+      [ESTADO_DEL_PAGO]: () =>
+        Response.json({ estado: 'pendiente', expedienteEstado: 'pendiente_pago', intentos: [{ estado: 'pendiente', ocurridoEn: '2026-12-03T20:45:00Z' }] }),
+    })
+
+    const historial = await screen.findByRole('list', { name: 'Historial de pagos' })
+    expect(within(historial).getByRole('listitem')).toHaveTextContent('Pago iniciado el 03/12/2026 a las 3:45 p. m. Aún no se confirma.')
+  })
+
+  it('un trámite gratuito o sin intentos no muestra el historial ni consulta los pagos', async () => {
+    const api = mostrar()
+
+    await screen.findByRole('heading', { level: 1, name: 'Expediente 2026-000001' })
+    expect(screen.queryByRole('list', { name: 'Historial de pagos' })).not.toBeInTheDocument()
+    expect(api.veces(ESTADO_DEL_PAGO)).toBe(0)
   })
 
   it('en revisión no ofrece pagar', async () => {

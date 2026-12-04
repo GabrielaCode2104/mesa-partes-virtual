@@ -100,8 +100,8 @@ internal sealed class RepositorioDePagosFalso : IRepositorioDePagos
     public Task<Pago?> PendienteConOrdenAsync(Guid expedienteId, CancellationToken cancelacion)
         => Task.FromResult(Pagos.SingleOrDefault(p => p.ExpedienteId == expedienteId && p.Estado == EstadoDePago.Pendiente && p.UrlDePago is not null));
 
-    public Task<Pago?> UltimoPagoAsync(Guid expedienteId, CancellationToken cancelacion)
-        => Task.FromResult(Pagos.Where(p => p.ExpedienteId == expedienteId).OrderBy(p => p.CreadoEn).LastOrDefault());
+    public Task<IReadOnlyList<Pago>> IntentosAsync(Guid expedienteId, CancellationToken cancelacion)
+        => Task.FromResult<IReadOnlyList<Pago>>([.. Pagos.Where(p => p.ExpedienteId == expedienteId).OrderByDescending(p => p.CreadoEn).ThenByDescending(p => p.Id)]);
 
     public Task<Guid?> ConstanciaDePagoAsync(Guid expedienteId, CancellationToken cancelacion)
         => Task.FromResult(Constancias.FirstOrDefault(c => c.ExpedienteId == expedienteId && c.Tipo == TipoDeConstancia.Pago)?.Id);

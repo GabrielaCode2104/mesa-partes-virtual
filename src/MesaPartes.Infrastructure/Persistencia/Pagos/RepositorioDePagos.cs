@@ -87,11 +87,11 @@ public sealed class RepositorioDePagos(MesaPartesDbContext db) : IRepositorioDeP
         }
     }
 
-    public Task<Pago?> UltimoPagoAsync(Guid expedienteId, CancellationToken cancelacion)
-        => db.Set<Pago>().AsNoTracking()
+    public async Task<IReadOnlyList<Pago>> IntentosAsync(Guid expedienteId, CancellationToken cancelacion)
+        => await db.Set<Pago>().AsNoTracking()
             .Where(p => p.ExpedienteId == expedienteId)
             .OrderByDescending(p => p.CreadoEn).ThenByDescending(p => p.Id)
-            .FirstOrDefaultAsync(cancelacion);
+            .ToListAsync(cancelacion);
 
     public async Task<Guid?> ConstanciaDePagoAsync(Guid expedienteId, CancellationToken cancelacion)
         => await db.Set<Constancia>().AsNoTracking()

@@ -339,6 +339,32 @@ public sealed class PagosTests
     }
 
     [Fact]
+    public async Task El_historial_de_intentos_va_del_mas_reciente_al_mas_antiguo_con_su_ultimo_cambio_y_el_motivo_simple()
+    {
+        // T370 (enmienda 9, FR-284): el seguimiento cuenta cada intento en lenguaje simple.
+        var primero = await PagoIniciadoAsync();
+        _reloj.AhoraUtc = Ahora.AddMinutes(12);
+        PrepararOrden(primero, "failed", "rejected_by_issuer");
+        await ProcesarAsync(Firmada(primero.OrdenId!, cuando: _reloj.AhoraUtc));
+        _reloj.AhoraUtc = Ahora.AddMinutes(20);
+        var segundo = await PagoIniciadoAsync();
+
+        var intentos = (await _pagos.ObtenerEstadoAsync(_solicitante, _expediente.Id, CancellationToken.None)).Valor.Intentos;
+
+        Assert.Equal(2, intentos.Count);
+        Assert.Equal(new IntentoDePagoVista(EstadoDePago.Pendiente, segundo.CreadoEn, null), intentos[0]);
+        Assert.Equal(new IntentoDePagoVista(EstadoDePago.Rechazado, Ahora.AddMinutes(12), "El banco emisor rechazó el pago."), intentos[1]);
+    }
+
+    [Fact]
+    public async Task Sin_intentos_el_historial_esta_vacio()
+    {
+        var estado = (await _pagos.ObtenerEstadoAsync(_solicitante, _expediente.Id, CancellationToken.None)).Valor;
+
+        Assert.Empty(estado.Intentos);
+    }
+
+    [Fact]
     public async Task Un_pago_pendiente_no_trae_datos_de_pago_aprobado()
     {
         await PagoIniciadoAsync();

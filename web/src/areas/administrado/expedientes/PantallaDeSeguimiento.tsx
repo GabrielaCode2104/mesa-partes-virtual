@@ -2,15 +2,18 @@
  * Pantalla 45: seguimiento del expediente para el administrado (T256, FR-215, FR-233). Muestra el número, el trámite, para quién
  * es, el estado en lenguaje simple con su nota, el plazo y el avance por pasos, sin comentarios internos ni nombres del personal.
  * Enlaza a las constancias del expediente. Uno ajeno o inexistente se informa sin detalles. Con un pago en curso (T364, FR-278)
- * muestra el sello, la advertencia de no pagar otra vez y «Continuar el pago» en lugar de «Pagar ahora».
+ * muestra el sello, la advertencia de no pagar otra vez y «Continuar el pago» en lugar de «Pagar ahora». Con costo, el historial de
+ * intentos de pago en oraciones (T370, FR-284).
  */
 import { Link } from 'react-router'
 import { clienteDeApi } from '../../../api/cliente'
 import { ErrorDeApi } from '../../../api/errores'
+import { useEstadoDelPago } from '../../../api/pagos'
 import { fechaLarga, textoDelEstado, useConstanciasDelExpediente, useMiExpediente } from '../../../api/presentacion'
 import { Boton, Sello, Tarjeta } from '../../../componentes'
 import { RUTAS, rutaDeLaConstancia, rutaDelPago } from '../../../rutas/areas'
 import { ErrorDeCarga } from '../../institucion/comunes'
+import { HistorialDePagos } from '../pago/HistorialDePagos'
 import { AdvertenciaDePagoEnCurso, SelloDePagoEnCurso } from '../pago/PagoEnCurso'
 import { Cargando } from '../presentacion/comunes'
 
@@ -48,6 +51,12 @@ function Constancias({ cliente, expedienteId }: { cliente: typeof clienteDeApi; 
       </ul>
     </section>
   )
+}
+
+/** Historial de intentos de pago (T370, FR-284); solo se consulta si el trámite tiene costo. */
+function Pagos({ cliente, expedienteId, conCosto }: { cliente: typeof clienteDeApi; expedienteId: string; conCosto: boolean }) {
+  const estado = useEstadoDelPago(expedienteId, cliente, conCosto)
+  return conCosto && estado.data?.intentos !== undefined ? <HistorialDePagos intentos={estado.data.intentos} /> : null
 }
 
 export function PantallaDeSeguimiento({ cliente = clienteDeApi, expedienteId }: PropiedadesDelSeguimiento) {
@@ -121,6 +130,7 @@ export function PantallaDeSeguimiento({ cliente = clienteDeApi, expedienteId }: 
           })}
         </ol>
       </section>
+      <Pagos cliente={cliente} expedienteId={expedienteId} conCosto={expediente.costo !== undefined && !/^0+(\.0+)?$/.test(expediente.costo)} />
       <Constancias cliente={cliente} expedienteId={expedienteId} />
       <Link to={RUTAS.administrado.casilla} className="min-h-11 self-start py-2 text-base text-lacre underline">
         Volver a mi casilla

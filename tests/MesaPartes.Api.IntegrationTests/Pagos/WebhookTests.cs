@@ -92,6 +92,34 @@ public sealed class WebhookTests(AccesorioPostgres postgres) : IAsyncLifetime
         Assert.DoesNotContain("credit_card", texto, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task El_estado_trae_el_historial_de_intentos_del_mas_reciente_al_mas_antiguo_con_el_motivo_simple()
+    {
+        // T370 (enmienda 9, FR-284): un rechazo y un intento nuevo pendiente.
+        var (expediente, orden) = await IniciarPagoAsync();
+        _escenario.Reloj.Avanzar(TimeSpan.FromMinutes(3));
+        var rechazadoEn = _escenario.Reloj.AhoraUtc;
+        Pasarela.Resolver(orden, "rechazado");
+        Assert.Equal(HttpStatusCode.OK, (await NotificarAsync(Firmador.Firmar(orden, Secreto, "req-1"))).StatusCode);
+        _escenario.Reloj.Avanzar(TimeSpan.FromMinutes(2));
+        var nuevoEn = _escenario.Reloj.AhoraUtc;
+        Assert.Equal(HttpStatusCode.Created, (await _escenario.PedirAsync(
+            HttpMethod.Post, $"/expedientes/{expediente}/pagos", ApoyoDeAcceso.SubdominioA, null, _cookie)).StatusCode);
+
+        var respuesta = await _escenario.PedirAsync(HttpMethod.Get, $"/expedientes/{expediente}/pagos/estado", ApoyoDeAcceso.SubdominioA, null, _cookie);
+        var texto = await respuesta.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        var intentos = System.Text.Json.JsonDocument.Parse(texto).RootElement.GetProperty("intentos").EnumerateArray().ToList();
+
+        Assert.Equal(2, intentos.Count);
+        Assert.Equal(EstadoDePago.Pendiente, intentos[0].GetProperty("estado").GetString());
+        Assert.Equal(nuevoEn, intentos[0].GetProperty("ocurridoEn").GetDateTimeOffset());
+        Assert.False(intentos[0].TryGetProperty("motivoRechazo", out var sinMotivo) && sinMotivo.ValueKind != System.Text.Json.JsonValueKind.Null);
+        Assert.Equal(EstadoDePago.Rechazado, intentos[1].GetProperty("estado").GetString());
+        Assert.Equal(rechazadoEn, intentos[1].GetProperty("ocurridoEn").GetDateTimeOffset());
+        Assert.Equal("El banco emisor rechazó el pago.", intentos[1].GetProperty("motivoRechazo").GetString());
+        Assert.DoesNotContain("rejected_by_issuer", texto, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(FirmadorDeWebhooks.FirmaInvalida)]
     [InlineData(FirmadorDeWebhooks.FirmaAntigua)]

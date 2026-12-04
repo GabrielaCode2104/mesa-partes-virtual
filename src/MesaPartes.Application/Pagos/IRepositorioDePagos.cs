@@ -29,7 +29,8 @@ public interface IRepositorioDePagos
 
     Task GuardarCambiosAsync(CancellationToken cancelacion);
 
-    Task<Pago?> UltimoPagoAsync(Guid expedienteId, CancellationToken cancelacion);
+    /// <summary>Los intentos de pago del expediente, del más reciente al más antiguo; el primero es el último intento (T370).</summary>
+    Task<IReadOnlyList<Pago>> IntentosAsync(Guid expedienteId, CancellationToken cancelacion);
 
     /// <summary>
     /// El intento pendiente con dirección de pago del expediente, con seguimiento de cambios (T385). La base garantiza que hay a
