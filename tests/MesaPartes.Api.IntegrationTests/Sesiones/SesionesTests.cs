@@ -122,6 +122,7 @@ public sealed class SesionesTests(AccesorioPostgres postgres) : IAsyncLifetime
     {
         _cliente.Dispose();
         await _aplicacion.DisposeAsync();
+        await postgres.EliminarBaseAsync(_nombreBase);
     }
 
     // ---------- cookie ----------

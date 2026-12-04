@@ -21,7 +21,7 @@ public sealed class AislamientoEstructuralTests(AccesorioPostgres postgres) : IA
     public async ValueTask InitializeAsync()
         => await EsquemaInicial.PrepararAsync(postgres, _nombreBase, TestContext.Current.CancellationToken);
 
-    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    public async ValueTask DisposeAsync() => await postgres.EliminarBaseAsync(_nombreBase);
 
     /// <summary>Entidades de plataforma con <c>institucion_id</c> y rol propio (las mismas que autoriza la regla de arquitectura del módulo 1).</summary>
     private static readonly string[] EntidadesDePlataformaAutorizadas = ["ClaveInstitucion", "InvitacionPlataforma"];

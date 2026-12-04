@@ -55,6 +55,8 @@ public sealed class ClavesEnvueltasTests(AccesorioPostgres postgres)
         // Sin la clave maestra no se recuperan.
         var otraMaestra = new EnvolturaLocalDeClaveMaestra(RandomNumberGenerator.GetBytes(32));
         Assert.ThrowsAny<CryptographicException>(() => otraMaestra.Desenvolver(dekGuardada, DatosAsociados(institucion, "datos")));
+
+        await postgres.EliminarBaseAsync(baseDeDatos, cancelacion);
     }
 
     private static byte[] DatosAsociados(Guid institucion, string proposito)

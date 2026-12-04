@@ -30,7 +30,7 @@ public sealed class ResolverSubdominioTests(AccesorioPostgres postgres) : IAsync
         await EjecutarAsync(RolDeBaseDeDatos.Migrador, AccesorioPostgres.LeerScript("resolver_subdominio.sql"));
     }
 
-    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    public async ValueTask DisposeAsync() => await postgres.EliminarBaseAsync(_nombreBase);
 
     [Fact]
     public async Task Resuelve_una_institucion_activa_y_devuelve_solo_lo_imprescindible()

@@ -24,7 +24,7 @@ public sealed class FiltrosDeEfTests(AccesorioPostgres postgres) : IAsyncLifetim
         await EsquemaInicial.SembrarInvitacionAsync(postgres, _nombreBase, _institucionB, TestContext.Current.CancellationToken);
     }
 
-    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    public async ValueTask DisposeAsync() => await postgres.EliminarBaseAsync(_nombreBase);
 
     [Fact]
     public async Task IgnoreQueryFilters_devuelve_cero_filas_de_otra_institucion_porque_RLS_las_oculta()

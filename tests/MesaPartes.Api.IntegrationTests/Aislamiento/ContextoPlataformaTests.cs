@@ -37,7 +37,7 @@ public sealed class ContextoPlataformaTests(AccesorioPostgres postgres) : IAsync
         await EsquemaInicial.SembrarInvitacionAsync(postgres, _nombreBase, _a, cancelacion);
     }
 
-    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    public async ValueTask DisposeAsync() => await postgres.EliminarBaseAsync(_nombreBase);
 
     // ---------- políticas de instituciones ----------
 

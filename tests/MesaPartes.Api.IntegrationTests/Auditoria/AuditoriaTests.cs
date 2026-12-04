@@ -44,7 +44,7 @@ public sealed class AuditoriaTests(AccesorioPostgres postgres) : IAsyncLifetime
             cancelacion);
     }
 
-    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    public async ValueTask DisposeAsync() => await postgres.EliminarBaseAsync(_nombreBase);
 
     // ---------- inserción permitida ----------
 

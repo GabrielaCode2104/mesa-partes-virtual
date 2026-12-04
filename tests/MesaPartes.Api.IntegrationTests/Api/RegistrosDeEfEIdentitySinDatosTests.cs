@@ -62,7 +62,7 @@ public sealed class RegistrosDeEfEIdentitySinDatosTests(AccesorioPostgres postgr
             _reloj);
     }
 
-    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    public async ValueTask DisposeAsync() => await postgres.EliminarBaseAsync(_nombreBase);
 
     [Fact]
     public async Task Los_registros_de_EF_Core_e_Identity_no_contienen_datos_personales_ni_secretos()

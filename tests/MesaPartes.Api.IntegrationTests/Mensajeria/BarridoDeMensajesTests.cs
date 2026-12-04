@@ -69,6 +69,8 @@ public sealed class BarridoDeMensajesTests(AccesorioPostgres postgres) : IAsyncL
         {
             await proveedor.DisposeAsync();
         }
+
+        await postgres.EliminarBaseAsync(_nombreBase);
     }
 
     // ---------- la caída entre confirmar y publicar ----------

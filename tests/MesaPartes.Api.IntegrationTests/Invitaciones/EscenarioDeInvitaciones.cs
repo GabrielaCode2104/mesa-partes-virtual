@@ -130,6 +130,7 @@ internal sealed partial class EscenarioDeInvitaciones : IAsyncDisposable
     {
         Cliente.Dispose();
         await _fabrica.DisposeAsync();
+        await _postgres.EliminarBaseAsync(_nombreBase);
     }
 
     /// <summary>Ámbito con el contexto de la institución (o de la plataforma si es nula) ya fijado.</summary>

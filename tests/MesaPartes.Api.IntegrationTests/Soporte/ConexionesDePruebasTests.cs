@@ -42,4 +42,41 @@ public sealed class ConexionesDePruebasTests(AccesorioPostgres postgres)
 
         Assert.True(abiertas == 0, $"Quedan {abiertas} conexiones abiertas contra bases de pruebas: alguna clase no liberó sus recursos.");
     }
+
+    // Corrección del fallo de CI «could not resize shared memory segment ... No space left on device»: las bases de prueba
+    // se acumulaban sin borrarse y las estadísticas de sus tablas llenaban la memoria compartida dinámica (/dev/shm).
+
+    [Fact]
+    public async Task Al_liberar_un_escenario_su_base_se_borra_del_servidor()
+    {
+        var cancelacion = TestContext.Current.CancellationToken;
+        var antes = await postgres.ContarBasesDePruebaAsync(cancelacion);
+
+        var escenario = await Invitaciones.EscenarioDeInvitaciones.CrearAsync(postgres);
+        Assert.Equal(antes + 1, await postgres.ContarBasesDePruebaAsync(cancelacion));
+        await escenario.DisposeAsync();
+
+        Assert.Equal(antes, await postgres.ContarBasesDePruebaAsync(cancelacion));
+    }
+
+    [Fact]
+    public async Task Una_base_con_una_conexion_aun_abierta_tambien_se_borra()
+    {
+        var cancelacion = TestContext.Current.CancellationToken;
+        var nombre = "soporte_" + Guid.NewGuid().ToString("N")[..16];
+        await postgres.CrearBaseConRolesAsync(nombre, cancelacion);
+        var antes = await postgres.ContarBasesDePruebaAsync(cancelacion);
+        await using var olvidada = new NpgsqlConnection(postgres.CadenaDeConexionPara(nombre, RolDeBaseDeDatos.Propietario));
+        await olvidada.OpenAsync(cancelacion);
+
+        await postgres.EliminarBaseAsync(nombre, cancelacion);
+
+        Assert.Equal(antes - 1, await postgres.ContarBasesDePruebaAsync(cancelacion));
+    }
+
+    [Fact]
+    public async Task La_memoria_compartida_del_contenedor_tiene_margen_sobre_los_64_MB_de_Docker()
+        => Assert.True(
+            await postgres.MemoriaCompartidaEnBytesAsync(TestContext.Current.CancellationToken) >= AccesorioPostgres.MemoriaCompartidaEnBytes,
+            "El contenedor de PostgreSQL sigue con el /dev/shm por defecto de Docker.");
 }

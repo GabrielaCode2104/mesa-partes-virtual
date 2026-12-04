@@ -38,6 +38,8 @@ public sealed class AccesorioPostgres : IAsyncLifetime
         .WithDatabase(BaseInicial)
         // Margen adicional: la corrección real es limitar y liberar los grupos de Npgsql (ver LimitarGrupo).
         .WithCommand("-c", "max_connections=300")
+        // Margen sobre los 64 MB de /dev/shm de Docker; la corrección real es borrar cada base al terminar (ver EliminarBaseAsync).
+        .WithCreateParameterModifier(parametros => parametros.HostConfig!.ShmSize = MemoriaCompartidaEnBytes)
         .Build();
 
     private readonly Dictionary<RolDeBaseDeDatos, string> _contrasenas = new()
@@ -95,6 +97,39 @@ public sealed class AccesorioPostgres : IAsyncLifetime
             """, conexion);
         comando.Parameters.AddWithValue("inicial", BaseInicial);
         return (int)(long)(await comando.ExecuteScalarAsync(cancelacion))!;
+    }
+
+    /// <summary>Tamaño de <c>/dev/shm</c> del contenedor: Docker da 64 MB por defecto.</summary>
+    public const long MemoriaCompartidaEnBytes = 256L * 1024 * 1024;
+
+    /// <summary>Cuenta las bases de pruebas que existen en el servidor (todas menos la inicial, <c>postgres</c> y las plantillas).</summary>
+    public async Task<int> ContarBasesDePruebaAsync(CancellationToken cancelacion = default)
+    {
+        var cadena = new NpgsqlConnectionStringBuilder(_contenedor.GetConnectionString()) { Pooling = false };
+        await using var conexion = new NpgsqlConnection(cadena.ConnectionString);
+        await conexion.OpenAsync(cancelacion);
+        await using var comando = new NpgsqlCommand(
+            "SELECT count(*) FROM pg_database WHERE NOT datistemplate AND datname NOT IN (@inicial, 'postgres');", conexion);
+        comando.Parameters.AddWithValue("inicial", BaseInicial);
+        return (int)(long)(await comando.ExecuteScalarAsync(cancelacion))!;
+    }
+
+    /// <summary>Tamaño en bytes de <c>/dev/shm</c> dentro del contenedor.</summary>
+    public async Task<long> MemoriaCompartidaEnBytesAsync(CancellationToken cancelacion = default)
+    {
+        var resultado = await _contenedor.ExecAsync(["df", "-B1", "--output=size", "/dev/shm"], cancelacion);
+        return long.Parse(resultado.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries)[1].Trim(), System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// Borra una base de pruebas al terminar su prueba. Cada prueba crea su propia base, y si quedaran vivas las estadísticas
+    /// de sus tablas, que PostgreSQL guarda en memoria compartida dinámica, llenarían <c>/dev/shm</c> («could not resize shared
+    /// memory segment»). Primero se cierran los grupos de Npgsql; <c>FORCE</c> termina las conexiones que alguna prueba no cerró.
+    /// </summary>
+    public async Task EliminarBaseAsync(string nombre, CancellationToken cancelacion = default)
+    {
+        LiberarGruposDeConexiones();
+        await EjecutarEnBaseAsync(BaseInicial, $"DROP DATABASE IF EXISTS {nombre} WITH (FORCE);", cancelacion);
     }
 
     /// <summary>Cadena de conexión a una base con el rol indicado.</summary>

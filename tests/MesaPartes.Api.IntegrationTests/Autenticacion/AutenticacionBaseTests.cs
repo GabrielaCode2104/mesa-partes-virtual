@@ -131,6 +131,7 @@ public sealed partial class AutenticacionBaseTests(AccesorioPostgres postgres) :
     {
         _cliente.Dispose();
         await _aplicacion.DisposeAsync();
+        await postgres.EliminarBaseAsync(_nombreBase);
     }
 
     // ---------- inicio de sesión ----------

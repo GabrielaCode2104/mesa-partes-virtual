@@ -53,7 +53,7 @@ public sealed class CodigosRepositorioTests(AccesorioPostgres postgres) : IAsync
             _reloj);
     }
 
-    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    public async ValueTask DisposeAsync() => await postgres.EliminarBaseAsync(_nombreBase);
 
     /// <summary>
     /// Un registro pendiente real de la institución (T094): <c>codigos_verificacion.registro_pendiente_id</c> ya tiene clave foránea

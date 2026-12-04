@@ -74,6 +74,8 @@ public sealed class BandejaDeSalidaTests(AccesorioPostgres postgres) : IAsyncLif
         {
             await proveedor.DisposeAsync();
         }
+
+        await postgres.EliminarBaseAsync(_nombreBase);
     }
 
     // ---------- misma transacción ----------

@@ -32,7 +32,7 @@ public sealed class RolesYRlsTests(AccesorioPostgres postgres) : IAsyncLifetime
         await EjecutarAsync(RolDeBaseDeDatos.Migrador, AyudaRls.HabilitarSql("documentos"));
     }
 
-    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    public async ValueTask DisposeAsync() => await postgres.EliminarBaseAsync(_nombreBase);
 
     // ---------- Roles ----------
 

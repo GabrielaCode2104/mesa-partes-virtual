@@ -22,7 +22,7 @@ public sealed class RlsTests(AccesorioPostgres postgres) : IAsyncLifetime
         await EsquemaInicial.SembrarInvitacionAsync(postgres, _nombreBase, _institucionB, TestContext.Current.CancellationToken);
     }
 
-    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    public async ValueTask DisposeAsync() => await postgres.EliminarBaseAsync(_nombreBase);
 
     [Fact]
     public async Task Toda_tabla_con_institucion_id_obligatorio_tiene_RLS_habilitado_forzado_y_politica()

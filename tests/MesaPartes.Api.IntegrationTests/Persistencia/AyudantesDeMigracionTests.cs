@@ -33,7 +33,7 @@ public sealed class AyudantesDeMigracionTests(AccesorioPostgres postgres) : IAsy
         await EjecutarAsync(migrador, AyudantesDeMigracion.TablaConRlsSql("prueba_editable"));
     }
 
-    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    public async ValueTask DisposeAsync() => await postgres.EliminarBaseAsync(_nombreBase);
 
     // ---------- solo inserción ----------
 

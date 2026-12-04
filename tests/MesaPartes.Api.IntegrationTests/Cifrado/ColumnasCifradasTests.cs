@@ -57,7 +57,7 @@ public sealed class ColumnasCifradasTests(AccesorioPostgres postgres) : IAsyncLi
             _reloj);
     }
 
-    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    public async ValueTask DisposeAsync() => await postgres.EliminarBaseAsync(_nombreBase);
 
     // ---------- usuarios ----------
 
