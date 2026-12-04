@@ -281,6 +281,8 @@ public sealed class ColumnasCifradasTests(AccesorioPostgres postgres) : IAsyncLi
                 "invitaciones_plataforma.correo", "invitaciones_plataforma.nombres",
                 "mensajes_salientes.destinatario", "mensajes_salientes.parametros",
                 "movimientos.comentario",
+                // T289 (data-model.md observaciones.motivo [C]): el motivo de la observación puede nombrar a personas.
+                "observaciones.motivo",
                 "registros_pendientes.datos",
                 "usuarios.celular", "usuarios.correo", "usuarios.dni", "usuarios.nombres",
             ],

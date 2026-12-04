@@ -7,19 +7,26 @@ namespace MesaPartes.Api.Contratos;
 /// <summary>Cuerpo de <c>POST /presentaciones/borradores/{id}/enviar</c>.</summary>
 public sealed record EnviarBorradorSolicitud(bool? DeclaracionDeVeracidad);
 
-/// <summary>Esquema <c>ExpedienteDelAdministrado</c>: el resumen con el plazo y el avance, en un solo nivel.</summary>
+/// <summary>
+/// Esquema <c>ExpedienteDelAdministrado</c>: el resumen con el plazo y el avance, en un solo nivel, y la observación pendiente si la
+/// hay (T290, FR-233).
+/// </summary>
 public sealed record ExpedienteDelAdministradoRespuesta(
     Guid Id, string Numero, string Tramite, string Estado, string? ParaBeneficiario, string Nota, DateTimeOffset ActualizadoEn, bool PagoEnCurso,
-    DateTimeOffset PresentadoEn, DateTimeOffset? VenceEn, bool PlazoSuspendido, string Costo, bool DebePagar, IReadOnlyList<PasoDeAvance> Avance)
+    DateTimeOffset PresentadoEn, DateTimeOffset? VenceEn, bool PlazoSuspendido, string Costo, bool DebePagar, IReadOnlyList<PasoDeAvance> Avance,
+    ObservacionDelAdministradoVista? Observacion)
 {
     public static ExpedienteDelAdministradoRespuesta De(ExpedienteDelAdministradoVista vista)
     {
         ArgumentNullException.ThrowIfNull(vista);
         var r = vista.Resumen;
         return new(r.Id, r.Numero, r.Tramite, r.Estado, r.ParaBeneficiario, r.Nota, r.ActualizadoEn, r.PagoEnCurso,
-            vista.PresentadoEn, vista.VenceEn, vista.PlazoSuspendido, vista.Costo, vista.DebePagar, vista.Avance);
+            vista.PresentadoEn, vista.VenceEn, vista.PlazoSuspendido, vista.Costo, vista.DebePagar, vista.Avance, vista.Observacion);
     }
 }
+
+/// <summary>Cuerpo de <c>POST /expedientes/{id}/subsanar</c>.</summary>
+public sealed record SubsanarSolicitud(IReadOnlyList<Guid>? AdjuntoIds, string? Comentario);
 
 /// <summary>Respuestas de la presentación que no vienen de un <c>ErrorDeDominio</c>.</summary>
 public static class RespuestasDePresentacion

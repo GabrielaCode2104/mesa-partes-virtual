@@ -2,6 +2,7 @@ using System.Security.Claims;
 using MesaPartes.Api.Configuracion;
 using MesaPartes.Api.Contratos;
 using MesaPartes.Application.Expedientes;
+using MesaPartes.Domain.Compartido;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -13,8 +14,11 @@ namespace MesaPartes.Api.Controladores;
 /// las constancias no traen datos personales. La descarga de un documento la puede hacer también el personal con acceso.
 /// </summary>
 [ApiController]
-public sealed class ExpedientesController(IMisExpedientes expedientes) : ControllerBase
+public sealed class ExpedientesController(IMisExpedientes expedientes, ISubsanacion subsanacion) : ControllerBase
 {
+    /// <summary>Límite del cuerpo de la subida: un archivo de 5 MB más el margen del multipart; lo demás lo decide el caso de uso.</summary>
+    private const long LimiteDeLaSubida = 6 * 1024 * 1024;
+
     private Guid UsuarioId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
     [HttpGet("expedientes")]
@@ -30,6 +34,37 @@ public sealed class ExpedientesController(IMisExpedientes expedientes) : Control
     public async Task<IActionResult> Obtener(Guid expedienteId, CancellationToken cancelacion)
     {
         var resultado = await expedientes.ObtenerAsync(UsuarioId, expedienteId, cancelacion);
+        return resultado.EsFallo ? RespuestasDeError.De(resultado.Error!) : Ok(ExpedienteDelAdministradoRespuesta.De(resultado.Valor));
+    }
+
+    /// <summary>Subida de un documento corregido (T290, FR-231): solo con una observación pendiente y en plazo.</summary>
+    [HttpPost("expedientes/{expedienteId:guid}/adjuntos")]
+    [Authorize(Policy = Politicas.AdministradoConCasilla)]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(LimiteDeLaSubida)]
+    public async Task<IActionResult> SubirCorreccion(Guid expedienteId, IFormFile? archivo, CancellationToken cancelacion)
+    {
+        if (archivo is null || archivo.Length == 0)
+        {
+            return RespuestasDeError.De(ErrorDeDominio.Validacion("validacion", "Elija el documento corregido que quiere adjuntar."));
+        }
+
+        await using var flujo = archivo.OpenReadStream();
+        using var memoria = new MemoryStream((int)archivo.Length);
+        await flujo.CopyToAsync(memoria, cancelacion);
+        var resultado = await subsanacion.SubirCorreccionAsync(
+            UsuarioId, expedienteId, archivo.FileName, memoria.GetBuffer().AsMemory(0, (int)memoria.Length), cancelacion);
+        return resultado.EsFallo
+            ? RespuestasDeError.De(resultado.Error!)
+            : Created($"/expedientes/{expedienteId}/adjuntos/{resultado.Valor.Id}/contenido", resultado.Valor);
+    }
+
+    /// <summary>Envío de la subsanación (T290, FR-215, FR-231): dentro del plazo, el expediente vuelve a revisión.</summary>
+    [HttpPost("expedientes/{expedienteId:guid}/subsanar")]
+    [Authorize(Policy = Politicas.AdministradoConCasilla)]
+    public async Task<IActionResult> Subsanar(Guid expedienteId, [FromBody] SubsanarSolicitud? solicitud, CancellationToken cancelacion)
+    {
+        var resultado = await subsanacion.SubsanarAsync(UsuarioId, expedienteId, solicitud?.AdjuntoIds ?? [], cancelacion);
         return resultado.EsFallo ? RespuestasDeError.De(resultado.Error!) : Ok(ExpedienteDelAdministradoRespuesta.De(resultado.Valor));
     }
 
