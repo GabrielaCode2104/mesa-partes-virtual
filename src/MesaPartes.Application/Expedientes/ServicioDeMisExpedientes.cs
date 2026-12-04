@@ -1,9 +1,11 @@
 using MesaPartes.Application.Auditoria;
+using MesaPartes.Application.Pagos;
 using MesaPartes.Application.Puertos;
 using MesaPartes.Domain.Auditoria;
 using MesaPartes.Domain.Compartido;
 using MesaPartes.Domain.Constancias;
 using MesaPartes.Domain.Expedientes;
+using MesaPartes.Domain.Pagos;
 using MesaPartes.Domain.Seguridad;
 
 namespace MesaPartes.Application.Expedientes;
@@ -66,7 +68,8 @@ public sealed class ServicioDeMisExpedientes(
 
         var institucion = await repositorio.NombreDeInstitucionAsync(cancelacion);
         var constancias = await repositorio.ConstanciasAsync(expediente.Id, cancelacion);
-        return Resultado.Exito<IReadOnlyList<ConstanciaVista>>([.. constancias.OrderBy(c => c.EmitidaEn).Select(c => Vista(c, expediente, institucion))]);
+        var pagos = await PagosDeAsync(constancias, cancelacion);
+        return Resultado.Exito<IReadOnlyList<ConstanciaVista>>([.. constancias.OrderBy(c => c.EmitidaEn).Select(c => Vista(c, expediente, institucion, pagos))]);
     }
 
     public async Task<Resultado<ConstanciaVista>> ConstanciaAsync(Guid solicitanteId, Guid constanciaId, CancellationToken cancelacion)
@@ -78,7 +81,8 @@ public sealed class ServicioDeMisExpedientes(
             return Resultado.Fallo<ConstanciaVista>(ConstanciaNoExiste);
         }
 
-        return Resultado.Exito(Vista(constancia, expediente, await repositorio.NombreDeInstitucionAsync(cancelacion)));
+        var pagos = await PagosDeAsync([constancia], cancelacion);
+        return Resultado.Exito(Vista(constancia, expediente, await repositorio.NombreDeInstitucionAsync(cancelacion), pagos));
     }
 
     public async Task<IReadOnlyList<ConstanciaVista>> MisConstanciasAsync(Guid solicitanteId, CancellationToken cancelacion)
@@ -90,9 +94,10 @@ public sealed class ServicioDeMisExpedientes(
         }
 
         var institucion = await repositorio.NombreDeInstitucionAsync(cancelacion);
+        var pagos = await PagosDeAsync([.. constancias.Select(c => c.Constancia)], cancelacion);
         return [.. constancias
             .OrderByDescending(c => c.Constancia.EmitidaEn).ThenByDescending(c => c.Constancia.Id)
-            .Select(c => Vista(c.Constancia, c.Expediente, institucion))];
+            .Select(c => Vista(c.Constancia, c.Expediente, institucion, pagos))];
     }
 
     public async Task<Resultado<DocumentoDescargado>> DescargarAdjuntoAsync(
@@ -181,8 +186,16 @@ public sealed class ServicioDeMisExpedientes(
         return [.. pasos.Select((p, i) => new PasoDeAvance(p, i < indiceActual ? "hecho" : i == indiceActual && enCurso ? "actual" : "pendiente"))];
     }
 
-    private static ConstanciaVista Vista(Constancia c, Expediente e, string institucion)
-        => new(c.Id, c.Tipo, e.NumeroVisible, e.Id, c.EmitidaEn, institucion, e.TramiteCongelado.Nombre, CodigoDeVerificacion.Formatear(c.Codigo), c.ContenidoHash);
+    private static ConstanciaVista Vista(Constancia c, Expediente e, string institucion, IReadOnlyDictionary<Guid, Pago> pagos)
+        => new(c.Id, c.Tipo, e.NumeroVisible, e.Id, c.EmitidaEn, institucion, e.TramiteCongelado.Nombre, CodigoDeVerificacion.Formatear(c.Codigo), c.ContenidoHash,
+            c.Tipo == TipoDeConstancia.Pago && c.ReferenciaId is { } pagoId ? PagoAprobadoVista.Desde(pagos.GetValueOrDefault(pagoId)) : null);
+
+    /// <summary>Los pagos a los que se refieren las constancias de pago (T369); una sola consulta, y ninguna si no hay.</summary>
+    private async Task<IReadOnlyDictionary<Guid, Pago>> PagosDeAsync(IReadOnlyCollection<Constancia> constancias, CancellationToken cancelacion)
+    {
+        var ids = constancias.Where(c => c.Tipo == TipoDeConstancia.Pago && c.ReferenciaId is not null).Select(c => c.ReferenciaId!.Value).Distinct().ToList();
+        return ids.Count == 0 ? new Dictionary<Guid, Pago>() : await repositorio.PagosAsync(ids, cancelacion);
+    }
 
     private static string TipoDeContenido(string tipoCorto) => tipoCorto switch
     {

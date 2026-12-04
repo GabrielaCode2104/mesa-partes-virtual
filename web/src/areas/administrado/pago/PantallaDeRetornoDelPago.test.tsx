@@ -10,7 +10,13 @@ const EXPEDIENTE = 'GET /expedientes/e1'
 const ESTADO = 'GET /expedientes/e1/pagos/estado'
 const BASE = { id: 'e1', numero: '2026-000123', tramite: 'Certificado de estudios', actualizadoEn: '2026-12-01T15:00:00Z' }
 const PENDIENTE = { estado: 'pendiente', expedienteEstado: 'pendiente_pago', modo: 'prueba' }
-const APROBADO = { estado: 'aprobado', expedienteEstado: 'en_revision', constanciaPagoId: 'cp1', modo: 'prueba' }
+const APROBADO = {
+  estado: 'aprobado',
+  expedienteEstado: 'en_revision',
+  constanciaPagoId: 'cp1',
+  modo: 'prueba',
+  pagoAprobado: { monto: '15.00', aprobadoEn: '2026-12-03T20:27:00Z', medio: 'yape', numeroOperacion: '123456789' },
+}
 
 function mostrar(estados: unknown[], opciones: { limiteMs?: number; expediente?: object } = {}) {
   let vez = 0
@@ -149,7 +155,7 @@ describe('PantallaDeRetornoDelPago (pantallas 42 y 43)', () => {
     expect(api.solicitudDe(ESTADO).url).not.toMatch(/status|payment_id|approved/)
   })
 
-  it('pasa a «pagado» cuando el servidor lo confirma, con el comprobante y el expediente en revisión (pantalla 43)', async () => {
+  it('pasa a «pagado» cuando el servidor lo confirma, con la constancia de pago y el expediente en revisión (pantalla 43)', async () => {
     mostrar([PENDIENTE, APROBADO], { expediente: { ...BASE, estado: 'en_revision', venceEn: '2026-12-09T22:00:00Z' } })
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Recibimos su pago' })).toBeInTheDocument()
@@ -157,8 +163,19 @@ describe('PantallaDeRetornoDelPago (pantallas 42 y 43)', () => {
     expect(screen.getByText('2026-000123')).toBeInTheDocument()
     expect(screen.getByText(/Su expediente pasó a revisión en mesa de partes/)).toBeInTheDocument()
     expect(screen.getByText(/9 de diciembre de 2026/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Ver el comprobante de pago' })).toHaveAttribute('href', '/constancias/cp1')
+    expect(screen.getByRole('link', { name: 'Ver la constancia de pago' })).toHaveAttribute('href', '/constancias/cp1')
     expect(screen.getByRole('link', { name: 'Ver mi expediente' })).toHaveAttribute('href', '/expedientes/e1')
+    expect(document.body).not.toHaveTextContent(/comprobante/i)
+  })
+
+  it('la pantalla 43 muestra el monto, la fecha y hora, el medio en lenguaje simple y el número de operación (FR-283)', async () => {
+    mostrar([APROBADO], { expediente: { ...BASE, estado: 'en_revision' } })
+
+    await screen.findByRole('heading', { level: 1, name: 'Recibimos su pago' })
+    expect(screen.getByText('S/ 15.00')).toBeInTheDocument()
+    expect(screen.getByText('03/12/2026 a las 3:27 p. m.')).toBeInTheDocument()
+    expect(screen.getByText('Yape')).toBeInTheDocument()
+    expect(screen.getByText('123456789')).toBeInTheDocument()
   })
 
   it('«Actualizar estado» vuelve a consultar el servidor', async () => {

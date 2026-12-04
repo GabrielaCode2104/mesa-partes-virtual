@@ -15,6 +15,7 @@ import { fechaLarga, useMiExpediente } from '../../../api/presentacion'
 import { Aviso, Boton, Sello, Tarjeta } from '../../../componentes'
 import { rutaDeLaConstancia, rutaDelExpediente, rutaDelPago } from '../../../rutas/areas'
 import { Cargando } from '../presentacion/comunes'
+import { DatosDelPago } from './DatosDelPago'
 
 interface Propiedades {
   expedienteId: string
@@ -166,12 +167,17 @@ export function PantallaDeRetornoDelPago({
       <div className="flex flex-col gap-4 py-4">
         <Sello className="self-center">Pagado</Sello>
         <h1 className="font-titulo text-2xl leading-snug">Recibimos su pago</h1>
-        {numero === undefined ? null : (
+        {numero === undefined && pago.pagoAprobado === undefined ? null : (
           <Tarjeta>
-            <dl className="grid grid-cols-[max-content_1fr] gap-x-3.5 gap-y-2 text-base">
-              <dt className="text-tinta-suave">Expediente</dt>
-              <dd className="font-semibold">{numero}</dd>
-            </dl>
+            {numero === undefined ? null : (
+              <dl className="grid grid-cols-[max-content_1fr] gap-x-3.5 gap-y-2 text-base">
+                <dt className="text-tinta-suave">Expediente</dt>
+                <dd className="font-semibold">{numero}</dd>
+              </dl>
+            )}
+            {pago.pagoAprobado === undefined ? null : (
+              <DatosDelPago pago={pago.pagoAprobado} className="mt-2 grid grid-cols-[max-content_1fr] gap-x-3.5 gap-y-2 text-base" />
+            )}
           </Tarjeta>
         )}
         <Aviso tono="exito">
@@ -180,7 +186,7 @@ export function PantallaDeRetornoDelPago({
         </Aviso>
         {pago.constanciaPagoId === undefined ? null : (
           <Boton asChild anchoCompleto>
-            <Link to={rutaDeLaConstancia(pago.constanciaPagoId)}>Ver el comprobante de pago</Link>
+            <Link to={rutaDeLaConstancia(pago.constanciaPagoId)}>Ver la constancia de pago</Link>
           </Boton>
         )}
         <Boton asChild variante="secundario" anchoCompleto>

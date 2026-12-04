@@ -125,7 +125,8 @@ public sealed class ServicioDePagos(
         var motivo = pago.Estado == EstadoDePago.Rechazado ? TraductorDeEstados.MotivoDeRechazo(DetalleDelProveedor(pago.EstadoProveedor)) : null;
         var constancia = await repositorio.ConstanciaDePagoAsync(expediente.Id, cancelacion);
         var tardio = pago.Estado == EstadoDePago.Aprobado && expediente.Estado == EstadoDeExpediente.Archivado;
-        return Resultado.Exito(new EstadoDelPagoVista(pago.Estado, motivo, expediente.Estado, constancia, pago.Modo, tardio));
+        var aprobado = pago.Estado == EstadoDePago.Aprobado ? PagoAprobadoVista.Desde(pago) : null;
+        return Resultado.Exito(new EstadoDelPagoVista(pago.Estado, motivo, expediente.Estado, constancia, pago.Modo, tardio, aprobado));
     }
 
     /// <summary>El <c>status_detail</c> de lo guardado como <c>status/status_detail</c>.</summary>

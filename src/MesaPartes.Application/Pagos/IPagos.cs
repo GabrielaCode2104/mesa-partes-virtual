@@ -1,4 +1,5 @@
 using MesaPartes.Domain.Compartido;
+using MesaPartes.Domain.Pagos;
 
 namespace MesaPartes.Application.Pagos;
 
@@ -43,9 +44,26 @@ public sealed class PasarelaNoDisponibleException : Exception
 /// <summary>Pago iniciado (contrato <c>PagoIniciado</c>); <paramref name="Reutilizado"/> si es el intento pendiente vigente (FR-277).</summary>
 public sealed record PagoIniciadoVista(Guid PagoId, string UrlDePago, string Modo, string Monto, bool Reutilizado);
 
-/// <summary>Estado guardado del pago de un expediente (contrato <c>EstadoDePago</c>); <c>sin_pago</c> si no hubo intentos.</summary>
+/// <summary>
+/// Pago aprobado (contrato <c>PagoAprobado</c>, enmienda 9, FR-283): monto, fecha y hora de aprobación, medio en categorías simples
+/// y número de operación de Mercado Pago. Sin datos de la tarjeta ni del pagador.
+/// </summary>
+public sealed record PagoAprobadoVista(string Monto, DateTimeOffset AprobadoEn, string Medio, string? NumeroOperacion)
+{
+    /// <summary>Los datos del pago si fue aprobado alguna vez; nulo si nunca se aprobó.</summary>
+    public static PagoAprobadoVista? Desde(Pago? pago)
+        => pago?.AprobadoEn is { } aprobadoEn
+            ? new PagoAprobadoVista(pago.Monto.ToString(), aprobadoEn, MedioDePago.Traducir(pago.MedioPago), pago.PagoProveedorId)
+            : null;
+}
+
+/// <summary>
+/// Estado guardado del pago de un expediente (contrato <c>EstadoDePago</c>); <c>sin_pago</c> si no hubo intentos.
+/// <paramref name="PagoAprobado"/> solo con el último intento aprobado (T369).
+/// </summary>
 public sealed record EstadoDelPagoVista(
-    string Estado, string? MotivoRechazo, string ExpedienteEstado, Guid? ConstanciaPagoId, string? Modo, bool PagoRecibidoConExpedienteArchivado);
+    string Estado, string? MotivoRechazo, string ExpedienteEstado, Guid? ConstanciaPagoId, string? Modo, bool PagoRecibidoConExpedienteArchivado,
+    PagoAprobadoVista? PagoAprobado = null);
 
 /// <summary>Estado de las credenciales (contrato <c>EstadoDeCredenciales</c>): nunca el token ni el secreto.</summary>
 public sealed record EstadoDeCredencialesVista(bool Configuradas, string Modo, string? TokenFin, DateTimeOffset? VerificadasEn, string UrlDeNotificacion);

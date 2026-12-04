@@ -68,6 +68,27 @@ describe('PantallaDeConstancia (pantalla 48)', () => {
     expect(hojaDeImpresion).toMatch(/\.no-imprimir\s*\{[^}]*display:\s*none/)
   })
 
+  it('la constancia de pago muestra monto, fecha y hora, medio, operación y que no reemplaza la boleta (FR-283)', async () => {
+    const pago = { monto: '15.00', aprobadoEn: '2026-12-03T20:27:00Z', medio: 'dinero_en_cuenta', numeroOperacion: '987654321' }
+    mostrar({ [OBTENER]: () => Response.json({ ...CONSTANCIA, tipo: 'pago', pago }) })
+
+    const constancia = await screen.findByRole('article', { name: 'Constancia de pago' })
+    expect(constancia).toHaveTextContent('S/ 15.00')
+    expect(constancia).toHaveTextContent('03/12/2026 a las 3:27 p. m.')
+    expect(constancia).toHaveTextContent('Dinero en cuenta de Mercado Pago')
+    expect(constancia).toHaveTextContent('987654321')
+    expect(constancia).toHaveTextContent('Esta constancia no reemplaza la boleta o el recibo de la institución.')
+    expect(constancia).not.toHaveTextContent(/comprobante|dinero_en_cuenta/i)
+  })
+
+  it('una constancia que no es de pago no muestra datos de pago ni la línea de la boleta', async () => {
+    mostrar()
+
+    await screen.findByRole('article', { name: 'Constancia de presentación' })
+    expect(screen.queryByText(/Medio de pago/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/no reemplaza la boleta/)).not.toBeInTheDocument()
+  })
+
   it('una constancia ajena o inexistente se informa sin detalles', async () => {
     mostrar({ [OBTENER]: () => problema(404, 'no_encontrado') })
 

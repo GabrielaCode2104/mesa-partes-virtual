@@ -9,6 +9,8 @@ import type { components } from './esquema-modulo2'
 
 export type PagoIniciado = components['schemas']['PagoIniciado']
 export type EstadoDePago = components['schemas']['EstadoDePago']
+export type PagoAprobado = components['schemas']['PagoAprobado']
+export type MedioDePago = components['schemas']['MedioDePago']
 export type EstadoDeCredenciales = components['schemas']['EstadoDeCredenciales']
 export type CredencialesDePagoEntrada = components['schemas']['CredencialesDePagoEntrada']
 

@@ -1,7 +1,9 @@
+using MesaPartes.Application.Pagos;
 using MesaPartes.Domain.Compartido;
 using MesaPartes.Domain.Constancias;
 using MesaPartes.Domain.Documentos;
 using MesaPartes.Domain.Expedientes;
+using MesaPartes.Domain.Pagos;
 
 namespace MesaPartes.Application.Expedientes;
 
@@ -24,11 +26,12 @@ public sealed record PaginaDeMisExpedientes(IReadOnlyList<ExpedienteResumenVista
 
 /// <summary>
 /// Constancia (esquema <c>Constancia</c>): sin datos personales; el código va en grupos de cuatro. <paramref name="ExpedienteId"/>
-/// enlaza al seguimiento desde la pestaña Documentos (T366, FR-280).
+/// enlaza al seguimiento desde la pestaña Documentos (T366, FR-280). <paramref name="Pago"/> solo en la constancia de pago, con el
+/// pago de su referencia (T369, FR-283).
 /// </summary>
 public sealed record ConstanciaVista(
     Guid Id, string Tipo, string NumeroExpediente, Guid ExpedienteId, DateTimeOffset EmitidaEn, string Institucion, string? Detalle, string Codigo,
-    string Huella);
+    string Huella, PagoAprobadoVista? Pago = null);
 
 /// <summary>Una constancia con el expediente al que pertenece.</summary>
 public sealed record ConstanciaDeExpediente(Constancia Constancia, Expediente Expediente);
@@ -87,6 +90,9 @@ public interface IRepositorioDeExpedientes
     Task<IReadOnlyList<ConstanciaDeExpediente>> ConstanciasDelSolicitanteAsync(Guid solicitanteId, CancellationToken cancelacion);
 
     Task<Constancia?> ConstanciaAsync(Guid id, CancellationToken cancelacion);
+
+    /// <summary>Los pagos indicados de la institución activa, por identificador (para las constancias de pago, T369).</summary>
+    Task<IReadOnlyDictionary<Guid, Pago>> PagosAsync(IReadOnlyCollection<Guid> pagoIds, CancellationToken cancelacion);
 
     Task<Adjunto?> AdjuntoAsync(Guid expedienteId, Guid adjuntoId, CancellationToken cancelacion);
 

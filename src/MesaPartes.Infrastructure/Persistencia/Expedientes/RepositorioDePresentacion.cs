@@ -204,6 +204,10 @@ public sealed class RepositorioDeExpedientes(MesaPartesDbContext db) : Applicati
     public Task<Constancia?> ConstanciaAsync(Guid id, CancellationToken cancelacion)
         => db.Set<Constancia>().AsNoTracking().SingleOrDefaultAsync(c => c.Id == id, cancelacion);
 
+    /// <summary>Pagos de la institución activa (filtro global y RLS) por identificador, para las constancias de pago (T369).</summary>
+    public async Task<IReadOnlyDictionary<Guid, Pago>> PagosAsync(IReadOnlyCollection<Guid> pagoIds, CancellationToken cancelacion)
+        => await db.Set<Pago>().AsNoTracking().Where(p => pagoIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, cancelacion);
+
     public Task<Adjunto?> AdjuntoAsync(Guid expedienteId, Guid adjuntoId, CancellationToken cancelacion)
         => db.Set<Adjunto>().AsNoTracking().SingleOrDefaultAsync(a => a.Id == adjuntoId && a.ExpedienteId == expedienteId, cancelacion);
 

@@ -117,7 +117,7 @@ public static class PlantillasDeMensajes
                     ? $"Mesa de Partes Virtual: {parametros["institucion"]} recibió su pago de S/ {parametros["monto"]} del expediente {parametros["numero"]}."
                     : $"{parametros["institucion"]} recibió su pago de S/ {parametros["monto"]} por el trámite «{parametros["tramite"]}» " +
                       $"(expediente {parametros["numero"]}). Su expediente pasó a revisión y el plazo empezó a correr. Puede ver el " +
-                      "comprobante de pago en su casilla."),
+                      "constancia de pago en su casilla."),
             _ => throw new ArgumentException($"La plantilla '{plantilla}' no existe.", nameof(plantilla)),
         };
     }

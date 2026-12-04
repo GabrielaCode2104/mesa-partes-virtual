@@ -65,6 +65,33 @@ public sealed class WebhookTests(AccesorioPostgres postgres) : IAsyncLifetime
         Assert.Equal(1, await ContarAsync($"SELECT count(*) FROM auditoria WHERE accion = '{CatalogoDeAcciones.PagoAprobado}'"));
     }
 
+    [Fact]
+    public async Task El_pago_aprobado_trae_monto_fecha_medio_y_operacion_en_el_estado_y_en_la_constancia_sin_datos_personales()
+    {
+        // T369 (enmienda 9, FR-283): pantalla 43 y constancia de pago.
+        var (expediente, orden) = await IniciarPagoAsync();
+        Pasarela.Resolver(orden, "aprobado");
+        Assert.Equal(HttpStatusCode.OK, (await NotificarAsync(Firmador.Firmar(orden, Secreto, "req-1"))).StatusCode);
+
+        var estado = await EscenarioDeInvitaciones.JsonAsync(await _escenario.PedirAsync(
+            HttpMethod.Get, $"/expedientes/{expediente}/pagos/estado", ApoyoDeAcceso.SubdominioA, null, _cookie));
+        var aprobado = estado.GetProperty("pagoAprobado");
+        var constanciaId = estado.GetProperty("constanciaPagoId").GetGuid();
+        var respuesta = await _escenario.PedirAsync(HttpMethod.Get, $"/constancias/{constanciaId}", ApoyoDeAcceso.SubdominioA, null, _cookie);
+        var texto = await respuesta.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        var pago = System.Text.Json.JsonDocument.Parse(texto).RootElement.GetProperty("pago");
+
+        Assert.Equal("15.00", aprobado.GetProperty("monto").GetString());
+        Assert.Equal(_escenario.Reloj.AhoraUtc, aprobado.GetProperty("aprobadoEn").GetDateTimeOffset());
+        Assert.Equal(MedioDePago.Tarjeta, aprobado.GetProperty("medio").GetString());
+        Assert.StartsWith("SIMPAY", aprobado.GetProperty("numeroOperacion").GetString(), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        Assert.Equal(aprobado.GetRawText(), pago.GetRawText());
+        Assert.DoesNotContain("70000001", texto, StringComparison.Ordinal);
+        Assert.DoesNotContain("solicitante@ejemplo.pe", texto, StringComparison.Ordinal);
+        Assert.DoesNotContain("credit_card", texto, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(FirmadorDeWebhooks.FirmaInvalida)]
     [InlineData(FirmadorDeWebhooks.FirmaAntigua)]

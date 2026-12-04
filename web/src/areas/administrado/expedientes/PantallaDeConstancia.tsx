@@ -12,7 +12,9 @@ import { Boton } from '../../../componentes'
 import { RUTAS } from '../../../rutas/areas'
 import '../../../estilos/impresion.css'
 import { ErrorDeCarga } from '../../institucion/comunes'
+import { fechaYHoraDelPago, MEDIOS_DE_PAGO, NO_REEMPLAZA_LA_BOLETA } from '../pago/DatosDelPago'
 import { Cargando } from '../presentacion/comunes'
+import { formatearCosto } from '../tramites/formatos'
 import { TITULOS_DE_CONSTANCIA } from './PantallaDeSeguimiento'
 
 export interface PropiedadesDeLaConstancia {
@@ -82,6 +84,28 @@ export function PantallaDeConstancia({ cliente = clienteDeApi, constanciaId }: P
             <dt className="text-sm text-tinta-tenue">Emitida el</dt>
             <dd>{fechaYHora(constancia.emitidaEn)}</dd>
           </div>
+          {constancia.tipo === 'pago' && constancia.pago !== undefined ? (
+            <>
+              <div>
+                <dt className="text-sm text-tinta-tenue">Monto pagado</dt>
+                <dd className="font-titulo text-xl">{formatearCosto(constancia.pago.monto)}</dd>
+              </div>
+              <div>
+                <dt className="text-sm text-tinta-tenue">Fecha y hora del pago</dt>
+                <dd>{fechaYHoraDelPago(constancia.pago.aprobadoEn)}</dd>
+              </div>
+              <div>
+                <dt className="text-sm text-tinta-tenue">Medio de pago</dt>
+                <dd>{MEDIOS_DE_PAGO[constancia.pago.medio]}</dd>
+              </div>
+              {constancia.pago.numeroOperacion === undefined ? null : (
+                <div>
+                  <dt className="text-sm text-tinta-tenue">Número de operación de Mercado Pago</dt>
+                  <dd className="font-mono">{constancia.pago.numeroOperacion}</dd>
+                </div>
+              )}
+            </>
+          ) : null}
           <div>
             <dt className="text-sm text-tinta-tenue">Código de verificación</dt>
             <dd className="font-mono text-xl tracking-widest">{constancia.codigo}</dd>
@@ -91,6 +115,7 @@ export function PantallaDeConstancia({ cliente = clienteDeApi, constanciaId }: P
             <dd className="huella font-mono text-xs break-all">{constancia.huella}</dd>
           </div>
         </dl>
+        {constancia.tipo === 'pago' ? <p className="text-sm font-semibold">{NO_REEMPLAZA_LA_BOLETA}</p> : null}
         <p className="text-sm text-tinta-suave">
           Esta constancia no lleva datos personales. Con el número de expediente y el código, la institución puede comprobar que es auténtica.
         </p>

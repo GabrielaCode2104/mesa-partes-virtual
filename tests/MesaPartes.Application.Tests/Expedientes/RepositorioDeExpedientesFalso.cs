@@ -2,6 +2,7 @@ using MesaPartes.Application.Expedientes;
 using MesaPartes.Domain.Constancias;
 using MesaPartes.Domain.Documentos;
 using MesaPartes.Domain.Expedientes;
+using MesaPartes.Domain.Pagos;
 
 namespace MesaPartes.Application.Tests.Expedientes;
 
@@ -13,6 +14,8 @@ internal sealed class RepositorioDeExpedientesFalso : IRepositorioDeExpedientes
     public List<Constancia> Constancias { get; } = [];
 
     public HashSet<Guid> ConPagoEnCurso { get; } = [];
+
+    public List<Pago> Pagos { get; } = [];
 
     public DateTimeOffset? ConsultadoCon { get; private set; }
 
@@ -47,6 +50,9 @@ internal sealed class RepositorioDeExpedientesFalso : IRepositorioDeExpedientes
                select new ConstanciaDeExpediente(c, e)]);
 
     public Task<Constancia?> ConstanciaAsync(Guid id, CancellationToken cancelacion) => Task.FromResult(Constancias.SingleOrDefault(c => c.Id == id));
+
+    public Task<IReadOnlyDictionary<Guid, Pago>> PagosAsync(IReadOnlyCollection<Guid> pagoIds, CancellationToken cancelacion)
+        => Task.FromResult<IReadOnlyDictionary<Guid, Pago>>(Pagos.Where(p => pagoIds.Contains(p.Id)).ToDictionary(p => p.Id));
 
     public Task<Adjunto?> AdjuntoAsync(Guid expedienteId, Guid adjuntoId, CancellationToken cancelacion) => Task.FromResult<Adjunto?>(null);
 

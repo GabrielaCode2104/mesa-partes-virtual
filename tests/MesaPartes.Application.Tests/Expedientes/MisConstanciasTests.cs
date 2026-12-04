@@ -1,9 +1,11 @@
 using MesaPartes.Application.Expedientes;
+using MesaPartes.Application.Pagos;
 using MesaPartes.Application.Tests.Presentacion;
 using MesaPartes.Domain.Compartido;
 using MesaPartes.Domain.Configuracion;
 using MesaPartes.Domain.Constancias;
 using MesaPartes.Domain.Expedientes;
+using MesaPartes.Domain.Pagos;
 using MesaPartes.Domain.Tramites;
 
 namespace MesaPartes.Application.Tests.Expedientes;
@@ -85,5 +87,31 @@ public sealed class MisConstanciasTests
         var constancias = (await _servicio.ConstanciasAsync(_titular, expediente.Id, CancellationToken.None)).Valor;
 
         Assert.Equal(expediente.Id, Assert.Single(constancias).ExpedienteId);
+        Assert.Null(constancias[0].Pago);
+    }
+
+    [Fact]
+    public async Task La_constancia_de_pago_trae_monto_fecha_medio_simple_y_numero_de_operacion()
+    {
+        // T369 (enmienda 9, FR-283): el pago de la constancia es el de su referencia, sin datos de la tarjeta ni del pagador.
+        var expediente = Presentar(_titular);
+        var pago = Pago.Iniciar(expediente, ModoDePago.Prueba, Ahora.AddHours(-2)).Valor;
+        pago.AsignarOrden("ORD-1");
+        pago.Aplicar(TraductorDeEstados.DeOrden("processed", "accredited"), "processed/accredited", "OP-998877", "account_money", Ahora.AddHours(-1));
+        _repositorio.Pagos.Add(pago);
+        var constancia = Constancia.Emitir(Institucion, expediente.Id, new ContenidoDeConstancia(
+            TipoDeConstancia.Pago, NumeroDeExpediente.Crear(expediente.Anio, expediente.Numero), Ahora.AddHours(-1), Institucion,
+            expediente.TramiteCongelado.Nombre, pago.Monto, "ZZZZ1234YYYY"), pago.Id);
+        _repositorio.Constancias.Add(constancia);
+
+        var vista = (await _servicio.ConstanciaAsync(_titular, constancia.Id, CancellationToken.None)).Valor;
+        var enLaLista = Assert.Single(await _servicio.MisConstanciasAsync(_titular, CancellationToken.None));
+
+        var datos = Assert.IsType<PagoAprobadoVista>(vista.Pago);
+        Assert.Equal("25.00", datos.Monto);
+        Assert.Equal(Ahora.AddHours(-1), datos.AprobadoEn);
+        Assert.Equal(MedioDePago.DineroEnCuenta, datos.Medio);
+        Assert.Equal("OP-998877", datos.NumeroOperacion);
+        Assert.Equal(datos, enLaLista.Pago);
     }
 }

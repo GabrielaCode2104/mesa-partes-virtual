@@ -15,7 +15,7 @@ namespace MesaPartes.Application.Pagos;
 /// institución del <c>Host</c>, encabezados y firma (si falla, nada se consulta ni se guarda, solo la auditoría); tipo de evento;
 /// repetición exacta del mensaje; consulta de la orden con el token de la institución (si el proveedor no responde, no se guarda
 /// nada para que su reintento se procese); referencia, orden, monto y moneda; y, en una transacción con el pago bloqueado, la
-/// transición condicionada. Los efectos (expediente a revisión, plazo, comprobante, movimiento y aviso) solo los aplica la
+/// transición condicionada. Los efectos (expediente a revisión, plazo, constancia de pago, movimiento y aviso) solo los aplica la
 /// ejecución que cambió el pago, y solo se confirman si el evento no existía.
 /// </summary>
 public sealed class ProcesadorDeNotificacionesDePago(

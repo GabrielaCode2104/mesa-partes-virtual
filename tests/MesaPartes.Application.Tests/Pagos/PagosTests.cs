@@ -317,6 +317,35 @@ public sealed class PagosTests
 
         Assert.Equal(EstadoDePago.Rechazado, estado.Estado);
         Assert.Equal("La tarjeta no tiene fondos suficientes.", estado.MotivoRechazo);
+        Assert.Null(estado.PagoAprobado);
+    }
+
+    [Fact]
+    public async Task El_estado_de_un_pago_aprobado_trae_monto_fecha_medio_simple_y_numero_de_operacion()
+    {
+        // T369 (enmienda 9, FR-283): para la pantalla 43, sin datos de la tarjeta ni del pagador.
+        var pago = await PagoIniciadoAsync();
+        PrepararOrden(pago);
+        await ProcesarAsync(Firmada(pago.OrdenId!));
+
+        var estado = (await _pagos.ObtenerEstadoAsync(_solicitante, _expediente.Id, CancellationToken.None)).Valor;
+
+        Assert.Equal(EstadoDePago.Aprobado, estado.Estado);
+        var aprobado = Assert.IsType<PagoAprobadoVista>(estado.PagoAprobado);
+        Assert.Equal("25.50", aprobado.Monto);
+        Assert.Equal(Ahora, aprobado.AprobadoEn);
+        Assert.Equal(MedioDePago.Tarjeta, aprobado.Medio);
+        Assert.Equal("PAY123", aprobado.NumeroOperacion);
+    }
+
+    [Fact]
+    public async Task Un_pago_pendiente_no_trae_datos_de_pago_aprobado()
+    {
+        await PagoIniciadoAsync();
+
+        var estado = (await _pagos.ObtenerEstadoAsync(_solicitante, _expediente.Id, CancellationToken.None)).Valor;
+
+        Assert.Null(estado.PagoAprobado);
     }
 
     [Fact]
