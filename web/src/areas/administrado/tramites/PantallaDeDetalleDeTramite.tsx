@@ -8,7 +8,7 @@ import { Link } from 'react-router'
 import { clienteDeApi } from '../../../api/cliente'
 import { useTramitePublico } from '../../../api/tramites'
 import { ErrorDeApi } from '../../../api/errores'
-import { Aviso, Boton, Sello, Tarjeta } from '../../../componentes'
+import { Aviso, Boton, DosColumnas, Sello, Tarjeta } from '../../../componentes'
 import { RUTAS, rutaDePresentacion } from '../../../rutas/areas'
 import { ErrorDeCarga } from '../../institucion/comunes'
 import { mencionaElDni } from '../../institucion/tupa/mencionaElDni'
@@ -51,27 +51,35 @@ export function PantallaDeDetalleDeTramite({ cliente = clienteDeApi, tramiteId, 
   const tramite = consulta.data
   return (
     <div className="flex flex-col gap-4 py-4">
-      <div>
-        <p className="text-xs tracking-[0.2em] text-tinta-tenue">{rotulo.toUpperCase()}</p>
-        <h1 className="font-titulo text-2xl leading-snug">{tramite.nombre}</h1>
-        <p className="mt-1.5 text-base text-tinta-suave">{tramite.descripcion}</p>
-      </div>
-      <Tarjeta>
-        <dl className="flex flex-wrap gap-x-6 gap-y-2 text-base">
-          <div>
-            <dt className="text-sm text-tinta-tenue">Costo</dt>
-            <dd className="font-semibold">{formatearCosto(tramite.costo)}</dd>
-          </div>
-          <div>
-            <dt className="text-sm text-tinta-tenue">Plazo de atención</dt>
-            <dd>{formatearPlazo(tramite.plazoDiasHabiles)}</dd>
-          </div>
-          <div>
-            <dt className="text-sm text-tinta-tenue">Área responsable</dt>
-            <dd>{tramite.area}</dd>
-          </div>
-        </dl>
-      </Tarjeta>
+      {/* T382 (RNF-30): el detalle del trámite a la izquierda; los requisitos con el botón, a la derecha. */}
+      <DosColumnas
+        izquierda={
+          <>
+            <div>
+              <p className="text-xs tracking-[0.2em] text-tinta-tenue">{rotulo.toUpperCase()}</p>
+              <h1 className="font-titulo text-2xl leading-snug">{tramite.nombre}</h1>
+              <p className="mt-1.5 text-base text-tinta-suave">{tramite.descripcion}</p>
+            </div>
+            <Tarjeta>
+              <dl className="flex flex-wrap gap-x-6 gap-y-2 text-base">
+                <div>
+                  <dt className="text-sm text-tinta-tenue">Costo</dt>
+                  <dd className="font-semibold">{formatearCosto(tramite.costo)}</dd>
+                </div>
+                <div>
+                  <dt className="text-sm text-tinta-tenue">Plazo de atención</dt>
+                  <dd>{formatearPlazo(tramite.plazoDiasHabiles)}</dd>
+                </div>
+                <div>
+                  <dt className="text-sm text-tinta-tenue">Área responsable</dt>
+                  <dd>{tramite.area}</dd>
+                </div>
+              </dl>
+            </Tarjeta>
+          </>
+        }
+        derecha={
+          <>
       <section aria-labelledby="requisitos-del-tramite" className="flex flex-col gap-2">
         <h2 id="requisitos-del-tramite" className="font-titulo text-lg font-bold">
           Requisitos
@@ -103,6 +111,9 @@ export function PantallaDeDetalleDeTramite({ cliente = clienteDeApi, tramiteId, 
       <Boton asChild anchoCompleto>
         <Link to={rutaDePresentacion(tramite.id)}>Presentar este trámite</Link>
       </Boton>
+          </>
+        }
+      />
       <Link
         to={RUTAS.administrado.tramites}
         className="min-h-11 self-start py-2 text-base text-lacre underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta-sepia"

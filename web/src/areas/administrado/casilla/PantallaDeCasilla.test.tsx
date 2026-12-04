@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { problema, renderizar, simularApi } from '../../../pruebas/ayudas'
+import { columnaDe, problema, renderizar, simularApi } from '../../../pruebas/ayudas'
 import { ProveedorDeInstitucion } from '../../comun/ContextoDeInstitucion'
 import { PantallaDeCasilla } from './PantallaDeCasilla'
 
@@ -74,6 +74,20 @@ describe('PantallaDeCasilla (pantalla 4)', () => {
     for (const rotulo of ['Notificaciones', 'Solicitudes', 'Documentos']) {
       expect(screen.getByText(rotulo).previousElementSibling).toHaveTextContent('0')
     }
+  })
+
+  it('en el escritorio el sello, el botón y los contadores van a la izquierda y las pestañas a la derecha (T382, RNF-30)', async () => {
+    mostrar()
+    await screen.findByRole('heading', { level: 1, name: 'Su casilla electrónica' })
+
+    const izquierda = within(columnaDe('izquierda'))
+    expect(izquierda.getByRole('heading', { level: 1, name: 'Su casilla electrónica' })).toBeInTheDocument()
+    expect(izquierda.getByRole('img', { name: 'Casilla activa desde el 22/11/2026' })).toBeInTheDocument()
+    expect(izquierda.getByRole('link', { name: 'Presentar un trámite' })).toBeInTheDocument()
+    expect(izquierda.getByText('Notificaciones')).toBeInTheDocument()
+    expect(izquierda.queryByRole('tablist')).not.toBeInTheDocument()
+
+    expect(within(columnaDe('derecha')).getByRole('tablist', { name: 'Contenido de la casilla' })).toBeInTheDocument()
   })
 
   it('explica que no hay contenido todavía (FR-016)', async () => {

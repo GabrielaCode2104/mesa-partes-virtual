@@ -6,6 +6,7 @@ import type { ReactNode } from 'react'
 import { Link, Outlet } from 'react-router'
 import type { clienteDeApi } from '../api/cliente'
 import { EncabezadoInstitucional, NavegacionInferior, type ElementoDeNavegacion } from '../componentes'
+import { useEsEscritorio } from '../componentes/useEsEscritorio'
 import { useInstitucion } from '../areas/comun/ContextoDeInstitucion'
 import { BotonDeCerrarSesion } from '../areas/comun/acceso/BotonDeCerrarSesion'
 import { InstitucionNoDisponible } from '../areas/comun/error/InstitucionNoDisponible'
@@ -30,10 +31,15 @@ interface PropiedadesConCliente {
   cliente?: typeof clienteDeApi
 }
 
-/** Navegación inferior del administrado: solo si su cuenta tiene una casilla activa (T176). */
-function NavegacionConCasilla({ cliente }: PropiedadesConCliente) {
+/**
+ * Navegación del administrado: solo si su cuenta tiene una casilla activa (T176). En el celular es la barra inferior y en el
+ * escritorio (T382, RNF-30) la misma navegación va en el encabezado.
+ */
+function NavegacionConCasilla({ cliente, enEncabezado = false }: PropiedadesConCliente & { enEncabezado?: boolean }) {
   const cuenta = useCuentaDelPersonal(cliente)
-  return HAY_NAVEGACION && cuenta.data?.tieneCasilla === true ? <NavegacionInferior elementos={NAVEGACION_DEL_ADMINISTRADO} /> : null
+  return HAY_NAVEGACION && cuenta.data?.tieneCasilla === true ? (
+    <NavegacionInferior elementos={NAVEGACION_DEL_ADMINISTRADO} enEncabezado={enEncabezado} />
+  ) : null
 }
 
 /** Raíz de las rutas de una institución: espera su identidad y muestra el error si el subdominio no sirve (FR-005). */
@@ -59,21 +65,26 @@ function ColumnaDelAdministrado({
   cliente,
 }: { conSesion: boolean; conNavegacion?: boolean } & PropiedadesConCliente) {
   const institucion = useInstitucion()
+  const esEscritorio = useEsEscritorio()
+  const propiedadesDelCliente = cliente === undefined ? {} : { cliente }
 
+  // RNF-30: desde 1024 px el encabezado ocupa todo el ancho y lleva la navegación (no hay barra inferior), y el contenido va
+  // centrado dentro de un ancho máximo de 72 rem (max-w-6xl).
   return (
-    <div className="min-h-dvh bg-papel-viejo">
-      <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col bg-pergamino md:border-x md:border-filete">
+    <div className="min-h-dvh bg-papel-viejo lg:bg-pergamino">
+      <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col bg-pergamino md:border-x md:border-filete lg:max-w-none lg:border-x-0">
         {institucion.estado === 'lista' ? (
           <EncabezadoInstitucional
             nombre={institucion.institucion.nombre}
             logotipoUrl={institucion.institucion.logotipoUrl}
             {...(conSesion ? { acciones: <BotonDeCerrarSesion compacto /> } : {})}
+            {...(esEscritorio && conNavegacion ? { navegacion: <NavegacionConCasilla enEncabezado {...propiedadesDelCliente} /> } : {})}
           />
         ) : null}
-        <main className="flex-1 p-4 md:p-8">
+        <main className="flex-1 p-4 md:p-8 lg:mx-auto lg:w-full lg:max-w-6xl">
           <Outlet />
         </main>
-        {conNavegacion ? <NavegacionConCasilla {...(cliente === undefined ? {} : { cliente })} /> : null}
+        {conNavegacion && !esEscritorio ? <NavegacionConCasilla {...propiedadesDelCliente} /> : null}
       </div>
     </div>
   )

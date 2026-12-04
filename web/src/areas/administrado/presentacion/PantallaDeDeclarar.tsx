@@ -11,7 +11,7 @@ import { Link } from 'react-router'
 import { clienteDeApi, resolver } from '../../../api/cliente'
 import { ErrorDeApi, mensajeParaCodigo } from '../../../api/errores'
 import { CLAVE_DE_MIS_EXPEDIENTES, useBorrador, type ExpedientePresentado } from '../../../api/presentacion'
-import { Aviso, Boton, NombreDeArchivo, Sello, Tarjeta } from '../../../componentes'
+import { Aviso, Boton, DosColumnas, NombreDeArchivo, Sello, Tarjeta } from '../../../componentes'
 import { RUTAS, rutaDeLaConstancia, rutaDelExpediente, rutaDelPago } from '../../../rutas/areas'
 import { ErrorDeCarga } from '../../institucion/comunes'
 import { formatearCosto } from '../tramites/formatos'
@@ -122,6 +122,9 @@ export function PantallaDeDeclarar({ cliente = clienteDeApi, borradorId }: Propi
           {error.mensaje}
         </Aviso>
       )}
+      {/* T382 (RNF-30): el resumen a la izquierda; la declaración con el botón de enviar, a la derecha. */}
+      <DosColumnas
+        izquierda={
       <section aria-labelledby="resumen" className="flex flex-col gap-2">
         <h2 id="resumen" className="font-titulo text-lg">
           Resumen
@@ -177,6 +180,9 @@ export function PantallaDeDeclarar({ cliente = clienteDeApi, borradorId }: Propi
           ) : null}
         </Tarjeta>
       </section>
+        }
+        derecha={
+          <>
       <label className="flex items-start gap-3 rounded-control border-2 border-borde-campo bg-papel-claro px-3 py-3 text-base">
         <input type="checkbox" checked={declara} onChange={(e) => setDeclara(e.target.checked)} className="mt-1 size-5 shrink-0 accent-tinta-sepia" />
         <span>
@@ -192,6 +198,9 @@ export function PantallaDeDeclarar({ cliente = clienteDeApi, borradorId }: Propi
       <Boton anchoCompleto cargando={enviar.isPending} onClick={alEnviar}>
         {enviar.isPending ? 'Enviando…' : 'Enviar trámite'}
       </Boton>
+          </>
+        }
+      />
     </div>
   )
 }

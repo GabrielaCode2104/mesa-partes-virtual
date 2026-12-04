@@ -15,7 +15,7 @@ import { clienteDeApi } from '../../../api/cliente'
 import { ErrorDeApi, mensajeParaCodigo } from '../../../api/errores'
 import { iniciarPago, useEstadoDelPago, type PagoIniciado } from '../../../api/pagos'
 import { useMiExpediente } from '../../../api/presentacion'
-import { Aviso, Boton, Tarjeta } from '../../../componentes'
+import { Aviso, Boton, DosColumnas, Tarjeta } from '../../../componentes'
 import { RUTAS, rutaDelExpediente } from '../../../rutas/areas'
 import { Cargando } from '../presentacion/comunes'
 import { formatearCosto } from '../tramites/formatos'
@@ -116,6 +116,10 @@ export function PantallaDePago({ expedienteId, cliente = clienteDeApi, irA = irA
     <div className="flex flex-col gap-4 py-4">
       {volver}
       <h1 className="font-titulo text-2xl leading-snug">Pagar su trámite</h1>
+      {/* T382 (RNF-30): el resumen del pago a la izquierda; las advertencias y el botón de pagar, a la derecha. */}
+      <DosColumnas
+        izquierda={
+          <>
       {enPrueba ? (
         <Aviso>
           <p className="font-semibold">Entorno de prueba</p>
@@ -138,6 +142,10 @@ export function PantallaDePago({ expedienteId, cliente = clienteDeApi, irA = irA
           </>
         )}
       </Tarjeta>
+          </>
+        }
+        derecha={
+          <>
       <div className="flex items-start gap-2.5">
         <LockKeyhole aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-cuero-verde" />
         <p className="text-base">
@@ -157,6 +165,9 @@ export function PantallaDePago({ expedienteId, cliente = clienteDeApi, irA = irA
         <CreditCard aria-hidden="true" className="size-5" />
         {monto === undefined ? 'Pagar con Mercado Pago' : `Pagar ${formatearCosto(monto)} con Mercado Pago`}
       </Boton>
+          </>
+        }
+      />
     </div>
   )
 }

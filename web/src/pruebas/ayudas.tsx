@@ -32,6 +32,15 @@ export interface ApiSimulada {
   total: () => number
 }
 
+/** Columna `izquierda` o `derecha` de una pantalla en dos columnas (T382, RNF-30); falla si la pantalla no la tiene. */
+export function columnaDe(lado: 'izquierda' | 'derecha'): HTMLElement {
+  const columna = document.querySelector<HTMLElement>(`[data-columna="${lado}"]`)
+  if (columna === null) {
+    throw new Error(`La pantalla no tiene la columna ${lado}.`)
+  }
+  return columna
+}
+
 /** Respuesta de error de la API (`application/problem+json`) con su código estable. */
 export function problema(estado: number, codigo: string, cabeceras: Record<string, string> = {}): Response {
   return new Response(JSON.stringify({ type: 'about:blank', title: codigo, status: estado, codigo }), {

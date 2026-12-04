@@ -12,7 +12,7 @@ import { ErrorDeApi } from '../../../api/errores'
 import { useEstadoDelPago } from '../../../api/pagos'
 import { fechaDeLima } from '../../../api/formatoDeFechas'
 import { textoDelEstado, useConstanciasDelExpediente, useMiExpediente } from '../../../api/presentacion'
-import { Boton, Sello, Tarjeta } from '../../../componentes'
+import { Boton, DosColumnas, Sello, Tarjeta } from '../../../componentes'
 import { RUTAS, rutaDeLaConstancia, rutaDelPago } from '../../../rutas/areas'
 import { ErrorDeCarga } from '../../institucion/comunes'
 import { HistorialDePagos } from '../pago/HistorialDePagos'
@@ -85,6 +85,10 @@ export function PantallaDeSeguimiento({ cliente = clienteDeApi, expedienteId }: 
   const pagoEnCurso = expediente.estado === 'pendiente_pago' && expediente.pagoEnCurso === true
   return (
     <div className="flex flex-col gap-4 py-4">
+      {/* T382 (RNF-30): los datos del expediente a la izquierda; el avance, los pagos y las constancias, a la derecha. */}
+      <DosColumnas
+        izquierda={
+          <>
       <div>
         <p className="text-base text-tinta-suave">{expediente.tramite}</p>
         <h1 className="font-titulo text-2xl leading-snug">{`Expediente ${expediente.numero}`}</h1>
@@ -112,6 +116,10 @@ export function PantallaDeSeguimiento({ cliente = clienteDeApi, expedienteId }: 
           <Link to={rutaDelPago(expediente.id)}>{pagoEnCurso ? 'Continuar el pago' : 'Pagar ahora'}</Link>
         </Boton>
       ) : null}
+          </>
+        }
+        derecha={
+          <>
       <section aria-labelledby="avance" className="flex flex-col gap-2">
         <h2 id="avance" className="font-titulo text-lg">
           Avance
@@ -120,6 +128,9 @@ export function PantallaDeSeguimiento({ cliente = clienteDeApi, expedienteId }: 
       </section>
       <Pagos cliente={cliente} expedienteId={expedienteId} conCosto={expediente.costo !== undefined && !/^0+(\.0+)?$/.test(expediente.costo)} />
       <Constancias cliente={cliente} expedienteId={expedienteId} />
+          </>
+        }
+      />
       <Link to={RUTAS.administrado.casilla} className="min-h-11 self-start py-2 text-base text-lacre underline">
         Volver a mi casilla
       </Link>

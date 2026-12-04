@@ -4,6 +4,7 @@ export { CampoDeContrasena, type PropiedadesDelCampoDeContrasena } from './Campo
 export { CampoDeFormulario, type PropiedadesDelCampo } from './CampoDeFormulario'
 export { cn } from './cn'
 export { Dialogo, type PropiedadesDelDialogo } from './Dialogo'
+export { DosColumnas, type PropiedadesDeDosColumnas } from './DosColumnas'
 export { EncabezadoInstitucional, type PropiedadesDelEncabezado } from './EncabezadoInstitucional'
 export { EstadoVacio, type PropiedadesDelEstadoVacio } from './EstadoVacio'
 export { Filete } from './Filete'

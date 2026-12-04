@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { problema, renderizar, simularApi } from '../../../pruebas/ayudas'
+import { columnaDe, problema, renderizar, simularApi } from '../../../pruebas/ayudas'
 import { PantallaDeSeguimiento } from './PantallaDeSeguimiento'
 
 const OBTENER = 'GET /expedientes/e1'
@@ -66,6 +66,20 @@ describe('PantallaDeSeguimiento (pantalla 45)', () => {
     expect(screen.getByText('En revisión')).toBeInTheDocument()
     expect(screen.getByText('Mesa de partes está revisando sus documentos.')).toBeInTheDocument()
     expect(screen.getByText(/Plazo de atención hasta el 04\/12\/2026/)).toBeInTheDocument()
+  })
+
+  it('en el escritorio los datos del expediente van a la izquierda y el avance, los pagos y las constancias a la derecha (T382, RNF-30)', async () => {
+    mostrar()
+    await screen.findByRole('heading', { level: 1, name: 'Expediente 2026-000001' })
+
+    const izquierda = within(columnaDe('izquierda'))
+    expect(izquierda.getByRole('heading', { level: 1, name: 'Expediente 2026-000001' })).toBeInTheDocument()
+    expect(izquierda.getByText('En revisión')).toBeInTheDocument()
+    expect(izquierda.queryByRole('heading', { name: 'Avance' })).not.toBeInTheDocument()
+
+    const derecha = within(columnaDe('derecha'))
+    expect(derecha.getByRole('heading', { name: 'Avance' })).toBeInTheDocument()
+    expect(await derecha.findByRole('heading', { name: 'Constancias' })).toBeInTheDocument()
   })
 
   it('pendiente de pago ofrece pagar (pantalla 41, T274); en otro estado no', async () => {

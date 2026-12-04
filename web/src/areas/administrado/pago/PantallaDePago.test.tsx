@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { problema, renderizar, simularApi } from '../../../pruebas/ayudas'
+import { columnaDe, problema, renderizar, simularApi } from '../../../pruebas/ayudas'
 import { archivosDeProduccion } from '../../../pruebas/detectorDePuntuacion'
 import { PantallaDePago } from './PantallaDePago'
 
@@ -87,6 +87,20 @@ describe('PantallaDePago (pantallas 41 y 42)', () => {
     expect(api.veces(INICIAR)).toBe(1)
     const cuerpo = await api.solicitudDe(INICIAR).text()
     expect(cuerpo).not.toMatch(/monto|moneda|tramite|amount/i)
+  })
+
+  it('en el escritorio el resumen del pago va a la izquierda y las advertencias con el botón de pagar a la derecha (T382, RNF-30)', async () => {
+    mostrar()
+    await screen.findByRole('button', { name: PAGAR })
+
+    const izquierda = within(columnaDe('izquierda'))
+    expect(izquierda.getByText('2026-000123')).toBeInTheDocument()
+    expect(izquierda.getByText('S/ 30.00')).toBeInTheDocument()
+    expect(izquierda.queryByRole('button', { name: PAGAR })).not.toBeInTheDocument()
+
+    const derecha = within(columnaDe('derecha'))
+    expect(derecha.getByText('Antes de pagar')).toBeInTheDocument()
+    expect(derecha.getByRole('button', { name: PAGAR })).toBeInTheDocument()
   })
 
   it('por defecto la página de pago se abre en la misma pestaña con location.assign y nunca con window.open (FR-289)', async () => {

@@ -13,7 +13,7 @@ import { clienteDeApi, resolver } from '../../../api/cliente'
 import { ErrorDeApi } from '../../../api/errores'
 import { fechaDeLima } from '../../../api/formatoDeFechas'
 import { textoDelEstado, useMisConstancias, useMisExpedientes } from '../../../api/presentacion'
-import { Aviso, Boton, Filete, Sello } from '../../../componentes'
+import { Aviso, Boton, DosColumnas, Filete, Sello } from '../../../componentes'
 import { RUTAS, rutaDeLaConstancia, rutaDelExpediente, rutaDelPago } from '../../../rutas/areas'
 import { useAvisosPorSms } from '../../comun/ContextoDeInstitucion'
 import { porCorreoYSms } from '../../comun/avisosPorSms'
@@ -58,8 +58,11 @@ export function PantallaDeCasilla({ cliente = clienteDeApi }: PropiedadesDeLaCas
     { rotulo: 'Documentos', cantidad: contadores.documentos },
   ]
 
+  // T382 (RNF-30): el sello, el botón y los contadores a la izquierda; las pestañas con su contenido, a la derecha.
   return (
-    <div className="flex flex-col gap-4">
+    <DosColumnas
+      izquierda={
+        <>
       {sesion.data?.nombres ? <p className="text-sm text-tinta-suave">{`Casilla de ${sesion.data.nombres}`}</p> : null}
       <div className="flex items-start justify-between gap-3">
         <div>
@@ -92,9 +95,15 @@ export function PantallaDeCasilla({ cliente = clienteDeApi }: PropiedadesDeLaCas
           </div>
         ))}
       </div>
+        </>
+      }
+      derecha={
+        <>
       <Filete />
       <PestanasDeLaCasilla cliente={cliente} contadores={contadores} />
-    </div>
+        </>
+      }
+    />
   )
 }
 

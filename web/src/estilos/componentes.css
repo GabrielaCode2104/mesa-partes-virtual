@@ -5,6 +5,8 @@
 
 @layer base {
   html {
+    /* RNF-30: la página reserva siempre el espacio de la barra de desplazamiento, para que el ancho no salte entre pantallas. */
+    scrollbar-gutter: stable;
     background-color: var(--color-pergamino);
     color: var(--color-tinta-sepia);
     font-family: var(--font-texto);
@@ -16,6 +18,13 @@
   h3,
   h4 {
     font-family: var(--font-titulo);
+  }
+
+  /* RNF-30: en el escritorio los párrafos no pasan de unos 70 caracteres por línea, aunque la columna sea ancha. */
+  @media (min-width: 64rem) {
+    main p {
+      max-width: 70ch;
+    }
   }
 }
 

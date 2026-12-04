@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { problema, renderizar, simularApi } from '../../../pruebas/ayudas'
+import { columnaDe, problema, renderizar, simularApi } from '../../../pruebas/ayudas'
 import { PantallaDeDetalleDeTramite } from './PantallaDeDetalleDeTramite'
 
 const ID = '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b61'
@@ -41,6 +41,21 @@ describe('PantallaDeDetalleDeTramite', () => {
     expect(screen.getByText('S/ 20.00')).toBeInTheDocument()
     expect(screen.getByText('7 días hábiles')).toBeInTheDocument()
     expect(screen.getByText('Dirección')).toBeInTheDocument()
+  })
+
+  it('en el escritorio el detalle va a la izquierda y los requisitos con el botón a la derecha (T382, RNF-30)', async () => {
+    mostrar()
+    await screen.findByRole('heading', { level: 1, name: 'Traslado' })
+
+    const izquierda = within(columnaDe('izquierda'))
+    expect(izquierda.getByRole('heading', { level: 1, name: 'Traslado' })).toBeInTheDocument()
+    expect(izquierda.getByText('S/ 20.00')).toBeInTheDocument()
+    expect(izquierda.getByText('7 días hábiles')).toBeInTheDocument()
+    expect(izquierda.queryByRole('list', { name: 'Requisitos' })).not.toBeInTheDocument()
+
+    const derecha = within(columnaDe('derecha'))
+    expect(derecha.getByRole('list', { name: 'Requisitos' })).toBeInTheDocument()
+    expect(derecha.getByRole('link', { name: 'Presentar este trámite' })).toBeInTheDocument()
   })
 
   it('lista los requisitos y marca el condicional como «solo si presenta un apoderado»', async () => {
