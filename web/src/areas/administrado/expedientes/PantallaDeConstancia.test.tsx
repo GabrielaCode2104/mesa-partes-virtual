@@ -45,7 +45,7 @@ describe('PantallaDeConstancia (pantalla 48)', () => {
     expect(screen.getByText('Colegio Los Andes')).toBeInTheDocument()
     expect(screen.getByText('2026-000001')).toBeInTheDocument()
     expect(screen.getByText('Constancia de estudios')).toBeInTheDocument()
-    expect(screen.getByText(/1 de diciembre de 2026/)).toBeInTheDocument()
+    expect(screen.getByText('01/12/2026 a las 10:00 a. m.')).toBeInTheDocument()
     expect(screen.getByText('ABCD-1234-EFGH')).toBeInTheDocument()
     expect(screen.getByText('ab'.repeat(32))).toBeInTheDocument()
   })

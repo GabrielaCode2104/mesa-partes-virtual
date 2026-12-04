@@ -9,7 +9,8 @@ import { ErrorDeApi } from '../../api/errores'
 import type { components } from '../../api/esquema'
 import { Aviso, Boton, CampoDeFormulario, EstadoVacio } from '../../componentes'
 import { CAJA_DE_TABLA, CabeceraDeSeccion, CELDA, CELDA_DE_ENCABEZADO, ErrorDeCarga, mensajeDe, SinSesion } from './comunes'
-import { fechaCorta, fechaLarga, hoyLocal } from './formatos'
+import { fechaDelDia } from '../../api/formatoDeFechas'
+import { hoyLocal } from './formatos'
 import { CLAVE_DE_LOS_DIAS } from './PantallaDePersonal'
 
 type DiaInhabil = components['schemas']['DiaInhabil']
@@ -47,7 +48,7 @@ export function PantallaDeDiasInhabiles({ cliente = clienteDeApi }: PropiedadesD
         : resolver(cliente.PUT('/admin/dias-inhabiles/{diaId}', { params: { path: { diaId: editando.id } }, body: datos })),
     onSuccess: async (dia) => {
       await consultas.invalidateQueries({ queryKey: CLAVE_DE_LOS_DIAS })
-      setAviso(`Día inhábil ${editando === null ? 'registrado' : 'actualizado'} para el ${fechaCorta(dia.fecha)} (${dia.motivo}).`)
+      setAviso(`Día inhábil ${editando === null ? 'registrado' : 'actualizado'} para el ${fechaDelDia(dia.fecha)} (${dia.motivo}).`)
       setEditando(null)
       setFecha('')
       setMotivo('')
@@ -64,7 +65,7 @@ export function PantallaDeDiasInhabiles({ cliente = clienteDeApi }: PropiedadesD
     mutationFn: (dia: DiaInhabil) => resolver(cliente.DELETE('/admin/dias-inhabiles/{diaId}', { params: { path: { diaId: dia.id } } })),
     onSuccess: async (_respuesta, dia) => {
       await consultas.invalidateQueries({ queryKey: CLAVE_DE_LOS_DIAS })
-      setAviso(`Día inhábil del ${fechaCorta(dia.fecha)} eliminado.`)
+      setAviso(`Día inhábil del ${fechaDelDia(dia.fecha)} eliminado.`)
     },
   })
 
@@ -133,13 +134,13 @@ export function PantallaDeDiasInhabiles({ cliente = clienteDeApi }: PropiedadesD
                 <tbody>
                   {dias.map((dia) => (
                     <tr key={dia.id}>
-                      <td className={CELDA}>{fechaLarga(dia.fecha)}</td>
+                      <td className={CELDA}>{fechaDelDia(dia.fecha)}</td>
                       <td className={CELDA}>{dia.motivo}</td>
                       <td className={CELDA}>
                         <button
                           type="button"
                           className={ACCION_DE_LA_FILA}
-                          aria-label={`Editar el día ${fechaCorta(dia.fecha)}`}
+                          aria-label={`Editar el día ${fechaDelDia(dia.fecha)}`}
                           onClick={() => {
                             setAviso(null)
                             setErrores({})
@@ -153,7 +154,7 @@ export function PantallaDeDiasInhabiles({ cliente = clienteDeApi }: PropiedadesD
                         <button
                           type="button"
                           className={ACCION_DE_LA_FILA}
-                          aria-label={`Eliminar el día ${fechaCorta(dia.fecha)}`}
+                          aria-label={`Eliminar el día ${fechaDelDia(dia.fecha)}`}
                           disabled={eliminar.isPending}
                           onClick={() => {
                             setAviso(null)

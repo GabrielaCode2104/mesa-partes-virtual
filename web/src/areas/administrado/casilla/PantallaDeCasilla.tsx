@@ -11,30 +11,12 @@ import { useState } from 'react'
 import { Link, Navigate } from 'react-router'
 import { clienteDeApi, resolver } from '../../../api/cliente'
 import { ErrorDeApi } from '../../../api/errores'
+import { fechaDeLima } from '../../../api/formatoDeFechas'
 import { textoDelEstado, useMisConstancias, useMisExpedientes } from '../../../api/presentacion'
 import { Aviso, Boton, Filete, Sello } from '../../../componentes'
 import { RUTAS, rutaDeLaConstancia, rutaDelExpediente, rutaDelPago } from '../../../rutas/areas'
 import { TITULOS_DE_CONSTANCIA } from '../expedientes/PantallaDeSeguimiento'
 import { AdvertenciaDePagoEnCurso, SelloDePagoEnCurso } from '../pago/PagoEnCurso'
-
-const MESES_EN_ROMANO = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'] as const
-const ZONA = 'America/Lima'
-
-/** Partes de la fecha en la zona horaria de Perú (America/Lima, R-18). */
-function partesDeLaFecha(iso: string): { dia: number; mes: number; anio: number } {
-  const partes = new Intl.DateTimeFormat('es-PE', { timeZone: ZONA, day: 'numeric', month: 'numeric', year: 'numeric' }).formatToParts(new Date(iso))
-  const valor = (tipo: string) => Number(partes.find((parte) => parte.type === tipo)?.value)
-  return { dia: valor('day'), mes: valor('month'), anio: valor('year') }
-}
-
-function fechaLarga(iso: string): string {
-  return new Intl.DateTimeFormat('es-PE', { timeZone: ZONA, day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso))
-}
-
-function fechaDelSello(iso: string): string {
-  const { dia, mes, anio } = partesDeLaFecha(iso)
-  return `${dia}·${MESES_EN_ROMANO[mes - 1] ?? ''}·${String(anio).slice(-2)}`
-}
 
 export interface PropiedadesDeLaCasilla {
   cliente?: typeof clienteDeApi
@@ -84,7 +66,7 @@ export function PantallaDeCasilla({ cliente = clienteDeApi }: PropiedadesDeLaCas
         </div>
         <div
           role="img"
-          aria-label={`Casilla activa desde el ${fechaLarga(activadaEn)}`}
+          aria-label={`Casilla activa desde el ${fechaDeLima(activadaEn)}`}
           className="flex size-19 shrink-0 -rotate-12 items-center justify-center rounded-full border-2 border-cuero-verde text-center text-[0.6875rem] leading-snug tracking-widest text-cuero-verde"
         >
           <span aria-hidden="true">
@@ -92,7 +74,7 @@ export function PantallaDeCasilla({ cliente = clienteDeApi }: PropiedadesDeLaCas
             <br />
             ACTIVA
             <br />
-            {fechaDelSello(activadaEn)}
+            {fechaDeLima(activadaEn)}
           </span>
         </div>
       </div>
@@ -205,7 +187,7 @@ function Documentos({ cliente }: { cliente: typeof clienteDeApi }) {
           <li key={constancia.id} className="flex flex-col gap-1 rounded-tarjeta border border-filete bg-papel-claro px-3 py-3">
             <p className="font-titulo text-lg">{titulo}</p>
             <p className="text-base">{`Expediente ${constancia.numeroExpediente}`}</p>
-            <p className="text-sm text-tinta-suave">{`Emitida el ${fechaLarga(constancia.emitidaEn)}`}</p>
+            <p className="text-sm text-tinta-suave">{`Emitida el ${fechaDeLima(constancia.emitidaEn)}`}</p>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <Link
                 to={rutaDeLaConstancia(constancia.id)}

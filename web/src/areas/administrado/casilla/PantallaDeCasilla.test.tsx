@@ -67,7 +67,9 @@ describe('PantallaDeCasilla (pantalla 4)', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Su casilla electrónica' })).toBeInTheDocument()
     expect(screen.getByText('Domicilio digital ante la institución')).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Casilla activa desde el 22 de noviembre de 2026' })).toBeInTheDocument()
+    const sello = screen.getByRole('img', { name: 'Casilla activa desde el 22/11/2026' })
+    expect(sello).toBeInTheDocument()
+    expect(sello).toHaveTextContent('22/11/2026')
     for (const rotulo of ['Notificaciones', 'Solicitudes', 'Documentos']) {
       expect(screen.getByText(rotulo).previousElementSibling).toHaveTextContent('0')
     }
@@ -184,12 +186,12 @@ describe('PantallaDeCasilla (pantalla 4)', () => {
     expect(elementos).toHaveLength(2)
     expect(elementos[0]).toHaveTextContent('Constancia de pago')
     expect(elementos[0]).toHaveTextContent('2026-000002')
-    expect(elementos[0]).toHaveTextContent('2 de diciembre de 2026')
+    expect(elementos[0]).toHaveTextContent('02/12/2026')
     expect(within(elementos[0]!).getByRole('link', { name: 'Ver la constancia de pago del 2026-000002' })).toHaveAttribute('href', '/constancias/c2')
     expect(within(elementos[0]!).getByRole('link', { name: 'Ver seguimiento del 2026-000002' })).toHaveAttribute('href', '/expedientes/e2')
     expect(elementos[1]).toHaveTextContent('Constancia de presentación')
     expect(elementos[1]).toHaveTextContent('2026-000001')
-    expect(elementos[1]).toHaveTextContent('1 de diciembre de 2026')
+    expect(elementos[1]).toHaveTextContent('01/12/2026')
   })
 
   it('Documentos sin constancias explica que llegarán con cada trámite', async () => {

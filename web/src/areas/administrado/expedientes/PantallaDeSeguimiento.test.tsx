@@ -65,7 +65,7 @@ describe('PantallaDeSeguimiento (pantalla 45)', () => {
     expect(screen.getByText('Para Luis Quispe Ramos')).toBeInTheDocument()
     expect(screen.getByText('En revisión')).toBeInTheDocument()
     expect(screen.getByText('Mesa de partes está revisando sus documentos.')).toBeInTheDocument()
-    expect(screen.getByText(/Plazo de atención hasta el 4 de diciembre de 2026/)).toBeInTheDocument()
+    expect(screen.getByText(/Plazo de atención hasta el 04\/12\/2026/)).toBeInTheDocument()
   })
 
   it('pendiente de pago ofrece pagar (pantalla 41, T274); en otro estado no', async () => {

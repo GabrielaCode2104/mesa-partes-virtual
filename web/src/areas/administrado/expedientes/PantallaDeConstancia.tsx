@@ -7,12 +7,13 @@ import { Printer } from 'lucide-react'
 import { Link } from 'react-router'
 import { clienteDeApi } from '../../../api/cliente'
 import { ErrorDeApi } from '../../../api/errores'
+import { fechaYHoraDeLima } from '../../../api/formatoDeFechas'
 import { useConstancia } from '../../../api/presentacion'
 import { Boton } from '../../../componentes'
 import { RUTAS } from '../../../rutas/areas'
 import '../../../estilos/impresion.css'
 import { ErrorDeCarga } from '../../institucion/comunes'
-import { fechaYHoraDelPago, MEDIOS_DE_PAGO, NO_REEMPLAZA_LA_BOLETA } from '../pago/DatosDelPago'
+import { MEDIOS_DE_PAGO, NO_REEMPLAZA_LA_BOLETA } from '../pago/DatosDelPago'
 import { Cargando } from '../presentacion/comunes'
 import { formatearCosto } from '../tramites/formatos'
 import { TITULOS_DE_CONSTANCIA } from './PantallaDeSeguimiento'
@@ -20,17 +21,6 @@ import { TITULOS_DE_CONSTANCIA } from './PantallaDeSeguimiento'
 export interface PropiedadesDeLaConstancia {
   cliente?: typeof clienteDeApi
   constanciaId: string
-}
-
-function fechaYHora(iso: string): string {
-  return new Intl.DateTimeFormat('es-PE', {
-    timeZone: 'America/Lima',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(iso))
 }
 
 export function PantallaDeConstancia({ cliente = clienteDeApi, constanciaId }: PropiedadesDeLaConstancia) {
@@ -82,7 +72,7 @@ export function PantallaDeConstancia({ cliente = clienteDeApi, constanciaId }: P
           ) : null}
           <div>
             <dt className="text-sm text-tinta-tenue">Emitida el</dt>
-            <dd>{fechaYHora(constancia.emitidaEn)}</dd>
+            <dd>{fechaYHoraDeLima(constancia.emitidaEn)}</dd>
           </div>
           {constancia.tipo === 'pago' && constancia.pago !== undefined ? (
             <>
@@ -92,7 +82,7 @@ export function PantallaDeConstancia({ cliente = clienteDeApi, constanciaId }: P
               </div>
               <div>
                 <dt className="text-sm text-tinta-tenue">Fecha y hora del pago</dt>
-                <dd>{fechaYHoraDelPago(constancia.pago.aprobadoEn)}</dd>
+                <dd>{fechaYHoraDeLima(constancia.pago.aprobadoEn)}</dd>
               </div>
               <div>
                 <dt className="text-sm text-tinta-tenue">Medio de pago</dt>

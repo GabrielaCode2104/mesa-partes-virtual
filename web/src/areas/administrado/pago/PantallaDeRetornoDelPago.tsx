@@ -11,7 +11,8 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { clienteDeApi, resolver } from '../../../api/cliente'
 import { claveDelEstadoDelPago } from '../../../api/pagos'
-import { fechaLarga, useMiExpediente } from '../../../api/presentacion'
+import { fechaDeLima, horaDeLima } from '../../../api/formatoDeFechas'
+import { useMiExpediente } from '../../../api/presentacion'
 import { Aviso, Boton, Sello, Tarjeta } from '../../../componentes'
 import { rutaDeLaConstancia, rutaDelExpediente, rutaDelPago } from '../../../rutas/areas'
 import { Cargando } from '../presentacion/comunes'
@@ -29,8 +30,6 @@ interface Propiedades {
 }
 
 const MOTIVO_POR_DEFECTO = 'Mercado Pago no aprobó el pago.'
-
-const HORA = new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', hour: 'numeric', minute: '2-digit', hour12: true })
 
 /**
  * Si ya pasaron `limiteMs` desde que se montó la pantalla (T367, FR-281). Cuenta con el reloj, no con consultas ni con la caché, así
@@ -113,7 +112,7 @@ export function PantallaDeRetornoDelPago({
         {manual.consultando ? 'Consultando…' : 'Actualizar estado'}
       </Boton>
       {manual.ultima === null || manual.consultando ? null : (
-        <p className="text-sm text-tinta-suave">{`Última consulta a las ${HORA.format(manual.ultima)}`}</p>
+        <p className="text-sm text-tinta-suave">{`Última consulta a las ${horaDeLima(manual.ultima)}`}</p>
       )}
     </div>
   )
@@ -182,7 +181,7 @@ export function PantallaDeRetornoDelPago({
         )}
         <Aviso tono="exito">
           Su expediente pasó a revisión en mesa de partes.
-          {venceEn === undefined ? ' El plazo de atención empezó a contar.' : ` El plazo de atención empezó a contar y vence el ${fechaLarga(venceEn)}.`}
+          {venceEn === undefined ? ' El plazo de atención empezó a contar.' : ` El plazo de atención empezó a contar y vence el ${fechaDeLima(venceEn)}.`}
         </Aviso>
         {pago.constanciaPagoId === undefined ? null : (
           <Boton asChild anchoCompleto>

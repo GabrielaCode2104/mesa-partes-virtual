@@ -12,7 +12,7 @@ import { archivosDeProduccion, textosConPuntuacionProhibida } from './detectorDe
 const RAIZ_DE_LA_SPA = resolve(process.cwd(), 'src')
 
 /**
- * Excepciones de rótulo: la línea del horario escribe el día como rótulo de un dato aislado («Lunes a viernes: 8:00 a. m. a 1:00 p. m.»),
+ * Excepciones de rótulo: la línea del horario escribe el día como rótulo de un dato aislado («Lunes a viernes: 8:00 a 13:00»),
  * no una oración. Cada excepción se identifica por archivo y texto exacto.
  */
 const EXCEPCIONES = new Set(['areas/institucion/formatos.ts → {}: {}'])

@@ -129,8 +129,3 @@ export function textoDelEstado(estado: string): string {
 export function megabytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
-
-/** Fecha larga en la zona de Perú («1 de diciembre de 2026»). */
-export function fechaLarga(iso: string): string {
-  return new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso))
-}

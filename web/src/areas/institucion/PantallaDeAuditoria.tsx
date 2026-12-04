@@ -19,7 +19,7 @@ import {
   ROLES,
   SinSesion,
 } from './comunes'
-import { fechaYHora } from './formatos'
+import { fechaYHoraDeLima } from '../../api/formatoDeFechas'
 
 interface Filtros {
   accion: string
@@ -216,7 +216,7 @@ export function PantallaDeAuditoria({ cliente = clienteDeApi }: PropiedadesDeLaA
               <tbody>
                 {datos.eventos.map((evento) => (
                   <tr key={evento.id}>
-                    <td className={CELDA}>{fechaYHora(evento.ocurrioEn)}</td>
+                    <td className={CELDA}>{fechaYHoraDeLima(evento.ocurrioEn)}</td>
                     <td className={CELDA}>{ETIQUETAS_DE_ACCION.get(evento.accion) ?? evento.accion}</td>
                     <td className={CELDA}>
                       {evento.actorRol == null || evento.actorRol === ''

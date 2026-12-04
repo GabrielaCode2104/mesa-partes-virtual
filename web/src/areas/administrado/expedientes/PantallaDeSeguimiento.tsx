@@ -9,7 +9,8 @@ import { Link } from 'react-router'
 import { clienteDeApi } from '../../../api/cliente'
 import { ErrorDeApi } from '../../../api/errores'
 import { useEstadoDelPago } from '../../../api/pagos'
-import { fechaLarga, textoDelEstado, useConstanciasDelExpediente, useMiExpediente } from '../../../api/presentacion'
+import { fechaDeLima } from '../../../api/formatoDeFechas'
+import { textoDelEstado, useConstanciasDelExpediente, useMiExpediente } from '../../../api/presentacion'
 import { Boton, Sello, Tarjeta } from '../../../componentes'
 import { RUTAS, rutaDeLaConstancia, rutaDelPago } from '../../../rutas/areas'
 import { ErrorDeCarga } from '../../institucion/comunes'
@@ -96,12 +97,12 @@ export function PantallaDeSeguimiento({ cliente = clienteDeApi, expedienteId }: 
         </div>
         <p className="mt-2 text-base">{expediente.nota}</p>
         {pagoEnCurso ? <AdvertenciaDePagoEnCurso className="mt-2 text-base text-tinta-sepia" /> : null}
-        <p className="mt-2 text-sm text-tinta-suave">{`Presentado el ${fechaLarga(expediente.presentadoEn ?? expediente.actualizadoEn)}`}</p>
+        <p className="mt-2 text-sm text-tinta-suave">{`Presentado el ${fechaDeLima(expediente.presentadoEn ?? expediente.actualizadoEn)}`}</p>
         <p className="text-sm text-tinta-suave">
           {expediente.plazoSuspendido
             ? 'El plazo está suspendido mientras usted corrige lo observado.'
             : expediente.venceEn
-              ? `Plazo de atención hasta el ${fechaLarga(expediente.venceEn)}`
+              ? `Plazo de atención hasta el ${fechaDeLima(expediente.venceEn)}`
               : 'El plazo de atención empieza cuando se confirme el pago.'}
         </p>
       </Tarjeta>

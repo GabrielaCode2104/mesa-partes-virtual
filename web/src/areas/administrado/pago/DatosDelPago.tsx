@@ -3,6 +3,7 @@
  * aprobación en la hora de Lima, medio de pago en lenguaje simple y número de operación de Mercado Pago. Sin datos de la tarjeta
  * ni del pagador. En toda la interfaz se dice «constancia de pago», nunca «comprobante», que en el Perú es término de la SUNAT.
  */
+import { fechaYHoraDeLima } from '../../../api/formatoDeFechas'
 import type { MedioDePago, PagoAprobado } from '../../../api/pagos'
 import { formatearCosto } from '../tramites/formatos'
 
@@ -16,15 +17,6 @@ export const MEDIOS_DE_PAGO: Record<MedioDePago, string> = {
   otro: 'Otro medio',
 }
 
-const FECHA = new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', day: '2-digit', month: '2-digit', year: 'numeric' })
-const HORA = new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', hour: 'numeric', minute: '2-digit', hour12: true })
-
-/** «03/12/2026 a las 3:27 p. m.», en la hora de Lima. */
-export function fechaYHoraDelPago(iso: string): string {
-  const instante = new Date(iso)
-  return `${FECHA.format(instante)} a las ${HORA.format(instante)}`
-}
-
 interface Propiedades {
   pago: PagoAprobado
   className?: string
@@ -36,7 +28,7 @@ export function DatosDelPago({ pago, className }: Propiedades) {
       <dt className="text-tinta-suave">Monto pagado</dt>
       <dd className="font-semibold">{formatearCosto(pago.monto)}</dd>
       <dt className="text-tinta-suave">Fecha y hora</dt>
-      <dd>{fechaYHoraDelPago(pago.aprobadoEn)}</dd>
+      <dd>{fechaYHoraDeLima(pago.aprobadoEn)}</dd>
       <dt className="text-tinta-suave">Medio de pago</dt>
       <dd>{MEDIOS_DE_PAGO[pago.medio]}</dd>
       {pago.numeroOperacion === undefined ? null : (

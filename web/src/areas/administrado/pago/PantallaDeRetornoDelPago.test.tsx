@@ -162,7 +162,7 @@ describe('PantallaDeRetornoDelPago (pantallas 42 y 43)', () => {
     expect(screen.getByText('Pagado')).toBeInTheDocument()
     expect(screen.getByText('2026-000123')).toBeInTheDocument()
     expect(screen.getByText(/Su expediente pasó a revisión en mesa de partes/)).toBeInTheDocument()
-    expect(screen.getByText(/9 de diciembre de 2026/)).toBeInTheDocument()
+    expect(screen.getByText(/vence el 09\/12\/2026/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Ver la constancia de pago' })).toHaveAttribute('href', '/constancias/cp1')
     expect(screen.getByRole('link', { name: 'Ver mi expediente' })).toHaveAttribute('href', '/expedientes/e1')
     expect(document.body).not.toHaveTextContent(/comprobante/i)

@@ -169,8 +169,8 @@ describe('PantallaDePersonal', () => {
     mostrar()
 
     expect(await screen.findByText('Lunes a viernes: 7:30 a 13:30')).toBeInTheDocument()
-    expect(screen.getByText('8 de diciembre · Inmaculada Concepción')).toBeInTheDocument()
-    expect(screen.getByText('25 de diciembre · Navidad')).toBeInTheDocument()
+    expect(screen.getByText('08/12/2099 · Inmaculada Concepción')).toBeInTheDocument()
+    expect(screen.getByText('25/12/2099 · Navidad')).toBeInTheDocument()
     expect(screen.queryByText(/Año Nuevo/)).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Editar horario' })).toHaveAttribute('href', '/institucion/horario')
     expect(screen.getByRole('link', { name: 'Agregar día inhábil' })).toHaveAttribute('href', '/institucion/dias-inhabiles')

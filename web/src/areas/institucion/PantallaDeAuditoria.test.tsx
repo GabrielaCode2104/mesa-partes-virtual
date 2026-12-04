@@ -80,6 +80,13 @@ describe('PantallaDeAuditoria legible', () => {
     expect(fila).not.toHaveTextContent('_')
   })
 
+  it('la fecha y la hora del evento se escriben dd/mm/aaaa y en la hora de Lima (RNF-29 b)', async () => {
+    mostrar({ [AUDITORIA]: () => Response.json(conEventos(evento({ ocurrioEn: '2026-11-26T14:42:00Z' }))) })
+
+    const fila = within(await screen.findByRole('table')).getAllByRole('row')[1]!
+    expect(within(fila).getByText('26/11/2026 a las 9:42 a. m.')).toBeInTheDocument()
+  })
+
   it('un motivo que la pantalla no conoce nunca se muestra con guiones bajos', async () => {
     mostrar({ [AUDITORIA]: () => Response.json(conEventos(evento({ motivo: 'motivo_nuevo_del_servidor' }))) })
 

@@ -25,7 +25,8 @@ import {
   SinSesion,
 } from './comunes'
 import { DialogoDeBajaDelPersonal, DialogoDeCambioDelPersonal } from './DialogosDelPersonal'
-import { fechaCorta, hoyLocal, resumenDeHorario } from './formatos'
+import { fechaDelDia } from '../../api/formatoDeFechas'
+import { hoyLocal, resumenDeHorario } from './formatos'
 
 type Personal = components['schemas']['PersonalResumen']
 
@@ -287,7 +288,7 @@ function ResumenDeLaInstitucion({ cliente }: { cliente: typeof clienteDeApi }) {
           <p className="text-base leading-loose">
             {proximos.map((dia) => (
               <span key={dia.id} className="block">
-                {`${fechaCorta(dia.fecha)} · ${dia.motivo}`}
+                {`${fechaDelDia(dia.fecha)} · ${dia.motivo}`}
               </span>
             ))}
           </p>

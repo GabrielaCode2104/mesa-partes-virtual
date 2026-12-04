@@ -43,10 +43,10 @@ describe('PantallaDeDiasInhabiles', () => {
 
     expect(await screen.findByRole('heading', { name: 'Días inhábiles' })).toBeInTheDocument()
     const filas = within(await screen.findByRole('table')).getAllByRole('row').slice(1)
-    expect(within(filas[0]!).getByText('8 de diciembre de 2099')).toBeInTheDocument()
+    expect(within(filas[0]!).getByText('08/12/2099')).toBeInTheDocument()
     expect(within(filas[0]!).getByText('Inmaculada Concepción')).toBeInTheDocument()
-    expect(within(filas[1]!).getByRole('button', { name: 'Editar el día 25 de diciembre' })).toBeInTheDocument()
-    expect(within(filas[1]!).getByRole('button', { name: 'Eliminar el día 25 de diciembre' })).toBeInTheDocument()
+    expect(within(filas[1]!).getByRole('button', { name: 'Editar el día 25/12/2099' })).toBeInTheDocument()
+    expect(within(filas[1]!).getByRole('button', { name: 'Eliminar el día 25/12/2099' })).toBeInTheDocument()
   })
 
   it('sin días explica qué se puede registrar', async () => {
@@ -62,7 +62,7 @@ describe('PantallaDeDiasInhabiles', () => {
 
     await usuario.click(screen.getByRole('button', { name: 'Agregar día inhábil' }))
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Día inhábil registrado para el 1 de enero (Año Nuevo).')
+    expect(await screen.findByRole('status')).toHaveTextContent('Día inhábil registrado para el 01/01/2100 (Año Nuevo).')
     expect(await api.cuerpoDe(CREAR)).toEqual({ fecha: '2100-01-01', motivo: 'Año Nuevo' })
     expect(screen.getByLabelText('Motivo')).toHaveValue('')
   })
@@ -118,14 +118,14 @@ describe('PantallaDeDiasInhabiles', () => {
     const usuario = userEvent.setup()
     const api = mostrar()
 
-    await usuario.click(await screen.findByRole('button', { name: 'Editar el día 25 de diciembre' }))
+    await usuario.click(await screen.findByRole('button', { name: 'Editar el día 25/12/2099' }))
     expect(screen.getByRole('heading', { name: 'Editar día inhábil' })).toBeInTheDocument()
     expect(screen.getByLabelText('Fecha')).toHaveValue('2099-12-25')
     await usuario.clear(screen.getByLabelText('Motivo'))
     await usuario.type(screen.getByLabelText('Motivo'), 'Navidad del Señor')
     await usuario.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Día inhábil actualizado para el 25 de diciembre (Navidad del Señor).')
+    expect(await screen.findByRole('status')).toHaveTextContent('Día inhábil actualizado para el 25/12/2099 (Navidad del Señor).')
     expect(await api.cuerpoDe(EDITAR)).toEqual({ fecha: '2099-12-25', motivo: 'Navidad del Señor' })
   })
 
@@ -133,9 +133,9 @@ describe('PantallaDeDiasInhabiles', () => {
     const usuario = userEvent.setup()
     const api = mostrar()
 
-    await usuario.click(await screen.findByRole('button', { name: 'Eliminar el día 25 de diciembre' }))
+    await usuario.click(await screen.findByRole('button', { name: 'Eliminar el día 25/12/2099' }))
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Día inhábil del 25 de diciembre eliminado.')
+    expect(await screen.findByRole('status')).toHaveTextContent('Día inhábil del 25/12/2099 eliminado.')
     expect(api.veces(ELIMINAR)).toBe(1)
     await waitFor(() => expect(api.veces(LISTAR)).toBe(2))
   })
