@@ -56,6 +56,12 @@ internal sealed class RepositorioDeExpedientesFalso : IRepositorioDeExpedientes
 
     public Task<Adjunto?> AdjuntoAsync(Guid expedienteId, Guid adjuntoId, CancellationToken cancelacion) => Task.FromResult<Adjunto?>(null);
 
+    /// <summary>Observaciones visibles; las pruebas de subsanación comparten la lista del repositorio de gestión (T288).</summary>
+    public List<Observacion> Observaciones { get; set; } = [];
+
+    public Task<Observacion?> ObservacionPendienteAsync(Guid expedienteId, CancellationToken cancelacion)
+        => Task.FromResult(Observaciones.LastOrDefault(o => o.ExpedienteId == expedienteId && o.Estado == EstadoDeObservacion.Pendiente));
+
     public Task<string> NombreDeInstitucionAsync(CancellationToken cancelacion) => Task.FromResult("Colegio de Prueba");
 
     public Task GuardarCambiosAsync(CancellationToken cancelacion) => Task.CompletedTask;

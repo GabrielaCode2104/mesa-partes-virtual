@@ -52,11 +52,36 @@ public sealed class ServicioDeMisExpedientes(
         var beneficiarios = await repositorio.BeneficiariosAsync([expediente.Id], cancelacion);
         var movimientos = await repositorio.UltimosMovimientosAsync([expediente.Id], cancelacion);
         var pagoEnCurso = (await repositorio.ConPagoEnCursoAsync([expediente.Id], reloj.AhoraUtc, cancelacion)).Contains(expediente.Id);
+        var observacion = expediente.Estado == EstadoDeExpediente.Observado
+            ? await repositorio.ObservacionPendienteAsync(expediente.Id, cancelacion)
+            : null;
         return Resultado.Exito(new ExpedienteDelAdministradoVista(
             Resumen(expediente, beneficiarios, movimientos, pagoEnCurso), expediente.PresentadoEn, expediente.VenceEn,
-            PlazoSuspendido: expediente.Estado == EstadoDeExpediente.Observado, expediente.CostoCongelado.ToString(),
-            DebePagar: expediente.Estado == EstadoDeExpediente.PendientePago, Avance(expediente, pagoEnCurso)));
+            expediente.PlazoSuspendido, expediente.CostoCongelado.ToString(),
+            DebePagar: expediente.Estado == EstadoDeExpediente.PendientePago, Avance(expediente, pagoEnCurso),
+            observacion is null ? null : VistaDeObservacion(observacion, expediente.TramiteCongelado, reloj.AhoraUtc)));
     }
+
+    /// <summary>
+    /// La observación pendiente para el administrado (T288, FR-233): el motivo, los requisitos observados por su texto y el plazo
+    /// para subsanar, con <c>vencida</c> si ya pasó.
+    /// </summary>
+    public static ObservacionDelAdministradoVista VistaDeObservacion(Observacion observacion, TramiteCongelado tramite, DateTimeOffset ahora)
+    {
+        ArgumentNullException.ThrowIfNull(observacion);
+        ArgumentNullException.ThrowIfNull(tramite);
+        var requisitos = observacion.RequisitosObservados
+            .Select(clave => clave == ClaveDeVerificacion.RelacionEstudiante
+                ? TextoDeLaRelacion
+                : tramite.Requisitos.FirstOrDefault(r => r.Id.ToString() == clave)?.Texto)
+            .OfType<string>()
+            .ToList();
+        return new ObservacionDelAdministradoVista(
+            observacion.Motivo ?? string.Empty, requisitos, observacion.PlazoSubsanacionHasta,
+            observacion.EstadoEn(ahora) == EstadoDeObservacion.Vencida);
+    }
+
+    private const string TextoDeLaRelacion = "Relación con el estudiante verificada con los registros de la institución";
 
     public async Task<Resultado<IReadOnlyList<ConstanciaVista>>> ConstanciasAsync(Guid solicitanteId, Guid expedienteId, CancellationToken cancelacion)
     {

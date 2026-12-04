@@ -88,6 +88,7 @@ public static class IdentidadConfiguracion
         // Módulo 2: gestión del expediente por el personal (T289).
         servicios.TryAddScoped<Application.Gestion.IRepositorioDeGestion, Persistencia.Expedientes.RepositorioDeGestion>();
         servicios.TryAddScoped<Application.Gestion.IGestion, Application.Gestion.ServicioDeGestion>();
+        servicios.TryAddScoped<Application.Expedientes.ISubsanacion, Application.Expedientes.ServicioDeSubsanacion>(); // T288
 
         // Módulo 2: persistencia de los pagos (T272).
         servicios.TryAddScoped<Application.Pagos.IRepositorioDePagos, Persistencia.Pagos.RepositorioDePagos>();

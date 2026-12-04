@@ -81,6 +81,13 @@ public sealed class RepositorioDeGestion(MesaPartesDbContext db) : IRepositorioD
         return new CupoDeAdjuntos(tamanos.Count, tamanos.Sum());
     }
 
+    public async Task<IReadOnlyList<Adjunto>> AdjuntosDelExpedienteAsync(
+        Guid expedienteId, IReadOnlyCollection<Guid> adjuntoIds, CancellationToken cancelacion)
+    {
+        var ids = adjuntoIds.ToList();
+        return await db.Set<Adjunto>().AsNoTracking().Where(a => a.ExpedienteId == expedienteId && ids.Contains(a.Id)).ToListAsync(cancelacion);
+    }
+
     public async Task<int> SiguienteSecuenciaAsync(Guid expedienteId, CancellationToken cancelacion)
         => (await db.Set<Movimiento>().Where(m => m.ExpedienteId == expedienteId).MaxAsync(m => (int?)m.Secuencia, cancelacion) ?? 0) + 1;
 

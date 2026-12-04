@@ -113,6 +113,27 @@ public sealed class EntidadesDePresentacionTests
     }
 
     [Fact]
+    public void El_documento_corregido_va_al_expediente_con_rol_subsanacion_acepta_imagenes_y_su_clave_no_tiene_datos_personales()
+    {
+        // T288 (FR-231): el solicitante sube la corrección directamente al expediente observado, en cualquier formato permitido.
+        var expediente = Guid.NewGuid();
+        var png = ReglasDeDocumentos.Validar([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00]).Valor;
+
+        var adjunto = Adjunto.DeSubsanacion(Institucion, expediente, "C:\\fotos\\Solicitud firmada de Rosa.png", png, Ahora);
+
+        Assert.NotEqual(Guid.Empty, adjunto.Id);
+        Assert.Equal(expediente, adjunto.ExpedienteId);
+        Assert.Null(adjunto.BorradorId);
+        Assert.Null(adjunto.RequisitoId);
+        Assert.Equal(RolDeAdjunto.Subsanacion, adjunto.Rol);
+        Assert.Equal("Solicitud firmada de Rosa.png", adjunto.NombreOriginalEnClaro);
+        Assert.Equal("png", adjunto.TipoContenido);
+        Assert.Equal(png.Sha256, adjunto.Sha256);
+        Assert.Equal($"instituciones/{Institucion:D}/expedientes/{expediente:D}/{adjunto.Id:D}", adjunto.ClaveObjeto);
+        Assert.Equal(Ahora, adjunto.SubidoEn);
+    }
+
+    [Fact]
     public void Al_presentar_el_adjunto_pasa_del_borrador_al_expediente_una_sola_vez()
     {
         var adjunto = Adjunto.DeBorrador(Institucion, Guid.NewGuid(), Guid.NewGuid(), "solicitud.pdf", Pdf(), Ahora);

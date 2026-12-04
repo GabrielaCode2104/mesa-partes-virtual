@@ -17,10 +17,13 @@ public sealed record ExpedienteResumenVista(
 /// <summary>Un paso del avance que ve el administrado: <c>hecho</c>, <c>actual</c> o <c>pendiente</c>.</summary>
 public sealed record PasoDeAvance(string Nombre, string Estado);
 
-/// <summary>Seguimiento para el administrado (esquema <c>ExpedienteDelAdministrado</c>): sin comentarios internos ni personal.</summary>
+/// <summary>
+/// Seguimiento para el administrado (esquema <c>ExpedienteDelAdministrado</c>): sin comentarios internos ni personal.
+/// <paramref name="Observacion"/> solo mientras haya una observación pendiente (T288, FR-233).
+/// </summary>
 public sealed record ExpedienteDelAdministradoVista(
     ExpedienteResumenVista Resumen, DateTimeOffset PresentadoEn, DateTimeOffset? VenceEn, bool PlazoSuspendido, string Costo, bool DebePagar,
-    IReadOnlyList<PasoDeAvance> Avance);
+    IReadOnlyList<PasoDeAvance> Avance, ObservacionDelAdministradoVista? Observacion = null);
 
 public sealed record PaginaDeMisExpedientes(IReadOnlyList<ExpedienteResumenVista> Expedientes, int Total);
 
@@ -95,6 +98,9 @@ public interface IRepositorioDeExpedientes
     Task<IReadOnlyDictionary<Guid, Pago>> PagosAsync(IReadOnlyCollection<Guid> pagoIds, CancellationToken cancelacion);
 
     Task<Adjunto?> AdjuntoAsync(Guid expedienteId, Guid adjuntoId, CancellationToken cancelacion);
+
+    /// <summary>La observación pendiente del expediente, con el motivo descifrado; nula si no hay (T288).</summary>
+    Task<Observacion?> ObservacionPendienteAsync(Guid expedienteId, CancellationToken cancelacion);
 
     Task<string> NombreDeInstitucionAsync(CancellationToken cancelacion);
 

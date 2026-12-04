@@ -43,6 +43,9 @@ public interface IRepositorioDeGestion
 
     Task<CupoDeAdjuntos> CupoDelExpedienteAsync(Guid expedienteId, CancellationToken cancelacion);
 
+    /// <summary>De los adjuntos indicados, los que pertenecen al expediente (T288); los ajenos no aparecen.</summary>
+    Task<IReadOnlyList<Adjunto>> AdjuntosDelExpedienteAsync(Guid expedienteId, IReadOnlyCollection<Guid> adjuntoIds, CancellationToken cancelacion);
+
     Task<int> SiguienteSecuenciaAsync(Guid expedienteId, CancellationToken cancelacion);
 
     /// <summary>Días hábiles para subsanar de la institución (<c>configuracion_tramites</c>, 2 por defecto).</summary>

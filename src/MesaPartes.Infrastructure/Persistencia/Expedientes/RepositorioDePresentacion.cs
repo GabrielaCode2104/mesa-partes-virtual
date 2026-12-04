@@ -216,6 +216,12 @@ public sealed class RepositorioDeExpedientes(MesaPartesDbContext db) : Applicati
     public Task<Adjunto?> AdjuntoAsync(Guid expedienteId, Guid adjuntoId, CancellationToken cancelacion)
         => db.Set<Adjunto>().AsNoTracking().SingleOrDefaultAsync(a => a.Id == adjuntoId && a.ExpedienteId == expedienteId, cancelacion);
 
+    public Task<Observacion?> ObservacionPendienteAsync(Guid expedienteId, CancellationToken cancelacion)
+        => db.Set<Observacion>().AsNoTracking()
+            .Where(o => o.ExpedienteId == expedienteId && o.Estado == EstadoDeObservacion.Pendiente)
+            .OrderByDescending(o => o.ObservadaEn)
+            .FirstOrDefaultAsync(cancelacion);
+
     public async Task<string> NombreDeInstitucionAsync(CancellationToken cancelacion)
     {
         var institucion = db.InstitucionActual;

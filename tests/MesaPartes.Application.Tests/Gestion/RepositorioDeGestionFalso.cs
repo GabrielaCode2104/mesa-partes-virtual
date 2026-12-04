@@ -60,6 +60,9 @@ internal sealed class RepositorioDeGestionFalso : IRepositorioDeGestion
         return Task.FromResult(new CupoDeAdjuntos(delExpediente.Count, delExpediente.Sum(a => a.TamanoBytes)));
     }
 
+    public Task<IReadOnlyList<Adjunto>> AdjuntosDelExpedienteAsync(Guid expedienteId, IReadOnlyCollection<Guid> adjuntoIds, CancellationToken cancelacion)
+        => Task.FromResult<IReadOnlyList<Adjunto>>([.. Adjuntos.Where(a => a.ExpedienteId == expedienteId && adjuntoIds.Contains(a.Id))]);
+
     public Task<int> SiguienteSecuenciaAsync(Guid expedienteId, CancellationToken cancelacion)
         => Task.FromResult(Movimientos.Where(m => m.ExpedienteId == expedienteId).Select(m => m.Secuencia).DefaultIfEmpty(0).Max() + 1);
 
