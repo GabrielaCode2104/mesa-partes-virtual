@@ -27,6 +27,7 @@ interface Propiedades {
   irA?: (url: string) => void
 }
 
+// FR-289: la página de pago se abre en la misma pestaña, nunca en una ventana nueva.
 const irAPorDefecto = (url: string) => window.location.assign(url)
 
 export function PantallaDePago({ expedienteId, cliente = clienteDeApi, irA = irAPorDefecto }: Propiedades) {

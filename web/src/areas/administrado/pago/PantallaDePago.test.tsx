@@ -1,7 +1,10 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { problema, renderizar, simularApi } from '../../../pruebas/ayudas'
+import { archivosDeProduccion } from '../../../pruebas/detectorDePuntuacion'
 import { PantallaDePago } from './PantallaDePago'
 
 const EXPEDIENTE = 'GET /expedientes/e1'
@@ -84,6 +87,35 @@ describe('PantallaDePago (pantallas 41 y 42)', () => {
     expect(api.veces(INICIAR)).toBe(1)
     const cuerpo = await api.solicitudDe(INICIAR).text()
     expect(cuerpo).not.toMatch(/monto|moneda|tramite|amount/i)
+  })
+
+  it('por defecto la página de pago se abre en la misma pestaña con location.assign y nunca con window.open (FR-289)', async () => {
+    const usuario = userEvent.setup()
+    const asignar = vi.fn<(url: string) => void>()
+    const abrir = vi.spyOn(window, 'open').mockImplementation(() => null)
+    vi.stubGlobal('location', { ...window.location, assign: asignar })
+    try {
+      const api = simularApi({
+        [EXPEDIENTE]: () => Response.json(PENDIENTE),
+        [ESTADO]: () => Response.json(SIN_PAGO),
+        [INICIAR]: () => Response.json(INICIADO, { status: 201 }),
+      })
+      renderizar(<PantallaDePago cliente={api.cliente} expedienteId="e1" />, { ruta: '/expedientes/e1/pagar' })
+
+      await usuario.click(await screen.findByRole('button', { name: PAGAR }))
+
+      await waitFor(() => expect(asignar).toHaveBeenCalledExactlyOnceWith(INICIADO.urlDePago))
+      expect(abrir).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+      abrir.mockRestore()
+    }
+  })
+
+  it('ningún código de la aplicación abre ventanas nuevas con window.open (FR-289)', () => {
+    const fuentes = archivosDeProduccion(resolve(process.cwd(), 'src')).filter((ruta) => /window\.open\s*\(|target=["']_blank["']/.test(readFileSync(ruta, 'utf8')))
+
+    expect(fuentes).toEqual([])
   })
 
   it('si la institución no habilitó el pago en línea lo dice y deshabilita el botón', async () => {
