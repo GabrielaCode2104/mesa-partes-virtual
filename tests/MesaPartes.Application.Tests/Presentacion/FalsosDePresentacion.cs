@@ -92,6 +92,10 @@ internal sealed class RepositorioDePresentacionFalso : IRepositorioDePresentacio
         return Task.FromResult(encontrada.Expediente is null ? null : new PresentacionExistente(encontrada.Expediente, encontrada.Constancia.Id));
     }
 
+    public Task<Expediente?> PresentadoDesdeBorradorAsync(Guid solicitanteId, Guid borradorId, CancellationToken cancelacion)
+        => Task.FromResult(_presentaciones.Select(p => p.Expediente)
+            .FirstOrDefault(e => e.SolicitanteId == solicitanteId && e.BorradorOrigenId == borradorId));
+
     public Task<NumeroDeExpediente> IniciarPresentacionAsync(DateTimeOffset ahora, CancellationToken cancelacion)
     {
         NumerosTomados++;

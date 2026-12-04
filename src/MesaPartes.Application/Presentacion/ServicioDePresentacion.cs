@@ -78,7 +78,11 @@ public sealed class ServicioDePresentacion(
         var tramite = borrador is null ? null : await repositorio.TramiteAsync(borrador.TramiteId, cancelacion);
         if (borrador is null || tramite is null)
         {
-            return Resultado.Fallo<BorradorVista>(NoExiste);
+            // T371 (FR-285): si la misma persona ya lo envió, se dice qué expediente se creó; un borrador ajeno sigue en 404.
+            return await repositorio.PresentadoDesdeBorradorAsync(solicitanteId, borradorId, cancelacion) is { } enviado
+                ? Resultado.Fallo<BorradorVista>(ErroresDelModuloDos.Obtener("borrador_ya_enviado").ConExtensiones(
+                    new Dictionary<string, object> { ["expedienteId"] = enviado.Id, ["numero"] = enviado.NumeroVisible }))
+                : Resultado.Fallo<BorradorVista>(NoExiste);
         }
 
         var adjuntos = await repositorio.AdjuntosDelBorradorAsync(borrador.Id, cancelacion);
@@ -217,6 +221,7 @@ public sealed class ServicioDePresentacion(
         }
 
         var expediente = presentado.Valor.Expediente;
+        expediente.RegistrarBorradorDeOrigen(borrador.Id); // T371 (FR-285)
         var contenido = new ContenidoDeConstancia(
             TipoDeConstancia.Presentacion, numero, ahora, contexto.InstitucionId, congelado.Nombre, null, codigos.Generar());
         var constancia = Constancia.Emitir(contexto.InstitucionId, expediente.Id, contenido, null);

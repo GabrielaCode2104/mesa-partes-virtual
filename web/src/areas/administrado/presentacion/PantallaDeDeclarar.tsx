@@ -15,7 +15,7 @@ import { Aviso, Boton, Sello, Tarjeta } from '../../../componentes'
 import { RUTAS, rutaDeLaConstancia, rutaDelExpediente, rutaDelPago } from '../../../rutas/areas'
 import { ErrorDeCarga } from '../../institucion/comunes'
 import { formatearCosto } from '../tramites/formatos'
-import { CabeceraDelPaso, Cargando, SolicitudNoDisponible } from './comunes'
+import { avisoDeBorrador, CabeceraDelPaso, Cargando } from './comunes'
 
 export interface PropiedadesDeDeclarar {
   cliente?: typeof clienteDeApi
@@ -100,10 +100,10 @@ export function PantallaDeDeclarar({ cliente = clienteDeApi, borradorId }: Propi
     return <Cargando texto="Cargando su solicitud…" />
   }
   if (consulta.isError) {
-    return consulta.error instanceof ErrorDeApi && consulta.error.estado === 404 ? (
-      <SolicitudNoDisponible destino={RUTAS.administrado.casilla} rotulo="Ir a mi casilla" />
-    ) : (
-      <ErrorDeCarga error={consulta.error} alReintentar={() => void consulta.refetch()} />
+    return (
+      avisoDeBorrador(consulta.error, RUTAS.administrado.casilla, 'Ir a mi casilla') ?? (
+        <ErrorDeCarga error={consulta.error} alReintentar={() => void consulta.refetch()} />
+      )
     )
   }
 

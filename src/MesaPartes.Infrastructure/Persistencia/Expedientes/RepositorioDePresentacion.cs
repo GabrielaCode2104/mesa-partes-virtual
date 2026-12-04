@@ -69,6 +69,11 @@ public sealed class RepositorioDePresentacion(MesaPartesDbContext db) : IReposit
 
     public Task GuardarCambiosAsync(CancellationToken cancelacion) => db.SaveChangesAsync(cancelacion);
 
+    /// <summary>T371 (FR-285): el filtro de la institución activa lo pone el filtro global y RLS, como en las demás consultas.</summary>
+    public Task<Expediente?> PresentadoDesdeBorradorAsync(Guid solicitanteId, Guid borradorId, CancellationToken cancelacion)
+        => db.Set<Expediente>().AsNoTracking()
+            .FirstOrDefaultAsync(e => e.SolicitanteId == solicitanteId && e.BorradorOrigenId == borradorId, cancelacion);
+
     public async Task<PresentacionExistente?> PresentadoConClaveAsync(Guid solicitanteId, Guid claveSolicitud, CancellationToken cancelacion)
     {
         var expediente = await db.Set<Expediente>().AsNoTracking()

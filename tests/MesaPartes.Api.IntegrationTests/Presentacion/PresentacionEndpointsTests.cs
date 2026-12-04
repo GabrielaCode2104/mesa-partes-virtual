@@ -124,6 +124,27 @@ public sealed class PresentacionEndpointsTests(AccesorioPostgres postgres) : IAs
         Assert.Equal(HttpStatusCode.NotFound, ajeno.StatusCode);
     }
 
+    [Fact]
+    public async Task Volver_a_un_borrador_ya_enviado_es_409_borrador_ya_enviado_con_el_expediente_y_para_otro_sigue_404()
+    {
+        // T371 (enmienda 9, FR-285).
+        var (_, cookieDeOtro) = await SiembraDePresentacion.AdministradoConCasillaAsync(_escenario, _escenario.InstitucionA, "40888888", "otro@ejemplo.pe");
+        var (borrador, _) = await BorradorConSolicitudAsync();
+        var envio = await SiembraDePresentacion.EnviarAsync(_escenario, Sub, _cookie, borrador, Guid.NewGuid());
+        var expediente = await EscenarioDeInvitaciones.JsonAsync(envio);
+
+        var propio = await _escenario.PedirAsync(HttpMethod.Get, $"/presentaciones/borradores/{borrador}", Sub, cookie: _cookie);
+        var ajeno = await _escenario.PedirAsync(HttpMethod.Get, $"/presentaciones/borradores/{borrador}", Sub, cookie: cookieDeOtro);
+
+        Assert.Equal(HttpStatusCode.Conflict, propio.StatusCode);
+        var problema = await EscenarioDeInvitaciones.JsonAsync(propio);
+        Assert.Equal("borrador_ya_enviado", problema.GetProperty("codigo").GetString());
+        Assert.Equal(expediente.GetProperty("id").GetGuid(), problema.GetProperty("expedienteId").GetGuid());
+        Assert.Equal(expediente.GetProperty("numero").GetString(), problema.GetProperty("numero").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, ajeno.StatusCode);
+        Assert.Equal("no_encontrado", await CodigoAsync(ajeno));
+    }
+
     // ---------- adjuntos ----------
 
     [Fact]

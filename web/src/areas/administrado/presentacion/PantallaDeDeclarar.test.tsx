@@ -140,4 +140,19 @@ describe('PantallaDeDeclarar (pantalla 40)', () => {
     expect(await screen.findByRole('heading', { name: 'Esta solicitud ya no está disponible' })).toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('link', { name: 'Ir a mi casilla' })).toHaveAttribute('href', '/casilla'))
   })
+
+  it('volver atrás después de enviar dice que el trámite ya fue presentado con su número y el seguimiento (T371, FR-285)', async () => {
+    mostrar({
+      [OBTENER]: () =>
+        Response.json(
+          { type: 'about:blank', title: 'borrador_ya_enviado', status: 409, codigo: 'borrador_ya_enviado', expedienteId: 'e1', numero: '2026-000001' },
+          { status: 409, headers: { 'Content-Type': 'application/problem+json' } },
+        ),
+    })
+
+    expect(await screen.findByRole('heading', { name: 'Este trámite ya fue presentado' })).toBeInTheDocument()
+    expect(screen.getByText(/Expediente 2026-000001/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ver el seguimiento' })).toHaveAttribute('href', '/expedientes/e1')
+    expect(screen.queryByText('Esta solicitud ya no está disponible')).not.toBeInTheDocument()
+  })
 })

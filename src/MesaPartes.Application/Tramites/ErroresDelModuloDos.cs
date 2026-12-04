@@ -58,9 +58,11 @@ public static class ErroresDelModuloDos
         TramiteDuplicado,
         ErrorDeDominio.ServicioNoDisponible("pasarela_no_disponible", // P120
             "No pudimos comunicarnos con Mercado Pago. No se realizó ningún cobro. Intente de nuevo en unos minutos."),
+        ErrorDeDominio.Conflicto("borrador_ya_enviado", // T371 (enmienda 9, FR-285); la API agrega expedienteId y numero
+            "Este trámite ya fue presentado. Revise su seguimiento con el número de expediente."),
     ];
 
-    /// <summary>Los 21 errores del módulo 2.</summary>
+    /// <summary>Los 22 errores del módulo 2.</summary>
     public static IReadOnlyList<ErrorDeDominio> Todos { get; } = Lista;
 
     /// <summary>Error del catálogo por su código; <see cref="ArgumentException"/> si el código no existe.</summary>

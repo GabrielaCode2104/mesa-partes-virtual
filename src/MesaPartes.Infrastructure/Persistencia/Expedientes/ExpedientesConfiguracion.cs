@@ -58,6 +58,7 @@ public sealed class ExpedienteConfiguracion : IEntityTypeConfiguration<Expedient
         builder.Property(e => e.VenceEn).HasColumnName("vence_en");
         builder.Property(e => e.PorVencerDesde).HasColumnName("por_vencer_desde");
         builder.Property(e => e.ClaveSolicitud).HasColumnName("clave_solicitud").IsRequired();
+        builder.Property(e => e.BorradorOrigenId).HasColumnName("borrador_origen_id"); // T371: sin clave foránea, el borrador se borra
         builder.Property(e => e.Version).HasColumnName("version").IsConcurrencyToken().IsRequired();
 
         builder.HasOne<Institucion>().WithMany().HasForeignKey(e => e.InstitucionId).OnDelete(DeleteBehavior.Restrict);
@@ -67,6 +68,8 @@ public sealed class ExpedienteConfiguracion : IEntityTypeConfiguration<Expedient
         builder.HasIndex(e => new { e.InstitucionId, e.Anio, e.Numero }).IsUnique().HasDatabaseName("ux_expedientes_institucion_anio_numero");
         builder.HasIndex(e => new { e.InstitucionId, e.SolicitanteId, e.ClaveSolicitud }).IsUnique()
             .HasDatabaseName("ux_expedientes_institucion_solicitante_clave");
+        builder.HasIndex(e => new { e.InstitucionId, e.SolicitanteId, e.BorradorOrigenId })
+            .HasDatabaseName("ix_expedientes_institucion_solicitante_borrador");
         builder.HasIndex(e => new { e.InstitucionId, e.Estado }).HasDatabaseName("ix_expedientes_institucion_estado");
         builder.HasIndex(e => new { e.InstitucionId, e.AreaActualId, e.Estado }).HasDatabaseName("ix_expedientes_institucion_area_estado");
         builder.HasIndex(e => new { e.InstitucionId, e.VenceEn }).HasDatabaseName("ix_expedientes_institucion_vence");

@@ -13,7 +13,7 @@ import { claveDelBorrador, megabytes, subirConProgreso, useBorrador, type Adjunt
 import { Aviso, Boton, Tarjeta } from '../../../componentes'
 import { RUTAS, rutaDeEnvio } from '../../../rutas/areas'
 import { ErrorDeCarga } from '../../institucion/comunes'
-import { CabeceraDelPaso, Cargando, SolicitudNoDisponible } from './comunes'
+import { avisoDeBorrador, CabeceraDelPaso, Cargando } from './comunes'
 
 export type { SubirArchivo } from '../../../api/presentacion'
 
@@ -83,10 +83,10 @@ export function PantallaDeAdjuntar({ cliente = clienteDeApi, borradorId, subir =
     return <Cargando texto="Cargando su solicitud…" />
   }
   if (consulta.isError) {
-    return consulta.error instanceof ErrorDeApi && consulta.error.estado === 404 ? (
-      <SolicitudNoDisponible destino={RUTAS.administrado.tramites} rotulo="Ver los trámites" />
-    ) : (
-      <ErrorDeCarga error={consulta.error} alReintentar={() => void consulta.refetch()} />
+    return (
+      avisoDeBorrador(consulta.error, RUTAS.administrado.tramites, 'Ver los trámites') ?? (
+        <ErrorDeCarga error={consulta.error} alReintentar={() => void consulta.refetch()} />
+      )
     )
   }
 

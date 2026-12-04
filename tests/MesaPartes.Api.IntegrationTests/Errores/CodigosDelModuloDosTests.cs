@@ -36,6 +36,7 @@ public sealed partial class CodigosDelModuloDosTests
         ["reembolso_no_permitido"] = 409,
         ["tramite_duplicado"] = 409, // P112: crear y editar trámite con un nombre que ya existe en la institución
         ["pasarela_no_disponible"] = 503, // P120: Mercado Pago no respondió al iniciar un pago o al verificar las credenciales
+        ["borrador_ya_enviado"] = 409, // T371 (enmienda 9, FR-285): volver atrás a un borrador que la misma persona ya envió
     };
 
     private static readonly string[] TerminosTecnicos =
@@ -44,9 +45,9 @@ public sealed partial class CodigosDelModuloDosTests
     private static readonly string[] PalabrasEnEspanol = [" el ", " la ", " los ", " de ", " no ", " su ", " un ", " una ", " para ", " con ", " que ", " se ", " en "];
 
     [Fact]
-    public void El_catalogo_tiene_exactamente_los_21_codigos_del_contrato()
+    public void El_catalogo_tiene_exactamente_los_22_codigos_del_contrato()
     {
-        Assert.Equal(21, EstadosDelContrato.Count);
+        Assert.Equal(22, EstadosDelContrato.Count);
         Assert.Equal(EstadosDelContrato.Keys.Order(StringComparer.Ordinal), ErroresDelModuloDos.Todos.Select(e => e.Codigo).Order(StringComparer.Ordinal));
     }
 

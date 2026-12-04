@@ -110,10 +110,32 @@ public sealed class Expediente : IPerteneceAInstitucion
 
     public Guid ClaveSolicitud { get; private set; }
 
+    /// <summary>
+    /// Borrador del que salió el expediente (T371, enmienda 9, FR-285), sin clave foránea porque el borrador se borra al enviar.
+    /// Nulo en los expedientes anteriores a la enmienda.
+    /// </summary>
+    public Guid? BorradorOrigenId { get; private set; }
+
     public int Version { get; private set; }
 
     /// <summary>Número visible <c>AAAA-NNNNNN</c>.</summary>
     public string NumeroVisible => NumeroDeExpediente.Crear(Anio, Numero).ToString();
+
+    /// <summary>Anota el borrador del que salió el expediente; se registra una sola vez, al presentar.</summary>
+    public void RegistrarBorradorDeOrigen(Guid borradorId)
+    {
+        if (borradorId == Guid.Empty)
+        {
+            throw new ArgumentException("El borrador de origen no puede ser vacío.", nameof(borradorId));
+        }
+
+        if (BorradorOrigenId is not null)
+        {
+            throw new InvalidOperationException("El expediente ya tiene un borrador de origen.");
+        }
+
+        BorradorOrigenId = borradorId;
+    }
 
     /// <summary>
     /// Presenta el expediente (FR-213): un trámite gratuito pasa a <c>en_revision</c> con el plazo corriendo desde la

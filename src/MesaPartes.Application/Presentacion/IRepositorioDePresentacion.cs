@@ -48,6 +48,9 @@ public interface IRepositorioDePresentacion
     /// <summary>El expediente que el solicitante ya presentó con esa clave, o nulo.</summary>
     Task<PresentacionExistente?> PresentadoConClaveAsync(Guid solicitanteId, Guid claveSolicitud, CancellationToken cancelacion);
 
+    /// <summary>El expediente que el solicitante presentó desde ese borrador, o nulo (T371, FR-285).</summary>
+    Task<Expediente?> PresentadoDesdeBorradorAsync(Guid solicitanteId, Guid borradorId, CancellationToken cancelacion);
+
     /// <summary>Abre la transacción de la presentación y toma el siguiente número del contador de la institución y el año de Lima.</summary>
     Task<NumeroDeExpediente> IniciarPresentacionAsync(DateTimeOffset ahora, CancellationToken cancelacion);
 

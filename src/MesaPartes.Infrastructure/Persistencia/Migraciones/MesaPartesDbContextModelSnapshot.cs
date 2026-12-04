@@ -500,6 +500,10 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("area_actual_id");
 
+                    b.Property<Guid?>("BorradorOrigenId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("borrador_origen_id");
+
                     b.Property<Guid>("ClaveSolicitud")
                         .HasColumnType("uuid")
                         .HasColumnName("clave_solicitud");
@@ -585,6 +589,9 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
 
                     b.HasIndex("InstitucionId", "AreaActualId", "Estado")
                         .HasDatabaseName("ix_expedientes_institucion_area_estado");
+
+                    b.HasIndex("InstitucionId", "SolicitanteId", "BorradorOrigenId")
+                        .HasDatabaseName("ix_expedientes_institucion_solicitante_borrador");
 
                     b.HasIndex("InstitucionId", "SolicitanteId", "ClaveSolicitud")
                         .IsUnique()

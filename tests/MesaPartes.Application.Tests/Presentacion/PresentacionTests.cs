@@ -190,6 +190,26 @@ public sealed class PresentacionTests
         Assert.Equal("no_encontrado", vencido.Error?.Codigo);
     }
 
+    [Fact]
+    public async Task Pedir_un_borrador_ya_enviado_por_la_misma_persona_responde_borrador_ya_enviado_con_el_expediente()
+    {
+        // T371 (enmienda 9, FR-285): volver atrás después de enviar.
+        var borrador = await CrearAsync(ParaMi(_gratuito.Id));
+        await SubirAsync(borrador, "Solicitud firmada");
+        var envio = await EnviarAsync(borrador);
+        Assert.True(envio.EsExito, envio.Error?.Codigo);
+
+        var propio = await _servicio.ObtenerBorradorAsync(_solicitante.Id, borrador.Id, CancellationToken.None);
+        var ajeno = await _servicio.ObtenerBorradorAsync(Guid.NewGuid(), borrador.Id, CancellationToken.None);
+
+        Assert.Equal("borrador_ya_enviado", propio.Error?.Codigo);
+        Assert.Equal(TipoDeError.Conflicto, propio.Error?.Tipo);
+        Assert.Equal(envio.Valor.Expediente.Id, propio.Error!.Extensiones!["expedienteId"]);
+        Assert.Equal(envio.Valor.Expediente.Numero, propio.Error.Extensiones["numero"]);
+        Assert.Equal(borrador.Id, _repositorio.Presentaciones.Single().Expediente.BorradorOrigenId);
+        Assert.Equal("no_encontrado", ajeno.Error?.Codigo);
+    }
+
     // ---------- adjuntos ----------
 
     [Fact]

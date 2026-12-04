@@ -43,6 +43,22 @@ public sealed class PresentacionDeExpedienteTests
             Institucion, NumeroDeExpediente.Crear(2026, 7), TramiteCongelado.Desde(tramite), Solicitante, Clave, Presentado, Horario(),
             new HashSet<DateOnly>());
 
+    // ---------- borrador de origen (T371, FR-285) ----------
+
+    [Fact]
+    public void El_expediente_recuerda_el_borrador_del_que_salio_una_sola_vez()
+    {
+        var expediente = Presentar(Traslado()).Valor.Expediente;
+        var borrador = Guid.NewGuid();
+        Assert.Null(expediente.BorradorOrigenId);
+
+        expediente.RegistrarBorradorDeOrigen(borrador);
+
+        Assert.Equal(borrador, expediente.BorradorOrigenId);
+        Assert.Throws<InvalidOperationException>(() => expediente.RegistrarBorradorDeOrigen(Guid.NewGuid()));
+        Assert.Throws<ArgumentException>(() => Presentar(Traslado()).Valor.Expediente.RegistrarBorradorDeOrigen(Guid.Empty));
+    }
+
     // ---------- copia congelada (FR-253) ----------
 
     [Fact]
