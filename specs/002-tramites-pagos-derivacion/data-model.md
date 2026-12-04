@@ -407,7 +407,7 @@ Cualquier otra combinación responde `409 transicion_no_permitida`. **Regla tran
 | `pago.webhook_discrepancia` (referencia, monto o moneda distintos) | FR-219 |
 | `credenciales_pago.actualizadas` (sin valores) | FR-223 |
 | `reembolso.solicitado`, `reembolso.confirmado`, `reembolso.fallido` | FR-227, FR-267 |
-| `expediente.verificado`, `expediente.derivado`, `expediente.desvio`, `expediente.tomado`, `expediente.devuelto`, `expediente.observado`, `expediente.subsanado`, `expediente.resuelto`, `expediente.notificado`, `expediente.archivado`, `expediente.archivado_automatico` | FR-228 a FR-236 |
+| `expediente.verificado`, `expediente.derivado`, `expediente.desvio`, `expediente.tomado`, `expediente.devuelto`, `expediente.enviado_a_aprobacion` (enmienda 12), `expediente.observado`, `expediente.subsanado`, `expediente.resuelto`, `expediente.notificado`, `expediente.archivado`, `expediente.archivado_automatico` | FR-228 a FR-236 |
 | `expediente.transicion_rechazada`, `expediente.conflicto_de_estado` | FR-232, FR-238 |
 | `expediente.acceso_denegado_propio` | FR-240 |
 | `firma.registrada`, `firma.alteracion_detectada` | FR-246 |
