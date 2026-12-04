@@ -75,6 +75,35 @@ public class Adjunto : IPerteneceAInstitucion
         };
     }
 
+    /// <summary>
+    /// Documento de respuesta del expediente (FR-239), de solo inserción: un reemplazo crea otro adjunto. Solo PDF; el formato lo
+    /// comprueba quien lo crea con la firma de bytes.
+    /// </summary>
+    public static Adjunto DeRespuesta(
+        Guid institucionId, Guid expedienteId, string? nombreOriginal, DocumentoValidado documento, DateTimeOffset ahora)
+    {
+        ArgumentNullException.ThrowIfNull(documento);
+        if (documento.Formato != FormatoDeDocumento.Pdf)
+        {
+            throw new ArgumentException("El documento de respuesta debe ser PDF.", nameof(documento));
+        }
+
+        var id = Guid.CreateVersion7();
+        return new Adjunto
+        {
+            Id = id,
+            InstitucionId = institucionId,
+            ExpedienteId = expedienteId,
+            Rol = RolDeAdjunto.Respuesta,
+            NombreOriginalEnClaro = LimpiarNombre(nombreOriginal, documento),
+            TipoContenido = documento.TipoCorto,
+            TamanoBytes = documento.Tamano,
+            Sha256 = documento.Sha256,
+            ClaveObjeto = $"instituciones/{institucionId:D}/expedientes/{expedienteId:D}/{id:D}",
+            SubidoEn = ahora,
+        };
+    }
+
     /// <summary>Al presentarse, el adjunto deja el borrador y pasa al expediente; solo una vez.</summary>
     public void PasarAlExpediente(Guid expedienteId)
     {
