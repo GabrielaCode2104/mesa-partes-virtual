@@ -99,11 +99,27 @@ public static class CalculadoraDePlazos
     /// <summary>
     /// Días hábiles completos que quedan entre un instante y un vencimiento (R-208, FR-243): cuenta los días hábiles después del
     /// día de <paramref name="desdeUtc"/> hasta el del vencimiento, inclusive. Cero si el vencimiento es ese mismo día o ya pasó.
-    /// Esqueleto de T279: se implementa en T286.
+    /// Al reanudar, <see cref="Calcular"/> con estos días desde la subsanación no cuenta los días suspendidos (día cero incluido).
     /// </summary>
     public static int DiasHabilesRestantes(
         DateTimeOffset desdeUtc, DateTimeOffset venceEnUtc, HorarioDeAtencion horario, IReadOnlySet<DateOnly> diasInhabiles)
-        => throw new NotImplementedException("T286");
+    {
+        ArgumentNullException.ThrowIfNull(horario);
+        ArgumentNullException.ThrowIfNull(diasInhabiles);
+
+        var desde = DateOnly.FromDateTime(CalendarioDeLima.HoraDeLima(desdeUtc));
+        var vence = DateOnly.FromDateTime(CalendarioDeLima.HoraDeLima(venceEnUtc));
+        var dias = 0;
+        for (var fecha = desde.AddDays(1); fecha <= vence; fecha = fecha.AddDays(1))
+        {
+            if (EsDiaHabil(fecha, horario, diasInhabiles))
+            {
+                dias++;
+            }
+        }
+
+        return dias;
+    }
 
     /// <summary>
     /// Un día es hábil si es de lunes a viernes, no es feriado nacional, no es día inhábil de la institución y el horario tiene

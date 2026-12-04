@@ -1,6 +1,7 @@
 using MesaPartes.Domain.Compartido;
 using MesaPartes.Domain.Configuracion;
 using MesaPartes.Domain.Plazos;
+using MesaPartes.Domain.Seguridad;
 
 namespace MesaPartes.Domain.Expedientes;
 
@@ -310,54 +311,381 @@ public sealed class Expediente : IPerteneceAInstitucion
         });
     }
 
-    // Movimientos de gestión del corte 4 (FR-229 a FR-240, FR-243, FR-263, FR-266). Esqueleto de T279: se implementan en T286.
+    // Movimientos de gestión del corte 4 (FR-229 a FR-240, FR-243, FR-263, FR-266). Cada uno consulta la tabla de transiciones,
+    // escribe la hoja de ruta con la secuencia recibida y sube la versión; si no corresponde, no cambia nada. La regla del propio
+    // expediente (FR-240) la aplica Application antes de llamarlos, porque el expediente no conoce los DNI.
+
+    /// <summary>Longitud mínima de un motivo (devolver, desvío, observar, archivar), igual que el contrato (<c>minLength: 3</c>).</summary>
+    public const int LongitudMinimaDelMotivo = 3;
 
     /// <summary>
     /// Mesa de partes verifica y deriva (FR-266, FR-235, FR-236): exige la lista conforme, deriva por defecto al siguiente paso
-    /// sugerido y, si el destino es otro, exige el motivo del desvío. Escribe <c>verificado</c> y <c>derivado</c>.
+    /// sugerido y, si el destino es otro, exige el motivo del desvío. Escribe <c>verificado</c> (con las filas de la lista) y
+    /// <c>derivado</c>. Un desvío no avanza el paso sugerido.
     /// </summary>
     public Resultado<CambioDeGestion> VerificarYDerivar(
         ActorDeGestion actor, VerificacionDeRequisitos verificacion, Guid? areaDestinoId, Guid? personaDestinoId, string? indicacion,
         string? motivoDesvio, int secuencia, DateTimeOffset ahora)
-        => throw new NotImplementedException("T286");
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        ArgumentNullException.ThrowIfNull(verificacion);
+
+        if (!TablaDeTransiciones.Permite(Estado, AccionDeTransicion.VerificarYDerivar, actor.Rol))
+        {
+            return TransicionNoPermitida();
+        }
+
+        if (!verificacion.TodasConformes)
+        {
+            return Resultado.Fallo<CambioDeGestion>(ErrorDeDominio
+                .Validacion("requisito_faltante", "Hay requisitos no conformes. Observe el expediente para que el administrado los corrija.")
+                .ConExtensiones(new Dictionary<string, object> { ["noConformes"] = verificacion.NoConformes.ToArray() }));
+        }
+
+        var siguiente = TramiteCongelado.Ruta.FirstOrDefault(p => p.Orden == PasoRutaActual + 1);
+        var destino = areaDestinoId ?? siguiente?.AreaId;
+        if (destino is not { } areaDestino)
+        {
+            return Invalido("Elija el área a la que deriva el expediente.");
+        }
+
+        var esDesvio = siguiente is null || areaDestino != siguiente.AreaId;
+        if (esDesvio && !EsMotivoValido(motivoDesvio))
+        {
+            return Invalido("Explique por qué deriva a un área distinta de la ruta sugerida.");
+        }
+
+        var anterior = Estado;
+        var areaOrigen = AreaActualId;
+        Estado = EstadoDeExpediente.Derivado;
+        AreaActualId = areaDestino;
+        PersonaAsignadaId = personaDestinoId;
+        if (!esDesvio)
+        {
+            PasoRutaActual = siguiente!.Orden;
+        }
+
+        Version++;
+
+        // La verificación no cambia el estado: su movimiento va de revisión a revisión y el cambio lo escribe la derivación.
+        var verificado = NuevoMovimiento(AccionDeMovimiento.Verificado, actor.Id, actor.Rol, secuencia, ahora, anterior, estadoNuevo: anterior);
+        var comentario = esDesvio
+            ? string.Join('\n', new[] { motivoDesvio!.Trim(), indicacion?.Trim() }.Where(t => !string.IsNullOrEmpty(t)))
+            : NuloSiVacio(indicacion);
+        var derivado = NuevoMovimiento(AccionDeMovimiento.Derivado, actor.Id, actor.Rol, secuencia + 1, ahora, anterior,
+            comentario: comentario, esDesvio: esDesvio, areaOrigenId: areaOrigen, areaDestinoId: areaDestino, personaDestinoId: personaDestinoId);
+
+        return Resultado.Exito(new CambioDeGestion([verificado, derivado])
+        {
+            Verificaciones = [.. verificacion.Filas.Select(f => new VerificacionDeRequisito
+            {
+                Id = Guid.CreateVersion7(),
+                InstitucionId = InstitucionId,
+                MovimientoId = verificado.Id,
+                RequisitoClave = f.Clave,
+                Conforme = f.Conforme,
+            })],
+        });
+    }
 
     /// <summary>
     /// Mesa de partes observa (FR-231, FR-243, FR-263): abre una observación con su plazo de subsanación, suspende el plazo de
-    /// atención con los días hábiles completos que quedan y escribe <c>observado</c> y <c>plazo_suspendido</c>.
+    /// atención con los días hábiles completos que quedan y escribe <c>observado</c> y <c>plazo_suspendido</c>. Mientras está
+    /// suspendido, el expediente no tiene vencimiento.
     /// </summary>
     public Resultado<CambioDeGestion> Observar(
         ActorDeGestion actor, string? motivo, IReadOnlyList<string> requisitosObservados, string relacion, int plazoSubsanacionDias,
         HorarioDeAtencion horario, IReadOnlySet<DateOnly> diasInhabiles, int secuencia, DateTimeOffset ahora)
-        => throw new NotImplementedException("T286");
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        ArgumentNullException.ThrowIfNull(requisitosObservados);
+
+        if (!TablaDeTransiciones.Permite(Estado, AccionDeTransicion.Observar, actor.Rol))
+        {
+            return TransicionNoPermitida();
+        }
+
+        if (!EsMotivoValido(motivo))
+        {
+            return Invalido("Escriba el motivo de la observación para que el administrado sepa qué corregir.");
+        }
+
+        var claves = VerificacionDeRequisitos.ClavesQueCorresponden(TramiteCongelado, relacion);
+        if (requisitosObservados.Count == 0 || requisitosObservados.Any(r => !claves.Contains(r)))
+        {
+            return Invalido("Marque al menos uno de los requisitos de este expediente que deben corregirse.");
+        }
+
+        var subsanacion = CalculadoraDePlazos.Calcular(ahora, plazoSubsanacionDias, horario, diasInhabiles);
+        if (subsanacion.EsFallo)
+        {
+            return Resultado.Fallo<CambioDeGestion>(subsanacion.Error!);
+        }
+
+        var anterior = Estado;
+        DiasRestantesSuspension = VenceEn is { } vence ? CalculadoraDePlazos.DiasHabilesRestantes(ahora, vence, horario, diasInhabiles) : 0;
+        PlazoSuspendido = true;
+        VenceEn = null;
+        PorVencerDesde = null;
+        Estado = EstadoDeExpediente.Observado;
+        Version++;
+
+        var observado = NuevoMovimiento(AccionDeMovimiento.Observado, actor.Id, actor.Rol, secuencia, ahora, anterior, comentario: motivo!.Trim());
+        var suspendido = NuevoMovimiento(AccionDeMovimiento.PlazoSuspendido, actor.Id, actor.Rol, secuencia + 1, ahora, Estado);
+        var observacion = Observacion.Abrir(
+            InstitucionId, Id, observado.Id, motivo.Trim(), requisitosObservados, subsanacion.Valor.VenceEn, ahora);
+
+        return Resultado.Exito(new CambioDeGestion([observado, suspendido]) { Observacion = observacion });
+    }
 
     /// <summary>
-    /// El solicitante subsana en plazo (FR-231, FR-243): el expediente vuelve a revisión, el plazo se reanuda con los días que
-    /// quedaban y se escriben <c>subsanado</c> y <c>plazo_reanudado</c>.
+    /// El solicitante subsana en plazo (FR-231, FR-243): el expediente vuelve a revisión, el plazo se reanuda desde la
+    /// subsanación con los días que quedaban, la fecha de presentación no cambia y se escriben <c>subsanado</c> y
+    /// <c>plazo_reanudado</c>.
     /// </summary>
     public Resultado<CambioDeGestion> Subsanar(
         Guid solicitanteId, Observacion observacion, HorarioDeAtencion horario, IReadOnlySet<DateOnly> diasInhabiles, int secuencia,
         DateTimeOffset ahora)
-        => throw new NotImplementedException("T286");
+    {
+        ArgumentNullException.ThrowIfNull(observacion);
+
+        if (solicitanteId != SolicitanteId)
+        {
+            return SinPermiso("Solo quien presentó el expediente puede subsanarlo.");
+        }
+
+        if (!TablaDeTransiciones.Permite(Estado, AccionDeTransicion.Subsanar, RolDelAdministrado) || observacion.ExpedienteId != Id)
+        {
+            return TransicionNoPermitida();
+        }
+
+        var estadoDeLaObservacion = observacion.EstadoEn(ahora);
+        if (estadoDeLaObservacion == EstadoDeObservacion.Vencida)
+        {
+            return Resultado.Fallo<CambioDeGestion>(ErrorDeDominio.Conflicto(
+                "transicion_no_permitida", "Venció el plazo para subsanar. Comuníquese con la mesa de partes de la institución."));
+        }
+
+        if (estadoDeLaObservacion != EstadoDeObservacion.Pendiente)
+        {
+            return TransicionNoPermitida();
+        }
+
+        var plazo = CalculadoraDePlazos.Calcular(ahora, DiasRestantesSuspension ?? 0, horario, diasInhabiles);
+        if (plazo.EsFallo)
+        {
+            return Resultado.Fallo<CambioDeGestion>(plazo.Error!);
+        }
+
+        var anterior = Estado;
+        observacion.MarcarSubsanada(ahora);
+        Estado = EstadoDeExpediente.EnRevision;
+        PlazoSuspendido = false;
+        DiasRestantesSuspension = null;
+        VenceEn = plazo.Valor.VenceEn;
+        PorVencerDesde = plazo.Valor.PorVencerDesde;
+        Version++;
+
+        return Resultado.Exito(new CambioDeGestion(
+        [
+            NuevoMovimiento(AccionDeMovimiento.Subsanado, solicitanteId, RolDelAdministrado, secuencia, ahora, anterior),
+            NuevoMovimiento(AccionDeMovimiento.PlazoReanudado, solicitanteId, RolDelAdministrado, secuencia + 1, ahora, Estado),
+        ]));
+    }
 
     /// <summary>Mesa de partes archiva como no presentado un expediente observado con la subsanación vencida (FR-231).</summary>
     public Resultado<CambioDeGestion> ArchivarComoNoPresentado(
         ActorDeGestion actor, string? motivo, Observacion observacion, int secuencia, DateTimeOffset ahora)
-        => throw new NotImplementedException("T286");
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        ArgumentNullException.ThrowIfNull(observacion);
 
-    /// <summary>El responsable del área toma un expediente derivado a su área (o a él) y queda asignado.</summary>
+        if (!TablaDeTransiciones.Permite(Estado, AccionDeTransicion.ArchivarNoPresentado, actor.Rol) || observacion.ExpedienteId != Id)
+        {
+            return TransicionNoPermitida();
+        }
+
+        if (!EsMotivoValido(motivo))
+        {
+            return Invalido("Escriba el motivo del archivo.");
+        }
+
+        if (observacion.EstadoEn(ahora) != EstadoDeObservacion.Vencida)
+        {
+            return Resultado.Fallo<CambioDeGestion>(ErrorDeDominio.Conflicto(
+                "transicion_no_permitida", "Solo se archiva como no presentado cuando venció el plazo para subsanar."));
+        }
+
+        var anterior = Estado;
+        Estado = EstadoDeExpediente.Archivado;
+        PlazoSuspendido = false;
+        DiasRestantesSuspension = null;
+        Version++;
+
+        return Resultado.Exito(new CambioDeGestion(
+        [
+            NuevoMovimiento(AccionDeMovimiento.Archivado, actor.Id, actor.Rol, secuencia, ahora, anterior, comentario: motivo!.Trim()),
+        ]));
+    }
+
+    /// <summary>El responsable del área toma un expediente derivado a su área (o a él, si se derivó a una persona) y queda asignado.</summary>
     public Resultado<CambioDeGestion> Tomar(ActorDeGestion actor, int secuencia, DateTimeOffset ahora)
-        => throw new NotImplementedException("T286");
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+
+        if (!TablaDeTransiciones.Permite(Estado, AccionDeTransicion.Tomar, actor.Rol))
+        {
+            return TransicionNoPermitida();
+        }
+
+        if (actor.AreaId != AreaActualId)
+        {
+            return SinPermiso("Este expediente está en otra área.");
+        }
+
+        if (PersonaAsignadaId is { } asignada && asignada != actor.Id)
+        {
+            return SinPermiso("Este expediente se derivó a otra persona de su área.");
+        }
+
+        var anterior = Estado;
+        Estado = EstadoDeExpediente.EnAtencion;
+        PersonaAsignadaId = actor.Id;
+        Version++;
+
+        return Resultado.Exito(new CambioDeGestion(
+        [
+            NuevoMovimiento(AccionDeMovimiento.Tomado, actor.Id, actor.Rol, secuencia, ahora, anterior, personaDestinoId: actor.Id),
+        ]));
+    }
 
     /// <summary>
     /// Devuelve al área anterior con motivo (FR-234): desde <c>derivado</c> o <c>en_atencion</c> vuelve al área de la última
-    /// derivación según la hoja de ruta; desde <c>para_aprobacion</c> o <c>resuelto</c>, a la atención.
+    /// derivación a esta área según la hoja de ruta (a revisión si venía de mesa de partes y, si no, derivado a esa área, sin
+    /// persona asignada); desde <c>para_aprobacion</c> o <c>resuelto</c>, a la atención de la misma persona.
     /// </summary>
     public Resultado<CambioDeGestion> Devolver(
         ActorDeGestion actor, string? motivo, IReadOnlyList<Movimiento> hojaDeRuta, int secuencia, DateTimeOffset ahora)
-        => throw new NotImplementedException("T286");
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        ArgumentNullException.ThrowIfNull(hojaDeRuta);
+
+        if (!TablaDeTransiciones.Permite(Estado, AccionDeTransicion.Devolver, actor.Rol))
+        {
+            return TransicionNoPermitida();
+        }
+
+        if (!EsMotivoValido(motivo))
+        {
+            return Invalido("Escriba el motivo de la devolución.");
+        }
+
+        if (actor.Rol == Roles.ResponsableDeArea && actor.AreaId != AreaActualId)
+        {
+            return SinPermiso("Este expediente está en otra área.");
+        }
+
+        var anterior = Estado;
+        var areaOrigen = AreaActualId;
+        if (Estado is EstadoDeExpediente.Derivado or EstadoDeExpediente.EnAtencion)
+        {
+            var derivacion = hojaDeRuta
+                .Where(m => m.Accion == AccionDeMovimiento.Derivado && m.AreaDestinoId == AreaActualId)
+                .MaxBy(m => m.Secuencia);
+            if (derivacion?.AreaOrigenId is not { } areaAnterior)
+            {
+                return TransicionNoPermitida();
+            }
+
+            Estado = derivacion.EstadoAnterior == EstadoDeExpediente.EnRevision ? EstadoDeExpediente.EnRevision : EstadoDeExpediente.Derivado;
+            AreaActualId = areaAnterior;
+            PersonaAsignadaId = null;
+            if (!derivacion.EsDesvio)
+            {
+                PasoRutaActual = Math.Max(1, PasoRutaActual - 1);
+            }
+        }
+        else
+        {
+            Estado = EstadoDeExpediente.EnAtencion;
+        }
+
+        Version++;
+
+        return Resultado.Exito(new CambioDeGestion(
+        [
+            NuevoMovimiento(AccionDeMovimiento.Devuelto, actor.Id, actor.Rol, secuencia, ahora, anterior,
+                comentario: motivo!.Trim(), areaOrigenId: areaOrigen, areaDestinoId: AreaActualId),
+        ]));
+    }
 
     /// <summary>La persona asignada envía a aprobación con el documento de respuesta adjunto (FR-239).</summary>
     public Resultado<CambioDeGestion> EnviarAAprobacion(
         ActorDeGestion actor, bool tieneDocumentoDeRespuesta, int secuencia, DateTimeOffset ahora)
-        => throw new NotImplementedException("T286");
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+
+        if (!TablaDeTransiciones.Permite(Estado, AccionDeTransicion.EnviarAAprobacion, actor.Rol))
+        {
+            return TransicionNoPermitida();
+        }
+
+        if (actor.AreaId != AreaActualId || PersonaAsignadaId != actor.Id)
+        {
+            return SinPermiso("Solo la persona que tomó el expediente puede enviarlo a aprobación.");
+        }
+
+        if (!tieneDocumentoDeRespuesta)
+        {
+            return Resultado.Fallo<CambioDeGestion>(ErrorDeDominio.Validacion(
+                "documento_de_respuesta_requerido", "Adjunte el documento de respuesta en PDF antes de enviarlo a aprobación."));
+        }
+
+        var anterior = Estado;
+        Estado = EstadoDeExpediente.ParaAprobacion;
+        Version++;
+
+        return Resultado.Exito(new CambioDeGestion(
+        [
+            NuevoMovimiento(AccionDeMovimiento.EnviadoAAprobacion, actor.Id, actor.Rol, secuencia, ahora, anterior),
+        ]));
+    }
+
+    /// <summary>Movimiento de la hoja de ruta de este expediente; el estado nuevo es el actual salvo que se indique otro.</summary>
+    private Movimiento NuevoMovimiento(
+        string accion, Guid? actorId, string actorRol, int secuencia, DateTimeOffset ahora, string estadoAnterior,
+        string? estadoNuevo = null, string? comentario = null, bool esDesvio = false, Guid? areaOrigenId = null,
+        Guid? areaDestinoId = null, Guid? personaDestinoId = null)
+        => new()
+        {
+            Id = Guid.CreateVersion7(),
+            InstitucionId = InstitucionId,
+            ExpedienteId = Id,
+            Secuencia = secuencia,
+            Accion = accion,
+            ActorId = actorId,
+            ActorRol = actorRol,
+            Comentario = comentario,
+            EsDesvio = esDesvio,
+            OcurridoEn = ahora,
+            AreaOrigenId = areaOrigenId,
+            AreaDestinoId = areaDestinoId,
+            PersonaDestinoId = personaDestinoId,
+            EstadoAnterior = estadoAnterior,
+            EstadoNuevo = estadoNuevo ?? Estado,
+        };
+
+    private static bool EsMotivoValido(string? motivo) => motivo is not null && motivo.Trim().Length >= LongitudMinimaDelMotivo;
+
+    private static string? NuloSiVacio(string? texto) => string.IsNullOrWhiteSpace(texto) ? null : texto.Trim();
+
+    private static Resultado<CambioDeGestion> TransicionNoPermitida()
+        => Resultado.Fallo<CambioDeGestion>(ErrorDeDominio.Conflicto(
+            "transicion_no_permitida", "Esta acción no está permitida para el expediente en su estado actual. Recárguelo para ver cómo está ahora."));
+
+    private static Resultado<CambioDeGestion> SinPermiso(string mensaje)
+        => Resultado.Fallo<CambioDeGestion>(ErrorDeDominio.Prohibido("sin_permiso", mensaje));
+
+    private static Resultado<CambioDeGestion> Invalido(string mensaje)
+        => Resultado.Fallo<CambioDeGestion>(ErrorDeDominio.Validacion("validacion", mensaje));
 }

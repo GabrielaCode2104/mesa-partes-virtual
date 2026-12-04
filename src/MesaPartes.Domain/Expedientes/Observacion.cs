@@ -11,7 +11,8 @@ public static class EstadoDeObservacion
 }
 
 /// <summary>
-/// Observación de mesa de partes (FR-231, FR-263; data-model.md <c>observaciones.*</c>). Esqueleto de T279: se implementa en T286.
+/// Observación de mesa de partes (FR-231, FR-263; data-model.md <c>observaciones.*</c>): motivo, requisitos observados y plazo
+/// de subsanación. Nace pendiente al observar el expediente y pasa a subsanada cuando el solicitante subsana en plazo.
 /// </summary>
 public sealed class Observacion : IPerteneceAInstitucion
 {
@@ -43,7 +44,31 @@ public sealed class Observacion : IPerteneceAInstitucion
     public DateTimeOffset? SubsanadaEn { get; private set; }
 
     /// <summary>Estado en un instante: una pendiente con el plazo pasado figura <c>vencida</c>.</summary>
-    public string EstadoEn(DateTimeOffset ahora) => throw new NotImplementedException("T286");
+    public string EstadoEn(DateTimeOffset ahora)
+        => Estado == EstadoDeObservacion.Pendiente && ahora > PlazoSubsanacionHasta ? EstadoDeObservacion.Vencida : Estado;
+
+    /// <summary>Abre una observación pendiente ligada al movimiento <c>observado</c>.</summary>
+    internal static Observacion Abrir(
+        Guid institucionId, Guid expedienteId, Guid movimientoId, string motivo, IReadOnlyList<string> requisitosObservados,
+        DateTimeOffset plazoSubsanacionHasta, DateTimeOffset observadaEn)
+        => new()
+        {
+            Id = Guid.CreateVersion7(),
+            InstitucionId = institucionId,
+            ExpedienteId = expedienteId,
+            MovimientoId = movimientoId,
+            Motivo = motivo,
+            RequisitosObservados = [.. requisitosObservados],
+            PlazoSubsanacionHasta = plazoSubsanacionHasta,
+            Estado = EstadoDeObservacion.Pendiente,
+            ObservadaEn = observadaEn,
+        };
+
+    internal void MarcarSubsanada(DateTimeOffset subsanadaEn)
+    {
+        Estado = EstadoDeObservacion.Subsanada;
+        SubsanadaEn = subsanadaEn;
+    }
 }
 
 /// <summary>
