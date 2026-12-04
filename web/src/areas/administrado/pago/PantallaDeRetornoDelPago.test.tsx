@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderizar, simularApi } from '../../../pruebas/ayudas'
+import { ProveedorDeInstitucion } from '../../comun/ContextoDeInstitucion'
 import { PantallaDeRetornoDelPago } from './PantallaDeRetornoDelPago'
 
 const EXPEDIENTE = 'GET /expedientes/e1'
@@ -18,14 +19,25 @@ const APROBADO = {
   pagoAprobado: { monto: '15.00', aprobadoEn: '2026-12-03T20:27:00Z', medio: 'yape', numeroOperacion: '123456789' },
 }
 
-function mostrar(estados: unknown[], opciones: { limiteMs?: number; expediente?: object } = {}) {
+function mostrar(estados: unknown[], opciones: { limiteMs?: number; expediente?: object; avisosPorSms?: boolean } = {}) {
   let vez = 0
   const api = simularApi({
     [EXPEDIENTE]: () => Response.json(opciones.expediente ?? { ...BASE, estado: 'pendiente_pago' }),
     [ESTADO]: () => Response.json(estados[Math.min(vez++, estados.length - 1)]),
+    'GET /institucion/actual': () =>
+      Response.json({
+        nombre: 'Colegio Los Andes',
+        tipo: 'privada',
+        subdominio: 'losandes',
+        colorInstitucional: '#1F3A5F',
+        avisosPorSms: opciones.avisosPorSms ?? false,
+        horario: [],
+      }),
   })
+  const pantalla = <PantallaDeRetornoDelPago cliente={api.cliente} expedienteId="e1" intervaloMs={20} limiteMs={opciones.limiteMs ?? 60_000} />
   renderizar(
-    <PantallaDeRetornoDelPago cliente={api.cliente} expedienteId="e1" intervaloMs={20} limiteMs={opciones.limiteMs ?? 60_000} />,
+    // Con `avisosPorSms` definido la pantalla se ve dentro del proveedor de la institución, como en la aplicación.
+    opciones.avisosPorSms === undefined ? pantalla : <ProveedorDeInstitucion cliente={api.cliente}>{pantalla}</ProveedorDeInstitucion>,
     // Lo que agrega Mercado Pago a la dirección de retorno no debe influir en nada.
     { ruta: '/pago/retorno?expediente=e1&status=approved&collection_status=approved&payment_id=123' },
   )
@@ -219,6 +231,39 @@ describe('PantallaDeRetornoDelPago (pantallas 42 y 43)', () => {
     expect(alerta.className).toContain('focus-visible:outline-offset-0')
     expect(alerta.className).not.toContain('outline-offset-2')
     expect(alerta.className).not.toContain('outline-tinta-sepia')
+  })
+
+  describe('avisos por SMS (T379, FR-287)', () => {
+    const ARCHIVADO = [{ ...APROBADO, expedienteEstado: 'archivado', pagoRecibidoConExpedienteArchivado: true }]
+    const ARCHIVADO_EXPEDIENTE = { expediente: { ...BASE, estado: 'archivado' } }
+
+    it('con los avisos por SMS activos el pago con expediente archivado dice que avisará por correo y SMS', async () => {
+      mostrar(ARCHIVADO, { ...ARCHIVADO_EXPEDIENTE, avisosPorSms: true })
+
+      expect(await screen.findByText(/Le avisaremos por\s+correo y SMS\./)).toBeInTheDocument()
+    })
+
+    it('sin los avisos por SMS el pago con expediente archivado dice solo por correo y no menciona el SMS', async () => {
+      mostrar(ARCHIVADO, { ...ARCHIVADO_EXPEDIENTE, avisosPorSms: false })
+
+      expect(await screen.findByText(/Le avisaremos por\s+correo\./)).toBeInTheDocument()
+      expect(screen.queryByText(/SMS/)).not.toBeInTheDocument()
+    })
+
+    it('«Su pago aún no se confirma» menciona el SMS solo si está activo', async () => {
+      mostrar([PENDIENTE], { limiteMs: 0, avisosPorSms: false })
+
+      await screen.findByRole('heading', { level: 1, name: 'Su pago aún no se confirma' })
+      expect(screen.getByText(/se lo avisaremos por correo\./)).toBeInTheDocument()
+      expect(screen.queryByText(/SMS/)).not.toBeInTheDocument()
+    })
+
+    it('«Su pago aún no se confirma» con los avisos por SMS activos dice por correo y SMS', async () => {
+      mostrar([PENDIENTE], { limiteMs: 0, avisosPorSms: true })
+
+      await screen.findByRole('heading', { level: 1, name: 'Su pago aún no se confirma' })
+      await screen.findByText(/se lo avisaremos por correo y SMS\./)
+    })
   })
 
   it('un pago que llegó con el expediente archivado lo dice y pide no pagar otra vez', async () => {

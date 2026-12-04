@@ -15,6 +15,8 @@ import { fechaDeLima } from '../../../api/formatoDeFechas'
 import { textoDelEstado, useMisConstancias, useMisExpedientes } from '../../../api/presentacion'
 import { Aviso, Boton, Filete, Sello } from '../../../componentes'
 import { RUTAS, rutaDeLaConstancia, rutaDelExpediente, rutaDelPago } from '../../../rutas/areas'
+import { useAvisosPorSms } from '../../comun/ContextoDeInstitucion'
+import { porCorreoYSms } from '../../comun/avisosPorSms'
 import { TITULOS_DE_CONSTANCIA } from '../expedientes/PantallaDeSeguimiento'
 import { AdvertenciaDePagoEnCurso, SelloDePagoEnCurso } from '../pago/PagoEnCurso'
 
@@ -214,6 +216,7 @@ function Documentos({ cliente }: { cliente: typeof clienteDeApi }) {
 }
 
 function Solicitudes({ consulta }: { consulta: ReturnType<typeof useMisExpedientes> }) {
+  const avisosPorSms = useAvisosPorSms()
   if (consulta.isPending) {
     return (
       <p role="status" aria-busy="true" className="py-2 text-base">
@@ -237,7 +240,7 @@ function Solicitudes({ consulta }: { consulta: ReturnType<typeof useMisExpedient
         <Mail aria-hidden="true" className="size-14 text-tinta-tenue" strokeWidth={1.2} />
         <h2 className="font-titulo text-lg">Su casilla está lista</h2>
         <p className="text-base leading-relaxed text-tinta-suave">
-          Aquí recibirá las respuestas de la institución. Cada notificación llegará con su constancia, y le avisaremos por correo y SMS.
+          Aquí recibirá las respuestas de la institución. {`Cada notificación llegará con su constancia, y le avisaremos ${porCorreoYSms(avisosPorSms)}.`}
         </p>
         <Boton asChild variante="secundario">
           <Link to={RUTAS.administrado.tramites}>Presentar mi primer trámite</Link>

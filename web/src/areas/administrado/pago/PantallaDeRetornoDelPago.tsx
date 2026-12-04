@@ -15,6 +15,8 @@ import { fechaDeLima, horaDeLima } from '../../../api/formatoDeFechas'
 import { useMiExpediente } from '../../../api/presentacion'
 import { Aviso, Boton, Sello, Tarjeta } from '../../../componentes'
 import { rutaDeLaConstancia, rutaDelExpediente, rutaDelPago } from '../../../rutas/areas'
+import { useAvisosPorSms } from '../../comun/ContextoDeInstitucion'
+import { porCorreoYSms } from '../../comun/avisosPorSms'
 import { Cargando } from '../presentacion/comunes'
 import { DatosDelPago } from './DatosDelPago'
 
@@ -94,6 +96,7 @@ export function PantallaDeRetornoDelPago({
   pausaEntreClicsMs = 5000,
 }: Propiedades) {
   const expediente = useMiExpediente(expedienteId, cliente)
+  const porMedios = porCorreoYSms(useAvisosPorSms())
   const vencida = useEsperaVencida(limiteMs)
   const estado = useQuery({
     queryKey: claveDelEstadoDelPago(expedienteId),
@@ -149,8 +152,7 @@ export function PantallaDeRetornoDelPago({
         <Aviso>
           <p className="font-semibold">Pago recibido con expediente archivado</p>
           <p>
-            Su pago quedó registrado y <strong>la institución evaluará la devolución</strong>. No pague otra vez. Le avisaremos por
-            correo y SMS.
+            Su pago quedó registrado y <strong>la institución evaluará la devolución</strong>. No pague otra vez. Le avisaremos {porMedios}.
           </p>
         </Aviso>
         <Boton asChild anchoCompleto>
@@ -237,8 +239,7 @@ export function PantallaDeRetornoDelPago({
         <Clock aria-hidden="true" className="size-12 text-tinta-suave" />
         <h1 className="font-titulo text-2xl leading-snug">Su pago aún no se confirma</h1>
         <Aviso>
-          No pague otra vez, porque podría cobrarle dos veces. Si Mercado Pago le cobró, su pago se confirmará solo y se lo avisaremos por correo y
-          SMS.
+          No pague otra vez, porque podría cobrarle dos veces. Si Mercado Pago le cobró, su pago se confirmará solo y se lo avisaremos {porMedios}.
         </Aviso>
         <p className="text-base text-tinta-suave">Puede cerrar esta pantalla. Revise el estado en su casilla en unos minutos.</p>
         <Boton asChild anchoCompleto>

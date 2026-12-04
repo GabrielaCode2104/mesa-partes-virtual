@@ -71,6 +71,15 @@ export function ProveedorDeInstitucion({ cliente = clienteDeApi, children }: Pro
   return <Contexto value={valor}>{children}</Contexto>
 }
 
+/**
+ * Si el despliegue activa los avisos por SMS (T379, FR-287). Es falso fuera del proveedor, mientras la institución carga, si no carga
+ * o si la respuesta no trae el dato, de modo que un texto nunca promete un SMS que no se envía.
+ */
+export function useAvisosPorSms(): boolean {
+  const valor = useContext(Contexto)
+  return valor?.estado === 'lista' && valor.institucion.avisosPorSms === true
+}
+
 /** Estado de la institución actual; solo dentro de `ProveedorDeInstitucion`. */
 export function useInstitucion(): EstadoDeLaInstitucion {
   const valor = useContext(Contexto)

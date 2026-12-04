@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { problema, renderizar, simularApi } from '../../../pruebas/ayudas'
+import { ProveedorDeInstitucion } from '../../comun/ContextoDeInstitucion'
 import { PantallaDeCasilla } from './PantallaDeCasilla'
 
 const CASILLA = 'GET /casilla'
@@ -80,6 +81,38 @@ describe('PantallaDeCasilla (pantalla 4)', () => {
 
     expect(await screen.findByRole('heading', { name: 'Su casilla está lista' })).toBeInTheDocument()
     expect(screen.getByText(/Aquí recibirá las respuestas de la institución/)).toBeInTheDocument()
+  })
+
+  describe('avisos por SMS (T379, FR-287)', () => {
+    function mostrarConInstitucion(avisosPorSms: boolean) {
+      const api = simularApi({
+        [CASILLA]: () => Response.json(VACIA),
+        [SESION]: () => Response.json({ estado: 'activa', roles: ['administrado'], nombres: 'María Elena Quispe Huamán' }),
+        [EXPEDIENTES]: () => Response.json({ total: 0, expedientes: [] }),
+        [CONSTANCIAS]: () => Response.json({ constancias: [] }),
+        'GET /institucion/actual': () =>
+          Response.json({ nombre: 'Colegio Los Andes', tipo: 'privada', subdominio: 'losandes', colorInstitucional: '#1F3A5F', avisosPorSms, horario: [] }),
+      })
+      renderizar(
+        <ProveedorDeInstitucion cliente={api.cliente}>
+          <PantallaDeCasilla cliente={api.cliente} />
+        </ProveedorDeInstitucion>,
+        { ruta: '/casilla' },
+      )
+    }
+
+    it('con los avisos por SMS activos la casilla vacía dice que avisará por correo y SMS', async () => {
+      mostrarConInstitucion(true)
+
+      expect(await screen.findByText(/le avisaremos por correo y SMS\./)).toBeInTheDocument()
+    })
+
+    it('sin los avisos por SMS la casilla vacía dice solo por correo y no menciona el SMS', async () => {
+      mostrarConInstitucion(false)
+
+      expect(await screen.findByText(/le avisaremos por correo\./)).toBeInTheDocument()
+      expect(screen.queryByText(/SMS/)).not.toBeInTheDocument()
+    })
   })
 
   it('identifica al titular por su nombre', async () => {

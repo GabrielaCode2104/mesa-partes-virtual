@@ -15,7 +15,7 @@ namespace MesaPartes.Api.Controladores;
 [ApiController]
 [Route("institucion")]
 [AllowAnonymous]
-public sealed class InstitucionesController(IInstituciones instituciones, ICalendarioInstitucional calendario) : ControllerBase
+public sealed class InstitucionesController(IInstituciones instituciones, ICalendarioInstitucional calendario, IConfiguration configuracion) : ControllerBase
 {
     [HttpGet("actual")]
     public async Task<IActionResult> Actual(CancellationToken cancelacion)
@@ -32,7 +32,9 @@ public sealed class InstitucionesController(IInstituciones instituciones, ICalen
         var horario = datos.Horario.Tramos
             .OrderBy(t => t.DiaSemana).ThenBy(t => t.Apertura)
             .Select(t => new TramoDeHorarioContrato(t.DiaSemana, ReglasDeHorario.Formatear(t.Apertura), ReglasDeHorario.Formatear(t.Cierre)));
+        // T379 (FR-287): hoy no hay ajuste por institución. Los avisos por SMS los activa el despliegue (falso por defecto).
+        var avisosPorSms = configuracion.GetValue<bool>("Mensajeria:AvisosPorSms");
         return Ok(new InstitucionPublicaRespuesta(
-            identidad.Nombre, identidad.Tipo, identidad.Subdominio, identidad.LogotipoUrl, identidad.ColorInstitucional, [.. horario]));
+            identidad.Nombre, identidad.Tipo, identidad.Subdominio, identidad.LogotipoUrl, identidad.ColorInstitucional, avisosPorSms, [.. horario]));
     }
 }
