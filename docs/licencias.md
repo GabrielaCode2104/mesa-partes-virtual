@@ -56,7 +56,7 @@ Aprobados por la persona responsable el 03/12/2026 e instalados por ella. La lic
 - **Revisión obligatoria**: si algún día el sistema se instala en servidores de una institución pública, o la operadora deja de cumplir el umbral de ingresos, se revisa la licencia antes de desplegar. Las salidas son comprar la licencia que corresponda o pasar a PDFsharp-MigraDoc 6.2.4 (MIT). Si la operadora deja de calificar, la licencia da 90 días de transición.
 - El MPL-2.0 de axe es una licencia de copyleft por archivo. Solo obliga a publicar los cambios que se hagan a sus propios archivos, y aquí se usa sin modificar y solo en las pruebas.
 
-**Observación de la instalación**: `@axe-core/playwright` pide `playwright-core >= 1.0.0` como dependencia propia, y npm dejó en la raíz de `node_modules` la versión **1.65.2** (Apache-2.0, publicada el 01/12/2026), que todavía no cumple los 7 días de publicada de R-225. `@playwright/test` usa su copia anidada 1.65.1. Pendiente de decisión: fijarla en 1.65.1 con `overrides` en `web/package.json`.
+**Observación de la instalación**: `@axe-core/playwright` pide `playwright-core >= 1.0.0` como dependencia propia, y npm dejó en la raíz de `node_modules` la versión **1.65.2** (Apache-2.0, publicada el 01/12/2026), que todavía no cumple los 7 días de publicada de R-225. `@playwright/test` usa su copia anidada 1.65.1. Resuelto con aprobación de la persona responsable: `overrides` fija `playwright-core` en 1.65.1 en `web/package.json` y, después de `npm install`, `package-lock.json` tiene una sola copia, la 1.65.1.
 
 ## T059: lista de contraseñas comunes
 
