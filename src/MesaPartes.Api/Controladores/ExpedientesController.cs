@@ -64,7 +64,7 @@ public sealed class ExpedientesController(IMisExpedientes expedientes, ISubsanac
     [Authorize(Policy = Politicas.AdministradoConCasilla)]
     public async Task<IActionResult> Subsanar(Guid expedienteId, [FromBody] SubsanarSolicitud? solicitud, CancellationToken cancelacion)
     {
-        var resultado = await subsanacion.SubsanarAsync(UsuarioId, expedienteId, solicitud?.AdjuntoIds ?? [], cancelacion);
+        var resultado = await subsanacion.SubsanarAsync(UsuarioId, expedienteId, solicitud?.AdjuntoIds ?? [], solicitud?.Comentario, cancelacion);
         return resultado.EsFallo ? RespuestasDeError.De(resultado.Error!) : Ok(ExpedienteDelAdministradoRespuesta.De(resultado.Valor));
     }
 

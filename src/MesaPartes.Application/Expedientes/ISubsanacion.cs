@@ -25,8 +25,9 @@ public interface ISubsanacion
 
     /// <summary>
     /// Subsana con los documentos corregidos subidos para la observación pendiente: el expediente vuelve a <c>en_revision</c> y el
-    /// plazo se reanuda. Con el plazo de subsanación vencido responde <c>transicion_no_permitida</c>.
+    /// plazo se reanuda. Con el plazo de subsanación vencido responde <c>transicion_no_permitida</c>. El comentario opcional queda,
+    /// cifrado, en el movimiento <c>subsanado</c> de la hoja de ruta (T391).
     /// </summary>
     Task<Resultado<ExpedienteDelAdministradoVista>> SubsanarAsync(
-        Guid solicitanteId, Guid expedienteId, IReadOnlyList<Guid> adjuntoIds, CancellationToken cancelacion);
+        Guid solicitanteId, Guid expedienteId, IReadOnlyList<Guid> adjuntoIds, string? comentario, CancellationToken cancelacion);
 }

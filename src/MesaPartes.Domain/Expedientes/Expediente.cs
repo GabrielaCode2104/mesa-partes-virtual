@@ -318,6 +318,9 @@ public sealed class Expediente : IPerteneceAInstitucion
     /// <summary>Longitud mínima de un motivo (devolver, desvío, observar, archivar), igual que el contrato (<c>minLength: 3</c>).</summary>
     public const int LongitudMinimaDelMotivo = 3;
 
+    /// <summary>Largo máximo del comentario de la subsanación (contrato <c>subsanarExpediente</c>).</summary>
+    public const int LongitudMaximaDelComentario = 500;
+
     /// <summary>
     /// Mesa de partes verifica y deriva (FR-266, FR-235, FR-236): exige la lista conforme, deriva por defecto al siguiente paso
     /// sugerido y, si el destino es otro, exige el motivo del desvío. Escribe <c>verificado</c> (con las filas de la lista) y
@@ -441,11 +444,11 @@ public sealed class Expediente : IPerteneceAInstitucion
     /// <summary>
     /// El solicitante subsana en plazo (FR-231, FR-243): el expediente vuelve a revisión, el plazo se reanuda desde la
     /// subsanación con los días que quedaban, la fecha de presentación no cambia y se escriben <c>subsanado</c> y
-    /// <c>plazo_reanudado</c>.
+    /// <c>plazo_reanudado</c>. El comentario del solicitante, recortado, va en el movimiento <c>subsanado</c> (hasta 500 caracteres).
     /// </summary>
     public Resultado<CambioDeGestion> Subsanar(
         Guid solicitanteId, Observacion observacion, HorarioDeAtencion horario, IReadOnlySet<DateOnly> diasInhabiles, int secuencia,
-        DateTimeOffset ahora)
+        DateTimeOffset ahora, string? comentario = null)
     {
         ArgumentNullException.ThrowIfNull(observacion);
 
@@ -471,6 +474,14 @@ public sealed class Expediente : IPerteneceAInstitucion
             return TransicionNoPermitida();
         }
 
+        // T391 (enmienda 13): el comentario que acepta el contrato queda en el movimiento subsanado, nunca se descarta.
+        var comentarioLimpio = NuloSiVacio(comentario);
+        if (comentarioLimpio is { Length: > LongitudMaximaDelComentario })
+        {
+            return Resultado.Fallo<CambioDeGestion>(ErrorDeDominio.Validacion(
+                "validacion", $"El comentario puede tener hasta {LongitudMaximaDelComentario} caracteres. Acórtelo y vuelva a enviar la subsanación."));
+        }
+
         var plazo = CalculadoraDePlazos.Calcular(ahora, DiasRestantesSuspension ?? 0, horario, diasInhabiles);
         if (plazo.EsFallo)
         {
@@ -488,7 +499,7 @@ public sealed class Expediente : IPerteneceAInstitucion
 
         return Resultado.Exito(new CambioDeGestion(
         [
-            NuevoMovimiento(AccionDeMovimiento.Subsanado, solicitanteId, RolDelAdministrado, secuencia, ahora, anterior),
+            NuevoMovimiento(AccionDeMovimiento.Subsanado, solicitanteId, RolDelAdministrado, secuencia, ahora, anterior, comentario: comentarioLimpio),
             NuevoMovimiento(AccionDeMovimiento.PlazoReanudado, solicitanteId, RolDelAdministrado, secuencia + 1, ahora, Estado),
         ]));
     }

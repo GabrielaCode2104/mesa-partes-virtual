@@ -134,6 +134,49 @@ public class ObservacionYSubsanacionTests
     }
 
     [Fact]
+    public void El_comentario_de_la_subsanacion_queda_recortado_en_el_movimiento_subsanado_y_no_en_la_reanudacion()
+    {
+        // T391 (enmienda 13): un dato que el contrato acepta no se descarta.
+        var expediente = Presentar();
+        var observacion = Observar(expediente, Lima(3, 10)).Observacion!;
+
+        var cambio = expediente.Subsanar(expediente.SolicitanteId, observacion, Horario, SinInhabiles, 4, Lima(7, 9), "  Adjunto la solicitud firmada.  ");
+
+        Assert.True(cambio.EsExito);
+        Assert.Equal("Adjunto la solicitud firmada.", cambio.Valor.Movimientos[0].Comentario);
+        Assert.Null(cambio.Valor.Movimientos[1].Comentario);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("   ")]
+    public void Sin_comentario_el_movimiento_subsanado_no_lleva_comentario(string? comentario)
+    {
+        var expediente = Presentar();
+        var observacion = Observar(expediente, Lima(3, 10)).Observacion!;
+
+        var cambio = expediente.Subsanar(expediente.SolicitanteId, observacion, Horario, SinInhabiles, 4, Lima(7, 9), comentario);
+
+        Assert.True(cambio.EsExito);
+        Assert.Null(cambio.Valor.Movimientos[0].Comentario);
+    }
+
+    [Fact]
+    public void Un_comentario_de_mas_de_500_caracteres_es_validacion_y_no_cambia_el_expediente()
+    {
+        var expediente = Presentar();
+        var observacion = Observar(expediente, Lima(3, 10)).Observacion!;
+
+        var cambio = expediente.Subsanar(
+            expediente.SolicitanteId, observacion, Horario, SinInhabiles, 4, Lima(7, 9), new string('a', Expediente.LongitudMaximaDelComentario + 1));
+
+        Assert.Equal("validacion", cambio.Error!.Codigo);
+        Assert.Equal(EstadoDeExpediente.Observado, expediente.Estado);
+        Assert.Equal(EstadoDeObservacion.Pendiente, observacion.Estado);
+        Assert.True(expediente.PlazoSuspendido);
+    }
+
+    [Fact]
     public void Varias_observaciones_cada_una_con_su_plazo_y_su_suspension_sin_contar_los_periodos_suspendidos()
     {
         var expediente = Presentar();

@@ -132,7 +132,7 @@ public sealed class SubsanacionTests
         var otro = Guid.NewGuid();
 
         var subida = await _subsanacion.SubirCorreccionAsync(otro, _expediente.Id, "solicitud.pdf", Pdf(), Ct);
-        var subsanado = await _subsanacion.SubsanarAsync(otro, _expediente.Id, [adjunto], Ct);
+        var subsanado = await _subsanacion.SubsanarAsync(otro, _expediente.Id, [adjunto], null, Ct);
 
         Assert.Equal("no_encontrado", subida.Error!.Codigo);
         Assert.Equal("no_encontrado", subsanado.Error!.Codigo);
@@ -150,7 +150,7 @@ public sealed class SubsanacionTests
         var adjunto = await SubirCorreccionAsync();
         _reloj.AhoraUtc = Ahora.AddDays(1);
 
-        var subsanado = await _subsanacion.SubsanarAsync(_solicitante, _expediente.Id, [adjunto], Ct);
+        var subsanado = await _subsanacion.SubsanarAsync(_solicitante, _expediente.Id, [adjunto], null, Ct);
 
         Assert.True(subsanado.EsExito);
         var vista = subsanado.Valor;
@@ -169,11 +169,25 @@ public sealed class SubsanacionTests
     }
 
     [Fact]
+    public async Task El_comentario_de_la_subsanacion_llega_al_movimiento_subsanado_guardado()
+    {
+        // T391 (enmienda 13): el comentario que acepta el contrato no se descarta.
+        await ObservarAsync();
+        var adjunto = await SubirCorreccionAsync();
+
+        var subsanado = await _subsanacion.SubsanarAsync(_solicitante, _expediente.Id, [adjunto], "Adjunto la solicitud firmada.", Ct);
+
+        Assert.True(subsanado.EsExito);
+        var movimiento = Assert.Single(_repositorio.Movimientos, m => m.Accion == AccionDeMovimiento.Subsanado);
+        Assert.Equal("Adjunto la solicitud firmada.", movimiento.Comentario);
+    }
+
+    [Fact]
     public async Task Subsanar_sin_documentos_corregidos_es_validacion()
     {
         await ObservarAsync();
 
-        var subsanado = await _subsanacion.SubsanarAsync(_solicitante, _expediente.Id, [], Ct);
+        var subsanado = await _subsanacion.SubsanarAsync(_solicitante, _expediente.Id, [], null, Ct);
 
         Assert.Equal("validacion", subsanado.Error!.Codigo);
         Assert.Equal(EstadoDeExpediente.Observado, _expediente.Estado);
@@ -185,12 +199,12 @@ public sealed class SubsanacionTests
     {
         await ObservarAsync("La solicitud no tiene firma.");
         var primera = await SubirCorreccionAsync();
-        Assert.True((await _subsanacion.SubsanarAsync(_solicitante, _expediente.Id, [primera], Ct)).EsExito);
+        Assert.True((await _subsanacion.SubsanarAsync(_solicitante, _expediente.Id, [primera], null, Ct)).EsExito);
         _reloj.AhoraUtc = Ahora.AddHours(2); // la segunda observación llega después
         await ObservarAsync("La firma no es legible.");
 
-        var conLaAnterior = await _subsanacion.SubsanarAsync(_solicitante, _expediente.Id, [primera], Ct);
-        var conUnoAjeno = await _subsanacion.SubsanarAsync(_solicitante, _expediente.Id, [Guid.NewGuid()], Ct);
+        var conLaAnterior = await _subsanacion.SubsanarAsync(_solicitante, _expediente.Id, [primera], null, Ct);
+        var conUnoAjeno = await _subsanacion.SubsanarAsync(_solicitante, _expediente.Id, [Guid.NewGuid()], null, Ct);
 
         Assert.Equal("validacion", conLaAnterior.Error!.Codigo);
         Assert.Equal("validacion", conUnoAjeno.Error!.Codigo);
@@ -201,10 +215,10 @@ public sealed class SubsanacionTests
     public async Task Se_puede_observar_y_subsanar_varias_veces()
     {
         await ObservarAsync("La solicitud no tiene firma.");
-        Assert.True((await _subsanacion.SubsanarAsync(_solicitante, _expediente.Id, [await SubirCorreccionAsync()], Ct)).EsExito);
+        Assert.True((await _subsanacion.SubsanarAsync(_solicitante, _expediente.Id, [await SubirCorreccionAsync()], null, Ct)).EsExito);
         await ObservarAsync("La firma no es legible.");
 
-        var segunda = await _subsanacion.SubsanarAsync(_solicitante, _expediente.Id, [await SubirCorreccionAsync()], Ct);
+        var segunda = await _subsanacion.SubsanarAsync(_solicitante, _expediente.Id, [await SubirCorreccionAsync()], null, Ct);
 
         Assert.True(segunda.EsExito);
         Assert.All(_repositorio.Observaciones, o => Assert.Equal(EstadoDeObservacion.Subsanada, o.Estado));
@@ -218,7 +232,7 @@ public sealed class SubsanacionTests
         var adjunto = await SubirCorreccionAsync();
         _reloj.AhoraUtc = Ahora.AddDays(10);
 
-        var subsanado = await _subsanacion.SubsanarAsync(_solicitante, _expediente.Id, [adjunto], Ct);
+        var subsanado = await _subsanacion.SubsanarAsync(_solicitante, _expediente.Id, [adjunto], null, Ct);
 
         Assert.Equal("transicion_no_permitida", subsanado.Error!.Codigo);
         Assert.Equal(TipoDeError.Conflicto, subsanado.Error.Tipo);
@@ -234,7 +248,7 @@ public sealed class SubsanacionTests
         var adjunto = await SubirCorreccionAsync();
         _repositorio.OtraSolicitudGanaLaCarrera = true;
 
-        var subsanado = await _subsanacion.SubsanarAsync(_solicitante, _expediente.Id, [adjunto], Ct);
+        var subsanado = await _subsanacion.SubsanarAsync(_solicitante, _expediente.Id, [adjunto], null, Ct);
 
         Assert.Equal("conflicto_de_estado", subsanado.Error!.Codigo);
         Assert.DoesNotContain(_repositorio.Movimientos, m => m.Accion == AccionDeMovimiento.Subsanado);

@@ -97,6 +97,25 @@ public sealed class SubsanacionTests(AccesorioPostgres postgres) : IAsyncLifetim
     }
 
     [Fact]
+    public async Task El_comentario_de_la_subsanacion_queda_cifrado_en_la_hoja_de_ruta_que_ve_el_personal()
+    {
+        // T391 (enmienda 13): SubsanarAsync de la siembra envía «Adjunto la solicitud firmada.».
+        var expediente = await _siembra.PresentarAsync();
+        await _siembra.ObservarAsync(expediente);
+
+        var seguimiento = await _siembra.SubsanarConUnaCorreccionAsync(expediente);
+        var gestion = await _siembra.ExpedienteDeGestionAsync(expediente);
+
+        var subsanado = Assert.Single(gestion.GetProperty("movimientos").EnumerateArray(), m => m.GetProperty("accion").GetString() == "subsanado");
+        Assert.Equal("Adjunto la solicitud firmada.", subsanado.GetProperty("comentario").GetString());
+        Assert.DoesNotContain("Adjunto la solicitud", seguimiento.GetRawText(), StringComparison.Ordinal);
+        Assert.Equal(1, await ContarAsync(
+            $"SELECT count(*) FROM movimientos WHERE expediente_id = '{expediente}' AND accion = 'subsanado' AND comentario IS NOT NULL"));
+        Assert.Equal(0, await ContarAsync(
+            $"SELECT count(*) FROM movimientos WHERE position(convert_to('solicitud firmada', 'UTF8') in comentario) > 0"));
+    }
+
+    [Fact]
     public async Task Un_expediente_puede_observarse_y_subsanarse_varias_veces()
     {
         var expediente = await _siembra.PresentarAsync();

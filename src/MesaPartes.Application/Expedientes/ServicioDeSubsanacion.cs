@@ -97,7 +97,7 @@ public sealed class ServicioDeSubsanacion(
     }
 
     public async Task<Resultado<ExpedienteDelAdministradoVista>> SubsanarAsync(
-        Guid solicitanteId, Guid expedienteId, IReadOnlyList<Guid> adjuntoIds, CancellationToken cancelacion)
+        Guid solicitanteId, Guid expedienteId, IReadOnlyList<Guid> adjuntoIds, string? comentario, CancellationToken cancelacion)
     {
         ArgumentNullException.ThrowIfNull(adjuntoIds);
         var expediente = await DelSolicitanteAsync(solicitanteId, expedienteId, cancelacion);
@@ -128,7 +128,7 @@ public sealed class ServicioDeSubsanacion(
         var secuencia = await repositorio.SiguienteSecuenciaAsync(expediente.Id, cancelacion);
         var calendarioDeLaInstitucion = await calendario.ObtenerAsync(cancelacion);
         var cambio = expediente.Subsanar(
-            solicitanteId, observacion, calendarioDeLaInstitucion.Horario, calendarioDeLaInstitucion.DiasInhabiles, secuencia, ahora);
+            solicitanteId, observacion, calendarioDeLaInstitucion.Horario, calendarioDeLaInstitucion.DiasInhabiles, secuencia, ahora, comentario);
         if (cambio.EsFallo)
         {
             return Resultado.Fallo<ExpedienteDelAdministradoVista>(cambio.Error!.Codigo == "transicion_no_permitida"
