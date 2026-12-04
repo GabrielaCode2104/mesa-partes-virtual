@@ -512,6 +512,10 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("numeric(10,2)")
                         .HasColumnName("costo_congelado");
 
+                    b.Property<int?>("DiasRestantesSuspension")
+                        .HasColumnType("integer")
+                        .HasColumnName("dias_restantes_suspension");
+
                     b.Property<string>("Estado")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -537,6 +541,12 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                     b.Property<Guid?>("PersonaAsignadaId")
                         .HasColumnType("uuid")
                         .HasColumnName("persona_asignada_id");
+
+                    b.Property<bool>("PlazoSuspendido")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("plazo_suspendido");
 
                     b.Property<DateTimeOffset?>("PorVencerDesde")
                         .HasColumnType("timestamp with time zone")
@@ -590,12 +600,18 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                     b.HasIndex("InstitucionId", "AreaActualId", "Estado")
                         .HasDatabaseName("ix_expedientes_institucion_area_estado");
 
+                    b.HasIndex("InstitucionId", "Estado", "PorVencerDesde")
+                        .HasDatabaseName("ix_expedientes_bandeja_estado_por_vencer");
+
                     b.HasIndex("InstitucionId", "SolicitanteId", "BorradorOrigenId")
                         .HasDatabaseName("ix_expedientes_institucion_solicitante_borrador");
 
                     b.HasIndex("InstitucionId", "SolicitanteId", "ClaveSolicitud")
                         .IsUnique()
                         .HasDatabaseName("ux_expedientes_institucion_solicitante_clave");
+
+                    b.HasIndex("InstitucionId", "Estado", "AreaActualId", "VenceEn")
+                        .HasDatabaseName("ix_expedientes_bandeja_estado_area_vence");
 
                     b.ToTable("expedientes", null, t =>
                         {
@@ -630,6 +646,14 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("character varying(30)")
                         .HasColumnName("actor_rol");
 
+                    b.Property<Guid?>("AreaDestinoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("area_destino_id");
+
+                    b.Property<Guid?>("AreaOrigenId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("area_origen_id");
+
                     b.Property<byte[]>("ComentarioCifrado")
                         .HasColumnType("bytea")
                         .HasColumnName("comentario");
@@ -637,6 +661,16 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                     b.Property<bool>("EsDesvio")
                         .HasColumnType("boolean")
                         .HasColumnName("es_desvio");
+
+                    b.Property<string>("EstadoAnterior")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado_anterior");
+
+                    b.Property<string>("EstadoNuevo")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado_nuevo");
 
                     b.Property<Guid>("ExpedienteId")
                         .HasColumnType("uuid")
@@ -649,6 +683,10 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                     b.Property<DateTimeOffset>("OcurridoEn")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ocurrido_en");
+
+                    b.Property<Guid?>("PersonaDestinoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("persona_destino_id");
 
                     b.Property<int>("Secuencia")
                         .HasColumnType("integer")
@@ -663,14 +701,124 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                     b.HasIndex("InstitucionId")
                         .HasDatabaseName("ix_movimientos_institucion_id");
 
+                    b.HasIndex("PersonaDestinoId")
+                        .HasDatabaseName("ix_movimientos_persona_destino_id");
+
                     b.HasIndex("ExpedienteId", "Secuencia")
                         .IsUnique()
                         .HasDatabaseName("ux_movimientos_expediente_secuencia");
 
                     b.ToTable("movimientos", null, t =>
                         {
+                            t.HasCheckConstraint("ck_movimientos_estado_anterior", "estado_anterior IS NULL OR estado_anterior IN ('pendiente_pago', 'en_revision', 'observado', 'derivado', 'en_atencion', 'para_aprobacion', 'resuelto', 'notificado', 'archivado')");
+
+                            t.HasCheckConstraint("ck_movimientos_estado_nuevo", "estado_nuevo IS NULL OR estado_nuevo IN ('pendiente_pago', 'en_revision', 'observado', 'derivado', 'en_atencion', 'para_aprobacion', 'resuelto', 'notificado', 'archivado')");
+
                             t.HasCheckConstraint("ck_movimientos_secuencia", "secuencia >= 1");
                         });
+                });
+
+            modelBuilder.Entity("MesaPartes.Domain.Expedientes.Observacion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
+
+                    b.Property<Guid>("ExpedienteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("expediente_id");
+
+                    b.Property<Guid>("InstitucionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("institucion_id");
+
+                    b.Property<byte[]>("MotivoCifrado")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("motivo");
+
+                    b.Property<Guid>("MovimientoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("movimiento_id");
+
+                    b.Property<DateTimeOffset>("ObservadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("observada_en");
+
+                    b.Property<DateTimeOffset>("PlazoSubsanacionHasta")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("plazo_subsanacion_hasta");
+
+                    b.Property<string[]>("RequisitosObservados")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("requisitos_observados");
+
+                    b.Property<DateTimeOffset?>("SubsanadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("subsanada_en");
+
+                    b.HasKey("Id")
+                        .HasName("pk_observaciones");
+
+                    b.HasIndex("ExpedienteId")
+                        .HasDatabaseName("ix_observaciones_expediente_id");
+
+                    b.HasIndex("MovimientoId")
+                        .HasDatabaseName("ix_observaciones_movimiento_id");
+
+                    b.HasIndex("InstitucionId", "ExpedienteId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_observaciones_pendiente_por_expediente")
+                        .HasFilter("estado = 'pendiente'");
+
+                    b.ToTable("observaciones", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_observaciones_estado", "estado IN ('pendiente', 'subsanada')");
+                        });
+                });
+
+            modelBuilder.Entity("MesaPartes.Domain.Expedientes.VerificacionDeRequisito", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Conforme")
+                        .HasColumnType("boolean")
+                        .HasColumnName("conforme");
+
+                    b.Property<Guid>("InstitucionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("institucion_id");
+
+                    b.Property<Guid>("MovimientoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("movimiento_id");
+
+                    b.Property<string>("RequisitoClave")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("requisito_clave");
+
+                    b.HasKey("Id")
+                        .HasName("pk_verificaciones_requisito");
+
+                    b.HasIndex("InstitucionId")
+                        .HasDatabaseName("ix_verificaciones_requisito_institucion_id");
+
+                    b.HasIndex("MovimientoId", "RequisitoClave")
+                        .IsUnique()
+                        .HasDatabaseName("ux_verificaciones_requisito_movimiento_clave");
+
+                    b.ToTable("verificaciones_requisito", (string)null);
                 });
 
             modelBuilder.Entity("MesaPartes.Domain.Identidad.Aceptacion", b =>
@@ -2273,6 +2421,53 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_movimientos_instituciones_institucion_id");
+
+                    b.HasOne("MesaPartes.Infrastructure.Identidad.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("PersonaDestinoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_movimientos_usuarios_persona_destino_id");
+                });
+
+            modelBuilder.Entity("MesaPartes.Domain.Expedientes.Observacion", b =>
+                {
+                    b.HasOne("MesaPartes.Domain.Expedientes.Expediente", null)
+                        .WithMany()
+                        .HasForeignKey("ExpedienteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_observaciones_expedientes_expediente_id");
+
+                    b.HasOne("MesaPartes.Domain.Instituciones.Institucion", null)
+                        .WithMany()
+                        .HasForeignKey("InstitucionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_observaciones_instituciones_institucion_id");
+
+                    b.HasOne("MesaPartes.Domain.Expedientes.Movimiento", null)
+                        .WithMany()
+                        .HasForeignKey("MovimientoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_observaciones_movimientos_movimiento_id");
+                });
+
+            modelBuilder.Entity("MesaPartes.Domain.Expedientes.VerificacionDeRequisito", b =>
+                {
+                    b.HasOne("MesaPartes.Domain.Instituciones.Institucion", null)
+                        .WithMany()
+                        .HasForeignKey("InstitucionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_verificaciones_requisito_instituciones_institucion_id");
+
+                    b.HasOne("MesaPartes.Domain.Expedientes.Movimiento", null)
+                        .WithMany()
+                        .HasForeignKey("MovimientoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_verificaciones_requisito_movimientos_movimiento_id");
                 });
 
             modelBuilder.Entity("MesaPartes.Domain.Identidad.Aceptacion", b =>

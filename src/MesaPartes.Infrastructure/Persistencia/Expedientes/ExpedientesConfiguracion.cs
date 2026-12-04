@@ -39,10 +39,6 @@ public sealed class ExpedienteConfiguracion : IEntityTypeConfiguration<Expedient
         builder.Property(e => e.Id).ValueGeneratedNever();
         builder.Ignore(e => e.NumeroVisible);
 
-        // Corte 4 (T279): la suspensión del plazo se guarda con la migración de T289; hasta entonces no se mapea.
-        builder.Ignore(e => e.PlazoSuspendido);
-        builder.Ignore(e => e.DiasRestantesSuspension);
-
         builder.Property(e => e.InstitucionId).HasColumnName("institucion_id").IsRequired();
         builder.Property(e => e.Anio).HasColumnName("anio").IsRequired();
         builder.Property(e => e.Numero).HasColumnName("numero").IsRequired();
@@ -61,6 +57,8 @@ public sealed class ExpedienteConfiguracion : IEntityTypeConfiguration<Expedient
         builder.Property(e => e.InicioPlazoEn).HasColumnName("inicio_plazo_en");
         builder.Property(e => e.VenceEn).HasColumnName("vence_en");
         builder.Property(e => e.PorVencerDesde).HasColumnName("por_vencer_desde");
+        builder.Property(e => e.PlazoSuspendido).HasColumnName("plazo_suspendido").HasDefaultValue(false).IsRequired(); // FR-243
+        builder.Property(e => e.DiasRestantesSuspension).HasColumnName("dias_restantes_suspension");
         builder.Property(e => e.ClaveSolicitud).HasColumnName("clave_solicitud").IsRequired();
         builder.Property(e => e.BorradorOrigenId).HasColumnName("borrador_origen_id"); // T371: sin clave foránea, el borrador se borra
         builder.Property(e => e.Version).HasColumnName("version").IsConcurrencyToken().IsRequired();
@@ -77,6 +75,12 @@ public sealed class ExpedienteConfiguracion : IEntityTypeConfiguration<Expedient
         builder.HasIndex(e => new { e.InstitucionId, e.Estado }).HasDatabaseName("ix_expedientes_institucion_estado");
         builder.HasIndex(e => new { e.InstitucionId, e.AreaActualId, e.Estado }).HasDatabaseName("ix_expedientes_institucion_area_estado");
         builder.HasIndex(e => new { e.InstitucionId, e.VenceEn }).HasDatabaseName("ix_expedientes_institucion_vence");
+
+        // Bandejas (FR-237, RNF-22): por estado y área ordenadas por vencimiento, y los por vencer de cada estado.
+        builder.HasIndex(e => new { e.InstitucionId, e.Estado, e.AreaActualId, e.VenceEn })
+            .HasDatabaseName("ix_expedientes_bandeja_estado_area_vence");
+        builder.HasIndex(e => new { e.InstitucionId, e.Estado, e.PorVencerDesde })
+            .HasDatabaseName("ix_expedientes_bandeja_estado_por_vencer");
     }
 }
 
@@ -87,17 +91,15 @@ public sealed class MovimientoConfiguracion : IEntityTypeConfiguration<Movimient
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        builder.ToTable("movimientos", tabla => tabla.HasCheckConstraint("ck_movimientos_secuencia", "secuencia >= 1"));
+        builder.ToTable("movimientos", tabla =>
+        {
+            tabla.HasCheckConstraint("ck_movimientos_secuencia", "secuencia >= 1");
+            tabla.HasCheckConstraint("ck_movimientos_estado_anterior", $"estado_anterior IS NULL OR {ReglasDeColumnas.EstadoEn("estado_anterior")}");
+            tabla.HasCheckConstraint("ck_movimientos_estado_nuevo", $"estado_nuevo IS NULL OR {ReglasDeColumnas.EstadoEn("estado_nuevo")}");
+        });
         builder.HasKey(m => m.Id);
         builder.Property(m => m.Id).ValueGeneratedNever();
         builder.Ignore(m => m.Comentario);
-
-        // Corte 4 (T279): áreas, persona y estados del movimiento se guardan con la migración de T289; hasta entonces no se mapean.
-        builder.Ignore(m => m.AreaOrigenId);
-        builder.Ignore(m => m.AreaDestinoId);
-        builder.Ignore(m => m.PersonaDestinoId);
-        builder.Ignore(m => m.EstadoAnterior);
-        builder.Ignore(m => m.EstadoNuevo);
 
         builder.Property(m => m.InstitucionId).HasColumnName("institucion_id").IsRequired();
         builder.Property(m => m.ExpedienteId).HasColumnName("expediente_id").IsRequired();
@@ -109,9 +111,17 @@ public sealed class MovimientoConfiguracion : IEntityTypeConfiguration<Movimient
         builder.Property(m => m.EsDesvio).HasColumnName("es_desvio").IsRequired();
         builder.Property(m => m.OcurridoEn).HasColumnName("ocurrido_en").IsRequired();
 
+        // Corte 4 (R-207): de dónde a dónde va el expediente y con qué estados; nulos en los movimientos anteriores.
+        builder.Property(m => m.AreaOrigenId).HasColumnName("area_origen_id");
+        builder.Property(m => m.AreaDestinoId).HasColumnName("area_destino_id");
+        builder.Property(m => m.PersonaDestinoId).HasColumnName("persona_destino_id");
+        builder.Property(m => m.EstadoAnterior).HasColumnName("estado_anterior").HasMaxLength(20);
+        builder.Property(m => m.EstadoNuevo).HasColumnName("estado_nuevo").HasMaxLength(20);
+
         builder.HasOne<Institucion>().WithMany().HasForeignKey(m => m.InstitucionId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Expediente>().WithMany().HasForeignKey(m => m.ExpedienteId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Usuario>().WithMany().HasForeignKey(m => m.ActorId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Usuario>().WithMany().HasForeignKey(m => m.PersonaDestinoId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(m => new { m.ExpedienteId, m.Secuencia }).IsUnique().HasDatabaseName("ux_movimientos_expediente_secuencia");
     }
@@ -293,12 +303,93 @@ public sealed class ConstanciaConfiguracion : IEntityTypeConfiguration<Constanci
     }
 }
 
+/// <summary>
+/// Tabla <c>verificaciones_requisito</c> (FR-266): una fila por requisito del movimiento <c>verificado</c>. La clave foránea
+/// compuesta hacia el movimiento, la RLS y la unicidad por movimiento y clave las crea la migración.
+/// </summary>
+public sealed class VerificacionDeRequisitoConfiguracion : IEntityTypeConfiguration<VerificacionDeRequisito>
+{
+    public void Configure(EntityTypeBuilder<VerificacionDeRequisito> builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        builder.ToTable("verificaciones_requisito");
+        builder.HasKey(v => v.Id);
+        builder.Property(v => v.Id).ValueGeneratedNever();
+        builder.Property(v => v.InstitucionId).HasColumnName("institucion_id").IsRequired();
+        builder.Property(v => v.MovimientoId).HasColumnName("movimiento_id").IsRequired();
+        builder.Property(v => v.RequisitoClave).HasColumnName("requisito_clave").HasMaxLength(60).IsRequired();
+        builder.Property(v => v.Conforme).HasColumnName("conforme").IsRequired();
+
+        builder.HasOne<Institucion>().WithMany().HasForeignKey(v => v.InstitucionId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Movimiento>().WithMany().HasForeignKey(v => v.MovimientoId).OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(v => new { v.MovimientoId, v.RequisitoClave }).IsUnique().HasDatabaseName("ux_verificaciones_requisito_movimiento_clave");
+    }
+}
+
+/// <summary>
+/// Tabla <c>observaciones</c> (FR-231, FR-263): varias por expediente y solo una pendiente a la vez. El motivo va cifrado;
+/// «vencida» se deriva al leer y no se guarda.
+/// </summary>
+public sealed class ObservacionConfiguracion : IEntityTypeConfiguration<Observacion>
+{
+    public void Configure(EntityTypeBuilder<Observacion> builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        builder.ToTable("observaciones", tabla => tabla.HasCheckConstraint(
+            "ck_observaciones_estado", $"estado IN ('{EstadoDeObservacion.Pendiente}', '{EstadoDeObservacion.Subsanada}')"));
+        builder.HasKey(o => o.Id);
+        builder.Property(o => o.Id).ValueGeneratedNever();
+        builder.Ignore(o => o.Motivo);
+
+        builder.Property(o => o.InstitucionId).HasColumnName("institucion_id").IsRequired();
+        builder.Property(o => o.ExpedienteId).HasColumnName("expediente_id").IsRequired();
+        builder.Property(o => o.MovimientoId).HasColumnName("movimiento_id").IsRequired();
+        builder.Property(o => o.MotivoCifrado).HasColumnName("motivo").IsRequired();
+        builder.Property(o => o.RequisitosObservados).HasColumnName("requisitos_observados").HasColumnType("text[]")
+            .HasConversion(
+                lista => lista.ToArray(),
+                arreglo => (IReadOnlyList<string>)arreglo.ToList(),
+                new ValueComparer<IReadOnlyList<string>>(
+                    (a, b) => a!.SequenceEqual(b!),
+                    lista => lista.Aggregate(0, (hash, clave) => HashCode.Combine(hash, clave.GetHashCode(StringComparison.Ordinal))),
+                    lista => lista.ToList()))
+            .IsRequired();
+        builder.Property(o => o.PlazoSubsanacionHasta).HasColumnName("plazo_subsanacion_hasta").IsRequired();
+        builder.Property(o => o.Estado).HasColumnName("estado").HasMaxLength(20).IsRequired();
+        builder.Property(o => o.ObservadaEn).HasColumnName("observada_en").IsRequired();
+        builder.Property(o => o.SubsanadaEn).HasColumnName("subsanada_en");
+
+        builder.HasOne<Institucion>().WithMany().HasForeignKey(o => o.InstitucionId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Expediente>().WithMany().HasForeignKey(o => o.ExpedienteId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Movimiento>().WithMany().HasForeignKey(o => o.MovimientoId).OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(o => new { o.InstitucionId, o.ExpedienteId }).IsUnique()
+            .HasFilter($"estado = '{EstadoDeObservacion.Pendiente}'")
+            .HasDatabaseName(IndicesDeGestion.ObservacionPendienteUnica);
+    }
+}
+
+/// <summary>Nombres de índices que la gestión reconoce al guardar (otra solicitud ganó).</summary>
+internal static class IndicesDeGestion
+{
+    public const string SecuenciaDeMovimiento = "ux_movimientos_expediente_secuencia";
+
+    public const string ObservacionPendienteUnica = "ux_observaciones_pendiente_por_expediente";
+}
+
 /// <summary>Restricciones compartidas por varias tablas.</summary>
 internal static class ReglasDeColumnas
 {
     public static readonly string Relacion =
         $"relacion IN ('{RelacionConElBeneficiario.Propio}', '{RelacionConElBeneficiario.Padre}', " +
         $"'{RelacionConElBeneficiario.Madre}', '{RelacionConElBeneficiario.Apoderado}')";
+
+    /// <summary>La columna tiene uno de los nueve estados del expediente.</summary>
+    public static string EstadoEn(string columna)
+        => $"{columna} IN ({string.Join(", ", EstadoDeExpediente.Todos.Select(e => $"'{e}'"))})";
 }
 
 /// <summary>

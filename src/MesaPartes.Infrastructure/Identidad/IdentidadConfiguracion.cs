@@ -85,6 +85,10 @@ public static class IdentidadConfiguracion
         servicios.TryAddScoped<Application.Expedientes.IContadoresDeCasilla, Persistencia.Expedientes.ContadoresDeCasillaConsulta>(); // T254
         servicios.TryAddScoped<Application.Auditoria.IConsultaDeAuditoria, Persistencia.ConsultaDeAuditoria>();
 
+        // Módulo 2: gestión del expediente por el personal (T289).
+        servicios.TryAddScoped<Application.Gestion.IRepositorioDeGestion, Persistencia.Expedientes.RepositorioDeGestion>();
+        servicios.TryAddScoped<Application.Gestion.IGestion, Application.Gestion.ServicioDeGestion>();
+
         // Módulo 2: persistencia de los pagos (T272).
         servicios.TryAddScoped<Application.Pagos.IRepositorioDePagos, Persistencia.Pagos.RepositorioDePagos>();
         return servicios;

@@ -100,6 +100,9 @@ public static class ColumnasCifradas
         new ColumnaCifrada(typeof(Adjunto), "adjuntos", "nombre_original", nameof(Adjunto.NombreOriginalEnClaro), nameof(Adjunto.NombreOriginal)),
         new ColumnaCifrada(typeof(Movimiento), "movimientos", "comentario", nameof(Movimiento.Comentario), nameof(Movimiento.ComentarioCifrado)),
 
+        // Gestión del expediente (T289): el motivo de la observación puede nombrar a personas.
+        new ColumnaCifrada(typeof(Observacion), "observaciones", "motivo", nameof(Observacion.Motivo), nameof(Observacion.MotivoCifrado)),
+
         // Credenciales de Mercado Pago (T272, R-203): el token y la firma secreta del webhook.
         new ColumnaCifrada(
             typeof(MesaPartes.Domain.Pagos.CredencialesDePago), "credenciales_pago", "access_token",

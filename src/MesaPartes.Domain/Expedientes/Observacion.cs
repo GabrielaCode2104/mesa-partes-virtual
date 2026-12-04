@@ -29,8 +29,11 @@ public sealed class Observacion : IPerteneceAInstitucion
     /// <summary>Movimiento <c>observado</c> de la hoja de ruta que la abrió.</summary>
     public Guid MovimientoId { get; private set; }
 
-    /// <summary>Motivo en claro; no se guarda así (Infrastructure lo cifra).</summary>
+    /// <summary>Motivo en claro; no se guarda así (Infrastructure lo cifra en <see cref="MotivoCifrado"/>).</summary>
     public string? Motivo { get; private set; }
+
+    /// <summary>Motivo cifrado, tal como se guarda (data-model.md <c>observaciones.motivo</c> [C]).</summary>
+    public byte[] MotivoCifrado { get; private set; } = [];
 
     public IReadOnlyList<string> RequisitosObservados { get; private set; } = [];
 
