@@ -9,6 +9,11 @@ export interface PropiedadesDelCampoDeContrasena extends Omit<PropiedadesDelCamp
    * de *Mi cuenta*, para que el navegador no la autocomplete al abrir el formulario.
    */
   autoComplete: 'current-password' | 'new-password' | 'off'
+  /**
+   * Nombre de lo que oculta el campo, en minúsculas, para el botón («Mostrar …» / «Ocultar …»). Por defecto «contraseña».
+   * La pantalla 51 usa «credencial» para el token y el secreto de Mercado Pago (T383, FR-290).
+   */
+  queOculta?: string
 }
 
 /**
@@ -19,9 +24,9 @@ export interface PropiedadesDelCampoDeContrasena extends Omit<PropiedadesDelCamp
  * almacenamiento ni dirección, y el campo no se corrige ni se capitaliza. Compatible con `react-hook-form`
  * (`{...register('contrasena')}`), igual que `CampoDeFormulario`.
  */
-export function CampoDeContrasena({ className, ...resto }: PropiedadesDelCampoDeContrasena) {
+export function CampoDeContrasena({ className, queOculta = 'contraseña', ...resto }: PropiedadesDelCampoDeContrasena) {
   const [visible, setVisible] = useState(false)
-  const nombreDelBoton = visible ? 'Ocultar contraseña' : 'Mostrar contraseña'
+  const nombreDelBoton = `${visible ? 'Ocultar' : 'Mostrar'} ${queOculta}`
 
   return (
     <CampoDeFormulario

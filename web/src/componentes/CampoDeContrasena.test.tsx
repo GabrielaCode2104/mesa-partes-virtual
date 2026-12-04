@@ -129,6 +129,16 @@ describe('CampoDeContrasena', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('La contraseña no es segura.')
   })
 
+  it('recibe el nombre de lo que oculta y lo usa en los dos nombres del botón (T383, FR-290)', async () => {
+    const usuario = userEvent.setup()
+    render(<CampoDeContrasena etiqueta="Contraseña" autoComplete="new-password" queOculta="credencial" />)
+
+    await usuario.click(screen.getByRole('button', { name: 'Mostrar credencial' }))
+
+    expect(screen.getByRole('button', { name: 'Ocultar credencial' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('button', { name: /contraseña/ })).toBeNull()
+  })
+
   it('reenvía el ref y el nombre para react-hook-form', () => {
     const referencia = { current: null as HTMLInputElement | null }
     render(<CampoDeContrasena etiqueta="Contraseña" autoComplete="current-password" name="contrasena" ref={referencia} />)

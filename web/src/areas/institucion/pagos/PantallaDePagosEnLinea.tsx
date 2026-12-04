@@ -22,6 +22,13 @@ interface Propiedades {
 const ID_DEL_TOKEN = 'credencial-token'
 const ID_DEL_SECRETO = 'credencial-secreto'
 
+/*
+ * FR-290 (T383): `new-password` y nombres propios, que el navegador no asocia a una cuenta, para que no ofrezca contraseñas
+ * guardadas en estos campos ni pida guardar el token como si fuera una contraseña.
+ */
+const NOMBRE_DEL_TOKEN = 'mercado-pago-token-de-acceso'
+const NOMBRE_DEL_SECRETO = 'mercado-pago-secreto-del-webhook'
+
 export function PantallaDePagosEnLinea({ cliente = clienteDeApi }: Propiedades) {
   const consultas = useQueryClient()
   const credenciales = useCredencialesDePago(cliente)
@@ -31,6 +38,8 @@ export function PantallaDePagosEnLinea({ cliente = clienteDeApi }: Propiedades) 
   const [errores, setErrores] = useState<{ token?: string; secreto?: string }>({})
   const [guardadas, setGuardadas] = useState(false)
   const [fallo, setFallo] = useState<{ error: unknown; vez: number }>()
+  // Cambia en cada guardado: los campos se vuelven a montar y quedan ocultos con el ícono del ojo abierto (FR-290).
+  const [guardados, setGuardados] = useState(0)
 
   const guardar = useMutation({
     mutationFn: (modo: 'prueba' | 'produccion') => guardarCredencialesDePago({ accessToken: token, webhookSecret: secreto, modo }, cliente),
@@ -43,6 +52,7 @@ export function PantallaDePagosEnLinea({ cliente = clienteDeApi }: Propiedades) 
       setToken('')
       setSecreto('')
       setGuardadas(true)
+      setGuardados((vez) => vez + 1)
     },
     // Si falla, lo escrito se conserva (RNF-27).
     onError: (error) => setFallo({ error, vez: Date.now() }),
@@ -111,9 +121,12 @@ export function PantallaDePagosEnLinea({ cliente = clienteDeApi }: Propiedades) 
           <h2 className="font-titulo text-lg">Credenciales</h2>
           <form noValidate onSubmit={alGuardar} className="mt-3 flex flex-col gap-4">
             <CampoDeContrasena
+              key={`token-${guardados}`}
               id={ID_DEL_TOKEN}
+              name={NOMBRE_DEL_TOKEN}
               etiqueta="Token de acceso"
-              autoComplete="off"
+              autoComplete="new-password"
+              queOculta="credencial"
               placeholder="Pegue aquí el token de acceso"
               ayuda="Se guarda cifrado. Nadie puede verlo después de guardarlo."
               value={token}
@@ -121,9 +134,12 @@ export function PantallaDePagosEnLinea({ cliente = clienteDeApi }: Propiedades) 
               error={errores.token}
             />
             <CampoDeContrasena
+              key={`secreto-${guardados}`}
               id={ID_DEL_SECRETO}
+              name={NOMBRE_DEL_SECRETO}
               etiqueta="Secreto del webhook"
-              autoComplete="off"
+              autoComplete="new-password"
+              queOculta="credencial"
               placeholder="Pegue aquí el secreto del webhook"
               ayuda="Sirve para comprobar que los avisos de pago vienen de Mercado Pago."
               value={secreto}

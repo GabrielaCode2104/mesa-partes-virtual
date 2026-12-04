@@ -63,13 +63,47 @@ describe('PantallaDePagosEnLinea (pantalla 51)', () => {
     const secreto = screen.getByLabelText('Secreto del webhook')
     expect(token).toHaveAttribute('type', 'password')
     expect(secreto).toHaveAttribute('type', 'password')
-    expect(token).toHaveAttribute('autocomplete', 'off')
 
-    const [mostrarToken] = screen.getAllByRole('button', { name: 'Mostrar contraseña' })
+    const [mostrarToken] = screen.getAllByRole('button', { name: 'Mostrar credencial' })
     await usuario.click(mostrarToken!)
 
     expect(token).toHaveAttribute('type', 'text')
     expect(secreto).toHaveAttribute('type', 'password')
+    expect(screen.getByRole('button', { name: 'Ocultar credencial' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('button', { name: /contraseña/ })).toBeNull()
+  })
+
+  it('los campos no ofrecen contraseñas guardadas del navegador: new-password y nombres propios (T383, FR-290)', async () => {
+    mostrar()
+
+    const token = await screen.findByLabelText('Token de acceso')
+    const secreto = screen.getByLabelText('Secreto del webhook')
+    expect(token).toHaveAttribute('autocomplete', 'new-password')
+    expect(secreto).toHaveAttribute('autocomplete', 'new-password')
+    expect(token).toHaveAttribute('name', 'mercado-pago-token-de-acceso')
+    expect(secreto).toHaveAttribute('name', 'mercado-pago-secreto-del-webhook')
+  })
+
+  it('después de guardar los dos campos vuelven a ocultos con el ícono del ojo abierto (T383, FR-290)', async () => {
+    mostrar()
+    const usuario = await escribirCredenciales()
+    for (const boton of screen.getAllByRole('button', { name: 'Mostrar credencial' })) {
+      await usuario.click(boton)
+    }
+    expect(screen.getByLabelText('Token de acceso')).toHaveAttribute('type', 'text')
+
+    await usuario.click(screen.getByRole('button', { name: 'Guardar y comprobar' }))
+    await screen.findByText(/Las credenciales se guardaron cifradas/)
+
+    expect(screen.getByLabelText('Token de acceso')).toHaveAttribute('type', 'password')
+    expect(screen.getByLabelText('Secreto del webhook')).toHaveAttribute('type', 'password')
+    const botones = screen.getAllByRole('button', { name: 'Mostrar credencial' })
+    expect(botones).toHaveLength(2)
+    for (const boton of botones) {
+      expect(boton).toHaveAttribute('aria-pressed', 'false')
+      // El ojo abierto (con su pupila) indica que el valor está oculto; el ojo tachado no tiene círculo.
+      expect(boton.querySelector('svg circle')).not.toBeNull()
+    }
   })
 
   it('guarda y comprueba con el modo de prueba, se queda en la pantalla con el mensaje y limpia los campos', async () => {
