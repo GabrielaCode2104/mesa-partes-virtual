@@ -80,6 +80,15 @@ export function useAvisosPorSms(): boolean {
   return valor?.estado === 'lista' && valor.institucion.avisosPorSms === true
 }
 
+/** Logotipo de la institución (T380, FR-288), o `undefined` si no tiene, si aún carga o fuera del proveedor. */
+export function useLogotipoDeLaInstitucion(): { logotipoUrl: string; nombre: string } | undefined {
+  const valor = useContext(Contexto)
+  if (valor?.estado !== 'lista' || !valor.institucion.logotipoUrl) {
+    return undefined
+  }
+  return { logotipoUrl: valor.institucion.logotipoUrl, nombre: valor.institucion.nombre }
+}
+
 /** Estado de la institución actual; solo dentro de `ProveedorDeInstitucion`. */
 export function useInstitucion(): EstadoDeLaInstitucion {
   const valor = useContext(Contexto)

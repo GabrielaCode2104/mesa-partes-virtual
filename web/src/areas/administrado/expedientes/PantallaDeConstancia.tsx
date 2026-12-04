@@ -12,6 +12,7 @@ import { useConstancia } from '../../../api/presentacion'
 import { Boton } from '../../../componentes'
 import { RUTAS } from '../../../rutas/areas'
 import '../../../estilos/impresion.css'
+import { useLogotipoDeLaInstitucion } from '../../comun/ContextoDeInstitucion'
 import { ErrorDeCarga } from '../../institucion/comunes'
 import { MEDIOS_DE_PAGO, NO_REEMPLAZA_LA_BOLETA } from '../pago/DatosDelPago'
 import { Cargando } from '../presentacion/comunes'
@@ -25,6 +26,7 @@ export interface PropiedadesDeLaConstancia {
 
 export function PantallaDeConstancia({ cliente = clienteDeApi, constanciaId }: PropiedadesDeLaConstancia) {
   const consulta = useConstancia(constanciaId, cliente)
+  const logotipo = useLogotipoDeLaInstitucion()
 
   if (consulta.isPending) {
     return <Cargando texto="Cargando la constancia…" />
@@ -52,6 +54,9 @@ export function PantallaDeConstancia({ cliente = clienteDeApi, constanciaId }: P
         aria-labelledby="titulo-de-la-constancia"
         className="constancia-imprimible flex flex-col gap-3 rounded-tarjeta border-2 border-tinta-sepia bg-papel-claro px-5 py-6"
       >
+        {logotipo === undefined ? null : (
+          <img src={logotipo.logotipoUrl} alt={`Escudo de ${logotipo.nombre}`} className="escudo mx-auto h-16 w-auto max-w-40 object-contain" />
+        )}
         <h1 id="titulo-de-la-constancia" className="text-center font-titulo text-2xl">
           {titulo}
         </h1>

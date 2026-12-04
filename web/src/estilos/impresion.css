@@ -3,9 +3,13 @@
  * navegador, solo sale la constancia en una hoja A4, con tinta negra sobre blanco, sin el encabezado, la navegación ni los botones.
  */
 @media print {
+  /*
+   * Márgenes propios (T380, FR-288, observación 21): el navegador agrega la fecha, el título y la dirección en el margen de la hoja,
+   * pero solo si el margen de `@page` es mayor que cero. Con margen cero no salen, y el margen visible lo da la propia constancia.
+   */
   @page {
     size: A4;
-    margin: 18mm 16mm;
+    margin: 0;
   }
 
   html,
@@ -26,14 +30,24 @@
 
   .constancia-imprimible {
     position: absolute;
-    inset: 0 0 auto;
-    width: 100%;
+    inset: 14mm 14mm auto;
+    width: auto;
+    padding: 10mm 8mm;
     border: 1px solid #000 !important;
     background: #fff !important;
     box-shadow: none !important;
     color: #000 !important;
     font-size: 11pt;
     break-inside: avoid;
+  }
+
+  /* El escudo de la institución va arriba, centrado y con un tamaño acotado. */
+  .constancia-imprimible .escudo {
+    display: block;
+    max-height: 28mm;
+    max-width: 60mm;
+    margin: 0 auto;
+    object-fit: contain;
   }
 
   .no-imprimir {

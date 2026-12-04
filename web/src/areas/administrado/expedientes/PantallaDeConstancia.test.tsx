@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { problema, renderizar, simularApi } from '../../../pruebas/ayudas'
+import { ProveedorDeInstitucion } from '../../comun/ContextoDeInstitucion'
 import { PantallaDeConstancia } from './PantallaDeConstancia'
 
 // Como en `contraste.test.ts`: en las pruebas el CSS importado llega vacío, así que la hoja se lee del disco.
@@ -66,6 +67,67 @@ describe('PantallaDeConstancia (pantalla 48)', () => {
     expect(hojaDeImpresion).toMatch(/@media print/)
     expect(hojaDeImpresion).toMatch(/@page\s*\{[^}]*size:\s*A4/)
     expect(hojaDeImpresion).toMatch(/\.no-imprimir\s*\{[^}]*display:\s*none/)
+  })
+
+  describe('impresión (T380, FR-288, observación 21)', () => {
+    function mostrarConInstitucion(logotipoUrl: string | undefined) {
+      const api = simularApi({
+        [OBTENER]: () => Response.json(CONSTANCIA),
+        'GET /institucion/actual': () =>
+          Response.json({
+            nombre: 'Colegio Los Andes',
+            tipo: 'privada',
+            subdominio: 'losandes',
+            colorInstitucional: '#1F3A5F',
+            ...(logotipoUrl === undefined ? {} : { logotipoUrl }),
+            horario: [],
+          }),
+      })
+      renderizar(
+        <ProveedorDeInstitucion cliente={api.cliente}>
+          <PantallaDeConstancia cliente={api.cliente} constanciaId="c1" />
+        </ProveedorDeInstitucion>,
+        { ruta: '/constancias/c1' },
+      )
+    }
+
+    it('la constancia lleva arriba el logotipo de la institución, dentro de la hoja que se imprime', async () => {
+      mostrarConInstitucion('/api/dev/logotipos/los-andes')
+
+      const constancia = await screen.findByRole('article', { name: 'Constancia de presentación' })
+      const escudo = await within(constancia).findByRole('img', { name: 'Escudo de Colegio Los Andes' })
+      expect(escudo).toHaveAttribute('src', '/api/dev/logotipos/los-andes')
+      // Va antes del título, arriba de la constancia.
+      const titulo = within(constancia).getByRole('heading', { level: 1 })
+      expect(escudo.compareDocumentPosition(titulo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
+    it('si la institución no tiene logotipo no sale una imagen rota', async () => {
+      mostrarConInstitucion(undefined)
+
+      const constancia = await screen.findByRole('article', { name: 'Constancia de presentación' })
+      expect(within(constancia).queryByRole('img')).not.toBeInTheDocument()
+    })
+
+    it('sin el proveedor de la institución la constancia se muestra igual, sin logotipo', async () => {
+      mostrar()
+
+      const constancia = await screen.findByRole('article', { name: 'Constancia de presentación' })
+      expect(within(constancia).queryByRole('img')).not.toBeInTheDocument()
+    })
+
+    it('la hoja usa márgenes propios: @page sin margen, que es lo que quita los encabezados y pies del navegador', () => {
+      expect(hojaDeImpresion).toMatch(/@page\s*\{[^}]*margin:\s*0\s*;/)
+      expect(hojaDeImpresion).not.toMatch(/@page\s*\{[^}]*margin:\s*[1-9]/)
+    })
+
+    it('el margen de la hoja lo da el relleno de la constancia, en milímetros', () => {
+      expect(hojaDeImpresion).toMatch(/\.constancia-imprimible\s*\{[^}]*padding:\s*\d+mm/)
+    })
+
+    it('el logotipo se ve en la hoja impresa con un tamaño acotado', () => {
+      expect(hojaDeImpresion).toMatch(/\.constancia-imprimible\s+\.escudo\s*\{[^}]*max-height:\s*\d+mm/)
+    })
   })
 
   it('la constancia de pago muestra monto, fecha y hora, medio, operación y que no reemplaza la boleta (FR-283)', async () => {
