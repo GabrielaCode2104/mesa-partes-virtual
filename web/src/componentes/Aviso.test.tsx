@@ -47,6 +47,17 @@ describe('Aviso de error: desplazamiento y foco (RNF-16)', () => {
     expect(desplazar.mock.contexts[0]).toBe(alerta)
   })
 
+  it('el foco se ve con un solo borde discreto del color del recuadro, sin el contorno doble (observación 19)', () => {
+    render(<Aviso tono="error">No se pudo guardar.</Aviso>)
+
+    const clases = screen.getByRole('alert').className
+    expect(clases).toContain('focus-visible:outline-1')
+    expect(clases).toContain('focus-visible:outline-offset-0')
+    expect(clases).toContain('focus-visible:outline-lacre')
+    expect(clases).not.toContain('outline-offset-2')
+    expect(clases).not.toContain('outline-tinta-sepia')
+  })
+
   it('se puede enfocar por programa pero no entra en el orden del teclado (tabindex -1)', () => {
     render(<Aviso tono="error">Error.</Aviso>)
     expect(screen.getByRole('alert')).toHaveAttribute('tabindex', '-1')

@@ -209,6 +209,18 @@ describe('PantallaDeRetornoDelPago (pantallas 42 y 43)', () => {
     expect(screen.getByRole('link', { name: 'Intentar pagar de nuevo' })).toHaveAttribute('href', '/expedientes/e1/pagar')
   })
 
+  it('el recuadro del motivo de rechazo recibe el foco con un solo borde discreto del color del recuadro, sin contorno doble (observación 19)', async () => {
+    mostrar([{ estado: 'rechazado', expedienteEstado: 'pendiente_pago', motivoRechazo: 'Su banco no autorizó el pago.' }])
+
+    const alerta = await screen.findByRole('alert')
+
+    expect(alerta).toHaveFocus()
+    expect(alerta.className).toContain('focus-visible:outline-lacre')
+    expect(alerta.className).toContain('focus-visible:outline-offset-0')
+    expect(alerta.className).not.toContain('outline-offset-2')
+    expect(alerta.className).not.toContain('outline-tinta-sepia')
+  })
+
   it('un pago que llegó con el expediente archivado lo dice y pide no pagar otra vez', async () => {
     mostrar([{ ...APROBADO, expedienteEstado: 'archivado', pagoRecibidoConExpedienteArchivado: true }], {
       expediente: { ...BASE, estado: 'archivado' },

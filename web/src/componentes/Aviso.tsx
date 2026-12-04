@@ -13,7 +13,9 @@ export interface PropiedadesDelAviso {
 }
 
 const ESTILOS = {
-  error: 'border-lacre bg-aviso-error text-lacre-oscuro',
+  // Solo el error recibe el foco. Se ve con un solo borde discreto del color del recuadro, pegado a su borde y sin separación, para
+  // que no parezca un borde doble (T378, observación 19).
+  error: 'border-lacre bg-aviso-error text-lacre-oscuro focus-visible:outline-1 focus-visible:outline-offset-0 focus-visible:outline-lacre',
   exito: 'border-cuero-verde bg-aviso-exito text-exito-oscuro',
   nota: 'border-tinta-tenue bg-papel-viejo text-tinta-sepia',
 } as const
@@ -44,7 +46,7 @@ export function Aviso({ tono = 'nota', className, children }: PropiedadesDelAvis
       tabIndex={tono === 'error' ? -1 : undefined}
       role={ROLES[tono]}
       className={cn(
-        'flex gap-3 rounded-tarjeta border-2 px-4 py-3 text-base leading-relaxed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta-sepia',
+        'flex gap-3 rounded-tarjeta border-2 px-4 py-3 text-base leading-relaxed',
         ESTILOS[tono],
         className,
       )}
