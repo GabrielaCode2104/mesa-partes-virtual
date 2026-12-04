@@ -334,7 +334,7 @@ FR-246 y FR-247: la firma es un **registro interno**, no una firma digital con c
 | Trabajos | Hangfire 1.8.25 y `Hangfire.PostgreSql` 1.21.1 (R-209) |
 | Validación | FluentValidation 12.2.0 |
 | Caché | `Microsoft.Extensions.Caching.Hybrid` 10.11.1 |
-| Constancias | HTML y CSS de impresión (R-206); sin biblioteca de PDF |
+| Constancias | HTML y CSS de impresión (R-206); desde la enmienda 11, además, la descarga en PDF con QuestPDF 2026.9.2 (R-224) |
 | Simulador | Código propio de pruebas y de `Development` (R-210); sin paquete |
 | Interfaz | Los de `web/package.json` (React 19, React Router, TanStack Query, React Hook Form, Zod, openapi-fetch); la subida con progreso usa `XMLHttpRequest` |
 | Pruebas | xUnit v3, `Microsoft.AspNetCore.Mvc.Testing`, Testcontainers, NetArchTest, Coverlet, Playwright, axe (los del módulo 1) |
@@ -346,7 +346,7 @@ FR-246 y FR-247: la firma es un **registro interno**, no una firma digital con c
 | Paquete | Versión consultada | Licencia | Motivo del descarte |
 |---------|--------------------|----------|---------------------|
 | `mercadopago-sdk` | 2.12.1 | MIT (según la documentación del SDK) | Configuración global de credenciales incompatible con varias instituciones, dependencia nueva y necesidad de envolverlo igual (R-201) |
-| Biblioteca de PDF (QuestPDF, PDFsharp, iText) | no consultada | Comunitaria con condiciones, MIT, AGPL | El HTML imprimible cubre el requisito sin dependencias (R-206) |
+| Biblioteca de PDF (QuestPDF, PDFsharp, iText) | no consultada | Comunitaria con condiciones, MIT, AGPL | El HTML imprimible cubre el requisito sin dependencias (R-206). **Revisado en la enmienda 11**: la observación 24 pide el PDF y se aprobó QuestPDF 2026.9.2 (R-224) |
 
 Si más adelante hiciera falta alguno, se propondrá con versión exacta, licencia y motivo y se esperará la aprobación antes de instalarlo (`CLAUDE.md`).
 
@@ -508,9 +508,9 @@ El monto, la moneda y la referencia los fija el servidor; el cuerpo de la creaci
 
 **Plazos ya guardados**: tarea idempotente al arrancar (FR-276). Recorre las instituciones con su contexto (RLS), recalcula desde `inicio_plazo_en` los expedientes abiertos con plazo en curso y guarda solo los que cambian, con la auditoría `plazo.recalculado`. La regla nueva solo quita días hábiles, así que un vencimiento corregido nunca es anterior al guardado.
 
-## R-224 Propuesta: constancias en PDF generado por el servidor (espera aprobación)
+## R-224 Constancias en PDF generado por el servidor (aprobada con QuestPDF 2026.9.2, enmienda 11)
 
-Pedido de la observación 24: «Descargar constancia en PDF» generado por el servidor. Versiones y licencias consultadas en NuGet el 03/12/2026. **No se instala nada hasta la aprobación.**
+Pedido de la observación 24: «Descargar constancia en PDF» generado por el servidor. Versiones y licencias consultadas en NuGet el 03/12/2026. La persona responsable aprobó QuestPDF 2026.9.2 el 03/12/2026 (enmienda 11) y lo instala ella (T387).
 
 | Librería | Versión propuesta | Publicada | Licencia | Costo | Observaciones |
 |----------|-------------------|-----------|----------|-------|---------------|
@@ -518,11 +518,23 @@ Pedido de la observación 24: «Descargar constancia en PDF» generado por el se
 | PDFsharp y MigraDoc (`PDFsharp-MigraDoc`) | 6.2.4 | 06/01/2026 | MIT | Gratis | Puramente .NET. Más trabajo manual de maquetación. **Atención**: la versión 6.5.0 (14/10/2026) aparece en NuGet con licencia `AGPL-3.0-only`. Por eso se propone la 6.2.4, que es MIT, y antes de instalarla se debe confirmar el cambio de licencia en el sitio del proyecto |
 | iText Core (`itext`) | 9.8.0 | 30/09/2026 | AGPL-3.0 o licencia comercial | Gratis solo si todo el sistema se publica con AGPL. Si no, la licencia comercial es de pago con precio a cotizar | La más completa (PDF/A, firmas). La AGPL obliga a publicar el código del servicio, así que no conviene sin licencia comercial |
 
-**Recomendación**: QuestPDF 2026.9.2 si el proyecto califica como académico o de bajos ingresos, que es el caso de la entrega del curso. Si la institución que lo adopte supera el umbral, PDFsharp-MigraDoc 6.2.4 (MIT) evita el costo a cambio de más código de maquetación. El PDF se genera en Infrastructure detrás de un puerto de Application (RNF-24), con el mismo contenido canónico que ya firma la huella de la constancia, y se descarga desde un endpoint nuevo que se agregará al contrato al aprobarse.
+**Recomendación**: QuestPDF 2026.9.2 si el proyecto califica como académico o de bajos ingresos, que es el caso de la entrega del curso. Si la institución que lo adopte supera el umbral, PDFsharp-MigraDoc 6.2.4 (MIT) evita el costo a cambio de más código de maquetación. El PDF se genera en Infrastructure detrás de un puerto de Application (RNF-24), con el mismo contenido canónico que ya firma la huella de la constancia, y se descarga desde el endpoint `descargarConstanciaEnPdf` (`GET /constancias/{constanciaId}/pdf`, FR-291).
 
-## R-225 Propuesta: Playwright y axe para T267 y las pruebas de extremo a extremo (espera aprobación)
+**Decisión (enmienda 11)**: QuestPDF 2026.9.2 con la QuestPDF Community License v3.0.
 
-Versiones consultadas en el registro de npm el 03/12/2026, con al menos 7 días de publicadas. **La persona responsable las instala.**
+**Licencia y licenciataria**:
+
+- La Community License v3.0 **excluye al sector público**, salvo las instituciones académicas. Una entidad pública que instale QuestPDF en sus propios servidores no puede ampararse en ella aunque no cobre por el servicio.
+- La licenciataria es **la persona responsable del proyecto, como operadora del servicio en la nube** (Mesa de Partes Virtual como servicio para varias instituciones). Sus ingresos anuales son menores a USD 1 000 000, que es el umbral de la licencia comunitaria. Las instituciones que usan el servicio no instalan ni ejecutan QuestPDF: lo ejecuta la operadora en su infraestructura.
+- La API declara la licencia al arrancar con `QuestPDF.Settings.License = LicenseType.Community`, en Infrastructure, junto al adaptador.
+- **Revisión obligatoria**: si algún día el sistema se instala en servidores de una institución pública (o la operadora deja de cumplir el umbral de ingresos), se debe revisar la licencia antes de desplegar. Las salidas son comprar la licencia que corresponda o pasar a PDFsharp-MigraDoc 6.2.4 (MIT). Como el PDF se genera detrás de un puerto de Application, el cambio de librería toca solo el adaptador de Infrastructure y sus pruebas.
+- La licencia y estas condiciones se anotan en `docs/licencias.md` al instalar el paquete (T387).
+
+**Accesibilidad**: la constancia en HTML imprimible (R-206) sigue siendo la vista accesible principal (WCAG 2.1 AA). El PDF es una descarga adicional con el título del documento y el idioma `es-PE` en sus metadatos.
+
+## R-225 Playwright y axe para T267 y las pruebas de extremo a extremo (aprobada, enmienda 11)
+
+Versiones consultadas en el registro de npm el 03/12/2026, con al menos 7 días de publicadas. La persona responsable las aprobó tal como están el 03/12/2026 (enmienda 11) y las instala ella (T387).
 
 | Paquete | Versión propuesta | Publicada | Licencia | Notas |
 |---------|-------------------|-----------|----------|-------|

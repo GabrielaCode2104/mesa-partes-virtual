@@ -469,6 +469,37 @@ paths:
                 $ref: '#/components/schemas/Constancia'
         '404':
           $ref: '#/components/responses/NoEncontrado'
+  /constancias/{constanciaId}/pdf:
+    get:
+      tags: [Expedientes]
+      summary: Descargar una constancia en PDF
+      description: |
+        Enmienda 11 (FR-291, research R-224). PDF generado por el servidor con el mismo contenido que la constancia en
+        HTML y sin datos personales. Solo para el titular de la casilla. Se entrega como descarga
+        (`Content-Disposition: attachment`) con `Cache-Control: no-store`. Una constancia ajena o de otra institución
+        responde `404`, igual que una inexistente.
+      operationId: descargarConstanciaEnPdf
+      parameters:
+        - $ref: '#/components/parameters/ConstanciaId'
+      responses:
+        '200':
+          description: Constancia en PDF
+          headers:
+            Content-Disposition:
+              description: '`attachment` con el nombre `constancia-{tipo}-{numero}.pdf`'
+              schema:
+                type: string
+            Cache-Control:
+              description: '`no-store`'
+              schema:
+                type: string
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
   /constancias/verificar:
     post:
       tags: [Expedientes]
