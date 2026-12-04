@@ -203,7 +203,7 @@ public sealed class ServicioDeGestion(
             var tieneRespuesta = await repositorio.TieneDocumentoDeRespuestaAsync(datos.Expediente.Id, cancelacion);
             return datos.Expediente.EnviarAAprobacion(actor, tieneRespuesta, secuencia, reloj.AhoraUtc);
         },
-        _ => [], // el catálogo de auditoría no tiene una acción propia: queda en la hoja de ruta
+        _ => [CatalogoDeAcciones.ExpedienteEnviadoAAprobacion],
         cancelacion: cancelacion);
 
     public Task<Resultado<ExpedienteDeGestionVista>> ArchivarAsync(

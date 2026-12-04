@@ -19,16 +19,16 @@ public sealed partial class CatalogoDelModuloDosTests
         "pago.webhook_rechazado", "pago.webhook_discrepancia", "credenciales_pago.actualizadas",
         "reembolso.solicitado", "reembolso.confirmado", "reembolso.fallido",
         "expediente.verificado", "expediente.derivado", "expediente.desvio", "expediente.tomado", "expediente.devuelto",
-        "expediente.observado", "expediente.subsanado", "expediente.resuelto", "expediente.notificado", "expediente.archivado",
+        "expediente.enviado_a_aprobacion", "expediente.observado", "expediente.subsanado", "expediente.resuelto", "expediente.notificado", "expediente.archivado",
         "expediente.archivado_automatico", "expediente.transicion_rechazada", "expediente.conflicto_de_estado",
         "expediente.acceso_denegado_propio", "firma.registrada", "firma.alteracion_detectada", "constancia.emitida",
         "notificacion.depositada", "notificacion.leida", "notificacion.aviso_fallido", "plazo.recalculado",
     ];
 
     [Fact]
-    public void La_lista_de_la_prueba_tiene_las_45_acciones_del_modelo_de_datos_sin_repetidas()
+    public void La_lista_de_la_prueba_tiene_las_46_acciones_del_modelo_de_datos_sin_repetidas()
     {
-        Assert.Equal(45, AccionesDelModuloDos.Length);
+        Assert.Equal(46, AccionesDelModuloDos.Length); // 45 de T210 más expediente.enviado_a_aprobacion (enmienda 12)
         Assert.Equal(AccionesDelModuloDos.Length, AccionesDelModuloDos.Distinct(StringComparer.Ordinal).Count());
     }
 

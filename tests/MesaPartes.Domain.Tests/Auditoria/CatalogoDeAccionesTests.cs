@@ -34,11 +34,12 @@ public sealed partial class CatalogoDeAccionesTests
     ];
 
     [Fact]
-    public void El_catalogo_contiene_las_acciones_del_modulo_1_y_las_45_del_modulo_2_y_ninguna_otra()
+    public void El_catalogo_contiene_las_acciones_del_modulo_1_y_las_46_del_modulo_2_y_ninguna_otra()
     {
-        // T211: las 35 del módulo 1 no cambian; las 45 del módulo 2 se comprueban una por una en CatalogoDelModuloDosTests (T210).
+        // T211: las 35 del módulo 1 no cambian; las 46 del módulo 2 (45 de T210 más expediente.enviado_a_aprobacion de la
+        // enmienda 12) se comprueban una por una en CatalogoDelModuloDosTests.
         Assert.All(AccionesDelModeloDeDatos, accion => Assert.True(CatalogoDeAcciones.EsValida(accion), $"Falta {accion}."));
-        Assert.Equal(AccionesDelModeloDeDatos.Length + 45, CatalogoDeAcciones.Todas.Count);
+        Assert.Equal(AccionesDelModeloDeDatos.Length + 46, CatalogoDeAcciones.Todas.Count);
     }
 
     [Fact]

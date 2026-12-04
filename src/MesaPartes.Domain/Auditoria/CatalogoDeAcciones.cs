@@ -111,6 +111,7 @@ public static class CatalogoDeAcciones
     public const string ExpedienteDesvio = "expediente.desvio";
     public const string ExpedienteTomado = "expediente.tomado";
     public const string ExpedienteDevuelto = "expediente.devuelto";
+    public const string ExpedienteEnviadoAAprobacion = "expediente.enviado_a_aprobacion";
     public const string ExpedienteObservado = "expediente.observado";
     public const string ExpedienteSubsanado = "expediente.subsanado";
     public const string ExpedienteResuelto = "expediente.resuelto";
@@ -153,7 +154,7 @@ public static class CatalogoDeAcciones
         PagoIniciado, PagoAprobado, PagoRechazado, PagoPendiente, PagoRequiereRevision, PagoTardioRegistrado,
         PagoWebhookRechazado, PagoWebhookDiscrepancia, CredencialesPagoActualizadas,
         ReembolsoSolicitado, ReembolsoConfirmado, ReembolsoFallido,
-        ExpedienteVerificado, ExpedienteDerivado, ExpedienteDesvio, ExpedienteTomado, ExpedienteDevuelto, ExpedienteObservado,
+        ExpedienteVerificado, ExpedienteDerivado, ExpedienteDesvio, ExpedienteTomado, ExpedienteDevuelto, ExpedienteEnviadoAAprobacion, ExpedienteObservado,
         ExpedienteSubsanado, ExpedienteResuelto, ExpedienteNotificado, ExpedienteArchivado, ExpedienteArchivadoAutomatico,
         ExpedienteTransicionRechazada, ExpedienteConflictoDeEstado, ExpedienteAccesoDenegadoPropio,
         FirmaRegistrada, FirmaAlteracionDetectada, ConstanciaEmitida,

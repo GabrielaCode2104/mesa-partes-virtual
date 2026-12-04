@@ -387,6 +387,27 @@ public sealed class GestionTests
         Assert.Equal(AccionDeMovimiento.EnviadoAAprobacion, _repositorio.Movimientos[^1].Accion);
     }
 
+    [Fact]
+    public async Task Enviar_a_aprobacion_queda_auditado_una_vez_y_solo_cuando_se_guarda()
+    {
+        await TomarAsync();
+
+        // Sin respuesta no hay movimiento: tampoco auditoría de envío.
+        await _gestion.EnviarAAprobacionAsync(_responsable.Id, _responsable.Rol, _expediente.Id, 3, Ct);
+        Assert.DoesNotContain(CatalogoDeAcciones.ExpedienteEnviadoAAprobacion, Acciones());
+
+        await _gestion.AdjuntarRespuestaAsync(_responsable.Id, _responsable.Rol, _expediente.Id, "respuesta.pdf", Pdf(), 3, Ct);
+        var guardadosAntes = _repositorio.Guardados;
+        await _gestion.EnviarAAprobacionAsync(_responsable.Id, _responsable.Rol, _expediente.Id, 3, Ct);
+
+        var evento = Assert.Single(_auditoria.Eventos, e => e.Accion == CatalogoDeAcciones.ExpedienteEnviadoAAprobacion);
+        Assert.Equal(ResultadoDeAuditoria.Exito, evento.Resultado);
+        Assert.Equal(_responsable.Id, evento.ActorUsuarioId);
+        Assert.Equal(_responsable.Rol, evento.ActorRol);
+        Assert.Equal(_expediente.Id, evento.EntidadId);
+        Assert.Equal(guardadosAntes + 1, _repositorio.Guardados);
+    }
+
     // Archivar como no presentado (FR-231)
 
     [Fact]
