@@ -39,6 +39,10 @@ public sealed class ExpedienteConfiguracion : IEntityTypeConfiguration<Expedient
         builder.Property(e => e.Id).ValueGeneratedNever();
         builder.Ignore(e => e.NumeroVisible);
 
+        // Corte 4 (T279): la suspensión del plazo se guarda con la migración de T289; hasta entonces no se mapea.
+        builder.Ignore(e => e.PlazoSuspendido);
+        builder.Ignore(e => e.DiasRestantesSuspension);
+
         builder.Property(e => e.InstitucionId).HasColumnName("institucion_id").IsRequired();
         builder.Property(e => e.Anio).HasColumnName("anio").IsRequired();
         builder.Property(e => e.Numero).HasColumnName("numero").IsRequired();
@@ -87,6 +91,13 @@ public sealed class MovimientoConfiguracion : IEntityTypeConfiguration<Movimient
         builder.HasKey(m => m.Id);
         builder.Property(m => m.Id).ValueGeneratedNever();
         builder.Ignore(m => m.Comentario);
+
+        // Corte 4 (T279): áreas, persona y estados del movimiento se guardan con la migración de T289; hasta entonces no se mapean.
+        builder.Ignore(m => m.AreaOrigenId);
+        builder.Ignore(m => m.AreaDestinoId);
+        builder.Ignore(m => m.PersonaDestinoId);
+        builder.Ignore(m => m.EstadoAnterior);
+        builder.Ignore(m => m.EstadoNuevo);
 
         builder.Property(m => m.InstitucionId).HasColumnName("institucion_id").IsRequired();
         builder.Property(m => m.ExpedienteId).HasColumnName("expediente_id").IsRequired();

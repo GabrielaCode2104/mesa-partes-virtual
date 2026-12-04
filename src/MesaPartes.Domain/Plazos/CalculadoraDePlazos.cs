@@ -97,6 +97,15 @@ public static class CalculadoraDePlazos
     }
 
     /// <summary>
+    /// Días hábiles completos que quedan entre un instante y un vencimiento (R-208, FR-243): cuenta los días hábiles después del
+    /// día de <paramref name="desdeUtc"/> hasta el del vencimiento, inclusive. Cero si el vencimiento es ese mismo día o ya pasó.
+    /// Esqueleto de T279: se implementa en T286.
+    /// </summary>
+    public static int DiasHabilesRestantes(
+        DateTimeOffset desdeUtc, DateTimeOffset venceEnUtc, HorarioDeAtencion horario, IReadOnlySet<DateOnly> diasInhabiles)
+        => throw new NotImplementedException("T286");
+
+    /// <summary>
     /// Un día es hábil si es de lunes a viernes, no es feriado nacional, no es día inhábil de la institución y el horario tiene
     /// al menos un tramo para su día de la semana (enmienda 9, FR-241, FR-275). Un tramo en sábado o domingo no lo vuelve hábil.
     /// </summary>

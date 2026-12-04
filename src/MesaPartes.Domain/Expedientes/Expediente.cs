@@ -16,13 +16,27 @@ public static class EstadoDeExpediente
     public const string Resuelto = "resuelto";
     public const string Notificado = "notificado";
     public const string Archivado = "archivado";
+
+    /// <summary>Los nueve estados, en el orden de la tabla de transiciones.</summary>
+    public static IReadOnlyList<string> Todos { get; } =
+        [PendientePago, EnRevision, Observado, Derivado, EnAtencion, ParaAprobacion, Resuelto, Notificado, Archivado];
 }
 
-/// <summary>Acciones de la hoja de ruta (data-model.md <c>movimientos.accion</c>); el corte 2 escribe <c>presentado</c> y el 3, <c>pago_aprobado</c>.</summary>
+/// <summary>Acciones de la hoja de ruta (data-model.md <c>movimientos.accion</c>); el corte 2 escribe <c>presentado</c>, el 3 <c>pago_aprobado</c> y el 4 las de gestión.</summary>
 public static class AccionDeMovimiento
 {
     public const string Presentado = "presentado";
     public const string PagoAprobado = "pago_aprobado";
+    public const string Verificado = "verificado";
+    public const string Derivado = "derivado";
+    public const string Tomado = "tomado";
+    public const string Observado = "observado";
+    public const string Subsanado = "subsanado";
+    public const string Devuelto = "devuelto";
+    public const string EnviadoAAprobacion = "enviado_a_aprobacion";
+    public const string Archivado = "archivado";
+    public const string PlazoSuspendido = "plazo_suspendido";
+    public const string PlazoReanudado = "plazo_reanudado";
 }
 
 /// <summary>
@@ -55,6 +69,21 @@ public sealed class Movimiento : IPerteneceAInstitucion
     public bool EsDesvio { get; init; }
 
     public DateTimeOffset OcurridoEn { get; init; }
+
+    /// <summary>Área desde la que se movió el expediente (R-207); nula en los movimientos que no cambian de área.</summary>
+    public Guid? AreaOrigenId { get; init; }
+
+    /// <summary>Área a la que se movió el expediente (R-207); nula en los movimientos que no cambian de área.</summary>
+    public Guid? AreaDestinoId { get; init; }
+
+    /// <summary>Persona a la que se derivó, si se derivó a una persona (FR-229).</summary>
+    public Guid? PersonaDestinoId { get; init; }
+
+    /// <summary>Estado del expediente antes del movimiento (R-207).</summary>
+    public string? EstadoAnterior { get; init; }
+
+    /// <summary>Estado del expediente después del movimiento (R-207).</summary>
+    public string? EstadoNuevo { get; init; }
 }
 
 /// <summary>Resultado de presentar: el expediente nuevo y su primer movimiento, que se guardan en la misma transacción.</summary>
@@ -117,6 +146,12 @@ public sealed class Expediente : IPerteneceAInstitucion
     public Guid? BorradorOrigenId { get; private set; }
 
     public int Version { get; private set; }
+
+    /// <summary>Si el plazo de atención está suspendido por una observación (FR-243).</summary>
+    public bool PlazoSuspendido { get; private set; }
+
+    /// <summary>Días hábiles completos que quedaban al suspender; nulo si no está suspendido (R-208).</summary>
+    public int? DiasRestantesSuspension { get; private set; }
 
     /// <summary>Número visible <c>AAAA-NNNNNN</c>.</summary>
     public string NumeroVisible => NumeroDeExpediente.Crear(Anio, Numero).ToString();
@@ -274,4 +309,55 @@ public sealed class Expediente : IPerteneceAInstitucion
             OcurridoEn = aprobadoEn,
         });
     }
+
+    // Movimientos de gestión del corte 4 (FR-229 a FR-240, FR-243, FR-263, FR-266). Esqueleto de T279: se implementan en T286.
+
+    /// <summary>
+    /// Mesa de partes verifica y deriva (FR-266, FR-235, FR-236): exige la lista conforme, deriva por defecto al siguiente paso
+    /// sugerido y, si el destino es otro, exige el motivo del desvío. Escribe <c>verificado</c> y <c>derivado</c>.
+    /// </summary>
+    public Resultado<CambioDeGestion> VerificarYDerivar(
+        ActorDeGestion actor, VerificacionDeRequisitos verificacion, Guid? areaDestinoId, Guid? personaDestinoId, string? indicacion,
+        string? motivoDesvio, int secuencia, DateTimeOffset ahora)
+        => throw new NotImplementedException("T286");
+
+    /// <summary>
+    /// Mesa de partes observa (FR-231, FR-243, FR-263): abre una observación con su plazo de subsanación, suspende el plazo de
+    /// atención con los días hábiles completos que quedan y escribe <c>observado</c> y <c>plazo_suspendido</c>.
+    /// </summary>
+    public Resultado<CambioDeGestion> Observar(
+        ActorDeGestion actor, string? motivo, IReadOnlyList<string> requisitosObservados, string relacion, int plazoSubsanacionDias,
+        HorarioDeAtencion horario, IReadOnlySet<DateOnly> diasInhabiles, int secuencia, DateTimeOffset ahora)
+        => throw new NotImplementedException("T286");
+
+    /// <summary>
+    /// El solicitante subsana en plazo (FR-231, FR-243): el expediente vuelve a revisión, el plazo se reanuda con los días que
+    /// quedaban y se escriben <c>subsanado</c> y <c>plazo_reanudado</c>.
+    /// </summary>
+    public Resultado<CambioDeGestion> Subsanar(
+        Guid solicitanteId, Observacion observacion, HorarioDeAtencion horario, IReadOnlySet<DateOnly> diasInhabiles, int secuencia,
+        DateTimeOffset ahora)
+        => throw new NotImplementedException("T286");
+
+    /// <summary>Mesa de partes archiva como no presentado un expediente observado con la subsanación vencida (FR-231).</summary>
+    public Resultado<CambioDeGestion> ArchivarComoNoPresentado(
+        ActorDeGestion actor, string? motivo, Observacion observacion, int secuencia, DateTimeOffset ahora)
+        => throw new NotImplementedException("T286");
+
+    /// <summary>El responsable del área toma un expediente derivado a su área (o a él) y queda asignado.</summary>
+    public Resultado<CambioDeGestion> Tomar(ActorDeGestion actor, int secuencia, DateTimeOffset ahora)
+        => throw new NotImplementedException("T286");
+
+    /// <summary>
+    /// Devuelve al área anterior con motivo (FR-234): desde <c>derivado</c> o <c>en_atencion</c> vuelve al área de la última
+    /// derivación según la hoja de ruta; desde <c>para_aprobacion</c> o <c>resuelto</c>, a la atención.
+    /// </summary>
+    public Resultado<CambioDeGestion> Devolver(
+        ActorDeGestion actor, string? motivo, IReadOnlyList<Movimiento> hojaDeRuta, int secuencia, DateTimeOffset ahora)
+        => throw new NotImplementedException("T286");
+
+    /// <summary>La persona asignada envía a aprobación con el documento de respuesta adjunto (FR-239).</summary>
+    public Resultado<CambioDeGestion> EnviarAAprobacion(
+        ActorDeGestion actor, bool tieneDocumentoDeRespuesta, int secuencia, DateTimeOffset ahora)
+        => throw new NotImplementedException("T286");
 }
