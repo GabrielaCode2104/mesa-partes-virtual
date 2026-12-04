@@ -33,6 +33,14 @@ public sealed class GestionController(IGestion gestion) : ControllerBase
     public async Task<IActionResult> Bandeja([FromQuery] string? vista, [FromQuery] int? pagina, CancellationToken cancelacion)
         => Responder(await gestion.BandejaAsync(UsuarioId, Rol, vista, Math.Max(pagina ?? 1, 1), cancelacion));
 
+    /// <summary>Áreas activas para elegir el destino de una derivación (T392, enmienda 14, FR-236).</summary>
+    [HttpGet("areas")]
+    public async Task<IActionResult> Areas(CancellationToken cancelacion)
+    {
+        var resultado = await gestion.AreasAsync(UsuarioId, Rol, cancelacion);
+        return resultado.EsFallo ? RespuestasDeError.De(resultado.Error!) : Ok(new { areas = resultado.Valor });
+    }
+
     [HttpGet("expedientes/{expedienteId:guid}")]
     public async Task<IActionResult> Obtener(Guid expedienteId, CancellationToken cancelacion)
         => Responder(await gestion.ObtenerAsync(UsuarioId, Rol, expedienteId, cancelacion));

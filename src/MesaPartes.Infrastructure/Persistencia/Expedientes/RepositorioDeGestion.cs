@@ -183,6 +183,17 @@ public sealed class RepositorioDeGestion(MesaPartesDbContext db) : IRepositorioD
         return new BandejaVista(elementos, total, pagina, null);
     }
 
+    /// <summary>
+    /// Áreas activas de la institución activa (filtro global y RLS), ordenadas por nombre con las reglas del español para que no
+    /// dependa de la intercalación de la base («Área» va con la A).
+    /// </summary>
+    public async Task<IReadOnlyList<AreaDeGestionVista>> AreasActivasAsync(CancellationToken cancelacion)
+    {
+        var areas = await db.Set<Area>().AsNoTracking().Where(a => a.Activa)
+            .Select(a => new AreaDeGestionVista(a.Id, a.Nombre)).ToListAsync(cancelacion);
+        return [.. areas.OrderBy(a => a.Nombre, StringComparer.Create(CultureInfo.GetCultureInfo("es-PE"), ignoreCase: true))];
+    }
+
     public async Task<ExpedienteDeGestionVista?> VistaAsync(Guid expedienteId, CancellationToken cancelacion)
     {
         var expediente = await db.Set<Expediente>().AsNoTracking().SingleOrDefaultAsync(e => e.Id == expedienteId, cancelacion);
@@ -208,7 +219,7 @@ public sealed class RepositorioDeGestion(MesaPartesDbContext db) : IRepositorioD
 
         var relacion = beneficiario?.Relacion ?? RelacionConElBeneficiario.Propio;
         var ruta = tramite.Ruta.OrderBy(p => p.Orden).Select(p => new PasoDeRutaVista(
-            areas.GetValueOrDefault(p.AreaId, string.Empty), p.Accion,
+            p.AreaId, areas.GetValueOrDefault(p.AreaId, string.Empty), p.Accion,
             p.Orden < expediente.PasoRutaActual ? "hecho" : p.Orden == expediente.PasoRutaActual ? "actual" : "pendiente")).ToList();
         var requisitos = VerificacionDeRequisitos.ClavesQueCorresponden(tramite, relacion).Select(clave =>
         {

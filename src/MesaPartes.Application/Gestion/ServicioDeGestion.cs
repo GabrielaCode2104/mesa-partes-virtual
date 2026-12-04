@@ -58,6 +58,15 @@ public sealed class ServicioDeGestion(
         return Resultado.Exito(await repositorio.BandejaAsync(filtro, Math.Max(1, pagina), reloj.AhoraUtc, cancelacion));
     }
 
+    /// <summary>Áreas de destino de una derivación (T392, FR-236): solo para quien es del personal de gestión con ese rol.</summary>
+    public async Task<Resultado<IReadOnlyList<AreaDeGestionVista>>> AreasAsync(Guid usuarioId, string rol, CancellationToken cancelacion)
+    {
+        var actor = await repositorio.ActorAsync(usuarioId, rol, cancelacion);
+        return actor is null
+            ? Resultado.Fallo<IReadOnlyList<AreaDeGestionVista>>(SinPermiso)
+            : Resultado.Exito(await repositorio.AreasActivasAsync(cancelacion));
+    }
+
     public async Task<Resultado<ExpedienteDeGestionVista>> ObtenerAsync(Guid usuarioId, string rol, Guid expedienteId, CancellationToken cancelacion)
     {
         var preparado = await PrepararAsync(usuarioId, rol, expedienteId, cancelacion);

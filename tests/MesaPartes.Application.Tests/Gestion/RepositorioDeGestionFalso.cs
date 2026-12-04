@@ -35,6 +35,17 @@ internal sealed class RepositorioDeGestionFalso : IRepositorioDeGestion
 
     public int? UltimaPagina { get; private set; }
 
+    /// <summary>Las áreas activas que devuelve <see cref="AreasActivasAsync"/> (T392).</summary>
+    public List<AreaDeGestionVista> Areas { get; } = [];
+
+    public int AreasConsultadas { get; private set; }
+
+    public Task<IReadOnlyList<AreaDeGestionVista>> AreasActivasAsync(CancellationToken cancelacion)
+    {
+        AreasConsultadas++;
+        return Task.FromResult<IReadOnlyList<AreaDeGestionVista>>([.. Areas]);
+    }
+
     public void Agregar(ActorDeGestion actor) => Actores[(actor.Id, actor.Rol)] = actor;
 
     public void Agregar(ExpedienteParaGestion expediente) => Expedientes[expediente.Expediente.Id] = expediente;

@@ -38,6 +38,7 @@ public sealed class GestionEndpointsTests(AccesorioPostgres postgres) : IAsyncLi
     private string _cookieDeOtraResponsable = null!;
     private string _cookieDeDirector = null!;
     private string _cookieDeRosa = null!;
+    private string _cookieDeAdministrador = null!;
 
     public async ValueTask InitializeAsync()
     {
@@ -49,6 +50,7 @@ public sealed class GestionEndpointsTests(AccesorioPostgres postgres) : IAsyncLi
 
         var administrador = await _escenario.CrearCuentaAsync("60000001", "admin@ejemplo.pe", conSegundoFactor: true, rolDePersonal: Roles.AdministradorDeInstitucion);
         var cookieDeAdministrador = await _escenario.SesionActivaAsync(administrador);
+        _cookieDeAdministrador = cookieDeAdministrador;
         var areaDeMesa = await CrearAreaAsync(cookieDeAdministrador, "Mesa de partes");
         var direccion = await CrearAreaAsync(cookieDeAdministrador, "Dirección");
 
@@ -313,6 +315,61 @@ public sealed class GestionEndpointsTests(AccesorioPostgres postgres) : IAsyncLi
         Assert.True(derivado.GetProperty("esDesvio").GetBoolean());
         Assert.StartsWith("Lo atiende Tesorería este mes.", derivado.GetProperty("comentario").GetString(), StringComparison.Ordinal);
         Assert.Equal(1, await AuditoriasAsync("expediente.desvio", expediente));
+    }
+
+    // ---------- áreas de destino (T392, enmienda 14) ----------
+
+    private Task<HttpResponseMessage> AreasAsync(string? cookie) => _escenario.PedirAsync(HttpMethod.Get, "/gestion/areas", Sub, cookie: cookie);
+
+    [Fact]
+    public async Task Las_areas_de_destino_son_las_activas_ordenadas_por_nombre_para_el_personal_de_gestion()
+    {
+        await CrearAreaAsync(_cookieDeAdministrador, "Coordinación académica");
+        var archivo = await CrearAreaAsync(_cookieDeAdministrador, "Archivo central");
+        var desactivada = await _escenario.PedirAsync(HttpMethod.Post, $"/admin/areas/{archivo}/desactivar", Sub, cookie: _cookieDeAdministrador);
+        Assert.Equal(HttpStatusCode.NoContent, desactivada.StatusCode);
+        string[] esperadas = ["Área de 60000002", "Área de 60000003", "Coordinación académica", "Dirección", "Mesa de partes"];
+
+        foreach (var cookie in new[] { _cookieDeMesa, _cookieDeResponsable, _cookieDeDirector })
+        {
+            var respuesta = await AreasAsync(cookie);
+
+            Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+            var areas = (await EscenarioDeInvitaciones.JsonAsync(respuesta)).GetProperty("areas").EnumerateArray().ToList();
+            Assert.Equal(esperadas, areas.Select(a => a.GetProperty("nombre").GetString()));
+            Assert.DoesNotContain(archivo, areas.Select(a => a.GetProperty("id").GetGuid()));
+        }
+    }
+
+    [Fact]
+    public async Task Las_areas_de_destino_son_403_para_el_administrado_y_el_administrador_y_401_sin_sesion()
+    {
+        var delAdministrado = await AreasAsync(_cookieDeRosa);
+        var delAdministrador = await AreasAsync(_cookieDeAdministrador);
+        var sinSesion = await AreasAsync(null);
+
+        Assert.Equal(HttpStatusCode.Forbidden, delAdministrado.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, delAdministrador.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, sinSesion.StatusCode);
+    }
+
+    [Fact]
+    public async Task La_ruta_sugerida_trae_el_area_de_cada_paso_y_derivar_a_otra_area_de_la_lista_con_motivo_es_un_desvio()
+    {
+        var expediente = await PresentarAsync(_cookieDeRosa);
+        await CrearAreaAsync(_cookieDeAdministrador, "Coordinación académica");
+        var areas = (await EscenarioDeInvitaciones.JsonAsync(await AreasAsync(_cookieDeMesa))).GetProperty("areas").EnumerateArray()
+            .ToDictionary(a => a.GetProperty("nombre").GetString()!, a => a.GetProperty("id").GetGuid());
+
+        var ruta = (await ExpedienteAsync(expediente)).GetProperty("ruta").EnumerateArray()
+            .Select(p => p.TryGetProperty("areaId", out var areaId) ? areaId.GetGuid() : Guid.Empty);
+        var derivado = await VerificarYDerivarAsync(
+            expediente, destino: new { areaId = areas["Coordinación académica"] }, motivoDesvio: "Requiere revisión académica previa.");
+
+        Assert.Equal([areas["Mesa de partes"], _areaDeLaResponsable, areas["Dirección"]], ruta);
+        Assert.Equal(HttpStatusCode.OK, derivado.StatusCode);
+        var movimiento = (await EscenarioDeInvitaciones.JsonAsync(derivado)).GetProperty("movimientos").EnumerateArray().Last();
+        Assert.True(movimiento.GetProperty("esDesvio").GetBoolean());
     }
 
     [Fact]

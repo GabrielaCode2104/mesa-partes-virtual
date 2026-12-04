@@ -33,8 +33,14 @@ public sealed record PersonaDeGestionVista(string Nombres, string DniOculto);
 /// <summary>Beneficiario con el DNI parcialmente oculto, su situación y su relación con el solicitante.</summary>
 public sealed record BeneficiarioDeGestionVista(string Nombres, string DniOculto, string Situacion, string? GradoOAnioEgreso, string Relacion);
 
-/// <summary>Paso de la ruta sugerida: <c>hecho</c>, <c>actual</c> o <c>pendiente</c>.</summary>
-public sealed record PasoDeRutaVista(string Area, string Accion, string Estado);
+/// <summary>Área activa de la institución que se puede elegir como destino de una derivación (T392, enmienda 14, FR-236).</summary>
+public sealed record AreaDeGestionVista(Guid Id, string Nombre);
+
+/// <summary>
+/// Paso de la ruta sugerida: <c>hecho</c>, <c>actual</c> o <c>pendiente</c>. El área va con su identificador para saber si el
+/// destino elegido es un desvío (T392, enmienda 14).
+/// </summary>
+public sealed record PasoDeRutaVista(Guid AreaId, string Area, string Accion, string Estado);
 
 /// <summary>Fila que mesa de partes debe verificar; la relación con el estudiante solo en representaciones.</summary>
 public sealed record RequisitoAVerificarVista(string Clave, string Texto, string? NombreDocumento);
@@ -65,6 +71,9 @@ public static class PlantillasDeGestion
 public interface IGestion
 {
     Task<Resultado<BandejaVista>> BandejaAsync(Guid usuarioId, string rol, string? vista, int pagina, CancellationToken cancelacion);
+
+    /// <summary>Las áreas activas de la institución para elegir el destino de una derivación; <c>sin_permiso</c> si no es del personal de gestión.</summary>
+    Task<Resultado<IReadOnlyList<AreaDeGestionVista>>> AreasAsync(Guid usuarioId, string rol, CancellationToken cancelacion);
 
     Task<Resultado<ExpedienteDeGestionVista>> ObtenerAsync(Guid usuarioId, string rol, Guid expedienteId, CancellationToken cancelacion);
 

@@ -277,6 +277,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/constancias/{constanciaId}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Descargar una constancia en PDF
+         * @description Enmienda 11 (FR-291, research R-224). PDF generado por el servidor con el mismo contenido que la constancia en
+         *     HTML y sin datos personales. Solo para el titular de la casilla. Se entrega como descarga
+         *     (`Content-Disposition: attachment`) con `Cache-Control: no-store`. Una constancia ajena o de otra institución
+         *     responde `404`, igual que una inexistente.
+         */
+        get: operations["descargarConstanciaEnPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/constancias/verificar": {
         parameters: {
             query?: never;
@@ -470,6 +493,29 @@ export interface paths {
         };
         /** Conteo de expedientes por vencer y vencidos */
         get: operations["obtenerAlertas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gestion/areas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Áreas activas de la institución para elegir el destino de una derivación
+         * @description FR-236, enmienda 14 (P130). Para mesa de partes, responsables de área y dirección. Devuelve solo las áreas
+         *     activas de la institución activa, con su identificador y su nombre, ordenadas por nombre. Con ellas la
+         *     pantalla 57 ofrece «Derivar a» y marca como desvío el área que no es el siguiente paso de la ruta sugerida.
+         *     Otros roles reciben `403`.
+         */
+        get: operations["obtenerAreasDeGestion"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1281,6 +1327,13 @@ export interface components {
                 observados?: number;
             };
         };
+        AreasDeGestion: {
+            areas: {
+                /** Format: uuid */
+                id: string;
+                nombre: string;
+            }[];
+        };
         Alertas: {
             porVencer: number;
             vencidos: number;
@@ -1326,6 +1379,11 @@ export interface components {
             plazoSuspendido?: boolean;
             diasHabilesRestantes?: number;
             ruta: {
+                /**
+                 * Format: uuid
+                 * @description Enmienda 14 (P130). Para comparar con el destino elegido y saber si es un desvío (FR-236)
+                 */
+                areaId?: string;
                 area?: string;
                 accion?: string;
                 /** @enum {string} */
@@ -1952,6 +2010,33 @@ export interface operations {
             404: components["responses"]["NoEncontrado"];
         };
     };
+    descargarConstanciaEnPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                constanciaId: components["parameters"]["ConstanciaId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Constancia en PDF */
+            200: {
+                headers: {
+                    /** @description `attachment` con el nombre `constancia-{tipo}-{numero}.pdf` */
+                    "Content-Disposition"?: string;
+                    /** @description `no-store` */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
     verificarConstancia: {
         parameters: {
             query?: never;
@@ -2242,6 +2327,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Alertas"];
+                };
+            };
+        };
+    };
+    obtenerAreasDeGestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Áreas activas */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AreasDeGestion"];
+                };
+            };
+            /** @description La persona no es del personal de gestión (`sin_permiso`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
         };

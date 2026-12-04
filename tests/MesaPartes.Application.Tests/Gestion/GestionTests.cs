@@ -152,6 +152,35 @@ public sealed class GestionTests
         Assert.Equal("sin_permiso", bandeja.Error!.Codigo);
     }
 
+    // Áreas de destino de la derivación (T392, enmienda 14, FR-236)
+
+    [Theory]
+    [InlineData(Roles.MesaDePartes)]
+    [InlineData(Roles.ResponsableDeArea)]
+    [InlineData(Roles.Director)]
+    public async Task El_personal_de_gestion_recibe_las_areas_activas_de_destino(string rol)
+    {
+        var actor = rol == Roles.MesaDePartes ? _mesa : rol == Roles.Director ? _director : _responsable;
+        _repositorio.Areas.AddRange([new AreaDeGestionVista(AreaDireccion, "Dirección"), new AreaDeGestionVista(AreaSecretaria, "Secretaría")]);
+
+        var areas = await _gestion.AreasAsync(actor.Id, rol, Ct);
+
+        Assert.True(areas.EsExito);
+        Assert.Equal([AreaDireccion, AreaSecretaria], areas.Valor.Select(a => a.Id));
+        Assert.Equal(["Dirección", "Secretaría"], areas.Valor.Select(a => a.Nombre));
+    }
+
+    [Fact]
+    public async Task Quien_no_es_personal_de_gestion_no_recibe_las_areas()
+    {
+        _repositorio.Areas.Add(new AreaDeGestionVista(AreaDireccion, "Dirección"));
+
+        var areas = await _gestion.AreasAsync(Guid.NewGuid(), Roles.AdministradorDeInstitucion, Ct);
+
+        Assert.Equal("sin_permiso", areas.Error!.Codigo);
+        Assert.Equal(0, _repositorio.AreasConsultadas);
+    }
+
     // Expediente de gestión y regla del propio expediente (FR-233, FR-240)
 
     [Fact]

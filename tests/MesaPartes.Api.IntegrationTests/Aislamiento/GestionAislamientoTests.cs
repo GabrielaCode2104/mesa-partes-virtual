@@ -166,7 +166,29 @@ public sealed class GestionAislamientoTests(AccesorioPostgres postgres) : IAsync
         Assert.Equal(0, await _escenario.ContarAsync($"SELECT count(*) FROM observaciones WHERE expediente_id = '{_deB.EnRevision}'"));
     }
 
+    [Fact]
+    public async Task Las_areas_de_destino_de_una_institucion_no_traen_las_de_la_otra()
+    {
+        // T392 (enmienda 14): cada siembra tiene «Mesa de partes» y el área de su responsable.
+        var deA = await AreasAsync(_a);
+        var deB = await AreasAsync(_b);
+
+        Assert.Equal(["Área de 70000002", "Mesa de partes"], deA.Select(a => a.Nombre));
+        Assert.Equal(["Área de 80000002", "Mesa de partes"], deB.Select(a => a.Nombre));
+        Assert.Contains(_a.AreaDeLaResponsable, deA.Select(a => a.Id));
+        Assert.DoesNotContain(_b.AreaDeLaResponsable, deA.Select(a => a.Id));
+        Assert.Empty(deA.Select(a => a.Id).Intersect(deB.Select(a => a.Id)));
+    }
+
     // ---------- ayudantes ----------
+
+    private async Task<List<(Guid Id, string? Nombre)>> AreasAsync(SiembraDeGestion siembra)
+    {
+        var respuesta = await _escenario.PedirAsync(HttpMethod.Get, "/gestion/areas", siembra.Subdominio, cookie: siembra.CookieDeMesa);
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        return [.. (await EscenarioDeInvitaciones.JsonAsync(respuesta)).GetProperty("areas").EnumerateArray()
+            .Select(a => (a.GetProperty("id").GetGuid(), a.GetProperty("nombre").GetString()))];
+    }
 
     /// <summary>
     /// Mesa de partes verifica y deriva un expediente y observa otro con el dominio, y guarda la hoja de ruta, las filas y la
