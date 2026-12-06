@@ -223,7 +223,7 @@ describe('rutas de una institución', () => {
     const SIN_PANEL = [
       ['mesa_partes', 'Lucía Ayala Pariona', 'Secretaría', 'Bandeja de mesa de partes'],
       ['responsable_area', 'Carlos Huamaní Rojas', 'Coordinación académica', 'Bandeja de su área'],
-      ['director', 'Jorge Palomino Ccori', 'Dirección', 'Para aprobación y firma'],
+      ['director', 'Jorge Palomino Ccori', 'Dirección', 'Bandeja de dirección'], // con área, enmienda 19 (T402)
     ] as const
 
     it.each(SIN_PANEL)(
@@ -260,7 +260,7 @@ describe('rutas de una institución', () => {
       async (ruta) => {
         mostrar('institucion', ruta, clienteDelPanel(() => Response.json(cuentaDe('director', 'Jorge Palomino Ccori', 'Dirección'))))
 
-        expect(await screen.findByRole('heading', { level: 1, name: 'Para aprobación y firma' })).toBeInTheDocument()
+        expect(await screen.findByRole('heading', { level: 1, name: 'Bandeja de dirección' })).toBeInTheDocument()
         expect(screen.queryByRole('navigation', { name: 'Secciones de administración' })).toBeNull()
       },
     )
