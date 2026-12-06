@@ -2293,6 +2293,30 @@ components:
           type: boolean
         diasHabilesRestantes:
           type: integer
+        plazoSubsanacionDias:
+          type: integer
+          description: |
+            Enmienda 17 (P133). Plazo de subsanación vigente de la institución, en días hábiles. La pantalla 56 lo dice
+            al observar sin que mesa de partes necesite leer la configuración, que es del administrador.
+        observacion:
+          type: object
+          description: |
+            Enmienda 17 (P133). La observación vigente. Solo viene con el expediente en estado `observado`. Con `vencida`
+            la pantalla 55 ofrece «Archivar como no presentado» (FR-231); sin ella no lo ofrece.
+          required: [motivo, requisitos, subsanarHasta, vencida]
+          properties:
+            motivo:
+              type: string
+            requisitos:
+              type: array
+              description: Texto de cada requisito observado
+              items:
+                type: string
+            subsanarHasta:
+              type: string
+              format: date-time
+            vencida:
+              type: boolean
         ruta:
           type: array
           items:
