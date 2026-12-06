@@ -49,7 +49,8 @@ public sealed record RequisitoAVerificarVista(string Clave, string Texto, string
 /// <summary>Movimiento de la hoja de ruta para el personal (esquema <c>Movimiento</c>).</summary>
 public sealed record MovimientoDeGestionVista(
     int Secuencia, string Accion, DateTimeOffset CreadoEn, string Actor, string? Desde, string? Hacia, string? EstadoAnterior,
-    string EstadoNuevo, string? Comentario, bool EsDesvio);
+    string EstadoNuevo, string? Comentario, bool EsDesvio, IReadOnlyList<string>? RequisitosObservados = null,
+    IReadOnlyList<Guid>? Adjuntos = null);
 
 /// <summary>Expediente con su hoja de ruta completa para el personal (esquema <c>ExpedienteDeGestion</c>, FR-230, FR-233, FR-235).</summary>
 public sealed record ExpedienteDeGestionVista(

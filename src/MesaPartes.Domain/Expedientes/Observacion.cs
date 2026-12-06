@@ -46,6 +46,12 @@ public sealed class Observacion : IPerteneceAInstitucion
 
     public DateTimeOffset? SubsanadaEn { get; private set; }
 
+    /// <summary>Documentos corregidos enviados con la subsanación (enmienda 19, FR-292); vacío mientras está pendiente.</summary>
+    public IReadOnlyList<Guid> AdjuntosDeSubsanacion { get; private set; } = [];
+
+    /// <summary>Movimiento <c>subsanado</c> de la hoja de ruta que la cerró (enmienda 19, FR-292).</summary>
+    public Guid? MovimientoSubsanadoId { get; private set; }
+
     /// <summary>Estado en un instante: una pendiente con el plazo pasado figura <c>vencida</c>.</summary>
     public string EstadoEn(DateTimeOffset ahora)
         => Estado == EstadoDeObservacion.Pendiente && ahora > PlazoSubsanacionHasta ? EstadoDeObservacion.Vencida : Estado;
@@ -67,10 +73,13 @@ public sealed class Observacion : IPerteneceAInstitucion
             ObservadaEn = observadaEn,
         };
 
-    internal void MarcarSubsanada(DateTimeOffset subsanadaEn)
+    /// <summary>Cierra la observación con los documentos enviados y el movimiento <c>subsanado</c> (enmienda 19, FR-292).</summary>
+    internal void MarcarSubsanada(DateTimeOffset subsanadaEn, Guid movimientoSubsanadoId, IReadOnlyList<Guid> documentos)
     {
         Estado = EstadoDeObservacion.Subsanada;
         SubsanadaEn = subsanadaEn;
+        MovimientoSubsanadoId = movimientoSubsanadoId;
+        AdjuntosDeSubsanacion = [.. documentos];
     }
 }
 

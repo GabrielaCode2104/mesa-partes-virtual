@@ -162,6 +162,29 @@ public class ObservacionYSubsanacionTests
         Assert.Equal(Expediente.RolDelAdministrado, cambio.Valor.Movimientos[0].ActorRol);
     }
 
+    [Fact]
+    public void Subsanar_con_documentos_los_guarda_en_la_observacion_con_el_movimiento_subsanado()
+    {
+        // Enmienda 19 (T399, FR-292).
+        var expediente = Presentar();
+        var observacion = Observar(expediente, Lima(3, 10)).Observacion!;
+        Guid[] documentos = [Guid.NewGuid(), Guid.NewGuid()];
+
+        var cambio = expediente.Subsanar(expediente.SolicitanteId, observacion, Horario, SinInhabiles, 4, Lima(4, 9), documentos: documentos);
+
+        Assert.Equal(documentos, observacion.AdjuntosDeSubsanacion);
+        Assert.Equal(cambio.Valor.Movimientos.Single(m => m.Accion == AccionDeMovimiento.Subsanado).Id, observacion.MovimientoSubsanadoId);
+    }
+
+    [Fact]
+    public void Una_observacion_pendiente_no_tiene_documentos_ni_movimiento_subsanado()
+    {
+        var observacion = Observar(Presentar(), Lima(3, 10)).Observacion!;
+
+        Assert.Empty(observacion.AdjuntosDeSubsanacion);
+        Assert.Null(observacion.MovimientoSubsanadoId);
+    }
+
     [Theory]
     [InlineData(6, 10, 6, 15, 15)] // observado y subsanado el domingo: sin tiempo hábil, vence igual
     [InlineData(4, 18, 5, 10, 15)] // observado el viernes después del cierre y subsanado el sábado: vence igual

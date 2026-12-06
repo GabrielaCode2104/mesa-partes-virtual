@@ -106,10 +106,11 @@ public class Adjunto : IPerteneceAInstitucion
 
     /// <summary>
     /// Documento corregido que el solicitante sube a su expediente observado (FR-231), de solo inserción: PDF, JPEG o PNG, como los
-    /// requisitos. No responde a un requisito en particular; la observación dice cuáles se observaron.
+    /// requisitos. Responde al requisito observado que corrige (enmienda 19, FR-292); sin requisito solo si la observación no
+    /// pide documentos.
     /// </summary>
     public static Adjunto DeSubsanacion(
-        Guid institucionId, Guid expedienteId, string? nombreOriginal, DocumentoValidado documento, DateTimeOffset ahora)
+        Guid institucionId, Guid expedienteId, Guid? requisitoId, string? nombreOriginal, DocumentoValidado documento, DateTimeOffset ahora)
     {
         ArgumentNullException.ThrowIfNull(documento);
         var id = Guid.CreateVersion7();
@@ -119,6 +120,7 @@ public class Adjunto : IPerteneceAInstitucion
             InstitucionId = institucionId,
             ExpedienteId = expedienteId,
             Rol = RolDeAdjunto.Subsanacion,
+            RequisitoId = requisitoId,
             NombreOriginalEnClaro = LimpiarNombre(nombreOriginal, documento),
             TipoContenido = documento.TipoCorto,
             TamanoBytes = documento.Tamano,

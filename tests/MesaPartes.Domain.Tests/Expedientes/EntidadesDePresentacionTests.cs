@@ -119,12 +119,14 @@ public sealed class EntidadesDePresentacionTests
         var expediente = Guid.NewGuid();
         var png = ReglasDeDocumentos.Validar([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00]).Valor;
 
-        var adjunto = Adjunto.DeSubsanacion(Institucion, expediente, "C:\\fotos\\Solicitud firmada de Rosa.png", png, Ahora);
+        var requisito = Guid.NewGuid();
+
+        var adjunto = Adjunto.DeSubsanacion(Institucion, expediente, requisito, "C:\\fotos\\Solicitud firmada de Rosa.png", png, Ahora);
 
         Assert.NotEqual(Guid.Empty, adjunto.Id);
         Assert.Equal(expediente, adjunto.ExpedienteId);
         Assert.Null(adjunto.BorradorId);
-        Assert.Null(adjunto.RequisitoId);
+        Assert.Equal(requisito, adjunto.RequisitoId); // enmienda 19 (T399): responde al requisito observado que corrige
         Assert.Equal(RolDeAdjunto.Subsanacion, adjunto.Rol);
         Assert.Equal("Solicitud firmada de Rosa.png", adjunto.NombreOriginalEnClaro);
         Assert.Equal("png", adjunto.TipoContenido);

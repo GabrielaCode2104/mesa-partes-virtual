@@ -724,6 +724,11 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid[]>("AdjuntosDeSubsanacion")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("adjuntos_subsanacion");
+
                     b.Property<string>("Estado")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -746,6 +751,10 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                     b.Property<Guid>("MovimientoId")
                         .HasColumnType("uuid")
                         .HasColumnName("movimiento_id");
+
+                    b.Property<Guid?>("MovimientoSubsanadoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("movimiento_subsanado_id");
 
                     b.Property<DateTimeOffset>("ObservadaEn")
                         .HasColumnType("timestamp with time zone")

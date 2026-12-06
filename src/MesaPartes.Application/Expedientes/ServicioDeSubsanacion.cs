@@ -42,7 +42,8 @@ public sealed class ServicioDeSubsanacion(
         "validacion", "Algún documento no es una corrección de esta observación. Súbalo de nuevo y vuelva a enviar la subsanación.");
 
     public async Task<Resultado<AdjuntoVista>> SubirCorreccionAsync(
-        Guid solicitanteId, Guid expedienteId, string? nombreOriginal, ReadOnlyMemory<byte> contenido, CancellationToken cancelacion)
+        Guid solicitanteId, Guid expedienteId, Guid? requisitoId, string? nombreOriginal, ReadOnlyMemory<byte> contenido,
+        CancellationToken cancelacion)
     {
         var expediente = await DelSolicitanteAsync(solicitanteId, expedienteId, cancelacion);
         if (expediente is null)
@@ -60,6 +61,13 @@ public sealed class ServicioDeSubsanacion(
             return Resultado.Fallo<AdjuntoVista>(await TransicionRechazadaAsync(solicitanteId, expediente.Id, error, cancelacion));
         }
 
+        // Enmienda 19 (FR-292): el documento corrige un requisito observado que pide documento, o ninguno si no hay tales.
+        var requisitoInvalido = RequisitoInvalido(expediente.TramiteCongelado, observacion, requisitoId);
+        if (requisitoInvalido is not null)
+        {
+            return Resultado.Fallo<AdjuntoVista>(requisitoInvalido);
+        }
+
         var documento = ReglasDeDocumentos.Validar(contenido.Span);
         var cupo = await repositorio.CupoDelExpedienteAsync(expediente.Id, cancelacion);
         Resultado aceptado = documento.EsFallo ? documento : ReglasDeDocumentos.ComprobarCupo(cupo.Archivos, cupo.Bytes, documento.Valor.Tamano);
@@ -70,7 +78,7 @@ public sealed class ServicioDeSubsanacion(
             return Resultado.Fallo<AdjuntoVista>(aceptado.Error!);
         }
 
-        var adjunto = Adjunto.DeSubsanacion(contexto.InstitucionId, expediente.Id, nombreOriginal, documento.Valor, ahora);
+        var adjunto = Adjunto.DeSubsanacion(contexto.InstitucionId, expediente.Id, requisitoId, nombreOriginal, documento.Valor, ahora);
         await almacen.GuardarAsync(contexto.InstitucionId, adjunto.Id, adjunto.ClaveObjeto, contenido, cancelacion);
         repositorio.Agregar(adjunto);
         Auditar(CatalogoDeAcciones.AdjuntoSubido, ResultadoDeAuditoria.Exito, solicitanteId, EntidadAdjunto, adjunto.Id);
@@ -93,7 +101,7 @@ public sealed class ServicioDeSubsanacion(
         }
 
         return Resultado.Exito(new AdjuntoVista(
-            adjunto.Id, adjunto.Rol, null, adjunto.NombreOriginalEnClaro!, adjunto.TipoContenido, adjunto.TamanoBytes, adjunto.Sha256, adjunto.SubidoEn));
+            adjunto.Id, adjunto.Rol, adjunto.RequisitoId, adjunto.NombreOriginalEnClaro!, adjunto.TipoContenido, adjunto.TamanoBytes, adjunto.Sha256, adjunto.SubidoEn));
     }
 
     public async Task<Resultado<ExpedienteDelAdministradoVista>> SubsanarAsync(
@@ -128,7 +136,8 @@ public sealed class ServicioDeSubsanacion(
         var secuencia = await repositorio.SiguienteSecuenciaAsync(expediente.Id, cancelacion);
         var calendarioDeLaInstitucion = await calendario.ObtenerAsync(cancelacion);
         var cambio = expediente.Subsanar(
-            solicitanteId, observacion, calendarioDeLaInstitucion.Horario, calendarioDeLaInstitucion.DiasInhabiles, secuencia, ahora, comentario);
+            solicitanteId, observacion, calendarioDeLaInstitucion.Horario, calendarioDeLaInstitucion.DiasInhabiles, secuencia, ahora, comentario,
+            [.. adjuntoIds.Distinct()]);
         if (cambio.EsFallo)
         {
             return Resultado.Fallo<ExpedienteDelAdministradoVista>(cambio.Error!.Codigo == "transicion_no_permitida"
@@ -167,6 +176,30 @@ public sealed class ServicioDeSubsanacion(
         var validos = encontrados.Count(a => a.Rol == RolDeAdjunto.Subsanacion && a.SubidoEn >= observacion.ObservadaEn);
         return validos == pedidos.Count ? null : DocumentoAjeno;
     }
+
+    /// <summary>
+    /// Nulo si el requisito sirve (enmienda 19, FR-292): con requisitos observados que piden documento, debe ser uno de ellos; sin
+    /// ellos (por ejemplo, solo la relación con el estudiante), el documento va sin requisito.
+    /// </summary>
+    private static ErrorDeDominio? RequisitoInvalido(TramiteCongelado tramite, Observacion observacion, Guid? requisitoId)
+    {
+        var conDocumento = tramite.Requisitos
+            .Where(r => r.NombreDocumento is not null && observacion.RequisitosObservados.Contains(r.Id.ToString()))
+            .Select(r => r.Id)
+            .ToList();
+        if (conDocumento.Count == 0)
+        {
+            return requisitoId is null ? null : RequisitoNoObservado;
+        }
+
+        return requisitoId is { } id && conDocumento.Contains(id) ? null : requisitoId is null ? SinRequisito : RequisitoNoObservado;
+    }
+
+    private static readonly ErrorDeDominio SinRequisito = ErrorDeDominio.Validacion(
+        "validacion", "Indique a qué requisito observado corresponde el documento corregido.");
+
+    private static readonly ErrorDeDominio RequisitoNoObservado = ErrorDeDominio.Validacion(
+        "validacion", "Ese requisito no está observado o no pide documento. Elija uno de los requisitos observados.");
 
     /// <summary>El expediente con seguimiento de cambios, solo si lo presentó esta cuenta.</summary>
     private async Task<Expediente?> DelSolicitanteAsync(Guid solicitanteId, Guid expedienteId, CancellationToken cancelacion)

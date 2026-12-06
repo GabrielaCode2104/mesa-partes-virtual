@@ -61,6 +61,8 @@ public sealed class SubsanacionTests
 
     private string Solicitud => _expediente.TramiteCongelado.Requisitos[0].Id.ToString();
 
+    private Guid SolicitudId => _expediente.TramiteCongelado.Requisitos[0].Id;
+
     private static byte[] Pdf() => Encoding.ASCII.GetBytes("%PDF-1.7\nsolicitud firmada\n%%EOF");
 
     private List<string> Acciones() => [.. _auditoria.Eventos.Select(e => e.Accion)];
@@ -73,7 +75,7 @@ public sealed class SubsanacionTests
 
     private async Task<Guid> SubirCorreccionAsync()
     {
-        var subida = await _subsanacion.SubirCorreccionAsync(_solicitante, _expediente.Id, "solicitud firmada.pdf", Pdf(), Ct);
+        var subida = await _subsanacion.SubirCorreccionAsync(_solicitante, _expediente.Id, SolicitudId, "solicitud firmada.pdf", Pdf(), Ct);
         Assert.True(subida.EsExito);
         return subida.Valor.Id;
     }
@@ -85,7 +87,7 @@ public sealed class SubsanacionTests
     {
         await ObservarAsync();
 
-        var subida = await _subsanacion.SubirCorreccionAsync(_solicitante, _expediente.Id, "solicitud firmada.pdf", Pdf(), Ct);
+        var subida = await _subsanacion.SubirCorreccionAsync(_solicitante, _expediente.Id, SolicitudId, "solicitud firmada.pdf", Pdf(), Ct);
 
         Assert.True(subida.EsExito);
         Assert.Equal(RolDeAdjunto.Subsanacion, subida.Valor.Rol);
@@ -102,7 +104,7 @@ public sealed class SubsanacionTests
     [Fact]
     public async Task Sin_observacion_pendiente_subir_es_transicion_no_permitida_auditada_y_no_guarda_nada()
     {
-        var subida = await _subsanacion.SubirCorreccionAsync(_solicitante, _expediente.Id, "solicitud.pdf", Pdf(), Ct);
+        var subida = await _subsanacion.SubirCorreccionAsync(_solicitante, _expediente.Id, SolicitudId, "solicitud.pdf", Pdf(), Ct);
 
         Assert.Equal("transicion_no_permitida", subida.Error!.Codigo);
         Assert.Equal(TipoDeError.Conflicto, subida.Error.Tipo);
@@ -116,7 +118,7 @@ public sealed class SubsanacionTests
     {
         await ObservarAsync();
 
-        var subida = await _subsanacion.SubirCorreccionAsync(_solicitante, _expediente.Id, "solicitud.txt", Encoding.ASCII.GetBytes("hola"), Ct);
+        var subida = await _subsanacion.SubirCorreccionAsync(_solicitante, _expediente.Id, SolicitudId, "solicitud.txt", Encoding.ASCII.GetBytes("hola"), Ct);
 
         Assert.Equal("archivo_no_permitido", subida.Error!.Codigo);
         Assert.Empty(_repositorio.Adjuntos);
@@ -131,7 +133,7 @@ public sealed class SubsanacionTests
         var adjunto = await SubirCorreccionAsync();
         var otro = Guid.NewGuid();
 
-        var subida = await _subsanacion.SubirCorreccionAsync(otro, _expediente.Id, "solicitud.pdf", Pdf(), Ct);
+        var subida = await _subsanacion.SubirCorreccionAsync(otro, _expediente.Id, SolicitudId, "solicitud.pdf", Pdf(), Ct);
         var subsanado = await _subsanacion.SubsanarAsync(otro, _expediente.Id, [adjunto], null, Ct);
 
         Assert.Equal("no_encontrado", subida.Error!.Codigo);
@@ -291,5 +293,135 @@ public sealed class SubsanacionTests
 
         Assert.Null(seguimiento.Observacion);
         Assert.False(seguimiento.PlazoSuspendido);
+    }
+
+    // Enmienda 19 (T399, FR-292): el documento corregido responde a un requisito observado y reemplaza al anterior
+
+    /// <summary>El documento que la solicitante presentó con el expediente para el requisito de la solicitud.</summary>
+    private Adjunto AgregarOriginal()
+    {
+        var original = new Adjunto
+        {
+            Id = Guid.CreateVersion7(),
+            InstitucionId = Institucion,
+            ExpedienteId = _expediente.Id,
+            Rol = RolDeAdjunto.Requisito,
+            RequisitoId = SolicitudId,
+            NombreOriginalEnClaro = "solicitud.pdf",
+            TipoContenido = "pdf",
+            TamanoBytes = 1024,
+            Sha256 = new string('a', 64),
+            ClaveObjeto = "original",
+            SubidoEn = Presentado,
+        };
+        _repositorio.Adjuntos.Add(original);
+        return original;
+    }
+
+    private async Task<ExpedienteDeGestionVista> VistaDelPersonalAsync()
+    {
+        var vista = await _gestion.ObtenerAsync(_mesa.Id, _mesa.Rol, _expediente.Id, Ct);
+        Assert.True(vista.EsExito);
+        return vista.Valor;
+    }
+
+    [Fact]
+    public async Task El_documento_corregido_guarda_el_requisito_observado_que_corrige()
+    {
+        await ObservarAsync();
+
+        var subida = await _subsanacion.SubirCorreccionAsync(_solicitante, _expediente.Id, SolicitudId, "solicitud firmada.pdf", Pdf(), Ct);
+
+        Assert.True(subida.EsExito);
+        Assert.Equal(SolicitudId, subida.Valor.RequisitoId);
+        Assert.Equal(SolicitudId, Assert.Single(_repositorio.Adjuntos).RequisitoId);
+    }
+
+    [Fact]
+    public async Task Un_documento_sin_requisito_o_de_un_requisito_no_observado_es_validacion_y_no_se_guarda()
+    {
+        await ObservarAsync();
+
+        var sinRequisito = await _subsanacion.SubirCorreccionAsync(_solicitante, _expediente.Id, null, "solicitud.pdf", Pdf(), Ct);
+        var noObservado = await _subsanacion.SubirCorreccionAsync(_solicitante, _expediente.Id, Guid.NewGuid(), "solicitud.pdf", Pdf(), Ct);
+
+        Assert.Equal("validacion", sinRequisito.Error?.Codigo);
+        Assert.Equal("validacion", noObservado.Error?.Codigo);
+        Assert.Empty(_repositorio.Adjuntos);
+        Assert.Empty(_almacen.Objetos);
+    }
+
+    [Fact]
+    public async Task El_seguimiento_trae_cada_requisito_observado_con_su_clave_y_el_documento_que_pide()
+    {
+        await ObservarAsync();
+
+        var observacion = (await _misExpedientes.ObtenerAsync(_solicitante, _expediente.Id, Ct)).Valor.Observacion!;
+
+        var requisito = Assert.Single(observacion.RequisitosObservados!);
+        Assert.Equal(new RequisitoObservadoVista(Solicitud, "Solicitud dirigida al director", "Solicitud"), requisito);
+    }
+
+    [Fact]
+    public async Task Al_subsanar_la_observacion_guarda_los_documentos_enviados_y_el_movimiento_subsanado()
+    {
+        await ObservarAsync();
+        var enviado = await SubirCorreccionAsync();
+        await SubirCorreccionAsync(); // subido y no enviado
+
+        Assert.True((await _subsanacion.SubsanarAsync(_solicitante, _expediente.Id, [enviado], null, Ct)).EsExito);
+
+        var observacion = Assert.Single(_repositorio.Observaciones);
+        Assert.Equal([enviado], observacion.AdjuntosDeSubsanacion);
+        Assert.Equal(_repositorio.Movimientos.Single(m => m.Accion == AccionDeMovimiento.Subsanado).Id, observacion.MovimientoSubsanadoId);
+    }
+
+    [Fact]
+    public async Task Para_el_personal_el_original_queda_reemplazado_y_un_documento_no_enviado_no_se_ve()
+    {
+        var original = AgregarOriginal();
+        await ObservarAsync();
+        var enviado = await SubirCorreccionAsync();
+        var noEnviado = await SubirCorreccionAsync();
+        Assert.True((await _subsanacion.SubsanarAsync(_solicitante, _expediente.Id, [enviado], null, Ct)).EsExito);
+
+        var adjuntos = (await VistaDelPersonalAsync()).Adjuntos;
+
+        Assert.Equal([original.Id, enviado], adjuntos.Select(a => a.Id));
+        Assert.True(adjuntos.Single(a => a.Id == original.Id).Reemplazado);
+        Assert.False(adjuntos.Single(a => a.Id == enviado).Reemplazado);
+        Assert.DoesNotContain(adjuntos, a => a.Id == noEnviado);
+    }
+
+    [Fact]
+    public async Task Mientras_no_se_envia_la_subsanacion_el_original_sigue_vigente_y_la_correccion_no_se_ve()
+    {
+        var original = AgregarOriginal();
+        await ObservarAsync();
+        await SubirCorreccionAsync();
+
+        var adjunto = Assert.Single((await VistaDelPersonalAsync()).Adjuntos);
+
+        Assert.Equal(original.Id, adjunto.Id);
+        Assert.False(adjunto.Reemplazado);
+    }
+
+    [Fact]
+    public async Task La_hoja_de_ruta_trae_los_requisitos_en_observado_y_los_documentos_en_subsanado()
+    {
+        await ObservarAsync();
+        var enviado = await SubirCorreccionAsync();
+        Assert.True((await _subsanacion.SubsanarAsync(_solicitante, _expediente.Id, [enviado], null, Ct)).EsExito);
+
+        var movimientos = (await VistaDelPersonalAsync()).Movimientos;
+
+        var observado = movimientos.Single(m => m.Accion == AccionDeMovimiento.Observado);
+        var subsanado = movimientos.Single(m => m.Accion == AccionDeMovimiento.Subsanado);
+        Assert.Equal(["Solicitud dirigida al director"], observado.RequisitosObservados);
+        Assert.Null(observado.Adjuntos);
+        Assert.Equal([enviado], subsanado.Adjuntos);
+        Assert.Null(subsanado.RequisitosObservados);
+        Assert.All(movimientos.Where(m => m.Accion is not (AccionDeMovimiento.Observado or AccionDeMovimiento.Subsanado)),
+            m => Assert.True(m.RequisitosObservados is null && m.Adjuntos is null));
     }
 }

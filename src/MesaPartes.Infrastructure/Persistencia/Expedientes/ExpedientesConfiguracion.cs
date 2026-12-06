@@ -362,6 +362,18 @@ public sealed class ObservacionConfiguracion : IEntityTypeConfiguration<Observac
         builder.Property(o => o.ObservadaEn).HasColumnName("observada_en").IsRequired();
         builder.Property(o => o.SubsanadaEn).HasColumnName("subsanada_en");
 
+        // Enmienda 19 (T399, FR-292): los documentos enviados con la subsanación y el movimiento subsanado.
+        builder.Property(o => o.AdjuntosDeSubsanacion).HasColumnName("adjuntos_subsanacion").HasColumnType("uuid[]")
+            .HasConversion(
+                lista => lista.ToArray(),
+                arreglo => (IReadOnlyList<Guid>)arreglo.ToList(),
+                new ValueComparer<IReadOnlyList<Guid>>(
+                    (a, b) => a!.SequenceEqual(b!),
+                    lista => lista.Aggregate(0, (hash, id) => HashCode.Combine(hash, id.GetHashCode())),
+                    lista => lista.ToList()))
+            .IsRequired();
+        builder.Property(o => o.MovimientoSubsanadoId).HasColumnName("movimiento_subsanado_id");
+
         builder.HasOne<Institucion>().WithMany().HasForeignKey(o => o.InstitucionId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Expediente>().WithMany().HasForeignKey(o => o.ExpedienteId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Movimiento>().WithMany().HasForeignKey(o => o.MovimientoId).OnDelete(DeleteBehavior.Restrict);

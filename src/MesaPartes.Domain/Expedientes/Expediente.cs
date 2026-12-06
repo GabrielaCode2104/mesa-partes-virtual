@@ -470,7 +470,7 @@ public sealed class Expediente : IPerteneceAInstitucion
     /// </summary>
     public Resultado<CambioDeGestion> Subsanar(
         Guid solicitanteId, Observacion observacion, HorarioDeAtencion horario, IReadOnlySet<DateOnly> diasInhabiles, int secuencia,
-        DateTimeOffset ahora, string? comentario = null)
+        DateTimeOffset ahora, string? comentario = null, IReadOnlyList<Guid>? documentos = null)
     {
         ArgumentNullException.ThrowIfNull(observacion);
 
@@ -511,7 +511,6 @@ public sealed class Expediente : IPerteneceAInstitucion
         }
 
         var anterior = Estado;
-        observacion.MarcarSubsanada(ahora);
         Estado = EstadoDeExpediente.EnRevision;
         PlazoSuspendido = false;
         DiasRestantesSuspension = null;
@@ -519,9 +518,14 @@ public sealed class Expediente : IPerteneceAInstitucion
         PorVencerDesde = plazo.Valor.PorVencerDesde;
         Version++;
 
+        var subsanado = NuevoMovimiento(
+            AccionDeMovimiento.Subsanado, solicitanteId, RolDelAdministrado, secuencia, ahora, anterior, EstadoDeExpediente.EnRevision,
+            comentario: comentarioLimpio);
+        observacion.MarcarSubsanada(ahora, subsanado.Id, documentos ?? []);
+
         return Resultado.Exito(new CambioDeGestion(
         [
-            NuevoMovimiento(AccionDeMovimiento.Subsanado, solicitanteId, RolDelAdministrado, secuencia, ahora, anterior, comentario: comentarioLimpio),
+            subsanado,
             NuevoMovimiento(AccionDeMovimiento.PlazoReanudado, solicitanteId, RolDelAdministrado, secuencia + 1, ahora, Estado),
         ]));
     }

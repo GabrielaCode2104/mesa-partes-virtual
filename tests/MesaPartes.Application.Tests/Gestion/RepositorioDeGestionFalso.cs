@@ -1,4 +1,5 @@
 using MesaPartes.Application.Gestion;
+using MesaPartes.Application.Presentacion;
 using MesaPartes.Domain.Documentos;
 using MesaPartes.Domain.Expedientes;
 
@@ -58,6 +59,9 @@ internal sealed class RepositorioDeGestionFalso : IRepositorioDeGestion
 
     public Task<IReadOnlyList<Movimiento>> HojaDeRutaAsync(Guid expedienteId, CancellationToken cancelacion)
         => Task.FromResult<IReadOnlyList<Movimiento>>([.. Movimientos.Where(m => m.ExpedienteId == expedienteId).OrderBy(m => m.Secuencia)]);
+
+    public Task<IReadOnlyList<Observacion>> ObservacionesAsync(Guid expedienteId, CancellationToken cancelacion)
+        => Task.FromResult<IReadOnlyList<Observacion>>([.. Observaciones.Where(o => o.ExpedienteId == expedienteId).OrderBy(o => o.ObservadaEn)]);
 
     public Task<Observacion?> ObservacionPendienteAsync(Guid expedienteId, CancellationToken cancelacion)
         => Task.FromResult(Observaciones.LastOrDefault(o => o.ExpedienteId == expedienteId && o.Estado == EstadoDeObservacion.Pendiente));
@@ -131,6 +135,12 @@ internal sealed class RepositorioDeGestionFalso : IRepositorioDeGestion
             new PersonaDeGestionVista("Rosa", "4•••••78"),
             new BeneficiarioDeGestionVista("Rosa", "4•••••78", "estudiante", "5.º de secundaria", datos.Relacion),
             e.PresentadoEn, e.VenceEn, e.PlazoSuspendido, e.DiasRestantesSuspension,
-            [], [], [], [], []));
+            [], [],
+            // Como Infrastructure: toda la hoja de ruta y todos los adjuntos del expediente, sin filtrar (T399).
+            [.. Movimientos.Where(m => m.ExpedienteId == expedienteId).OrderBy(m => m.Secuencia).Select(m => new MovimientoDeGestionVista(
+                m.Secuencia, m.Accion, m.OcurridoEn, "Sistema", null, null, m.EstadoAnterior, m.EstadoNuevo ?? e.Estado, m.Comentario, m.EsDesvio))],
+            [.. Adjuntos.Where(a => a.ExpedienteId == expedienteId).OrderBy(a => a.SubidoEn).Select(a => new AdjuntoVista(
+                a.Id, a.Rol, a.RequisitoId, a.NombreOriginalEnClaro ?? string.Empty, a.TipoContenido, a.TamanoBytes, a.Sha256, a.SubidoEn))],
+            []));
     }
 }

@@ -70,15 +70,27 @@ public sealed class ServicioDeMisExpedientes(
     {
         ArgumentNullException.ThrowIfNull(observacion);
         ArgumentNullException.ThrowIfNull(tramite);
-        var requisitos = observacion.RequisitosObservados
-            .Select(clave => clave == ClaveDeVerificacion.RelacionEstudiante
-                ? TextoDeLaRelacion
-                : tramite.Requisitos.FirstOrDefault(r => r.Id.ToString() == clave)?.Texto)
-            .OfType<string>()
-            .ToList();
+        var observados = RequisitosObservados(observacion, tramite);
         return new ObservacionDelAdministradoVista(
-            observacion.Motivo ?? string.Empty, requisitos, observacion.PlazoSubsanacionHasta,
-            observacion.EstadoEn(ahora) == EstadoDeObservacion.Vencida);
+            observacion.Motivo ?? string.Empty, [.. observados.Select(r => r.Texto)], observacion.PlazoSubsanacionHasta,
+            observacion.EstadoEn(ahora) == EstadoDeObservacion.Vencida, observados);
+    }
+
+    /// <summary>
+    /// Cada requisito observado con su clave, su texto y el documento que pide, si pide uno (enmienda 19, FR-292). Una clave que ya
+    /// no está en el trámite congelado se omite.
+    /// </summary>
+    public static IReadOnlyList<RequisitoObservadoVista> RequisitosObservados(Observacion observacion, TramiteCongelado tramite)
+    {
+        ArgumentNullException.ThrowIfNull(observacion);
+        ArgumentNullException.ThrowIfNull(tramite);
+        return [.. observacion.RequisitosObservados
+            .Select(clave => clave == ClaveDeVerificacion.RelacionEstudiante
+                ? new RequisitoObservadoVista(clave, TextoDeLaRelacion, null)
+                : tramite.Requisitos.FirstOrDefault(r => r.Id.ToString() == clave) is { } requisito
+                    ? new RequisitoObservadoVista(clave, requisito.Texto, requisito.NombreDocumento)
+                    : null)
+            .OfType<RequisitoObservadoVista>()];
     }
 
     private const string TextoDeLaRelacion = "Relación con el estudiante verificada con los registros de la institución";

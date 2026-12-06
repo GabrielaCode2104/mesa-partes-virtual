@@ -42,7 +42,8 @@ public sealed class ExpedientesController(IMisExpedientes expedientes, ISubsanac
     [Authorize(Policy = Politicas.AdministradoConCasilla)]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(LimiteDeLaSubida)]
-    public async Task<IActionResult> SubirCorreccion(Guid expedienteId, IFormFile? archivo, CancellationToken cancelacion)
+    public async Task<IActionResult> SubirCorreccion(
+        Guid expedienteId, IFormFile? archivo, [FromForm] Guid? requisitoId, CancellationToken cancelacion)
     {
         if (archivo is null || archivo.Length == 0)
         {
@@ -53,7 +54,7 @@ public sealed class ExpedientesController(IMisExpedientes expedientes, ISubsanac
         using var memoria = new MemoryStream((int)archivo.Length);
         await flujo.CopyToAsync(memoria, cancelacion);
         var resultado = await subsanacion.SubirCorreccionAsync(
-            UsuarioId, expedienteId, archivo.FileName, memoria.GetBuffer().AsMemory(0, (int)memoria.Length), cancelacion);
+            UsuarioId, expedienteId, requisitoId, archivo.FileName, memoria.GetBuffer().AsMemory(0, (int)memoria.Length), cancelacion);
         return resultado.EsFallo
             ? RespuestasDeError.De(resultado.Error!)
             : Created($"/expedientes/{expedienteId}/adjuntos/{resultado.Valor.Id}/contenido", resultado.Valor);

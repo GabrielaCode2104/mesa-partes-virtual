@@ -68,6 +68,9 @@ public interface IRepositorioDeGestion
     /// <summary>Las áreas activas de la institución activa, ordenadas por nombre (T392).</summary>
     Task<IReadOnlyList<AreaDeGestionVista>> AreasActivasAsync(CancellationToken cancelacion);
 
+    /// <summary>Todas las observaciones del expediente, en el orden en que se abrieron (enmienda 19, FR-292).</summary>
+    Task<IReadOnlyList<Observacion>> ObservacionesAsync(Guid expedienteId, CancellationToken cancelacion);
+
     /// <summary>La vista del expediente para el personal, sin las acciones permitidas (las calcula Application); nula si no existe.</summary>
     Task<ExpedienteDeGestionVista?> VistaAsync(Guid expedienteId, CancellationToken cancelacion);
 }

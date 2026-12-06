@@ -157,13 +157,23 @@ internal sealed class SiembraDeGestion
         Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
     }
 
-    /// <summary><c>POST /expedientes/{id}/adjuntos</c>: el administrado sube un documento corregido.</summary>
-    public Task<HttpResponseMessage> SubirCorreccionAsync(Guid expediente, string cookie, byte[]? contenido = null)
+    /// <summary>
+    /// <c>POST /expedientes/{id}/adjuntos</c>: el administrado sube un documento corregido. Sin <paramref name="requisitoId"/> lo
+    /// sube para el primer requisito a verificar, el que observa <see cref="ObservarAsync"/> (enmienda 19, T399).
+    /// </summary>
+    public async Task<HttpResponseMessage> SubirCorreccionAsync(Guid expediente, string cookie, byte[]? contenido = null, Guid? requisitoId = null)
     {
+        var requisito = requisitoId ?? Guid.Parse(
+            (await ExpedienteDeGestionAsync(expediente)).GetProperty("requisitosAVerificar")[0].GetProperty("clave").GetString()!);
         var archivo = new ByteArrayContent(contenido ?? Pdf);
         archivo.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
-        var formulario = new MultipartFormDataContent { { archivo, "archivo", "solicitud-corregida.pdf" } };
-        return SiembraDePresentacion.PedirConContenidoAsync(_escenario, HttpMethod.Post, $"/expedientes/{expediente}/adjuntos", Subdominio, formulario, cookie);
+        var formulario = new MultipartFormDataContent
+        {
+            { archivo, "archivo", "solicitud-corregida.pdf" },
+            { new StringContent(requisito.ToString()), "requisitoId" },
+        };
+        return await SiembraDePresentacion.PedirConContenidoAsync(
+            _escenario, HttpMethod.Post, $"/expedientes/{expediente}/adjuntos", Subdominio, formulario, cookie);
     }
 
     /// <summary><c>POST /expedientes/{id}/subsanar</c> con los documentos corregidos.</summary>

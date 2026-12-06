@@ -133,6 +133,43 @@ public sealed class SubsanacionTests(AccesorioPostgres postgres) : IAsyncLifetim
     }
 
     [Fact]
+    public async Task El_documento_corregido_reemplaza_al_original_del_requisito_y_la_hoja_de_ruta_muestra_lo_observado_y_lo_subsanado()
+    {
+        // Enmienda 19 (T399, FR-292).
+        var expediente = await _siembra.PresentarAsync();
+        await _siembra.ObservarAsync(expediente);
+        var clave = (await SeguimientoJsonAsync(expediente)).GetProperty("observacion").GetProperty("requisitosObservados")[0];
+        var requisito = Guid.Parse(clave.GetProperty("clave").GetString()!);
+
+        var ajeno = await _siembra.SubirCorreccionAsync(expediente, _siembra.CookieDeAdministrada, requisitoId: Guid.NewGuid());
+        var enviada = await _siembra.SubirCorreccionAsync(expediente, _siembra.CookieDeAdministrada, requisitoId: requisito);
+        var noEnviada = await _siembra.SubirCorreccionAsync(expediente, _siembra.CookieDeAdministrada, requisitoId: requisito);
+        var idEnviada = (await EscenarioDeInvitaciones.JsonAsync(enviada)).GetProperty("id").GetGuid();
+        var idNoEnviada = (await EscenarioDeInvitaciones.JsonAsync(noEnviada)).GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.OK, (await _siembra.SubsanarAsync(expediente, _siembra.CookieDeAdministrada, idEnviada)).StatusCode);
+        var vista = await _siembra.ExpedienteDeGestionAsync(expediente);
+
+        Assert.True(clave.TryGetProperty("nombreDocumento", out _));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, ajeno.StatusCode);
+        Assert.Equal("validacion", await CodigoAsync(ajeno));
+        var delRequisito = vista.GetProperty("adjuntos").EnumerateArray()
+            .Where(a => a.TryGetProperty("requisitoId", out var id) && id.GetGuid() == requisito).ToList();
+        Assert.Equal(2, delRequisito.Count);
+        Assert.True(delRequisito.Single(a => a.GetProperty("rol").GetString() == "requisito").GetProperty("reemplazado").GetBoolean());
+        var vigente = delRequisito.Single(a => a.GetProperty("rol").GetString() == "subsanacion");
+        Assert.Equal(idEnviada, vigente.GetProperty("id").GetGuid());
+        Assert.False(vigente.GetProperty("reemplazado").GetBoolean());
+        Assert.DoesNotContain(vista.GetProperty("adjuntos").EnumerateArray(), a => a.GetProperty("id").GetGuid() == idNoEnviada);
+        var movimientos = vista.GetProperty("movimientos").EnumerateArray().ToList();
+        var observado = movimientos.Single(m => m.GetProperty("accion").GetString() == "observado");
+        var subsanado = movimientos.Single(m => m.GetProperty("accion").GetString() == "subsanado");
+        Assert.Equal([clave.GetProperty("texto").GetString()], observado.GetProperty("requisitosObservados").EnumerateArray().Select(r => r.GetString()));
+        Assert.Equal([idEnviada], subsanado.GetProperty("adjuntos").EnumerateArray().Select(a => a.GetGuid()));
+        Assert.Equal(1, await ContarAsync(
+            $"SELECT count(*) FROM observaciones WHERE expediente_id = '{expediente}' AND adjuntos_subsanacion = ARRAY['{idEnviada}']::uuid[] AND movimiento_subsanado_id IS NOT NULL"));
+    }
+
+    [Fact]
     public async Task Con_la_subsanacion_vencida_no_se_subsana_y_mesa_de_partes_la_archiva_como_no_presentada()
     {
         var expediente = await _siembra.PresentarAsync();

@@ -194,6 +194,10 @@ public sealed class RepositorioDeGestion(MesaPartesDbContext db) : IRepositorioD
         return [.. areas.OrderBy(a => a.Nombre, StringComparer.Create(CultureInfo.GetCultureInfo("es-PE"), ignoreCase: true))];
     }
 
+    public async Task<IReadOnlyList<Observacion>> ObservacionesAsync(Guid expedienteId, CancellationToken cancelacion)
+        => await db.Set<Observacion>().AsNoTracking()
+            .Where(o => o.ExpedienteId == expedienteId).OrderBy(o => o.ObservadaEn).ThenBy(o => o.Id).ToListAsync(cancelacion);
+
     public async Task<ExpedienteDeGestionVista?> VistaAsync(Guid expedienteId, CancellationToken cancelacion)
     {
         var expediente = await db.Set<Expediente>().AsNoTracking().SingleOrDefaultAsync(e => e.Id == expedienteId, cancelacion);

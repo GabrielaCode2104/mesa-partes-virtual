@@ -333,12 +333,17 @@ public sealed class ServicioDeGestion(
         var pendiente = expediente.Estado == EstadoDeExpediente.Observado
             ? await repositorio.ObservacionPendienteAsync(expediente.Id, cancelacion)
             : null;
-        return Resultado.Exito(vista with
+
+        // T399 (enmienda 19): documentos vigentes y reemplazados, y lo observado y lo subsanado en la hoja de ruta.
+        var observaciones = await repositorio.ObservacionesAsync(expediente.Id, cancelacion);
+        var hojaDeRuta = await repositorio.HojaDeRutaAsync(expediente.Id, cancelacion);
+        return Resultado.Exito(DocumentosDelExpediente.Aplicar(vista, expediente.TramiteCongelado, observaciones, hojaDeRuta) with
         {
             AccionesPermitidas = AccionesPermitidas(actor, expediente),
             Observacion = pendiente is null
                 ? null
-                : Expedientes.ServicioDeMisExpedientes.VistaDeObservacion(pendiente, expediente.TramiteCongelado, reloj.AhoraUtc),
+                : Expedientes.ServicioDeMisExpedientes.VistaDeObservacion(pendiente, expediente.TramiteCongelado, reloj.AhoraUtc)
+                    with { RequisitosObservados = null }, // el contrato del personal no la declara
             PlazoSubsanacionDias = await repositorio.PlazoSubsanacionDiasAsync(cancelacion),
         });
     }

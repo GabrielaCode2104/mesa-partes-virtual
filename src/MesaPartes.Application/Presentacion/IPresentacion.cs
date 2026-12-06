@@ -15,7 +15,8 @@ public sealed record EntradaDeBorrador(
 
 /// <summary>Documento adjunto tal como lo entrega la API (esquema <c>Adjunto</c>).</summary>
 public sealed record AdjuntoVista(
-    Guid Id, string Rol, Guid? RequisitoId, string Nombre, string TipoContenido, long TamanoBytes, string Sha256, DateTimeOffset SubidoEn);
+    Guid Id, string Rol, Guid? RequisitoId, string Nombre, string TipoContenido, long TamanoBytes, string Sha256, DateTimeOffset SubidoEn,
+    bool? Reemplazado = null);
 
 /// <summary>Borrador con los requisitos que corresponden según la relación y los documentos subidos (esquema <c>Borrador</c>).</summary>
 public sealed record BorradorVista(
