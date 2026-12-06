@@ -1,0 +1,286 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
+import { problema, renderizar, simularApi } from '../../../pruebas/ayudas'
+import { cuenta, elemento, pagina, type RolDelPersonal } from '../datosDePrueba'
+import { PantallaDeBandeja } from './PantallaDeBandeja'
+
+const CUENTA = 'GET /cuenta'
+const BANDEJA = 'GET /gestion/bandeja'
+const ALERTAS = 'GET /gestion/alertas'
+
+const SIN_ALERTAS = { porVencer: 0, vencidos: 0 }
+
+function mostrar(rol: RolDelPersonal, respuestas: Parameters<typeof simularApi>[0] = {}) {
+  const api = simularApi({
+    [CUENTA]: () => Response.json(cuenta(rol)),
+    [BANDEJA]: () => Response.json(pagina([elemento('2026-000007')])),
+    [ALERTAS]: () => Response.json(SIN_ALERTAS),
+    ...respuestas,
+  })
+  renderizar(<PantallaDeBandeja cliente={api.cliente} />, { ruta: '/institucion/bandeja' })
+  return api
+}
+
+/** La vista que pidió la llamada indicada a la bandeja (`?vista=`). */
+function vistaPedida(api: ReturnType<typeof simularApi>, indice = 0) {
+  return new URL(api.solicitudDe(BANDEJA, indice).url).searchParams.get('vista')
+}
+
+/** Filas de datos de la tabla de expedientes, con el texto de cada celda. */
+function filas() {
+  return within(screen.getByRole('table'))
+    .getAllByRole('row')
+    .slice(1)
+    .map((fila) => within(fila).getAllByRole('cell').map((celda) => celda.textContent))
+}
+
+const OBSERVADO_VIGENTE = elemento('2026-000118', {
+  id: 'e118',
+  estado: 'observado',
+  version: 3,
+  venceEn: undefined,
+  subsanarHasta: '2026-12-09T16:20:00Z',
+  subsanacionVencida: false,
+})
+const OBSERVADO_VENCIDO = elemento('2026-000102', {
+  id: 'e102',
+  estado: 'observado',
+  version: 5,
+  venceEn: undefined,
+  subsanarHasta: '2026-12-03T16:20:00Z',
+  subsanacionVencida: true,
+})
+
+/** Pantallas 52, 53 y 54 (T291, FR-237, FR-256): bandeja de mesa de partes, del responsable de área y de dirección. */
+describe('PantallaDeBandeja (pantallas 52 a 54)', () => {
+  it('mientras carga avisa con un estado ocupado', () => {
+    mostrar('mesa_partes', { [BANDEJA]: () => new Promise<Response>(() => undefined) })
+
+    expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true')
+  })
+
+  it('mesa de partes empieza en «En revisión» y pide esa vista', async () => {
+    const api = mostrar('mesa_partes')
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Bandeja de mesa de partes' })).toBeInTheDocument()
+    expect(await screen.findByRole('tab', { name: 'En revisión (1)' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Observados (0)' })).toHaveAttribute('aria-selected', 'false')
+    await waitFor(() => expect(api.veces(BANDEJA)).toBe(1))
+    expect(vistaPedida(api)).toBe('en_revision')
+  })
+
+  it('las pestañas muestran los conteos del resumen de la API', async () => {
+    mostrar('mesa_partes', {
+      [BANDEJA]: () =>
+        Response.json(pagina([elemento('2026-000007')], { resumen: { enRevision: 12, porVencer: 3, vencidos: 1, observados: 4 } })),
+    })
+
+    expect(await screen.findByRole('tab', { name: 'En revisión (12)' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Observados (4)' })).toBeInTheDocument()
+  })
+
+  it('lista cada expediente con su número enlazado, el trámite, el estudiante y las fechas, en el orden de la API', async () => {
+    mostrar('mesa_partes', {
+      [BANDEJA]: () => Response.json(pagina([elemento('2026-000007'), elemento('2026-000009', { tramite: 'Certificado de estudios', beneficiario: undefined })])),
+    })
+
+    expect(await screen.findByRole('link', { name: '2026-000007' })).toHaveAttribute('href', '/institucion/expedientes/id-2026-000007')
+    expect(filas().map((celdas) => celdas.slice(0, 5))).toEqual([
+      ['2026-000007', 'Constancia de estudios', 'Luis Quispe Ramos', '01/12/2026', '07/12/2026'],
+      ['2026-000009', 'Certificado de estudios', '—', '01/12/2026', '07/12/2026'],
+    ])
+  })
+
+  it('el estado del plazo se dice con texto además del color (RNF-23)', async () => {
+    mostrar('mesa_partes', {
+      [BANDEJA]: () =>
+        Response.json(
+          pagina([
+            elemento('2026-000001'),
+            elemento('2026-000002', { porVencer: true }),
+            elemento('2026-000003', { vencido: true }),
+          ]),
+        ),
+    })
+
+    await screen.findByRole('table')
+    expect(filas().map((celdas) => celdas[5])).toEqual(['A tiempo', 'Por vencer', 'Vencido'])
+  })
+
+  it('muestra las alertas de la institución con los expedientes por vencer y vencidos', async () => {
+    mostrar('mesa_partes', { [ALERTAS]: () => Response.json({ porVencer: 3, vencidos: 1 }) })
+
+    const alertas = await screen.findByRole('region', { name: 'Alertas de plazo' })
+    expect(within(alertas).getByText('3 por vencer')).toBeInTheDocument()
+    expect(within(alertas).getByText('1 vencido')).toBeInTheDocument()
+  })
+
+  it('sin alertas lo dice en lugar de mostrar ceros', async () => {
+    mostrar('mesa_partes')
+
+    const alertas = await screen.findByRole('region', { name: 'Alertas de plazo' })
+    expect(within(alertas).getByText('No hay expedientes por vencer ni vencidos.')).toBeInTheDocument()
+  })
+
+  it('«Observados» pide esa vista y muestra hasta cuándo puede subsanar cada uno', async () => {
+    const usuario = userEvent.setup()
+    const api = mostrar('mesa_partes', {
+      [BANDEJA]: () => Response.json(pagina([OBSERVADO_VIGENTE, OBSERVADO_VENCIDO])),
+    })
+
+    await usuario.click(await screen.findByRole('tab', { name: /^Observados/ }))
+
+    await waitFor(() => expect(api.veces(BANDEJA)).toBe(2))
+    expect(vistaPedida(api, 1)).toBe('observados')
+    expect(await screen.findByRole('tab', { name: /^Observados/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText('Subsanar hasta el 09/12/2026 a las 11:20 a. m.')).toBeInTheDocument()
+    expect(screen.getByText('Subsanación vencida el 03/12/2026 a las 11:20 a. m.')).toBeInTheDocument()
+  })
+
+  it('«Archivar como no presentado» solo se ofrece en las subsanaciones vencidas', async () => {
+    const usuario = userEvent.setup()
+    mostrar('mesa_partes', { [BANDEJA]: () => Response.json(pagina([OBSERVADO_VIGENTE, OBSERVADO_VENCIDO])) })
+
+    await usuario.click(await screen.findByRole('tab', { name: /^Observados/ }))
+
+    const botones = await screen.findAllByRole('button', { name: /Archivar como no presentado/ })
+    expect(botones).toHaveLength(1)
+    expect(botones[0]).toHaveAccessibleName('Archivar como no presentado el expediente 2026-000102')
+  })
+
+  it('archivar pide el motivo, lo envía con la versión que vio la persona y avisa del resultado', async () => {
+    const usuario = userEvent.setup()
+    let archivado = false
+    const api = mostrar('mesa_partes', {
+      [BANDEJA]: () => Response.json(pagina(archivado ? [OBSERVADO_VIGENTE] : [OBSERVADO_VIGENTE, OBSERVADO_VENCIDO])),
+      'POST /gestion/expedientes/e102/archivar': () => {
+        archivado = true
+        return Response.json({ id: 'e102', estado: 'archivado' })
+      },
+    })
+    await usuario.click(await screen.findByRole('tab', { name: /^Observados/ }))
+
+    await usuario.click(await screen.findByRole('button', { name: 'Archivar como no presentado el expediente 2026-000102' }))
+    const dialogo = screen.getByRole('dialog', { name: 'Archivar como no presentado' })
+    await usuario.type(within(dialogo).getByLabelText('Motivo'), 'No subsanó dentro del plazo.')
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Archivar' }))
+
+    expect(await screen.findByText('El expediente 2026-000102 se archivó como no presentado.')).toBeInTheDocument()
+    expect(await api.cuerpoDe('POST /gestion/expedientes/e102/archivar')).toEqual({ versionEsperada: 5, motivo: 'No subsanó dentro del plazo.' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('link', { name: '2026-000102' })).not.toBeInTheDocument())
+  })
+
+  it('archivar sin motivo no envía nada y deja el foco en el campo con el mensaje (RNF-16)', async () => {
+    const usuario = userEvent.setup()
+    const api = mostrar('mesa_partes', { [BANDEJA]: () => Response.json(pagina([OBSERVADO_VENCIDO])) })
+    await usuario.click(await screen.findByRole('tab', { name: /^Observados/ }))
+    await usuario.click(await screen.findByRole('button', { name: /Archivar como no presentado/ }))
+
+    await usuario.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Archivar' }))
+
+    const campo = within(screen.getByRole('dialog')).getByLabelText('Motivo')
+    expect(campo).toHaveFocus()
+    expect(campo).toHaveAccessibleDescription('Escriba el motivo con al menos 3 letras.')
+    expect(api.veces('POST /gestion/expedientes/e102/archivar')).toBe(0)
+  })
+
+  it('si otra persona cambió el expediente el diálogo explica qué pasó y sigue abierto', async () => {
+    const usuario = userEvent.setup()
+    mostrar('mesa_partes', {
+      [BANDEJA]: () => Response.json(pagina([OBSERVADO_VENCIDO])),
+      'POST /gestion/expedientes/e102/archivar': () => problema(409, 'conflicto_de_estado'),
+    })
+    await usuario.click(await screen.findByRole('tab', { name: /^Observados/ }))
+    await usuario.click(await screen.findByRole('button', { name: /Archivar como no presentado/ }))
+    await usuario.type(within(screen.getByRole('dialog')).getByLabelText('Motivo'), 'No subsanó.')
+
+    await usuario.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Archivar' }))
+
+    const alerta = await within(screen.getByRole('dialog')).findByRole('alert')
+    expect(alerta).toHaveTextContent('Otra persona cambió este expediente mientras usted lo revisaba.')
+  })
+
+  it('una bandeja vacía lo dice según la pestaña', async () => {
+    const usuario = userEvent.setup()
+    mostrar('mesa_partes', { [BANDEJA]: () => Response.json(pagina([])) })
+
+    expect(await screen.findByText('No hay expedientes en revisión.')).toBeInTheDocument()
+    await usuario.click(screen.getByRole('tab', { name: /^Observados/ }))
+    expect(await screen.findByText('No hay expedientes observados.')).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  })
+
+  it('si falla la carga ofrece reintentar y al reintentar vuelve a pedir la bandeja', async () => {
+    const usuario = userEvent.setup()
+    let fallar = true
+    const api = mostrar('mesa_partes', {
+      [BANDEJA]: () => (fallar ? problema(500, 'desconocido') : Response.json(pagina([elemento('2026-000007')]))),
+    })
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    fallar = false
+    await usuario.click(screen.getByRole('button', { name: /Reintentar|Intentar de nuevo/ }))
+
+    expect(await screen.findByRole('link', { name: '2026-000007' })).toBeInTheDocument()
+    expect(api.veces(BANDEJA)).toBe(2)
+  })
+
+  it('con más expedientes que los mostrados ofrece «Ver más» y agrega la página siguiente', async () => {
+    const usuario = userEvent.setup()
+    const api = mostrar('mesa_partes', {
+      [BANDEJA]: (() => {
+        let llamada = 0
+        return () => {
+          llamada += 1
+          return Response.json(
+            llamada === 1
+              ? pagina([elemento('2026-000001'), elemento('2026-000002')], { total: 3, pagina: 1 })
+              : pagina([elemento('2026-000003')], { total: 3, pagina: 2 }),
+          )
+        }
+      })(),
+    })
+
+    expect(await screen.findByText('Mostrando 2 de 3 expedientes')).toBeInTheDocument()
+    await usuario.click(screen.getByRole('button', { name: 'Ver más expedientes' }))
+
+    await waitFor(() => expect(filas()).toHaveLength(3))
+    expect(new URL(api.solicitudDe(BANDEJA, 1).url).searchParams.get('pagina')).toBe('2')
+    expect(screen.queryByRole('button', { name: 'Ver más expedientes' })).not.toBeInTheDocument()
+  })
+
+  it('el responsable de área ve «Derivados» y «En atención», con la indicación de la derivación y sin archivar', async () => {
+    const api = mostrar('responsable_area', {
+      [BANDEJA]: () => Response.json(pagina([elemento('2026-000007', { estado: 'derivado', version: 2, indicacion: 'Atender con prioridad.' })])),
+    })
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Bandeja de su área' })).toBeInTheDocument()
+    expect(await screen.findByRole('tab', { name: /^Derivados/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: /^En atención/ })).toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: /^Observados/ })).not.toBeInTheDocument()
+    expect(vistaPedida(api)).toBe('derivados')
+    expect(screen.getByText('Atender con prioridad.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Archivar/ })).not.toBeInTheDocument()
+  })
+
+  it('el director ve una sola lista, «Para aprobación y firma», sin pestañas', async () => {
+    const api = mostrar('director', {
+      [BANDEJA]: () => Response.json(pagina([elemento('2026-000007', { estado: 'para_aprobacion', version: 4 })])),
+    })
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Para aprobación y firma' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: '2026-000007' })).toBeInTheDocument()
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+    expect(vistaPedida(api)).toBe('para_aprobacion')
+  })
+
+  it('la bandeja y las alertas no piden nada hasta saber el rol de la persona', async () => {
+    const api = mostrar('mesa_partes', { [CUENTA]: () => new Promise<Response>(() => undefined) })
+
+    await screen.findByRole('status')
+    expect(api.veces(BANDEJA)).toBe(0)
+    expect(api.veces(ALERTAS)).toBe(0)
+  })
+})

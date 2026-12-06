@@ -1,0 +1,201 @@
+/*
+ * Datos de ejemplo de las pruebas del área del personal (T284): la cuenta de cada rol, elementos de bandeja y un expediente de
+ * gestión de «Constancia de estudios» con su ruta sugerida de tres pasos (mesa de partes, secretaría y dirección).
+ */
+
+export const AREA_MESA = 'a-mesa'
+export const AREA_SECRETARIA = 'a-secretaria'
+export const AREA_DIRECCION = 'a-direccion'
+export const AREA_TESORERIA = 'a-tesoreria'
+
+/** Áreas activas que la API entrega para elegir el destino, ya ordenadas por nombre. */
+export const AREAS = {
+  areas: [
+    { id: AREA_DIRECCION, nombre: 'Dirección' },
+    { id: AREA_MESA, nombre: 'Mesa de partes' },
+    { id: AREA_SECRETARIA, nombre: 'Secretaría' },
+    { id: AREA_TESORERIA, nombre: 'Tesorería' },
+  ],
+}
+
+export type RolDelPersonal = 'mesa_partes' | 'responsable_area' | 'director'
+
+/** La cuenta de la sesión (`GET /cuenta`) de una persona del personal. */
+export function cuenta(rol: RolDelPersonal) {
+  return {
+    dniEnmascarado: '4•••••56',
+    nombres: 'Lucía Ayala Pariona',
+    areaNombre: rol === 'mesa_partes' ? 'Mesa de partes' : rol === 'director' ? 'Dirección' : 'Secretaría',
+    correoEnmascarado: 'l•••@ejemplo.pe',
+    celularEnmascarado: '9•••••321',
+    segundoFactorActivo: true,
+    roles: [rol],
+  }
+}
+
+/** Un elemento de bandeja (esquema `BandejaElemento`); lo indicado reemplaza a lo de ejemplo. */
+export function elemento(numero: string, cambios: Record<string, unknown> = {}) {
+  return {
+    id: `id-${numero}`,
+    numero,
+    tramite: 'Constancia de estudios',
+    estado: 'en_revision',
+    presentadoEn: '2026-12-01T15:00:00Z',
+    venceEn: '2026-12-07T22:00:00Z',
+    porVencer: false,
+    vencido: false,
+    beneficiario: 'Luis Quispe Ramos',
+    version: 1,
+    ...cambios,
+  }
+}
+
+/** Una página de bandeja con su resumen. */
+export function pagina(elementos: object[], cambios: Record<string, unknown> = {}) {
+  return {
+    elementos,
+    total: elementos.length,
+    pagina: 1,
+    resumen: { enRevision: elementos.length, porVencer: 0, vencidos: 0, observados: 0 },
+    ...cambios,
+  }
+}
+
+export const REQUISITO_SOLICITUD = { clave: 'r1', texto: 'Solicitud firmada', nombreDocumento: 'Solicitud' }
+export const REQUISITO_CARTA = { clave: 'r2', texto: 'Carta poder simple', nombreDocumento: 'Carta poder simple' }
+export const REQUISITO_RELACION = {
+  clave: 'relacion_estudiante',
+  texto: 'Relación con el estudiante verificada con los registros de la institución',
+}
+
+export const ADJUNTO_SOLICITUD = {
+  id: 'ad1',
+  rol: 'requisito',
+  requisitoId: 'r1',
+  nombre: 'solicitud.pdf',
+  tipoContenido: 'pdf',
+  tamanoBytes: 1_048_576,
+  sha256: 'a'.repeat(64),
+  subidoEn: '2026-12-01T15:00:00Z',
+}
+
+export const ADJUNTO_CARTA = {
+  id: 'ad2',
+  rol: 'requisito',
+  requisitoId: 'r2',
+  nombre: 'carta-poder.pdf',
+  tipoContenido: 'pdf',
+  tamanoBytes: 524_288,
+  sha256: 'b'.repeat(64),
+  subidoEn: '2026-12-01T15:01:00Z',
+}
+
+export const ADJUNTO_RESPUESTA = {
+  id: 'ad3',
+  rol: 'respuesta',
+  nombre: 'respuesta.pdf',
+  tipoContenido: 'pdf',
+  tamanoBytes: 262_144,
+  sha256: 'c'.repeat(64),
+  subidoEn: '2026-12-03T15:00:00Z',
+}
+
+const RUTA = (actual: 0 | 1 | 2) => [
+  { areaId: AREA_MESA, area: 'Mesa de partes', accion: 'revisar_requisitos' },
+  { areaId: AREA_SECRETARIA, area: 'Secretaría', accion: 'atender' },
+  { areaId: AREA_DIRECCION, area: 'Dirección', accion: 'aprobar_firmar' },
+].map((paso, indice) => ({ ...paso, estado: indice < actual ? 'hecho' : indice === actual ? 'actual' : 'pendiente' }))
+
+const PRESENTADO = {
+  secuencia: 1,
+  accion: 'presentado',
+  creadoEn: '2026-12-01T15:00:00Z',
+  actor: 'Rosa Mendoza, Administrado',
+  estadoNuevo: 'en_revision',
+}
+
+/** Un expediente en revisión, con la ruta en su primer paso y una representación (madre). */
+export function expedienteDeGestion(cambios: Record<string, unknown> = {}) {
+  return {
+    id: 'e1',
+    numero: '2026-000007',
+    tramite: 'Constancia de estudios',
+    estado: 'en_revision',
+    version: 1,
+    solicitante: { nombres: 'Rosa Mendoza', dniOculto: '4•••••56' },
+    beneficiario: {
+      nombres: 'Luis Quispe Ramos',
+      dniOculto: '7•••••21',
+      situacion: 'estudiante',
+      gradoOAnioEgreso: '5.º de secundaria',
+      relacion: 'madre',
+    },
+    presentadoEn: '2026-12-01T15:00:00Z',
+    venceEn: '2026-12-07T22:00:00Z',
+    plazoSuspendido: false,
+    plazoSubsanacionDias: 2,
+    ruta: RUTA(0),
+    requisitosAVerificar: [REQUISITO_SOLICITUD, REQUISITO_RELACION],
+    movimientos: [PRESENTADO],
+    adjuntos: [ADJUNTO_SOLICITUD],
+    accionesPermitidas: ['verificar_y_derivar', 'observar'],
+    ...cambios,
+  }
+}
+
+/** El expediente derivado a Secretaría, visto por la responsable de esa área. */
+export function expedienteDerivado(cambios: Record<string, unknown> = {}) {
+  return expedienteDeGestion({
+    estado: 'derivado',
+    version: 2,
+    ruta: RUTA(1),
+    requisitosAVerificar: [],
+    movimientos: [
+      PRESENTADO,
+      {
+        secuencia: 2,
+        accion: 'derivado',
+        creadoEn: '2026-12-02T15:00:00Z',
+        actor: 'Carmen Soto, Mesa de partes',
+        desde: 'Mesa de partes',
+        hacia: 'Secretaría',
+        estadoAnterior: 'en_revision',
+        estadoNuevo: 'derivado',
+        comentario: 'Atender con prioridad.',
+        esDesvio: false,
+      },
+    ],
+    accionesPermitidas: ['tomar', 'devolver'],
+    ...cambios,
+  })
+}
+
+/** El expediente observado con la subsanación vigente o vencida. */
+export function expedienteObservado(vencida: boolean, cambios: Record<string, unknown> = {}) {
+  return expedienteDeGestion({
+    estado: 'observado',
+    version: 2,
+    plazoSuspendido: true,
+    diasHabilesRestantes: 4,
+    movimientos: [
+      PRESENTADO,
+      {
+        secuencia: 2,
+        accion: 'observado',
+        creadoEn: '2026-12-01T16:20:00Z',
+        actor: 'Carmen Soto, Mesa de partes',
+        estadoAnterior: 'en_revision',
+        estadoNuevo: 'observado',
+        comentario: 'La solicitud no tiene firma.',
+      },
+    ],
+    observacion: {
+      motivo: 'La solicitud no tiene firma.',
+      requisitos: ['Solicitud firmada'],
+      subsanarHasta: '2026-12-03T16:20:00Z',
+      vencida,
+    },
+    accionesPermitidas: ['archivar_no_presentado'],
+    ...cambios,
+  })
+}

@@ -206,6 +206,58 @@ describe('PantallaDeSeguimiento (pantalla 45)', () => {
     expect(await screen.findByRole('link', { name: 'Constancia de presentación' })).toHaveAttribute('href', '/constancias/c1')
   })
 
+  // Observado (T284, pantalla 45 con observaciones, FR-215, FR-231, FR-233)
+
+  const OBSERVADO = {
+    ...EXPEDIENTE,
+    estado: 'observado',
+    nota: 'Su trámite tiene una observación. Corríjala para continuar.',
+    plazoSuspendido: true,
+    venceEn: undefined,
+    observacion: {
+      motivo: 'La carta poder no tiene firma.',
+      requisitos: ['Carta poder simple', 'Declaración de no tener deudas'],
+      subsanarHasta: '2026-12-03T16:20:00Z',
+      vencida: false,
+    },
+  }
+
+  it('observado muestra la observación con su motivo, los requisitos y hasta cuándo puede subsanar', async () => {
+    mostrar({ [OBTENER]: () => Response.json(OBSERVADO) })
+
+    const observacion = await screen.findByRole('region', { name: 'Observación' })
+    expect(within(observacion).getByText('La carta poder no tiene firma.')).toBeInTheDocument()
+    expect(within(within(observacion).getByRole('list', { name: 'Requisitos observados' })).getAllByRole('listitem').map((r) => r.textContent)).toEqual([
+      'Carta poder simple',
+      'Declaración de no tener deudas',
+    ])
+    expect(within(observacion).getByText('Tiene hasta el 03/12/2026 a las 11:20 a. m. para subsanar.')).toBeInTheDocument()
+    expect(screen.getByText('Observado')).toBeInTheDocument()
+    expect(screen.getByText(/El plazo está suspendido/)).toBeInTheDocument()
+  })
+
+  it('observado ofrece «Subsanar la observación» hacia la pantalla 46', async () => {
+    mostrar({ [OBTENER]: () => Response.json(OBSERVADO) })
+
+    expect(await screen.findByRole('link', { name: 'Subsanar la observación' })).toHaveAttribute('href', '/expedientes/e1/subsanar')
+  })
+
+  it('con la subsanación vencida lo dice y ya no ofrece subsanar', async () => {
+    mostrar({ [OBTENER]: () => Response.json({ ...OBSERVADO, observacion: { ...OBSERVADO.observacion, vencida: true } }) })
+
+    const observacion = await screen.findByRole('region', { name: 'Observación' })
+    expect(within(observacion).getByText('El plazo para subsanar venció el 03/12/2026 a las 11:20 a. m.')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Subsanar la observación' })).not.toBeInTheDocument()
+  })
+
+  it('en otro estado no muestra la sección de observación ni el enlace para subsanar', async () => {
+    mostrar()
+
+    await screen.findByRole('heading', { level: 1, name: 'Expediente 2026-000001' })
+    expect(screen.queryByRole('region', { name: 'Observación' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Subsanar la observación' })).not.toBeInTheDocument()
+  })
+
   it('un expediente ajeno o inexistente se informa sin detalles', async () => {
     mostrar({ [OBTENER]: () => problema(404, 'no_encontrado') })
 
