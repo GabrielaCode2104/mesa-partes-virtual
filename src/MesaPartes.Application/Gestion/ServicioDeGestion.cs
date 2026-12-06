@@ -324,9 +324,23 @@ public sealed class ServicioDeGestion(
     private async Task<Resultado<ExpedienteDeGestionVista>> VistaAsync(ActorDeGestion actor, Expediente expediente, CancellationToken cancelacion)
     {
         var vista = await repositorio.VistaAsync(expediente.Id, cancelacion);
-        return vista is null
-            ? Resultado.Fallo<ExpedienteDeGestionVista>(NoExiste)
-            : Resultado.Exito(vista with { AccionesPermitidas = AccionesPermitidas(actor, expediente) });
+        if (vista is null)
+        {
+            return Resultado.Fallo<ExpedienteDeGestionVista>(NoExiste);
+        }
+
+        // T395 (enmienda 17): la observación vigente solo con el expediente observado, y el plazo de subsanación de la institución.
+        var pendiente = expediente.Estado == EstadoDeExpediente.Observado
+            ? await repositorio.ObservacionPendienteAsync(expediente.Id, cancelacion)
+            : null;
+        return Resultado.Exito(vista with
+        {
+            AccionesPermitidas = AccionesPermitidas(actor, expediente),
+            Observacion = pendiente is null
+                ? null
+                : Expedientes.ServicioDeMisExpedientes.VistaDeObservacion(pendiente, expediente.TramiteCongelado, reloj.AhoraUtc),
+            PlazoSubsanacionDias = await repositorio.PlazoSubsanacionDiasAsync(cancelacion),
+        });
     }
 
     /// <summary>Acciones de la tabla de transiciones que la persona puede hacer ahora; el responsable de área, solo en su área.</summary>

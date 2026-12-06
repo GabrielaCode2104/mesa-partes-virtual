@@ -324,6 +324,52 @@ public sealed class GestionTests
         Assert.DoesNotContain("no está firmada", string.Join(' ', aviso.Parametros.Values), StringComparison.Ordinal);
     }
 
+    // La observación vigente y el plazo de subsanación en la vista del personal (T395, enmienda 17, FR-231)
+
+    [Fact]
+    public async Task La_vista_de_un_observado_trae_la_observacion_con_el_texto_de_los_requisitos_y_el_plazo_de_la_institucion()
+    {
+        _repositorio.PlazoSubsanacionDias = 3;
+        await _gestion.ObservarAsync(
+            _mesa.Id, _mesa.Rol, _expediente.Id, new EntradaObservar(1, "La solicitud no está firmada.", [Solicitud]), Ct);
+
+        var vista = await _gestion.ObtenerAsync(_mesa.Id, _mesa.Rol, _expediente.Id, Ct);
+
+        Assert.True(vista.EsExito, vista.Error?.Codigo);
+        var observacion = vista.Valor.Observacion;
+        Assert.NotNull(observacion);
+        Assert.Equal("La solicitud no está firmada.", observacion.Motivo);
+        Assert.Equal(["Solicitud dirigida al director"], observacion.Requisitos);
+        Assert.Equal(new DateTimeOffset(2026, 9, 7, 22, 0, 0, TimeSpan.Zero), observacion.SubsanarHasta);
+        Assert.False(observacion.Vencida);
+        Assert.Equal(3, vista.Valor.PlazoSubsanacionDias);
+    }
+
+    [Fact]
+    public async Task La_observacion_de_la_vista_queda_vencida_despues_del_limite_para_subsanar()
+    {
+        await _gestion.ObservarAsync(
+            _mesa.Id, _mesa.Rol, _expediente.Id, new EntradaObservar(1, "La solicitud no está firmada.", [Solicitud]), Ct);
+        var limite = _repositorio.Observaciones.Single().PlazoSubsanacionHasta;
+
+        _reloj.AhoraUtc = limite.AddMinutes(1);
+        var vista = await _gestion.ObtenerAsync(_mesa.Id, _mesa.Rol, _expediente.Id, Ct);
+
+        Assert.True(vista.Valor.Observacion!.Vencida);
+    }
+
+    [Fact]
+    public async Task La_vista_de_un_expediente_que_no_esta_observado_no_trae_observacion_y_si_el_plazo_de_la_institucion()
+    {
+        _repositorio.PlazoSubsanacionDias = 4;
+
+        var vista = await _gestion.ObtenerAsync(_mesa.Id, _mesa.Rol, _expediente.Id, Ct);
+
+        Assert.True(vista.EsExito, vista.Error?.Codigo);
+        Assert.Null(vista.Valor.Observacion);
+        Assert.Equal(4, vista.Valor.PlazoSubsanacionDias);
+    }
+
     // Tomar, devolver, respuesta y aprobación (FR-234, FR-239)
 
     [Fact]

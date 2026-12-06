@@ -455,6 +455,27 @@ public sealed class GestionEndpointsTests(AccesorioPostgres postgres) : IAsyncLi
     }
 
     [Fact]
+    public async Task El_expediente_observado_trae_la_observacion_vigente_y_el_plazo_de_subsanacion_y_uno_en_revision_no_la_trae()
+    {
+        var expediente = await PresentarAsync(_cookieDeRosa);
+        var enRevision = await ExpedienteAsync(expediente);
+        var clave = enRevision.GetProperty("requisitosAVerificar")[0].GetProperty("clave").GetString()!;
+        Assert.Equal(HttpStatusCode.OK,
+            (await AccionAsync(expediente, "observar", new { versionEsperada = 1, motivo = "La solicitud no tiene firma.", requisitosObservados = new[] { clave } }, _cookieDeMesa)).StatusCode);
+
+        var observado = await ExpedienteAsync(expediente);
+
+        Assert.False(enRevision.TryGetProperty("observacion", out var sin) && sin.ValueKind != JsonValueKind.Null);
+        Assert.Equal(2, enRevision.GetProperty("plazoSubsanacionDias").GetInt32());
+        var observacion = observado.GetProperty("observacion");
+        Assert.Equal("La solicitud no tiene firma.", observacion.GetProperty("motivo").GetString());
+        Assert.Equal(["Solicitud firmada"], observacion.GetProperty("requisitos").EnumerateArray().Select(r => r.GetString()));
+        Assert.True(observacion.GetProperty("subsanarHasta").GetDateTimeOffset() > _escenario.Reloj.AhoraUtc);
+        Assert.False(observacion.GetProperty("vencida").GetBoolean());
+        Assert.Equal(2, observado.GetProperty("plazoSubsanacionDias").GetInt32());
+    }
+
+    [Fact]
     public async Task Devolver_un_derivado_lo_regresa_a_revision_con_el_motivo()
     {
         var expediente = await PresentarAsync(_cookieDeRosa);

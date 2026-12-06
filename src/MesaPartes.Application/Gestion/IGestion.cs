@@ -1,3 +1,4 @@
+using MesaPartes.Application.Expedientes;
 using MesaPartes.Application.Presentacion;
 using MesaPartes.Domain.Compartido;
 using MesaPartes.Domain.Expedientes;
@@ -55,7 +56,8 @@ public sealed record ExpedienteDeGestionVista(
     Guid Id, string Numero, string Tramite, string Estado, int Version, PersonaDeGestionVista Solicitante,
     BeneficiarioDeGestionVista Beneficiario, DateTimeOffset PresentadoEn, DateTimeOffset? VenceEn, bool PlazoSuspendido,
     int? DiasHabilesRestantes, IReadOnlyList<PasoDeRutaVista> Ruta, IReadOnlyList<RequisitoAVerificarVista> RequisitosAVerificar,
-    IReadOnlyList<MovimientoDeGestionVista> Movimientos, IReadOnlyList<AdjuntoVista> Adjuntos, IReadOnlyList<string> AccionesPermitidas);
+    IReadOnlyList<MovimientoDeGestionVista> Movimientos, IReadOnlyList<AdjuntoVista> Adjuntos, IReadOnlyList<string> AccionesPermitidas,
+    ObservacionDelAdministradoVista? Observacion = null, int PlazoSubsanacionDias = 0);
 
 /// <summary>Plantillas de mensajes de la gestión de expedientes.</summary>
 public static class PlantillasDeGestion
