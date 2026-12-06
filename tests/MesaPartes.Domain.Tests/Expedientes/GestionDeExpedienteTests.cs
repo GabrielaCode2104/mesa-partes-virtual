@@ -145,6 +145,35 @@ public class GestionDeExpedienteTests
     }
 
     [Fact]
+    public void Un_motivo_de_desvio_de_mas_de_500_caracteres_es_validacion_y_no_deriva()
+    {
+        // T394 (enmienda 16): el dominio aplica el maxLength 500 del motivoDesvio del contrato verificarYDerivar.
+        var expediente = Presentar();
+
+        var cambio = expediente.VerificarYDerivar(
+            Mesa(), TodoConforme(expediente), Tesoreria, null, null, new string('d', Expediente.LongitudMaximaDelComentario + 1), 2, Lima(2, 9));
+
+        Assert.True(cambio.EsFallo);
+        Assert.Equal("validacion", cambio.Error!.Codigo);
+        Assert.Equal(EstadoDeExpediente.EnRevision, expediente.Estado);
+        Assert.Equal(MesaDePartes, expediente.AreaActualId);
+        Assert.Equal(1, expediente.Version);
+    }
+
+    [Fact]
+    public void Un_motivo_de_desvio_de_500_caracteres_exactos_deriva_como_desvio()
+    {
+        var expediente = Presentar();
+        var motivo = new string('d', Expediente.LongitudMaximaDelComentario);
+
+        var cambio = expediente.VerificarYDerivar(Mesa(), TodoConforme(expediente), Tesoreria, null, null, $" {motivo} ", 2, Lima(2, 9));
+
+        Assert.True(cambio.EsExito);
+        Assert.True(cambio.Valor.Movimientos[1].EsDesvio);
+        Assert.Equal(motivo, cambio.Valor.Movimientos[1].Comentario);
+    }
+
+    [Fact]
     public void Derivar_a_una_persona_la_deja_asignada()
     {
         var expediente = Presentar();
@@ -275,6 +304,37 @@ public class GestionDeExpedienteTests
         Assert.True(cambio.EsFallo);
         Assert.Equal("validacion", cambio.Error!.Codigo);
         Assert.Equal(EstadoDeExpediente.Derivado, expediente.Estado);
+    }
+
+    [Fact]
+    public void Un_motivo_de_devolucion_de_mas_de_500_caracteres_es_validacion_y_no_devuelve()
+    {
+        // T394 (enmienda 16): el dominio aplica el maxLength 500 del motivo de ConMotivo.
+        var expediente = Presentar();
+        var hoja = DerivarASecretaria(expediente);
+        var version = expediente.Version;
+
+        var cambio = expediente.Devolver(ResponsableDe(Secretaria), new string('v', Expediente.LongitudMaximaDelComentario + 1), hoja, 4, Lima(3, 9));
+
+        Assert.True(cambio.EsFallo);
+        Assert.Equal("validacion", cambio.Error!.Codigo);
+        Assert.Equal(EstadoDeExpediente.Derivado, expediente.Estado);
+        Assert.Equal(Secretaria, expediente.AreaActualId);
+        Assert.Equal(version, expediente.Version);
+    }
+
+    [Fact]
+    public void Un_motivo_de_devolucion_de_500_caracteres_exactos_devuelve()
+    {
+        var expediente = Presentar();
+        var hoja = DerivarASecretaria(expediente);
+        var motivo = new string('v', Expediente.LongitudMaximaDelComentario);
+
+        var cambio = expediente.Devolver(ResponsableDe(Secretaria), $" {motivo} ", hoja, 4, Lima(3, 9));
+
+        Assert.True(cambio.EsExito);
+        Assert.Equal(EstadoDeExpediente.EnRevision, expediente.Estado);
+        Assert.Equal(motivo, cambio.Valor.Movimientos[0].Comentario);
     }
 
     [Fact]

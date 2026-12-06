@@ -320,8 +320,8 @@ public sealed class Expediente : IPerteneceAInstitucion
 
     /// <summary>
     /// Largo máximo, sobre el texto recortado, del comentario de la subsanación (<c>subsanarExpediente</c>), del motivo de la
-    /// observación (<c>observarExpediente</c>) y de la indicación de la derivación (<c>verificarYDerivar</c>), igual que el
-    /// <c>maxLength: 500</c> del contrato (enmiendas 13 y 15).
+    /// observación (<c>observarExpediente</c>), de la indicación y del motivo del desvío (<c>verificarYDerivar</c>) y del motivo
+    /// de devolver y archivar (<c>ConMotivo</c>), igual que el <c>maxLength: 500</c> del contrato (enmiendas 13, 15 y 16).
     /// </summary>
     public const int LongitudMaximaDelComentario = 500;
 
@@ -360,6 +360,12 @@ public sealed class Expediente : IPerteneceAInstitucion
         if (esDesvio && !EsMotivoValido(motivoDesvio))
         {
             return Invalido("Explique por qué deriva a un área distinta de la ruta sugerida.");
+        }
+
+        // T394 (enmienda 16): el motivo del desvío respeta el maxLength del contrato antes de cambiar nada.
+        if (esDesvio && ExcedeElLargoMaximo(motivoDesvio))
+        {
+            return Invalido($"El motivo del desvío puede tener hasta {LongitudMaximaDelComentario} caracteres. Acórtelo y vuelva a derivar.");
         }
 
         // T393 (enmienda 15): la indicación respeta el maxLength del contrato antes de cambiar nada.
@@ -537,6 +543,12 @@ public sealed class Expediente : IPerteneceAInstitucion
             return Invalido("Escriba el motivo del archivo.");
         }
 
+        // T394 (enmienda 16): el motivo respeta el maxLength del contrato antes de cambiar nada.
+        if (ExcedeElLargoMaximo(motivo))
+        {
+            return Invalido($"El motivo del archivo puede tener hasta {LongitudMaximaDelComentario} caracteres. Acórtelo y vuelva a archivar.");
+        }
+
         if (observacion.EstadoEn(ahora) != EstadoDeObservacion.Vencida)
         {
             return Resultado.Fallo<CambioDeGestion>(ErrorDeDominio.Conflicto(
@@ -605,6 +617,12 @@ public sealed class Expediente : IPerteneceAInstitucion
         if (!EsMotivoValido(motivo))
         {
             return Invalido("Escriba el motivo de la devolución.");
+        }
+
+        // T394 (enmienda 16): el motivo respeta el maxLength del contrato antes de cambiar nada.
+        if (ExcedeElLargoMaximo(motivo))
+        {
+            return Invalido($"El motivo de la devolución puede tener hasta {LongitudMaximaDelComentario} caracteres. Acórtelo y vuelva a devolver.");
         }
 
         if (actor.Rol == Roles.ResponsableDeArea && actor.AreaId != AreaActualId)

@@ -277,6 +277,36 @@ public class ObservacionYSubsanacionTests
     }
 
     [Fact]
+    public void Un_motivo_de_archivo_de_mas_de_500_caracteres_es_validacion_y_no_archiva()
+    {
+        // T394 (enmienda 16): el dominio aplica el maxLength 500 del motivo de ConMotivo.
+        var expediente = Presentar();
+        var observacion = Observar(expediente, Lima(3, 10)).Observacion!;
+        var version = expediente.Version;
+
+        var cambio = expediente.ArchivarComoNoPresentado(Mesa(), new string('a', Expediente.LongitudMaximaDelComentario + 1), observacion, 4, Lima(8, 9));
+
+        Assert.True(cambio.EsFallo);
+        Assert.Equal("validacion", cambio.Error!.Codigo);
+        Assert.Equal(EstadoDeExpediente.Observado, expediente.Estado);
+        Assert.Equal(version, expediente.Version);
+    }
+
+    [Fact]
+    public void Un_motivo_de_archivo_de_500_caracteres_exactos_archiva()
+    {
+        var expediente = Presentar();
+        var observacion = Observar(expediente, Lima(3, 10)).Observacion!;
+        var motivo = new string('a', Expediente.LongitudMaximaDelComentario);
+
+        var cambio = expediente.ArchivarComoNoPresentado(Mesa(), $" {motivo} ", observacion, 4, Lima(8, 9));
+
+        Assert.True(cambio.EsExito);
+        Assert.Equal(EstadoDeExpediente.Archivado, expediente.Estado);
+        Assert.Equal(motivo, cambio.Valor.Movimientos[0].Comentario);
+    }
+
+    [Fact]
     public void Con_la_subsanacion_aun_en_plazo_no_se_archiva()
     {
         var expediente = Presentar();
