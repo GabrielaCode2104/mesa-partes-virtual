@@ -120,8 +120,9 @@ export function PantallaDeActivacionDeInvitacion({ cliente = clienteDeApi }: Pro
     )
   }
 
-  const invitacion = consulta.data
-  // La invitación de un superadministrador no pertenece a una institución: se activa en el acceso de plataforma (P052).
+  // La invitación de un superadministrador no pertenece a una institución: se activa en el acceso de plataforma (P052). La API
+  // la manda en null, y una institución ausente se trata igual (T398).
+  const invitacion = { ...consulta.data, institucion: consulta.data.institucion ?? null }
   const dePlataforma = invitacion.institucion === null
   const conCuentaExistente = invitacion.requiereSesion === true
   return (

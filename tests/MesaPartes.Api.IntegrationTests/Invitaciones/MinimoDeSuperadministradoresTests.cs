@@ -137,6 +137,9 @@ public sealed class MinimoDeSuperadministradoresTests(AccesorioPostgres postgres
             await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/consultar", Admin, new { token }));
         Assert.Equal("Ana Torres Ríos", consulta.GetProperty("nombres").GetString());
         Assert.Equal("superadministrador", consulta.GetProperty("rol").GetString());
+        // T398 (enmienda 19): `institucion` es obligatorio y anulable en el contrato, así que viene en null y no ausente.
+        Assert.True(consulta.TryGetProperty("institucion", out var institucion), "Falta la propiedad institucion.");
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, institucion.ValueKind);
         // Solo queda el hash del token.
         Assert.Equal(0, await _escenario.ContarAsync($"SELECT count(*) FROM invitaciones_plataforma WHERE token_hash = '{token}'"));
     }

@@ -143,6 +143,14 @@ describe('PantallaDeActivacionDeInvitacion: superadministrador en el acceso de p
     expect(datos).toHaveTextContent('a********@gmail.com')
   })
 
+  it('una invitación sin la propiedad institucion también es de plataforma (T398)', async () => {
+    const { institucion: _omitida, ...sinInstitucion } = DE_PLATAFORMA
+    mostrar({ [CONSULTAR]: () => Response.json(sinInstitucion) })
+
+    expect(await screen.findByRole('heading', { name: 'Active su cuenta de superadministrador' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Datos de la invitación' })).toHaveTextContent('Plataforma Mesa de Partes Virtual')
+  })
+
   it('pide DNI, celular y contraseña en un solo paso, sin códigos de verificación', async () => {
     const api = mostrarDePlataforma()
 

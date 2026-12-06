@@ -77,8 +77,12 @@ public sealed record ActivarInvitacionSolicitud(
     [RegularExpression("^[0-9]{6}$")] string? CodigoCorreo,
     [RegularExpression("^[0-9]{6}$")] string? CodigoCelular);
 
-/// <summary>Esquema <c>Invitacion</c> del contrato (sin <c>institucion</c> en el acceso de plataforma).</summary>
+/// <summary>
+/// Esquema <c>Invitacion</c> del contrato. <c>institucion</c> es obligatorio y anulable: en el acceso de plataforma se escribe en
+/// <c>null</c> aunque la API omita los demás campos ausentes (T398, enmienda 19).
+/// </summary>
 public sealed record InvitacionRespuesta(
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.Never)]
     MesaPartes.Application.Administracion.IdentidadPublicaDeInstitucion? Institucion,
     string Rol,
     string Nombres,
