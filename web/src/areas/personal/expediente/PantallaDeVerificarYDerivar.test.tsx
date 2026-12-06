@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { problema, renderizar, simularApi } from '../../../pruebas/ayudas'
-import { ADJUNTO_CARTA, AREAS, AREA_SECRETARIA, AREA_TESORERIA, expedienteDeGestion, REQUISITO_CARTA, REQUISITO_RELACION, REQUISITO_SOLICITUD } from '../datosDePrueba'
+import { ADJUNTO_CARTA, AREAS, AREA_SECRETARIA, AREA_TESORERIA, expedienteDeGestion, REQUISITO_CARTA, REQUISITO_SOLICITUD } from '../datosDePrueba'
 import { PantallaDeVerificarYDerivar } from './PantallaDeVerificarYDerivar'
 
 const OBTENER = 'GET /gestion/expedientes/e1'

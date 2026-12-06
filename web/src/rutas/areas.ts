@@ -109,6 +109,17 @@ export function rutaDelExpedienteDeGestion(expedienteId: string): string {
   return `${RUTAS.institucion.expedientes}/${expedienteId}`
 }
 
+/** Verificar los requisitos y derivar (pantalla 57, T292). */
+export function rutaDeVerificarYDerivar(expedienteId: string): string {
+  return `${rutaDelExpedienteDeGestion(expedienteId)}/verificar`
+}
+
+/** Observar el expediente (pantalla 56, T292), con los requisitos no conformes ya marcados (`?requisito=clave`, FR-266). */
+export function rutaDeObservar(expedienteId: string, requisitos: readonly string[] = []): string {
+  const consulta = new URLSearchParams(requisitos.map((requisito) => ['requisito', requisito])).toString()
+  return `${rutaDelExpedienteDeGestion(expedienteId)}/observar${consulta === '' ? '' : `?${consulta}`}`
+}
+
 /** Ruta del formulario de edición de un trámite en la administración (pantalla 50, T233). */
 export function rutaDeEdicionDelTramite(tramiteId: string): string {
   return `${RUTAS.institucion.tramites}/${tramiteId}`

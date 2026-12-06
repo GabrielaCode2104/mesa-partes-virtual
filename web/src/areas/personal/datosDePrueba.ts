@@ -92,9 +92,9 @@ export const ADJUNTO_CARTA = {
 
 export const ADJUNTO_RESPUESTA = {
   id: 'ad3',
-  rol: 'respuesta',
+  rol: 'respuesta' as const,
   nombre: 'respuesta.pdf',
-  tipoContenido: 'pdf',
+  tipoContenido: 'pdf' as const,
   tamanoBytes: 262_144,
   sha256: 'c'.repeat(64),
   subidoEn: '2026-12-03T15:00:00Z',

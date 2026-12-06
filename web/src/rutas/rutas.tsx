@@ -46,6 +46,7 @@ import {
   RetornoDelPagoDeLaRuta,
   SeguimientoDeLaRuta,
 } from './pantallasDePresentacion'
+import { ExpedienteDeGestionDeLaRuta, ObservarDeLaRuta, VerificarYDerivarDeLaRuta } from './pantallasDeGestion'
 import {
   CatalogoDeLaInstitucion,
   DetalleDelTramiteDeLaRuta,
@@ -138,7 +139,13 @@ function rutasDeInstitucion(cliente?: ClienteDeApi): RouteObject[] {
               children: [
                 {
                   element: <DisenoDelPersonal />,
-                  children: [{ path: RUTAS.institucion.bandeja, element: <PantallaDeBandeja {...(cliente === undefined ? {} : { cliente })} /> }],
+                  children: [
+                    { path: RUTAS.institucion.bandeja, element: <PantallaDeBandeja {...(cliente === undefined ? {} : { cliente })} /> },
+                    // Pantallas 55 a 57 (T292): el expediente, verificar y derivar, y observar.
+                    { path: `${RUTAS.institucion.expedientes}/:expedienteId`, element: <ExpedienteDeGestionDeLaRuta {...(cliente === undefined ? {} : { cliente })} /> },
+                    { path: `${RUTAS.institucion.expedientes}/:expedienteId/verificar`, element: <VerificarYDerivarDeLaRuta {...(cliente === undefined ? {} : { cliente })} /> },
+                    { path: `${RUTAS.institucion.expedientes}/:expedienteId/observar`, element: <ObservarDeLaRuta {...(cliente === undefined ? {} : { cliente })} /> },
+                  ],
                 },
               ],
             },

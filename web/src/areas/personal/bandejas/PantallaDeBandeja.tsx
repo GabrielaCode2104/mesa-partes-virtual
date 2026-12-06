@@ -4,8 +4,8 @@
  * sesión y la API entrega solo lo que corresponde a la institución activa y al rol. La mesa de partes puede archivar como no
  * presentado un expediente cuya subsanación venció (FR-231), con su motivo.
  */
-import { Link } from 'react-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
 import {
   useAlertasDeGestion,
   useArchivarExpediente,
@@ -20,6 +20,7 @@ import { Aviso, Boton, EstadoVacio, Sello } from '../../../componentes'
 import { rutaDelExpedienteDeGestion } from '../../../rutas/areas'
 import { ErrorDeCarga, mensajeDe, SinSesion } from '../../institucion/comunes'
 import { useCuentaDelPersonal } from '../../institucion/GuardiaDelPanel'
+import { leerAvisoDeGestion } from '../avisoDeGestion'
 import { DialogoDeMotivo } from '../DialogoDeMotivo'
 
 type ClienteDeLaApi = typeof clienteDeApi
@@ -112,7 +113,15 @@ function BandejaDelRol({ configuracion, cliente }: { configuracion: Configuracio
   const alertas = useAlertasDeGestion(cliente)
   const archivar = useArchivarExpediente(cliente)
   const [porArchivar, setPorArchivar] = useState<ElementoDeBandeja | null>(null)
-  const [aviso, setAviso] = useState<string | null>(null)
+  // El aviso de derivar u observar (T292) viaja en el estado de la navegación; se limpia del historial para que no reaparezca al recargar.
+  const ubicacion = useLocation()
+  const navegar = useNavigate()
+  const [aviso, setAviso] = useState<string | null>(() => leerAvisoDeGestion(ubicacion.state))
+  useEffect(() => {
+    if (leerAvisoDeGestion(ubicacion.state) !== null) {
+      void navegar(ubicacion.pathname, { replace: true, state: null })
+    }
+  }, [navegar, ubicacion.pathname, ubicacion.state])
 
   // El resumen llega con cada página: se recuerda el último para que las pestañas no pierdan sus conteos al cambiar de vista.
   const [resumen, setResumen] = useState<ResumenDeLaBandeja>({})
