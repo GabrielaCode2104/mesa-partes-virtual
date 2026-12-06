@@ -30,7 +30,7 @@ info:
     `archivo_no_permitido`, `archivo_demasiado_grande`, `limite_de_archivos`, `requisito_faltante`,
     `beneficiario_invalido`, `dni_igual_al_solicitante`, `declaracion_requerida`, `pagos_no_habilitados`,
     `pago_no_pendiente`, `credenciales_pago_invalidas`, `firma_invalida`, `transicion_no_permitida`,
-    `conflicto_de_estado`, `expediente_propio`, `documento_de_respuesta_requerido`,
+    `conflicto_de_estado`, `expediente_propio`, `documento_de_respuesta_requerido`, `area_sin_personal`,
     `reembolso_no_permitido`, `tramite_duplicado`, `pasarela_no_disponible`, `demasiadas_solicitudes`,
     `borrador_ya_enviado`.
 
@@ -327,6 +327,10 @@ paths:
     post:
       tags: [Expedientes]
       summary: Subir un documento corregido (subsanación)
+      description: |
+        Enmienda 19 (FR-292). `requisitoId` es el requisito observado que corrige el documento, uno de
+        `observacion.requisitosObservados` con `nombreDocumento`. Un requisito que no está observado o que no pide
+        documento responde `422 validacion`.
       operationId: subirAdjuntoDeSubsanacion
       parameters:
         - $ref: '#/components/parameters/ExpedienteId'
@@ -357,6 +361,12 @@ paths:
                 $ref: '#/components/schemas/Problema'
         '415':
           description: Formato no permitido
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '422':
+          description: El requisito no está observado o no pide documento (`validacion`, enmienda 19)
           content:
             application/problem+json:
               schema:
@@ -754,7 +764,9 @@ paths:
       description: |
         FR-237, FR-256. Mesa de partes (en revisión u observados), responsable de área (derivados a su área o a él)
         o director (para aprobación y firma). Paginada y ordenada por vencimiento; los nombres se descifran solo
-        para la página devuelta. Cada elemento trae `porVencer` y `vencido` derivados del plazo.
+        para la página devuelta. Cada elemento trae `porVencer` y `vencido` derivados del plazo. Enmienda 19
+        (FR-237): el director con área asignada también usa `derivados` y `en_atencion`, solo de su área; sin área,
+        esas vistas responden `403 sin_permiso`.
       operationId: obtenerBandeja
       parameters:
         - name: vista
@@ -846,7 +858,8 @@ paths:
         FR-229, FR-235, FR-236, FR-266. Una fila de verificación por requisito que corresponda, más
         `relacion_estudiante` si el trámite es en representación. Si todas son conformes, se admite y se deriva
         (por defecto al siguiente paso de la ruta sugerida). Si el destino difiere de la ruta, `motivoDesvio`
-        es obligatorio y el movimiento queda marcado como desvío.
+        es obligatorio y el movimiento queda marcado como desvío. Enmienda 19 (FR-293): el área destino debe
+        tener quien la atienda; si no, responde `409 area_sin_personal` y no cambia nada.
       operationId: verificarYDerivar
       parameters:
         - $ref: '#/components/parameters/ExpedienteId'
@@ -864,7 +877,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ExpedienteDeGestion'
         '409':
-          $ref: '#/components/responses/ConflictoDeEstado'
+          description: |
+            La transición no está permitida (`transicion_no_permitida`), otra persona cambió el expediente
+            (`conflicto_de_estado`) o el área destino no tiene quien la atienda (`area_sin_personal`, enmienda 19).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
         '422':
           description: Hay requisitos no conformes o sin marcar (`requisito_faltante`) o falta el motivo del desvío (`validacion`)
           content:
@@ -1870,6 +1889,11 @@ components:
         subidoEn:
           type: string
           format: date-time
+        reemplazado:
+          type: boolean
+          description: |
+            Enmienda 19 (FR-292). Solo en `ExpedienteDeGestion`: verdadero si un documento presentado después
+            para el mismo requisito lo reemplazó. El vigente de cada requisito es el que no está reemplazado.
     EstadoDeExpediente:
       type: string
       enum: [pendiente_pago, en_revision, observado, derivado, en_atencion, para_aprobacion, resuelto, notificado, archivado]
@@ -1950,6 +1974,22 @@ components:
                   type: array
                   items:
                     type: string
+                requisitosObservados:
+                  type: array
+                  description: |
+                    Enmienda 19 (FR-292). Cada requisito observado con su clave (el identificador del requisito,
+                    o `relacion_estudiante`). Con `nombreDocumento` pide un documento corregido, que se sube con
+                    `requisitoId` igual a la clave.
+                  items:
+                    type: object
+                    required: [clave, texto]
+                    properties:
+                      clave:
+                        type: string
+                      texto:
+                        type: string
+                      nombreDocumento:
+                        type: string
                 subsanarHasta:
                   type: string
                   format: date-time
@@ -2205,13 +2245,18 @@ components:
           type: array
           items:
             type: object
-            required: [id, nombre]
+            required: [id, nombre, atendida]
             properties:
               id:
                 type: string
                 format: uuid
               nombre:
                 type: string
+              atendida:
+                type: boolean
+                description: |
+                  Enmienda 19 (FR-293). Falso si ninguna persona con perfil activo de responsable de área o de
+                  director tiene esta área: no se puede derivar a ella (`area_sin_personal`).
     Alertas:
       type: object
       required: [porVencer, vencidos]
@@ -2246,6 +2291,19 @@ components:
           type: string
         esDesvio:
           type: boolean
+        requisitosObservados:
+          type: array
+          description: Enmienda 19 (FR-292). Solo en `observado`, el texto de cada requisito observado.
+          items:
+            type: string
+        adjuntos:
+          type: array
+          description: |
+            Enmienda 19 (FR-292). Solo en `subsanado`, los documentos enviados con la subsanación (identificadores
+            de `ExpedienteDeGestion.adjuntos`).
+          items:
+            type: string
+            format: uuid
     ExpedienteDeGestion:
       type: object
       required: [id, numero, estado, version, solicitante, beneficiario, movimientos, ruta, adjuntos]

@@ -326,7 +326,7 @@ Resultado por requisito de una verificación (FR-266): `(movimiento_id, requisit
 
 ### observaciones *(Institución)*
 
-Una por observación (FR-231, FR-263). `motivo` **[C]**, `requisitos_observados` (lista de claves), `plazo_subsanacion_hasta` (calculado con la calculadora, `plazo_subsanacion_dias` de la institución), `estado` (`pendiente`, `subsanada`, `vencida`). «Vencida» se **deriva al leer** (`pendiente` con el plazo pasado); no hay trabajo que la marque. Varias por expediente; solo una `pendiente` a la vez.
+Una por observación (FR-231, FR-263). `motivo` **[C]**, `requisitos_observados` (lista de claves), `plazo_subsanacion_hasta` (calculado con la calculadora, `plazo_subsanacion_dias` de la institución), `estado` (`pendiente`, `subsanada`, `vencida`). «Vencida» se **deriva al leer** (`pendiente` con el plazo pasado); no hay trabajo que la marque. Varias por expediente; solo una `pendiente` a la vez. Enmienda 19 (FR-292): `adjuntos_subsanacion` (`uuid[]`, vacío hasta subsanar) guarda los documentos enviados con la subsanación y `movimiento_subsanado_id` el movimiento `subsanado`; los dos se escriben una sola vez, al subsanar. Un adjunto de subsanación lleva el `requisito_id` del requisito observado que corrige.
 
 ### pagos *(Institución)*
 
@@ -381,15 +381,17 @@ Estados (FR-228): `pendiente_pago`, `en_revision`, `observado`, `derivado`, `en_
 | `en_revision` | Observar | Mesa de partes | `observado` | Suspende el plazo; plazo de subsanación; aviso |
 | `observado` | Subsanar | Administrado (solicitante) | `en_revision` | Reanuda el plazo; conserva la fecha de presentación |
 | `observado` | Archivar como no presentado | Mesa de partes | `archivado` | Solo con la subsanación vencida; aviso |
-| `derivado` | Tomar | Responsable de área (del área) | `en_atencion` | `persona_asignada_id` |
-| `derivado` o `en_atencion` | Devolver al área anterior | Personal del área | `derivado` o `en_revision` | Motivo obligatorio |
-| `en_atencion` | Adjuntar respuesta y enviar a aprobación | Responsable de área | `para_aprobacion` | Hash de la respuesta |
-| `en_atencion` | Derivar a otra área o persona | Responsable de área | `derivado` | Desvío con motivo si no es el paso sugerido |
+| `derivado` | Tomar | Responsable de área o director (del área) | `en_atencion` | `persona_asignada_id` |
+| `derivado` o `en_atencion` | Devolver al área anterior | Responsable de área o director (del área) | `derivado` o `en_revision` | Motivo obligatorio |
+| `en_atencion` | Adjuntar respuesta y enviar a aprobación | Responsable de área o director (del área) | `para_aprobacion` | Hash de la respuesta |
+| `en_atencion` | Derivar a otra área o persona | Responsable de área o director (del área) | `derivado` | Desvío con motivo si no es el paso sugerido; el área destino debe tener quien la atienda (`area_sin_personal`) |
 | `para_aprobacion` | Aprobar o denegar y firmar | Director | `resuelto` | Firma electrónica simple |
 | `para_aprobacion` | Devolver | Director | `en_atencion` | Motivo obligatorio |
 | `resuelto` | Notificar | Personal del área notificadora | `notificado` | Depósito en la casilla, constancia, avisos |
 | `resuelto` | Devolver para corregir | Personal | `en_atencion` | Conserva la firma anterior (FR-234) |
 | `notificado` | Archivar | Personal | `archivado` | — |
+
+Enmienda 19 (FR-237, FR-293): el director actúa sobre `derivado` y `en_atencion` solo si el expediente está en su área, igual que el responsable de área. Verificar y derivar también exige que el área destino tenga quien la atienda (una persona con perfil activo de responsable de área o de director con esa área).
 
 Cualquier otra combinación responde `409 transicion_no_permitida`. **Regla transversal**: ninguna transición del personal se permite si el actor es el solicitante o el beneficiario del expediente (FR-240).
 
