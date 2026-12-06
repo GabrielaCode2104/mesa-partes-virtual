@@ -42,6 +42,8 @@ public sealed class ServicioDeGestion(
         [(Roles.ResponsableDeArea, "derivados")] = EstadoDeExpediente.Derivado,
         [(Roles.ResponsableDeArea, "en_atencion")] = EstadoDeExpediente.EnAtencion,
         [(Roles.Director, "para_aprobacion")] = EstadoDeExpediente.ParaAprobacion,
+        [(Roles.Director, "derivados")] = EstadoDeExpediente.Derivado, // enmienda 19 (FR-237), solo con área
+        [(Roles.Director, "en_atencion")] = EstadoDeExpediente.EnAtencion,
     };
 
     public async Task<Resultado<BandejaVista>> BandejaAsync(Guid usuarioId, string rol, string? vista, int pagina, CancellationToken cancelacion)
@@ -52,8 +54,15 @@ public sealed class ServicioDeGestion(
             return Resultado.Fallo<BandejaVista>(SinPermiso);
         }
 
-        // El responsable de área solo ve su área; mesa de partes y el director ven toda la institución en su estado.
-        var area = rol == Roles.ResponsableDeArea ? actor.AreaId : null;
+        // Quien atiende un área solo ve la suya (el director sin área no tiene esas bandejas); mesa de partes y el director, en
+        // «Para aprobación y firma», ven toda la institución en su estado.
+        var exigeSuArea = TablaDeTransiciones.ExigeSuArea(estado, rol);
+        if (exigeSuArea && actor.AreaId is null)
+        {
+            return Resultado.Fallo<BandejaVista>(SinPermiso);
+        }
+
+        var area = exigeSuArea ? actor.AreaId : null;
         var filtro = new FiltroDeBandeja(vista, [estado], area, actor.Id, actor.DniIdx);
         return Resultado.Exito(await repositorio.BandejaAsync(filtro, Math.Max(1, pagina), reloj.AhoraUtc, cancelacion));
     }
@@ -62,9 +71,15 @@ public sealed class ServicioDeGestion(
     public async Task<Resultado<IReadOnlyList<AreaDeGestionVista>>> AreasAsync(Guid usuarioId, string rol, CancellationToken cancelacion)
     {
         var actor = await repositorio.ActorAsync(usuarioId, rol, cancelacion);
-        return actor is null
-            ? Resultado.Fallo<IReadOnlyList<AreaDeGestionVista>>(SinPermiso)
-            : Resultado.Exito(await repositorio.AreasActivasAsync(cancelacion));
+        if (actor is null)
+        {
+            return Resultado.Fallo<IReadOnlyList<AreaDeGestionVista>>(SinPermiso);
+        }
+
+        // Enmienda 19 (FR-293): cada área dice si alguien la atiende, para avisar antes de derivar.
+        var areas = await repositorio.AreasActivasAsync(cancelacion);
+        var atendidas = await repositorio.AreasAtendidasAsync(cancelacion);
+        return Resultado.Exito<IReadOnlyList<AreaDeGestionVista>>([.. areas.Select(a => a with { Atendida = atendidas.Contains(a.Id) })]);
     }
 
     public async Task<Resultado<ExpedienteDeGestionVista>> ObtenerAsync(Guid usuarioId, string rol, Guid expedienteId, CancellationToken cancelacion)
@@ -79,13 +94,27 @@ public sealed class ServicioDeGestion(
         Guid usuarioId, string rol, Guid expedienteId, EntradaVerificarYDerivar entrada, CancellationToken cancelacion)
     {
         ArgumentNullException.ThrowIfNull(entrada);
-        return MoverAsync(usuarioId, rol, expedienteId, entrada.VersionEsperada, (actor, datos, secuencia) =>
+        return MoverAsync(usuarioId, rol, expedienteId, entrada.VersionEsperada, async (actor, datos, secuencia) =>
         {
-            var verificacion = VerificacionDeRequisitos.Crear(datos.Expediente.TramiteCongelado, datos.Relacion, entrada.Verificaciones);
-            return Task.FromResult(verificacion.EsFallo
-                ? Resultado.Fallo<CambioDeGestion>(verificacion.Error!)
-                : datos.Expediente.VerificarYDerivar(actor, verificacion.Valor, entrada.AreaId, entrada.PersonaId, entrada.Indicacion,
-                    entrada.MotivoDesvio, secuencia, reloj.AhoraUtc));
+            var expediente = datos.Expediente;
+            var verificacion = VerificacionDeRequisitos.Crear(expediente.TramiteCongelado, datos.Relacion, entrada.Verificaciones);
+            if (verificacion.EsFallo)
+            {
+                return Resultado.Fallo<CambioDeGestion>(verificacion.Error!);
+            }
+
+            // Enmienda 19 (FR-293): nunca se deriva a un área que nadie atiende, tampoco al paso sugerido. Si el rol o el estado no
+            // permiten derivar, lo rechaza el expediente con transicion_no_permitida.
+            var destino = entrada.AreaId ?? expediente.TramiteCongelado.Ruta.FirstOrDefault(p => p.Orden == expediente.PasoRutaActual + 1)?.AreaId;
+            if (destino is { } area
+                && TablaDeTransiciones.Permite(expediente.Estado, AccionDeTransicion.VerificarYDerivar, actor.Rol)
+                && !(await repositorio.AreasAtendidasAsync(cancelacion)).Contains(area))
+            {
+                return Resultado.Fallo<CambioDeGestion>(ErroresDelModuloDos.Obtener("area_sin_personal"));
+            }
+
+            return expediente.VerificarYDerivar(actor, verificacion.Valor, entrada.AreaId, entrada.PersonaId, entrada.Indicacion,
+                entrada.MotivoDesvio, secuencia, reloj.AhoraUtc);
         },
         cambio => cambio.Movimientos.Any(m => m.EsDesvio)
             ? [CatalogoDeAcciones.ExpedienteVerificado, CatalogoDeAcciones.ExpedienteDerivado, CatalogoDeAcciones.ExpedienteDesvio]
@@ -146,8 +175,8 @@ public sealed class ServicioDeGestion(
             return Resultado.Fallo<AdjuntoVista>(await ConflictoAsync(actor, expediente.Id, cancelacion));
         }
 
-        // FR-239: solo quien tomó el expediente, mientras lo atiende, adjunta la respuesta.
-        if (expediente.Estado != EstadoDeExpediente.EnAtencion || actor.Rol != Roles.ResponsableDeArea)
+        // FR-239: solo quien tomó el expediente, mientras lo atiende, adjunta la respuesta (también el director con área, enmienda 19).
+        if (expediente.Estado != EstadoDeExpediente.EnAtencion || !TablaDeTransiciones.AtiendenSuArea.Contains(actor.Rol))
         {
             return Resultado.Fallo<AdjuntoVista>(await TransicionRechazadaAsync(
                 actor, expediente.Id, ErroresDelModuloDos.Obtener("transicion_no_permitida"), cancelacion));
@@ -348,10 +377,13 @@ public sealed class ServicioDeGestion(
         });
     }
 
-    /// <summary>Acciones de la tabla de transiciones que la persona puede hacer ahora; el responsable de área, solo en su área.</summary>
+    /// <summary>
+    /// Acciones de la tabla de transiciones que la persona puede hacer ahora; quien atiende un área, solo en su área (el director
+    /// en derivado y en atención, enmienda 19).
+    /// </summary>
     private static List<string> AccionesPermitidas(ActorDeGestion actor, Expediente expediente)
     {
-        if (actor.Rol == Roles.ResponsableDeArea && actor.AreaId != expediente.AreaActualId)
+        if (TablaDeTransiciones.ExigeSuArea(expediente.Estado, actor.Rol) && actor.AreaId != expediente.AreaActualId)
         {
             return [];
         }

@@ -41,6 +41,15 @@ public class TablaDeTransicionesTests
             [(EstadoDeExpediente.EnAtencion, AccionDeTransicion.Derivar, Roles.ResponsableDeArea)] = [EstadoDeExpediente.Derivado],
             [(EstadoDeExpediente.ParaAprobacion, AccionDeTransicion.Resolver, Roles.Director)] = [EstadoDeExpediente.Resuelto],
             [(EstadoDeExpediente.ParaAprobacion, AccionDeTransicion.Devolver, Roles.Director)] = [EstadoDeExpediente.EnAtencion],
+
+            // Enmienda 19 (FR-237): el director con área atiende lo derivado a su área como el responsable de área.
+            [(EstadoDeExpediente.Derivado, AccionDeTransicion.Tomar, Roles.Director)] = [EstadoDeExpediente.EnAtencion],
+            [(EstadoDeExpediente.Derivado, AccionDeTransicion.Devolver, Roles.Director)] =
+                [EstadoDeExpediente.Derivado, EstadoDeExpediente.EnRevision],
+            [(EstadoDeExpediente.EnAtencion, AccionDeTransicion.Devolver, Roles.Director)] =
+                [EstadoDeExpediente.Derivado, EstadoDeExpediente.EnRevision],
+            [(EstadoDeExpediente.EnAtencion, AccionDeTransicion.EnviarAAprobacion, Roles.Director)] = [EstadoDeExpediente.ParaAprobacion],
+            [(EstadoDeExpediente.EnAtencion, AccionDeTransicion.Derivar, Roles.Director)] = [EstadoDeExpediente.Derivado],
         };
 
         foreach (var rol in Notificadores)

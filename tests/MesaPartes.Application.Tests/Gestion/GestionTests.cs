@@ -130,6 +130,55 @@ public sealed class GestionTests
     }
 
     [Theory]
+    [InlineData("derivados", EstadoDeExpediente.Derivado)]
+    [InlineData("en_atencion", EstadoDeExpediente.EnAtencion)]
+    public async Task El_director_con_area_ve_lo_derivado_y_en_atencion_de_su_area(string vista, string estado)
+    {
+        // Enmienda 19 (FR-237).
+        var bandeja = await _gestion.BandejaAsync(_director.Id, _director.Rol, vista, 1, Ct);
+
+        Assert.True(bandeja.EsExito);
+        Assert.Equal([estado], _repositorio.UltimoFiltro!.Estados);
+        Assert.Equal(AreaDireccion, _repositorio.UltimoFiltro.AreaId);
+    }
+
+    [Theory]
+    [InlineData("derivados")]
+    [InlineData("en_atencion")]
+    public async Task El_director_sin_area_no_tiene_las_bandejas_de_area(string vista)
+    {
+        var sinArea = new ActorDeGestion(Guid.NewGuid(), Roles.Director, null, "idx-director-2");
+        _repositorio.Agregar(sinArea);
+
+        var bandeja = await _gestion.BandejaAsync(sinArea.Id, sinArea.Rol, vista, 1, Ct);
+        var paraAprobacion = await _gestion.BandejaAsync(sinArea.Id, sinArea.Rol, "para_aprobacion", 1, Ct);
+
+        Assert.Equal("sin_permiso", bandeja.Error!.Codigo);
+        Assert.True(paraAprobacion.EsExito);
+        Assert.Null(_repositorio.UltimoFiltro!.AreaId);
+    }
+
+    [Fact]
+    public async Task El_director_con_area_atiende_lo_derivado_a_su_area_y_el_de_otra_area_no_tiene_acciones()
+    {
+        var directorDeSecretaria = new ActorDeGestion(Guid.NewGuid(), Roles.Director, AreaSecretaria, "idx-director-2");
+        _repositorio.Agregar(directorDeSecretaria);
+        await DerivarASecretariaAsync();
+
+        var ajena = await _gestion.ObtenerAsync(_director.Id, _director.Rol, _expediente.Id, Ct);
+        var propia = await _gestion.ObtenerAsync(directorDeSecretaria.Id, directorDeSecretaria.Rol, _expediente.Id, Ct);
+        var tomado = await _gestion.TomarAsync(directorDeSecretaria.Id, directorDeSecretaria.Rol, _expediente.Id, _expediente.Version, Ct);
+
+        Assert.Empty(ajena.Valor.AccionesPermitidas);
+        Assert.Equal([AccionDeTransicion.Tomar, AccionDeTransicion.Devolver], propia.Valor.AccionesPermitidas);
+        Assert.True(tomado.EsExito);
+        Assert.Equal(
+            [AccionDeTransicion.Devolver, AccionDeTransicion.EnviarAAprobacion, AccionDeTransicion.Derivar],
+            tomado.Valor.AccionesPermitidas);
+        Assert.Equal(directorDeSecretaria.Id, _expediente.PersonaAsignadaId);
+    }
+
+    [Theory]
     [InlineData(Roles.MesaDePartes, "derivados")]
     [InlineData(Roles.ResponsableDeArea, "en_revision")]
     [InlineData(Roles.Director, "observados")]
@@ -168,6 +217,21 @@ public sealed class GestionTests
         Assert.True(areas.EsExito);
         Assert.Equal([AreaDireccion, AreaSecretaria], areas.Valor.Select(a => a.Id));
         Assert.Equal(["Dirección", "Secretaría"], areas.Valor.Select(a => a.Nombre));
+    }
+
+    [Fact]
+    public async Task Las_areas_de_destino_marcan_si_alguien_las_atiende()
+    {
+        // Enmienda 19 (FR-293): Secretaría tiene responsable, Dirección director con esa área y Tesorería a nadie.
+        _repositorio.Areas.AddRange([
+            new AreaDeGestionVista(AreaDireccion, "Dirección"),
+            new AreaDeGestionVista(AreaSecretaria, "Secretaría"),
+            new AreaDeGestionVista(AreaTesoreria, "Tesorería"),
+        ]);
+
+        var areas = await _gestion.AreasAsync(_mesa.Id, _mesa.Rol, Ct);
+
+        Assert.Equal([true, true, false], areas.Valor.Select(a => a.Atendida));
     }
 
     [Fact]
@@ -247,11 +311,39 @@ public sealed class GestionTests
     public async Task Un_desvio_con_motivo_se_audita_ademas_como_desvio()
     {
         var resultado = await _gestion.VerificarYDerivarAsync(
-            _mesa.Id, _mesa.Rol, _expediente.Id, TodoConforme(area: AreaTesoreria, motivoDesvio: "Revisar la deuda primero."), Ct);
+            _mesa.Id, _mesa.Rol, _expediente.Id, TodoConforme(area: AreaDireccion, motivoDesvio: "Revisar la deuda primero."), Ct);
 
+        // Enmienda 19 (FR-293): el desvío va a Dirección, que tiene quien la atienda; Tesorería no tiene a nadie.
         Assert.True(resultado.EsExito);
         Assert.Contains(CatalogoDeAcciones.ExpedienteDesvio, Acciones());
         Assert.True(_repositorio.Movimientos.Single(m => m.Accion == AccionDeMovimiento.Derivado).EsDesvio);
+    }
+
+    [Fact]
+    public async Task Derivar_a_un_area_sin_personal_responde_area_sin_personal_sin_guardar_nada()
+    {
+        // Enmienda 19 (FR-293): nadie con perfil activo de responsable de área ni de director atiende Tesorería.
+        var resultado = await _gestion.VerificarYDerivarAsync(
+            _mesa.Id, _mesa.Rol, _expediente.Id, TodoConforme(area: AreaTesoreria, motivoDesvio: "Revisar la deuda primero."), Ct);
+
+        Assert.Equal("area_sin_personal", resultado.Error!.Codigo);
+        Assert.Equal(TipoDeError.Conflicto, resultado.Error.Tipo);
+        Assert.Empty(_repositorio.Movimientos);
+        Assert.Equal(0, _repositorio.Guardados);
+        Assert.Equal(EstadoDeExpediente.EnRevision, _expediente.Estado);
+        Assert.Equal(1, _expediente.Version);
+    }
+
+    [Fact]
+    public async Task Derivar_al_paso_sugerido_sin_personal_tambien_responde_area_sin_personal()
+    {
+        _repositorio.Actores.Remove((_responsable.Id, _responsable.Rol));
+
+        var resultado = await _gestion.VerificarYDerivarAsync(_mesa.Id, _mesa.Rol, _expediente.Id, TodoConforme(), Ct);
+
+        Assert.Equal("area_sin_personal", resultado.Error!.Codigo);
+        Assert.Empty(_repositorio.Movimientos);
+        Assert.Equal(AreaMesa, _expediente.AreaActualId);
     }
 
     [Fact]

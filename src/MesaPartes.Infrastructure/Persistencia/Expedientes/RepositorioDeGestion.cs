@@ -194,6 +194,20 @@ public sealed class RepositorioDeGestion(MesaPartesDbContext db) : IRepositorioD
         return [.. areas.OrderBy(a => a.Nombre, StringComparer.Create(CultureInfo.GetCultureInfo("es-PE"), ignoreCase: true))];
     }
 
+    /// <summary>
+    /// Áreas con un perfil activo de responsable de área o de director (enmienda 19, FR-293). Como <see cref="ActorAsync"/>, cuenta
+    /// el perfil activo; el filtro de la institución activa lo pone el contexto.
+    /// </summary>
+    public async Task<IReadOnlySet<Guid>> AreasAtendidasAsync(CancellationToken cancelacion)
+    {
+        var areas = await db.Set<PerfilPersonal>().AsNoTracking()
+            .Where(p => p.Estado == EstadoDePerfil.Activo && p.AreaId != null && (p.Rol == Roles.ResponsableDeArea || p.Rol == Roles.Director))
+            .Select(p => p.AreaId!.Value)
+            .Distinct()
+            .ToListAsync(cancelacion);
+        return areas.ToHashSet();
+    }
+
     public async Task<IReadOnlyList<Observacion>> ObservacionesAsync(Guid expedienteId, CancellationToken cancelacion)
         => await db.Set<Observacion>().AsNoTracking()
             .Where(o => o.ExpedienteId == expedienteId).OrderBy(o => o.ObservadaEn).ThenBy(o => o.Id).ToListAsync(cancelacion);

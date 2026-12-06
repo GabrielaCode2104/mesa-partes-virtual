@@ -386,6 +386,49 @@ public class GestionDeExpedienteTests
     }
 
     [Fact]
+    public void El_director_con_area_toma_envia_a_aprobacion_y_devuelve_lo_derivado_a_su_area()
+    {
+        // Enmienda 19 (FR-237): atiende lo derivado a su área como el responsable de área.
+        var director = new ActorDeGestion(Guid.NewGuid(), Roles.Director, Secretaria, "idx-director");
+        var expediente = Presentar();
+        DerivarASecretaria(expediente);
+
+        var tomado = expediente.Tomar(director, 4, Lima(3, 9));
+        var enviado = expediente.EnviarAAprobacion(director, true, 5, Lima(3, 10));
+
+        Assert.True(tomado.EsExito);
+        Assert.True(enviado.EsExito);
+        Assert.Equal(EstadoDeExpediente.ParaAprobacion, expediente.Estado);
+
+        var otro = Presentar();
+        var hojaDelOtro = DerivarASecretaria(otro);
+        hojaDelOtro.AddRange(otro.Tomar(director, 4, Lima(3, 9)).Valor.Movimientos);
+        var devuelto = otro.Devolver(director, "No corresponde a esta área.", hojaDelOtro, 5, Lima(3, 10));
+        Assert.True(devuelto.EsExito);
+        Assert.Equal(EstadoDeExpediente.EnRevision, otro.Estado);
+        Assert.Equal(MesaDePartes, otro.AreaActualId);
+    }
+
+    [Fact]
+    public void El_director_de_otra_area_o_sin_area_no_atiende_lo_derivado()
+    {
+        var sinArea = new ActorDeGestion(Guid.NewGuid(), Roles.Director, null, "idx-director");
+        var expediente = Presentar();
+        var hoja = DerivarASecretaria(expediente);
+
+        Assert.Equal("sin_permiso", expediente.Tomar(Director(), 4, Lima(3, 9)).Error!.Codigo);
+        Assert.Equal("sin_permiso", expediente.Tomar(sinArea, 4, Lima(3, 9)).Error!.Codigo);
+        Assert.Equal("sin_permiso", expediente.Devolver(Director(), "No corresponde a esta área.", hoja, 4, Lima(3, 9)).Error!.Codigo);
+        Assert.Equal("sin_permiso", expediente.Devolver(sinArea, "No corresponde a esta área.", hoja, 4, Lima(3, 9)).Error!.Codigo);
+
+        var responsable = ResponsableDe(Secretaria);
+        expediente.Tomar(responsable, 4, Lima(3, 9));
+        Assert.Equal("sin_permiso", expediente.EnviarAAprobacion(Director(), true, 5, Lima(3, 10)).Error!.Codigo);
+        Assert.Equal(EstadoDeExpediente.EnAtencion, expediente.Estado);
+        Assert.Equal(responsable.Id, expediente.PersonaAsignadaId);
+    }
+
+    [Fact]
     public void Una_transicion_rechazada_no_escribe_movimientos_ni_sube_la_version()
     {
         var expediente = Presentar();

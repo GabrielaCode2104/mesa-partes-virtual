@@ -34,8 +34,11 @@ public sealed record PersonaDeGestionVista(string Nombres, string DniOculto);
 /// <summary>Beneficiario con el DNI parcialmente oculto, su situación y su relación con el solicitante.</summary>
 public sealed record BeneficiarioDeGestionVista(string Nombres, string DniOculto, string Situacion, string? GradoOAnioEgreso, string Relacion);
 
-/// <summary>Área activa de la institución que se puede elegir como destino de una derivación (T392, enmienda 14, FR-236).</summary>
-public sealed record AreaDeGestionVista(Guid Id, string Nombre);
+/// <summary>
+/// Área activa de la institución que se puede elegir como destino de una derivación (T392, enmienda 14, FR-236). <c>Atendida</c>
+/// dice si alguien con perfil activo de responsable de área o de director la atiende (enmienda 19, FR-293).
+/// </summary>
+public sealed record AreaDeGestionVista(Guid Id, string Nombre, bool Atendida = false);
 
 /// <summary>
 /// Paso de la ruta sugerida: <c>hecho</c>, <c>actual</c> o <c>pendiente</c>. El área va con su identificador para saber si el

@@ -629,7 +629,7 @@ public sealed class Expediente : IPerteneceAInstitucion
             return Invalido($"El motivo de la devolución puede tener hasta {LongitudMaximaDelComentario} caracteres. Acórtelo y vuelva a devolver.");
         }
 
-        if (actor.Rol == Roles.ResponsableDeArea && actor.AreaId != AreaActualId)
+        if (TablaDeTransiciones.ExigeSuArea(Estado, actor.Rol) && actor.AreaId != AreaActualId)
         {
             return SinPermiso("Este expediente está en otra área.");
         }

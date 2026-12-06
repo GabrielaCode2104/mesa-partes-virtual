@@ -2,6 +2,7 @@ using MesaPartes.Application.Gestion;
 using MesaPartes.Application.Presentacion;
 using MesaPartes.Domain.Documentos;
 using MesaPartes.Domain.Expedientes;
+using MesaPartes.Domain.Seguridad;
 
 namespace MesaPartes.Application.Tests.Gestion;
 
@@ -46,6 +47,13 @@ internal sealed class RepositorioDeGestionFalso : IRepositorioDeGestion
         AreasConsultadas++;
         return Task.FromResult<IReadOnlyList<AreaDeGestionVista>>([.. Areas]);
     }
+
+    /// <summary>Como Infrastructure: las áreas de los responsables de área y directores registrados (enmienda 19, FR-293).</summary>
+    public Task<IReadOnlySet<Guid>> AreasAtendidasAsync(CancellationToken cancelacion)
+        => Task.FromResult<IReadOnlySet<Guid>>(Actores.Values
+            .Where(a => a.Rol is Roles.ResponsableDeArea or Roles.Director && a.AreaId is not null)
+            .Select(a => a.AreaId!.Value)
+            .ToHashSet());
 
     public void Agregar(ActorDeGestion actor) => Actores[(actor.Id, actor.Rol)] = actor;
 

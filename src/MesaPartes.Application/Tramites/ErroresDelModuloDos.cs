@@ -49,6 +49,8 @@ public static class ErroresDelModuloDos
             "Esa acción no está permitida para el estado actual del expediente. Actualice la pantalla y revise su estado."),
         ErrorDeDominio.Conflicto("conflicto_de_estado",
             "Otra persona cambió este expediente mientras usted lo revisaba. Actualice la pantalla y vuelva a intentarlo."),
+        ErrorDeDominio.Conflicto("area_sin_personal",
+            "Nadie atiende esa área en este momento. Elija otra área o pida al administrador que asigne a alguien."),
         ErrorDeDominio.Prohibido("expediente_propio",
             "No puede gestionar un expediente propio ni uno presentado para usted. Pida a otra persona del personal que lo atienda."),
         ErrorDeDominio.Validacion("documento_de_respuesta_requerido",

@@ -42,6 +42,17 @@ public static class TablaDeTransiciones
 
     private static readonly string[] Notificadores = [Roles.MesaDePartes, Roles.ResponsableDeArea];
 
+    /// <summary>Roles que atienden los estados <c>derivado</c> y <c>en_atencion</c>, siempre en su propia área.</summary>
+    public static IReadOnlyList<string> AtiendenSuArea { get; } = [Roles.ResponsableDeArea, Roles.Director];
+
+    /// <summary>
+    /// Si en este estado la persona solo actúa en su área: el responsable de área siempre, y el director cuando atiende lo
+    /// derivado o en atención (enmienda 19, FR-237); para aprobar y firmar el director ve toda la institución.
+    /// </summary>
+    public static bool ExigeSuArea(string estado, string rol)
+        => rol == Roles.ResponsableDeArea
+            || (rol == Roles.Director && estado is EstadoDeExpediente.Derivado or EstadoDeExpediente.EnAtencion);
+
     /// <summary>Todas las filas de la tabla.</summary>
     public static IReadOnlyList<Transicion> Todas { get; } = Construir();
 
@@ -68,14 +79,22 @@ public static class TablaDeTransiciones
             new(EstadoDeExpediente.EnRevision, AccionDeTransicion.Observar, Roles.MesaDePartes, [EstadoDeExpediente.Observado]),
             new(EstadoDeExpediente.Observado, AccionDeTransicion.Subsanar, Roles.Administrado, [EstadoDeExpediente.EnRevision]),
             new(EstadoDeExpediente.Observado, AccionDeTransicion.ArchivarNoPresentado, Roles.MesaDePartes, [EstadoDeExpediente.Archivado]),
-            new(EstadoDeExpediente.Derivado, AccionDeTransicion.Tomar, Roles.ResponsableDeArea, [EstadoDeExpediente.EnAtencion]),
-            new(EstadoDeExpediente.Derivado, AccionDeTransicion.Devolver, Roles.ResponsableDeArea, haciaAtras),
-            new(EstadoDeExpediente.EnAtencion, AccionDeTransicion.Devolver, Roles.ResponsableDeArea, haciaAtras),
-            new(EstadoDeExpediente.EnAtencion, AccionDeTransicion.EnviarAAprobacion, Roles.ResponsableDeArea, [EstadoDeExpediente.ParaAprobacion]),
-            new(EstadoDeExpediente.EnAtencion, AccionDeTransicion.Derivar, Roles.ResponsableDeArea, [EstadoDeExpediente.Derivado]),
             new(EstadoDeExpediente.ParaAprobacion, AccionDeTransicion.Resolver, Roles.Director, [EstadoDeExpediente.Resuelto]),
             new(EstadoDeExpediente.ParaAprobacion, AccionDeTransicion.Devolver, Roles.Director, [EstadoDeExpediente.EnAtencion]),
         };
+
+        // El responsable de área y, desde la enmienda 19 (FR-237), el director con área atienden lo derivado a su área.
+        foreach (var rol in AtiendenSuArea)
+        {
+            filas.AddRange(
+            [
+                new(EstadoDeExpediente.Derivado, AccionDeTransicion.Tomar, rol, [EstadoDeExpediente.EnAtencion]),
+                new(EstadoDeExpediente.Derivado, AccionDeTransicion.Devolver, rol, haciaAtras),
+                new(EstadoDeExpediente.EnAtencion, AccionDeTransicion.Devolver, rol, haciaAtras),
+                new(EstadoDeExpediente.EnAtencion, AccionDeTransicion.EnviarAAprobacion, rol, [EstadoDeExpediente.ParaAprobacion]),
+                new(EstadoDeExpediente.EnAtencion, AccionDeTransicion.Derivar, rol, [EstadoDeExpediente.Derivado]),
+            ]);
+        }
 
         filas.AddRange(Notificadores.Select(rol =>
             new Transicion(EstadoDeExpediente.Resuelto, AccionDeTransicion.Notificar, rol, [EstadoDeExpediente.Notificado])));

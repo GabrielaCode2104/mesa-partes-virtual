@@ -31,6 +31,7 @@ public sealed class GestionEndpointsTests(AccesorioPostgres postgres) : IAsyncLi
     private EscenarioDeInvitaciones _escenario = null!;
     private Guid _tramite;
     private Guid _areaDeLaResponsable;
+    private Guid _areaDeLaOtraResponsable;
     private CuentaDePrueba _mesa = null!;
     private CuentaDePrueba _responsable = null!;
     private string _cookieDeMesa = null!;
@@ -57,6 +58,7 @@ public sealed class GestionEndpointsTests(AccesorioPostgres postgres) : IAsyncLi
         _responsable = await _escenario.CrearCuentaAsync("60000002", "secretaria@ejemplo.pe", conSegundoFactor: true, rolDePersonal: Roles.ResponsableDeArea);
         _areaDeLaResponsable = await AreaDelPerfilAsync(_responsable.Id);
         var otraResponsable = await _escenario.CrearCuentaAsync("60000003", "tesoreria@ejemplo.pe", conSegundoFactor: true, rolDePersonal: Roles.ResponsableDeArea);
+        _areaDeLaOtraResponsable = await AreaDelPerfilAsync(otraResponsable.Id);
         var director = await _escenario.CrearCuentaAsync("60000004", "director@ejemplo.pe", conSegundoFactor: true, rolDePersonal: Roles.Director);
         _mesa = await _escenario.CrearCuentaAsync("60000005", "mesa@ejemplo.pe", conSegundoFactor: true, rolDePersonal: Roles.MesaDePartes);
 
@@ -357,14 +359,15 @@ public sealed class GestionEndpointsTests(AccesorioPostgres postgres) : IAsyncLi
     public async Task La_ruta_sugerida_trae_el_area_de_cada_paso_y_derivar_a_otra_area_de_la_lista_con_motivo_es_un_desvio()
     {
         var expediente = await PresentarAsync(_cookieDeRosa);
-        await CrearAreaAsync(_cookieDeAdministrador, "Coordinación académica");
         var areas = (await EscenarioDeInvitaciones.JsonAsync(await AreasAsync(_cookieDeMesa))).GetProperty("areas").EnumerateArray()
             .ToDictionary(a => a.GetProperty("nombre").GetString()!, a => a.GetProperty("id").GetGuid());
 
         var ruta = (await ExpedienteAsync(expediente)).GetProperty("ruta").EnumerateArray()
             .Select(p => p.TryGetProperty("areaId", out var areaId) ? areaId.GetGuid() : Guid.Empty);
+
+        // Enmienda 19 (FR-293): el desvío va a un área de la lista que alguien atiende, la de la otra responsable.
         var derivado = await VerificarYDerivarAsync(
-            expediente, destino: new { areaId = areas["Coordinación académica"] }, motivoDesvio: "Requiere revisión académica previa.");
+            expediente, destino: new { areaId = _areaDeLaOtraResponsable }, motivoDesvio: "Requiere revisión de tesorería previa.");
 
         Assert.Equal([areas["Mesa de partes"], _areaDeLaResponsable, areas["Dirección"]], ruta);
         Assert.Equal(HttpStatusCode.OK, derivado.StatusCode);

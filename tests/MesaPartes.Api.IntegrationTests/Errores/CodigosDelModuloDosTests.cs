@@ -31,6 +31,7 @@ public sealed partial class CodigosDelModuloDosTests
         ["firma_invalida"] = 401,
         ["transicion_no_permitida"] = 409,
         ["conflicto_de_estado"] = 409,
+        ["area_sin_personal"] = 409, // enmienda 19 (FR-293)
         ["expediente_propio"] = 403,
         ["documento_de_respuesta_requerido"] = 422,
         ["reembolso_no_permitido"] = 409,
@@ -45,9 +46,9 @@ public sealed partial class CodigosDelModuloDosTests
     private static readonly string[] PalabrasEnEspanol = [" el ", " la ", " los ", " de ", " no ", " su ", " un ", " una ", " para ", " con ", " que ", " se ", " en "];
 
     [Fact]
-    public void El_catalogo_tiene_exactamente_los_22_codigos_del_contrato()
+    public void El_catalogo_tiene_exactamente_los_23_codigos_del_contrato()
     {
-        Assert.Equal(22, EstadosDelContrato.Count);
+        Assert.Equal(23, EstadosDelContrato.Count);
         Assert.Equal(EstadosDelContrato.Keys.Order(StringComparer.Ordinal), ErroresDelModuloDos.Todos.Select(e => e.Codigo).Order(StringComparer.Ordinal));
     }
 
