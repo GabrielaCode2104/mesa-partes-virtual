@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { problema, renderizar, simularApi } from '../../../pruebas/ayudas'
-import { ADJUNTO_CARTA, AREAS, AREA_SECRETARIA, AREA_TESORERIA, expedienteDeGestion, REQUISITO_CARTA, REQUISITO_SOLICITUD } from '../datosDePrueba'
+import { ADJUNTO_CARTA, ADJUNTO_SOLICITUD, AREAS, AREA_SECRETARIA, AREA_TESORERIA, expedienteDeGestion, REQUISITO_CARTA, REQUISITO_SOLICITUD } from '../datosDePrueba'
 import { PantallaDeVerificarYDerivar } from './PantallaDeVerificarYDerivar'
 
 const OBTENER = 'GET /gestion/expedientes/e1'
@@ -73,6 +73,29 @@ describe('PantallaDeVerificarYDerivar (pantalla 57)', () => {
     expect(solicitud.getByRole('link', { name: 'Ver solicitud.pdf' }).getAttribute('href')).toMatch(/\/expedientes\/e1\/adjuntos\/ad1\/contenido$/)
     const carta = within(screen.getByRole('group', { name: 'Carta poder simple' }))
     expect(carta.getByRole('link', { name: 'Ver carta-poder.pdf' }).getAttribute('href')).toMatch(/\/adjuntos\/ad2\/contenido$/)
+  })
+
+  it('con un documento corregido se verifica el vigente y el reemplazado queda aparte con su marca (T400)', async () => {
+    const corregido = { ...ADJUNTO_SOLICITUD, id: 'ad9', rol: 'subsanacion', nombre: 'solicitud-firmada.pdf', subidoEn: '2026-12-02T15:00:00Z', reemplazado: false }
+    mostrar(() => expedienteDeGestion({ adjuntos: [{ ...ADJUNTO_SOLICITUD, reemplazado: true }, corregido] }))
+
+    const solicitud = within(await screen.findByRole('group', { name: 'Solicitud firmada' }))
+    const enlaces = solicitud.getAllByRole('link')
+    expect(enlaces[0]).toHaveAccessibleName('Ver solicitud-firmada.pdf')
+    expect(enlaces[0]?.getAttribute('href')).toMatch(/\/adjuntos\/ad9\/contenido$/)
+    expect(solicitud.getByText('Documento corregido en la subsanación')).toBeInTheDocument()
+    const reemplazados = within(solicitud.getByRole('list', { name: 'Documentos reemplazados' }))
+    expect(reemplazados.getByRole('link', { name: 'Ver solicitud.pdf' }).getAttribute('href')).toMatch(/\/adjuntos\/ad1\/contenido$/)
+    expect(reemplazados.getByText('Reemplazado')).toBeInTheDocument()
+  })
+
+  it('sin documentos reemplazados no muestra la lista de reemplazados (T400)', async () => {
+    mostrar()
+
+    const solicitud = within(await screen.findByRole('group', { name: 'Solicitud firmada' }))
+    expect(solicitud.getByRole('link', { name: 'Ver solicitud.pdf' })).toBeInTheDocument()
+    expect(solicitud.queryByRole('list', { name: 'Documentos reemplazados' })).not.toBeInTheDocument()
+    expect(solicitud.queryByText('Documento corregido en la subsanación')).not.toBeInTheDocument()
   })
 
   it('«Derivar a» ofrece las áreas de la institución y propone el siguiente paso de la ruta sugerida', async () => {

@@ -132,15 +132,33 @@ function Formulario({
 
       <div className="flex flex-col gap-3">
         {requisitos.map((requisito) => {
+          // Enmienda 19 (FR-292): se verifica el documento vigente; el reemplazado por una subsanación queda aparte con su marca.
           const documentos = expediente.adjuntos.filter((adjunto) => adjunto.requisitoId === requisito.clave)
+          const vigentes = documentos.filter((documento) => documento.reemplazado !== true)
+          const reemplazados = documentos.filter((documento) => documento.reemplazado === true)
           return (
             <fieldset key={requisito.clave} className="flex flex-col gap-2 rounded-tarjeta border border-filete p-4">
               <legend className="px-1 text-base font-semibold">{requisito.texto}</legend>
-              {documentos.map((documento) => (
-                <a key={documento.id} href={enlaceDelDocumento(expediente.id, documento.id)} className="w-fit text-base underline">
-                  {`Ver ${documento.nombre}`}
-                </a>
+              {vigentes.map((documento) => (
+                <div key={documento.id} className="flex flex-col">
+                  <a href={enlaceDelDocumento(expediente.id, documento.id)} className="w-fit text-base underline">
+                    {`Ver ${documento.nombre}`}
+                  </a>
+                  {documento.rol === 'subsanacion' ? <span className="text-sm font-semibold text-lacre">Documento corregido en la subsanación</span> : null}
+                </div>
               ))}
+              {reemplazados.length === 0 ? null : (
+                <ul aria-label="Documentos reemplazados" className="flex flex-col gap-1 text-tinta-suave">
+                  {reemplazados.map((documento) => (
+                    <li key={documento.id} className="flex flex-wrap items-baseline gap-x-2">
+                      <a href={enlaceDelDocumento(expediente.id, documento.id)} className="text-base underline">
+                        {`Ver ${documento.nombre}`}
+                      </a>
+                      <span className="text-sm">Reemplazado</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
               <div className="flex flex-wrap gap-x-6 gap-y-1">
                 {[
                   { valor: true, etiqueta: 'Conforme' },

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ErrorDeApi } from '../../../api/errores'
 import { problema, renderizar, simularApi } from '../../../pruebas/ayudas'
-import { ADJUNTO_CARTA, ADJUNTO_RESPUESTA, expedienteDeGestion, expedienteDerivado, expedienteObservado } from '../datosDePrueba'
+import { ADJUNTO_CARTA, ADJUNTO_RESPUESTA, ADJUNTO_SOLICITUD, expedienteDeGestion, expedienteDerivado, expedienteObservado } from '../datosDePrueba'
 import { PantallaDeExpedienteDeGestion, type SubirRespuesta } from './PantallaDeExpedienteDeGestion'
 
 const OBTENER = 'GET /gestion/expedientes/e1'
@@ -68,6 +68,39 @@ describe('PantallaDeExpedienteDeGestion (pantalla 55)', () => {
     const hoja = within(screen.getByRole('list', { name: 'Hoja de ruta' }))
     expect(hoja.getAllByRole('listitem')).toHaveLength(1)
     expect(hoja.queryByText(/^De /)).not.toBeInTheDocument()
+  })
+
+  it('la lista de documentos marca el reemplazado y no el vigente (T400)', async () => {
+    const corregido = { ...ADJUNTO_SOLICITUD, id: 'ad9', rol: 'subsanacion', nombre: 'solicitud-firmada.pdf', reemplazado: false }
+    mostrar(() => expedienteDeGestion({ adjuntos: [{ ...ADJUNTO_SOLICITUD, reemplazado: true }, corregido] }))
+
+    const documentos = within(await screen.findByRole('region', { name: 'Documentos' }))
+    const filas = documentos.getAllByRole('listitem')
+    expect(within(filas[0]!).getByRole('link', { name: 'solicitud.pdf' })).toBeInTheDocument()
+    expect(within(filas[0]!).getByText('Reemplazado')).toBeInTheDocument()
+    expect(within(filas[1]!).getByRole('link', { name: 'solicitud-firmada.pdf' })).toBeInTheDocument()
+    expect(within(filas[1]!).queryByText('Reemplazado')).not.toBeInTheDocument()
+  })
+
+  it('en la hoja de ruta «Observado» muestra los requisitos y «Subsanado» los documentos (T400)', async () => {
+    const corregido = { ...ADJUNTO_SOLICITUD, id: 'ad9', rol: 'subsanacion', nombre: 'solicitud-firmada.pdf', reemplazado: false }
+    const base = expedienteDeGestion()
+    mostrar(() => ({
+      ...base,
+      adjuntos: [{ ...ADJUNTO_SOLICITUD, reemplazado: true }, corregido],
+      movimientos: [
+        ...base.movimientos,
+        { secuencia: 2, accion: 'observado', creadoEn: '2026-12-01T16:20:00Z', actor: 'Carmen Soto, Mesa de partes', estadoNuevo: 'observado', requisitosObservados: ['Solicitud firmada'] },
+        { secuencia: 3, accion: 'subsanado', creadoEn: '2026-12-02T15:00:00Z', actor: 'Rosa Mendoza, Administrado', estadoNuevo: 'en_revision', adjuntos: ['ad9'] },
+      ],
+    }))
+
+    const hoja = within(await screen.findByRole('list', { name: 'Hoja de ruta' }))
+    const [, observado, subsanado] = hoja.getAllByRole('listitem', { name: undefined }).filter((item) => item.parentElement?.getAttribute('aria-label') === 'Hoja de ruta')
+    const requisitos = within(within(observado!).getByRole('list', { name: 'Requisitos observados' }))
+    expect(requisitos.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Solicitud firmada'])
+    const documentos = within(within(subsanado!).getByRole('list', { name: 'Documentos de la subsanación' }))
+    expect(documentos.getByRole('link', { name: 'solicitud-firmada.pdf' }).getAttribute('href')).toMatch(/\/adjuntos\/ad9\/contenido$/)
   })
 
   it('un trámite propio lo dice en lugar de repetir a la persona', async () => {

@@ -240,6 +240,25 @@ function Contenido({
               ) : null}
               {movimiento.esDesvio === true ? <p className="text-base font-semibold text-lacre">Desvío de la ruta sugerida</p> : null}
               {movimiento.comentario === undefined ? null : <p className="text-base">{movimiento.comentario}</p>}
+              {/* Enmienda 19 (FR-292): lo observado y los documentos con que se subsanó. */}
+              {movimiento.requisitosObservados === undefined || movimiento.requisitosObservados.length === 0 ? null : (
+                <ul aria-label="Requisitos observados" className="list-disc pl-5 text-base">
+                  {movimiento.requisitosObservados.map((requisito) => (
+                    <li key={requisito}>{requisito}</li>
+                  ))}
+                </ul>
+              )}
+              {movimiento.adjuntos === undefined || movimiento.adjuntos.length === 0 ? null : (
+                <ul aria-label="Documentos de la subsanación" className="flex flex-col gap-1 text-base">
+                  {movimiento.adjuntos.map((id) => (
+                    <li key={id}>
+                      <a href={enlaceDelDocumento(expediente.id, id)} className="underline">
+                        {expediente.adjuntos.find((adjunto) => adjunto.id === id)?.nombre ?? 'Documento corregido'}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </li>
           ))}
         </ol>
@@ -427,6 +446,7 @@ function Documentos({ expedienteId, adjuntos }: { expedienteId: string; adjuntos
               {adjunto.nombre}
             </a>
             <span className="text-sm text-tinta-suave">{megabytes(adjunto.tamanoBytes)}</span>
+            {adjunto.reemplazado === true ? <span className="text-sm font-semibold text-tinta-suave">Reemplazado</span> : null}
             {adjunto.rol === 'respuesta' && adjunto.sha256 !== undefined ? (
               <span className="w-full break-all text-sm text-tinta-suave">{`Huella SHA-256 ${adjunto.sha256}`}</span>
             ) : null}

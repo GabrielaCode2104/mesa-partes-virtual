@@ -188,7 +188,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Subir un documento corregido (subsanación) */
+        /**
+         * Subir un documento corregido (subsanación)
+         * @description Enmienda 19 (FR-292). `requisitoId` es el requisito observado que corrige el documento, uno de
+         *     `observacion.requisitosObservados` con `nombreDocumento`. Un requisito que no está observado o que no pide
+         *     documento responde `422 validacion`.
+         */
         post: operations["subirAdjuntoDeSubsanacion"];
         delete?: never;
         options?: never;
@@ -473,7 +478,9 @@ export interface paths {
          * Bandeja del personal según su rol
          * @description FR-237, FR-256. Mesa de partes (en revisión u observados), responsable de área (derivados a su área o a él)
          *     o director (para aprobación y firma). Paginada y ordenada por vencimiento; los nombres se descifran solo
-         *     para la página devuelta. Cada elemento trae `porVencer` y `vencido` derivados del plazo.
+         *     para la página devuelta. Cada elemento trae `porVencer` y `vencido` derivados del plazo. Enmienda 19
+         *     (FR-237): el director con área asignada también usa `derivados` y `en_atencion`, solo de su área; sin área,
+         *     esas vistas responden `403 sin_permiso`.
          */
         get: operations["obtenerBandeja"];
         put?: never;
@@ -560,7 +567,8 @@ export interface paths {
          * @description FR-229, FR-235, FR-236, FR-266. Una fila de verificación por requisito que corresponda, más
          *     `relacion_estudiante` si el trámite es en representación. Si todas son conformes, se admite y se deriva
          *     (por defecto al siguiente paso de la ruta sugerida). Si el destino difiere de la ruta, `motivoDesvio`
-         *     es obligatorio y el movimiento queda marcado como desvío.
+         *     es obligatorio y el movimiento queda marcado como desvío. Enmienda 19 (FR-293): el área destino debe
+         *     tener quien la atienda; si no, responde `409 area_sin_personal` y no cambia nada.
          */
         post: operations["verificarYDerivar"];
         delete?: never;
@@ -1127,6 +1135,11 @@ export interface components {
             sha256?: string;
             /** Format: date-time */
             subidoEn: string;
+            /**
+             * @description Enmienda 19 (FR-292). Solo en `ExpedienteDeGestion`: verdadero si un documento presentado después
+             *     para el mismo requisito lo reemplazó. El vigente de cada requisito es el que no está reemplazado.
+             */
+            reemplazado?: boolean;
         };
         /** @enum {string} */
         EstadoDeExpediente: "pendiente_pago" | "en_revision" | "observado" | "derivado" | "en_atencion" | "para_aprobacion" | "resuelto" | "notificado" | "archivado";
@@ -1172,6 +1185,16 @@ export interface components {
             observacion?: {
                 motivo?: string;
                 requisitos?: string[];
+                /**
+                 * @description Enmienda 19 (FR-292). Cada requisito observado con su clave (el identificador del requisito,
+                 *     o `relacion_estudiante`). Con `nombreDocumento` pide un documento corregido, que se sube con
+                 *     `requisitoId` igual a la clave.
+                 */
+                requisitosObservados?: {
+                    clave: string;
+                    texto: string;
+                    nombreDocumento?: string;
+                }[];
                 /** Format: date-time */
                 subsanarHasta?: string;
                 vencida?: boolean;
@@ -1332,6 +1355,11 @@ export interface components {
                 /** Format: uuid */
                 id: string;
                 nombre: string;
+                /**
+                 * @description Enmienda 19 (FR-293). Falso si ninguna persona con perfil activo de responsable de área o de
+                 *     director tiene esta área: no se puede derivar a ella (`area_sin_personal`).
+                 */
+                atendida: boolean;
             }[];
         };
         Alertas: {
@@ -1351,6 +1379,13 @@ export interface components {
             estadoNuevo: components["schemas"]["EstadoDeExpediente"];
             comentario?: string;
             esDesvio?: boolean;
+            /** @description Enmienda 19 (FR-292). Solo en `observado`, el texto de cada requisito observado. */
+            requisitosObservados?: string[];
+            /**
+             * @description Enmienda 19 (FR-292). Solo en `subsanado`, los documentos enviados con la subsanación (identificadores
+             *     de `ExpedienteDeGestion.adjuntos`).
+             */
+            adjuntos?: string[];
         };
         ExpedienteDeGestion: {
             /** Format: uuid */
@@ -1913,6 +1948,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problema"];
                 };
             };
+            /** @description El requisito no está observado o no pide documento (`validacion`, enmienda 19) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
         };
     };
     subsanarExpediente: {
@@ -2433,7 +2477,18 @@ export interface operations {
                     "application/json": components["schemas"]["ExpedienteDeGestion"];
                 };
             };
-            409: components["responses"]["ConflictoDeEstado"];
+            /**
+             * @description La transición no está permitida (`transicion_no_permitida`), otra persona cambió el expediente
+             *     (`conflicto_de_estado`) o el área destino no tiene quien la atienda (`area_sin_personal`, enmienda 19).
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
             /** @description Hay requisitos no conformes o sin marcar (`requisito_faltante`) o falta el motivo del desvío (`validacion`) */
             422: {
                 headers: {

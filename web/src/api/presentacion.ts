@@ -76,12 +76,20 @@ export const subirConProgreso: SubirArchivo = (borradorId, requisitoId, archivo,
 }
 
 /** Sube un documento corregido de la subsanación e informa el porcentaje enviado; falla con un `ErrorDeApi` (T293, FR-215). */
-export type SubirSubsanacion = (expedienteId: string, archivo: File, alProgreso: (porcentaje: number) => void) => Promise<AdjuntoDeBorrador>
+export type SubirSubsanacion = (
+  expedienteId: string,
+  archivo: File,
+  alProgreso: (porcentaje: number) => void,
+  requisitoId: string | undefined,
+) => Promise<AdjuntoDeBorrador>
 
-/** Subida real de un documento corregido de la subsanación. */
-export const subirSubsanacionConProgreso: SubirSubsanacion = (expedienteId, archivo, alProgreso) => {
+/** Subida real de un documento corregido de la subsanación, para el requisito observado que corrige (enmienda 19, FR-292). */
+export const subirSubsanacionConProgreso: SubirSubsanacion = (expedienteId, archivo, alProgreso, requisitoId) => {
   const formulario = new FormData()
   formulario.append('archivo', archivo)
+  if (requisitoId !== undefined) {
+    formulario.append('requisitoId', requisitoId)
+  }
   return subirFormulario(`/expedientes/${encodeURIComponent(expedienteId)}/adjuntos`, formulario, alProgreso)
 }
 

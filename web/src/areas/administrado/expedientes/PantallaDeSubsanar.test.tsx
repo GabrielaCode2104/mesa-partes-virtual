@@ -22,6 +22,7 @@ const EXPEDIENTE = {
   observacion: {
     motivo: 'La carta poder no tiene firma.',
     requisitos: ['Carta poder simple'],
+    requisitosObservados: [{ clave: 'r2', texto: 'Carta poder simple', nombreDocumento: 'Carta poder simple' }],
     subsanarHasta: '2026-12-03T16:20:00Z',
     vencida: false,
   },
@@ -80,7 +81,7 @@ describe('PantallaDeSubsanar (pantalla 46)', () => {
     mostrar()
 
     expect(await screen.findByRole('button', { name: 'Enviar subsanación' })).toBeDisabled()
-    expect(screen.getByText('Adjunte al menos un documento corregido.')).toBeInTheDocument()
+    expect(screen.getByText('Adjunte el documento corregido de cada requisito observado.')).toBeInTheDocument() // enmienda 19
   })
 
   it('muestra el progreso de la subida y luego el archivo, con el envío habilitado', async () => {
@@ -96,9 +97,68 @@ describe('PantallaDeSubsanar (pantalla 46)', () => {
     await usuario.upload(await screen.findByLabelText('Adjuntar documento corregido'), pdf())
 
     expect(await screen.findByRole('progressbar', { name: 'Subiendo carta-poder.pdf' })).toHaveAttribute('aria-valuenow', '40')
-    expect(subir).toHaveBeenCalledWith('e1', expect.any(File), expect.any(Function))
+    expect(subir).toHaveBeenCalledWith('e1', expect.any(File), expect.any(Function), 'r2')
     terminar()
     expect(await screen.findByText('carta-poder.pdf')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Enviar subsanación' })).toBeEnabled()
+  })
+
+  it('pide un documento corregido por cada requisito observado, lo sube con su requisito y no deja enviar sin todos (T400)', async () => {
+    const usuario = userEvent.setup()
+    let siguiente = 0
+    const subir = vi.fn<SubirSubsanacion>(async (_expediente, archivo) => ({ ...ADJUNTO, id: `a${++siguiente}`, nombre: archivo.name }))
+    const api = mostrar(
+      () => ({
+        ...EXPEDIENTE,
+        observacion: {
+          ...EXPEDIENTE.observacion,
+          requisitos: ['Solicitud firmada', 'Carta poder simple'],
+          requisitosObservados: [
+            { clave: 'r1', texto: 'Solicitud firmada', nombreDocumento: 'Solicitud' },
+            { clave: 'r2', texto: 'Carta poder simple', nombreDocumento: 'Carta poder simple' },
+          ],
+        },
+      }),
+      subir,
+    )
+
+    const solicitud = within(await screen.findByRole('group', { name: 'Solicitud' }))
+    const carta = within(screen.getByRole('group', { name: 'Carta poder simple' }))
+    await usuario.upload(solicitud.getByLabelText('Adjuntar documento corregido'), pdf('solicitud-firmada.pdf'))
+    await solicitud.findByText('solicitud-firmada.pdf')
+
+    expect(subir).toHaveBeenLastCalledWith('e1', expect.any(File), expect.any(Function), 'r1')
+    expect(screen.getByRole('button', { name: 'Enviar subsanación' })).toBeDisabled()
+    expect(screen.getByText('Adjunte el documento corregido de cada requisito observado.')).toBeInTheDocument()
+
+    await usuario.upload(carta.getByLabelText('Adjuntar documento corregido'), pdf('carta-firmada.pdf'))
+    await carta.findByText('carta-firmada.pdf')
+    expect(subir).toHaveBeenLastCalledWith('e1', expect.any(File), expect.any(Function), 'r2')
+    await usuario.click(screen.getByRole('button', { name: 'Enviar subsanación' }))
+
+    await screen.findByRole('heading', { name: 'Recibimos su subsanación' })
+    expect(await api.cuerpoDe(SUBSANAR)).toEqual({ adjuntoIds: ['a1', 'a2'] })
+  })
+
+  it('si lo observado no pide documentos sube el documento sin requisito (T400)', async () => {
+    const usuario = userEvent.setup()
+    const subir = vi.fn<SubirSubsanacion>(async () => ADJUNTO)
+    mostrar(
+      () => ({
+        ...EXPEDIENTE,
+        observacion: {
+          ...EXPEDIENTE.observacion,
+          requisitos: ['Relación con el estudiante'],
+          requisitosObservados: [{ clave: 'relacion_estudiante', texto: 'Relación con el estudiante' }],
+        },
+      }),
+      subir,
+    )
+
+    await adjuntar(usuario)
+
+    expect(subir).toHaveBeenCalledWith('e1', expect.any(File), expect.any(Function), undefined)
+    expect(screen.queryByRole('group')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Enviar subsanación' })).toBeEnabled()
   })
 
