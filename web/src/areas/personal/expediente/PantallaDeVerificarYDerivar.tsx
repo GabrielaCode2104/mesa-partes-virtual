@@ -8,11 +8,10 @@ import { useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { clienteDeApi } from '../../../api/cliente'
 import { useAreasDeGestion, useExpedienteDeGestion, useVerificarYDerivar, type ExpedienteDeGestion } from '../../../api/gestion'
-import { Boton } from '../../../componentes'
+import { Boton, CampoDeTexto } from '../../../componentes'
 import { RUTAS, rutaDeObservar } from '../../../rutas/areas'
 import { ErrorDeCarga } from '../../institucion/comunes'
 import type { EstadoConAvisoDeGestion } from '../avisoDeGestion'
-import { CampoDeTexto } from '../CampoDeTexto'
 import { LARGO_MINIMO_DEL_MOTIVO } from '../DialogoDeMotivo'
 import { Cargando, enlaceDelDocumento, ErrorDeLaAccion, ErrorDelExpediente, ResumenDelExpediente, YaNoEstaEnRevision } from './comunes'
 
@@ -138,13 +137,7 @@ function Formulario({
             <fieldset key={requisito.clave} className="flex flex-col gap-2 rounded-tarjeta border border-filete p-4">
               <legend className="px-1 text-base font-semibold">{requisito.texto}</legend>
               {documentos.map((documento) => (
-                <a
-                  key={documento.id}
-                  href={enlaceDelDocumento(expediente.id, documento.id)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="w-fit text-base underline"
-                >
+                <a key={documento.id} href={enlaceDelDocumento(expediente.id, documento.id)} className="w-fit text-base underline">
                   {`Ver ${documento.nombre}`}
                 </a>
               ))}

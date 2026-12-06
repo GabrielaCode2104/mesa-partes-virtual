@@ -6,6 +6,7 @@ import { Navigate, useParams, useSearchParams } from 'react-router'
 import type { crearClienteDeApi } from '../api/cliente'
 import { PantallaDeConstancia } from '../areas/administrado/expedientes/PantallaDeConstancia'
 import { PantallaDeSeguimiento } from '../areas/administrado/expedientes/PantallaDeSeguimiento'
+import { PantallaDeSubsanar } from '../areas/administrado/expedientes/PantallaDeSubsanar'
 import { PantallaDePago } from '../areas/administrado/pago/PantallaDePago'
 import { PantallaDeRetornoDelPago } from '../areas/administrado/pago/PantallaDeRetornoDelPago'
 import { PantallaDeAdjuntar } from '../areas/administrado/presentacion/PantallaDeAdjuntar'
@@ -42,6 +43,16 @@ export function SeguimientoDeLaRuta({ cliente }: Propiedades) {
     <Navigate to={RUTAS.administrado.casilla} replace />
   ) : (
     <PantallaDeSeguimiento {...conCliente(cliente)} expedienteId={expedienteId} />
+  )
+}
+
+/** Pantalla 46 (T293): subsanar la observación del expediente. */
+export function SubsanarDeLaRuta({ cliente }: Propiedades) {
+  const { expedienteId } = useParams()
+  return expedienteId === undefined ? (
+    <Navigate to={RUTAS.administrado.casilla} replace />
+  ) : (
+    <PantallaDeSubsanar {...conCliente(cliente)} expedienteId={expedienteId} />
   )
 }
 

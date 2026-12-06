@@ -1,0 +1,234 @@
+/*
+ * Pantalla 46: subsanar la observación (T293, FR-215, FR-231, FR-263, RNF-16). La persona ve qué se observó, qué requisitos debe
+ * corregir y hasta cuándo, sube los documentos corregidos (PDF, JPG o PNG de hasta 5 MB) y los envía con un comentario opcional. Si el
+ * plazo venció o ya no hay observación pendiente lo dice y no ofrece enviar nada. Al enviar, el expediente vuelve a revisión.
+ */
+import { useState, type ChangeEvent } from 'react'
+import { Link } from 'react-router'
+import { clienteDeApi } from '../../../api/cliente'
+import { ErrorDeApi } from '../../../api/errores'
+import { fechaYHoraDeLima } from '../../../api/formatoDeFechas'
+import { subirSubsanacionConProgreso, useMiExpediente, useSubsanar, type SubirSubsanacion } from '../../../api/presentacion'
+import { Aviso, Boton, CampoDeTexto, NombreDeArchivo } from '../../../componentes'
+import { RUTAS, rutaDelExpediente } from '../../../rutas/areas'
+import { ErrorDeCarga, mensajeDe } from '../../institucion/comunes'
+import { Cargando } from '../presentacion/comunes'
+
+export type { SubirSubsanacion } from '../../../api/presentacion'
+
+const TAMANO_MAXIMO = 5 * 1024 * 1024
+
+export interface PropiedadesDeSubsanar {
+  cliente?: typeof clienteDeApi
+  expedienteId: string
+  /** Sube un documento corregido e informa el progreso; las pruebas pasan una simulada. */
+  subir?: SubirSubsanacion
+}
+
+interface DocumentoSubido {
+  id: string
+  nombre: string
+}
+
+interface Subida {
+  nombre: string
+  porcentaje: number
+}
+
+/** Pantalla con un título, su explicación y el camino de vuelta. */
+function Aparte({ titulo, texto, enlace, destino }: { titulo: string; texto: string; enlace: string; destino: string }) {
+  return (
+    <div className="flex flex-col items-center gap-3 rounded-tarjeta border-2 border-dashed border-dorado bg-papel-claro px-4 py-8 text-center">
+      <h1 className="font-titulo text-xl font-bold">{titulo}</h1>
+      <p className="max-w-prose text-base text-tinta-suave">{texto}</p>
+      <Boton asChild>
+        <Link to={destino}>{enlace}</Link>
+      </Boton>
+    </div>
+  )
+}
+
+export function PantallaDeSubsanar({ cliente = clienteDeApi, expedienteId, subir = subirSubsanacionConProgreso }: PropiedadesDeSubsanar) {
+  const consulta = useMiExpediente(expedienteId, cliente)
+  const subsanar = useSubsanar(cliente)
+  const [documentos, setDocumentos] = useState<DocumentoSubido[]>([])
+  const [subida, setSubida] = useState<Subida | undefined>()
+  const [errorDeSubida, setErrorDeSubida] = useState<{ mensaje: string; vez: number } | undefined>()
+  const [comentario, setComentario] = useState('')
+
+  function mostrarError(mensaje: string) {
+    setErrorDeSubida((anterior) => ({ mensaje, vez: (anterior?.vez ?? 0) + 1 }))
+  }
+
+  async function alElegir(evento: ChangeEvent<HTMLInputElement>) {
+    const archivo = evento.target.files?.[0]
+    evento.target.value = '' // permite elegir otra vez el mismo archivo tras un error
+    if (archivo === undefined) {
+      return
+    }
+    if (archivo.size > TAMANO_MAXIMO) {
+      mostrarError(`«${archivo.name}» supera los 5 MB. Reduzca su tamaño (por ejemplo, escaneándolo en menor resolución) y vuelva a intentarlo.`)
+      return
+    }
+    setErrorDeSubida(undefined)
+    setSubida({ nombre: archivo.name, porcentaje: 0 })
+    try {
+      const adjunto = await subir(expedienteId, archivo, (porcentaje) => setSubida((actual) => (actual === undefined ? actual : { ...actual, porcentaje })))
+      setDocumentos((actuales) => [...actuales, { id: adjunto.id, nombre: adjunto.nombre }])
+    } catch (fallo) {
+      mostrarError(mensajeDe(fallo))
+    } finally {
+      setSubida(undefined)
+    }
+  }
+
+  if (consulta.isPending) {
+    return <Cargando texto="Cargando su expediente…" />
+  }
+  if (consulta.isError) {
+    if (consulta.error instanceof ErrorDeApi && consulta.error.estado === 404) {
+      return (
+        <Aparte
+          titulo="No encontramos este expediente"
+          texto="Revise sus solicitudes en la casilla. Ahí están todos los expedientes que presentó."
+          enlace="Ir a mi casilla"
+          destino={RUTAS.administrado.casilla}
+        />
+      )
+    }
+    return <ErrorDeCarga error={consulta.error} alReintentar={() => void consulta.refetch()} />
+  }
+
+  if (subsanar.isSuccess) {
+    return (
+      <Aparte
+        titulo="Recibimos su subsanación"
+        texto="Su expediente volvió a revisión y el plazo de atención se reanudó."
+        enlace="Ver el seguimiento"
+        destino={rutaDelExpediente(expedienteId)}
+      />
+    )
+  }
+
+  const expediente = consulta.data
+  const observacion = expediente.observacion
+  if (expediente.estado !== 'observado' || observacion === undefined) {
+    return (
+      <Aparte
+        titulo="Este expediente no tiene observaciones pendientes"
+        texto="No hay nada que subsanar. Puede ver cómo avanza en su seguimiento."
+        enlace="Ver el seguimiento"
+        destino={rutaDelExpediente(expedienteId)}
+      />
+    )
+  }
+  if (observacion.vencida === true) {
+    return (
+      <Aparte
+        titulo="El plazo para subsanar venció"
+        texto={`${observacion.subsanarHasta === undefined ? 'El plazo terminó.' : `El plazo terminó el ${fechaYHoraDeLima(observacion.subsanarHasta)}`} La institución puede archivar el trámite como no presentado.`}
+        enlace="Ir a mi casilla"
+        destino={RUTAS.administrado.casilla}
+      />
+    )
+  }
+
+  const ocupado = subida !== undefined || subsanar.isPending
+  const comentarioLimpio = comentario.trim()
+
+  return (
+    <div className="flex flex-col gap-4 py-4">
+      <div>
+        <h1 className="font-titulo text-2xl leading-snug">Subsanar la observación</h1>
+        <p className="mt-1 text-base">{`Expediente ${expediente.numero}`}</p>
+        {expediente.paraBeneficiario ? <p className="text-base">{`Para ${expediente.paraBeneficiario}`}</p> : null}
+      </div>
+
+      <section aria-label="Lo observado" className="flex flex-col gap-2 rounded-tarjeta border-2 border-lacre p-4">
+        {observacion.motivo === undefined ? null : <p className="text-base">{observacion.motivo}</p>}
+        <ul aria-label="Requisitos observados" className="list-disc pl-5 text-base">
+          {(observacion.requisitos ?? []).map((requisito) => (
+            <li key={requisito}>{requisito}</li>
+          ))}
+        </ul>
+        {observacion.subsanarHasta === undefined ? null : (
+          <p className="text-base font-semibold">{`Tiene hasta el ${fechaYHoraDeLima(observacion.subsanarHasta)} para subsanar.`}</p>
+        )}
+      </section>
+
+      {errorDeSubida === undefined ? null : (
+        <Aviso key={errorDeSubida.vez} tono="error">
+          {errorDeSubida.mensaje}
+        </Aviso>
+      )}
+      {subsanar.isError ? <Aviso tono="error">{mensajeDe(subsanar.error)}</Aviso> : null}
+
+      <div className="flex flex-col gap-2">
+        {documentos.length === 0 ? null : (
+          <ul aria-label="Documentos corregidos" className="flex flex-col gap-1">
+            {documentos.map((documento) => (
+              <li key={documento.id} className="flex items-center justify-between gap-2 text-base">
+                <NombreDeArchivo nombre={documento.nombre} className="min-w-0" />
+                <Boton
+                  variante="secundario"
+                  aria-label={`Quitar ${documento.nombre}`}
+                  disabled={ocupado}
+                  onClick={() => setDocumentos((actuales) => actuales.filter((actual) => actual.id !== documento.id))}
+                >
+                  Quitar
+                </Boton>
+              </li>
+            ))}
+          </ul>
+        )}
+        {subida === undefined ? null : (
+          <div className="flex flex-col gap-1">
+            <progress
+              aria-label={`Subiendo ${subida.nombre}`}
+              aria-valuenow={subida.porcentaje}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              max={100}
+              value={subida.porcentaje}
+              className="w-full"
+            />
+            <p className="text-sm">{`Subiendo… ${subida.porcentaje} %`}</p>
+          </div>
+        )}
+        <label
+          htmlFor="documento-corregido"
+          className="inline-flex min-h-11 w-fit cursor-pointer items-center text-base text-lacre underline has-[:focus-visible]:outline-2"
+        >
+          Adjuntar documento corregido
+        </label>
+        <input
+          id="documento-corregido"
+          type="file"
+          accept="application/pdf,image/jpeg,image/png"
+          disabled={ocupado}
+          onChange={(evento) => void alElegir(evento)}
+          className="sr-only"
+        />
+        <p className="text-sm text-tinta-suave">Se aceptan archivos PDF, JPG o PNG de hasta 5 MB.</p>
+        {documentos.length === 0 ? <p className="text-sm text-tinta-suave">Adjunte al menos un documento corregido.</p> : null}
+      </div>
+
+      <CampoDeTexto etiqueta="Comentario (opcional)" valor={comentario} alCambiar={setComentario} />
+
+      <Boton
+        anchoCompleto
+        cargando={subsanar.isPending}
+        disabled={documentos.length === 0 || subida !== undefined}
+        onClick={() =>
+          subsanar.mutate({
+            expedienteId,
+            adjuntoIds: documentos.map((documento) => documento.id),
+            ...(comentarioLimpio === '' ? {} : { comentario: comentarioLimpio }),
+          })
+        }
+      >
+        {subsanar.isPending ? 'Enviando…' : 'Enviar subsanación'}
+      </Boton>
+    </div>
+  )
+}

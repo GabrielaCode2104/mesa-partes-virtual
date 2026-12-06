@@ -423,7 +423,7 @@ function Documentos({ expedienteId, adjuntos }: { expedienteId: string; adjuntos
       <ul className="flex flex-col gap-2">
         {adjuntos.map((adjunto) => (
           <li key={adjunto.id} className="flex flex-wrap items-baseline gap-x-3 rounded-control border border-filete px-3 py-2">
-            <a href={enlaceDelDocumento(expedienteId, adjunto.id)} target="_blank" rel="noreferrer" className="underline">
+            <a href={enlaceDelDocumento(expedienteId, adjunto.id)} className="underline">
               {adjunto.nombre}
             </a>
             <span className="text-sm text-tinta-suave">{megabytes(adjunto.tamanoBytes)}</span>

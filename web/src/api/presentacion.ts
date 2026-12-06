@@ -3,7 +3,7 @@
  * salen de `esquema-modulo2.d.ts`. La subida de documentos usa `XMLHttpRequest` para informar el progreso (el `fetch` del navegador
  * no lo informa al enviar), con la misma protección CSRF y los mismos errores que el cliente de la API.
  */
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { clienteDeApi, RUTA_BASE_DE_LA_API, resolver } from './cliente'
 import { aErrorDeApi, errorSinConexion } from './errores'
 import type { components } from './esquema-modulo2'
@@ -36,11 +36,11 @@ export type SubirArchivo = (
   alProgreso: (porcentaje: number) => void,
 ) => Promise<AdjuntoDeBorrador>
 
-/** Subida real con `XMLHttpRequest` al mismo origen: la cookie de sesión viaja sola y se agrega `X-Requested-With`. */
-export const subirConProgreso: SubirArchivo = (borradorId, requisitoId, archivo, alProgreso) =>
-  new Promise((resolver_, rechazar) => {
+/** Subida de un formulario con `XMLHttpRequest` al mismo origen: la cookie de sesión viaja sola y se agrega `X-Requested-With`. */
+function subirFormulario(ruta: string, formulario: FormData, alProgreso: (porcentaje: number) => void): Promise<AdjuntoDeBorrador> {
+  return new Promise((resolver_, rechazar) => {
     const solicitud = new XMLHttpRequest()
-    solicitud.open('POST', `${RUTA_BASE_DE_LA_API}/presentaciones/borradores/${encodeURIComponent(borradorId)}/adjuntos`)
+    solicitud.open('POST', `${RUTA_BASE_DE_LA_API}${ruta}`)
     solicitud.setRequestHeader('X-Requested-With', 'mpv')
     solicitud.upload.onprogress = (evento) => {
       if (evento.lengthComputable) {
@@ -62,11 +62,42 @@ export const subirConProgreso: SubirArchivo = (borradorId, requisitoId, archivo,
       const espera = solicitud.getResponseHeader('Retry-After')
       rechazar(aErrorDeApi(new Response(null, { status: solicitud.status, headers: espera === null ? {} : { 'Retry-After': espera } }), cuerpo))
     }
-    const formulario = new FormData()
-    formulario.append('archivo', archivo)
-    formulario.append('requisitoId', requisitoId)
     solicitud.send(formulario)
   })
+}
+
+/** Subida real de un documento de un requisito del borrador. */
+export const subirConProgreso: SubirArchivo = (borradorId, requisitoId, archivo, alProgreso) => {
+  const formulario = new FormData()
+  formulario.append('archivo', archivo)
+  formulario.append('requisitoId', requisitoId)
+  return subirFormulario(`/presentaciones/borradores/${encodeURIComponent(borradorId)}/adjuntos`, formulario, alProgreso)
+}
+
+/** Sube un documento corregido de la subsanación e informa el porcentaje enviado; falla con un `ErrorDeApi` (T293, FR-215). */
+export type SubirSubsanacion = (expedienteId: string, archivo: File, alProgreso: (porcentaje: number) => void) => Promise<AdjuntoDeBorrador>
+
+/** Subida real de un documento corregido de la subsanación. */
+export const subirSubsanacionConProgreso: SubirSubsanacion = (expedienteId, archivo, alProgreso) => {
+  const formulario = new FormData()
+  formulario.append('archivo', archivo)
+  return subirFormulario(`/expedientes/${encodeURIComponent(expedienteId)}/adjuntos`, formulario, alProgreso)
+}
+
+/** Envía la subsanación: los documentos ya subidos y un comentario opcional; el expediente vuelve a revisión (FR-215, FR-231). */
+export function useSubsanar(cliente: ClienteDeLaApi = clienteDeApi) {
+  const consultas = useQueryClient()
+  return useMutation({
+    mutationFn: (entrada: { expedienteId: string; adjuntoIds: string[]; comentario?: string }) =>
+      resolver(
+        cliente.POST('/expedientes/{expedienteId}/subsanar', {
+          params: { path: { expedienteId: entrada.expedienteId } },
+          body: { adjuntoIds: entrada.adjuntoIds, ...(entrada.comentario === undefined ? {} : { comentario: entrada.comentario }) },
+        }),
+      ),
+    onSuccess: () => consultas.invalidateQueries({ queryKey: CLAVE_DE_MIS_EXPEDIENTES }),
+  })
+}
 
 /** Mis expedientes, del más reciente al más antiguo (primera página). */
 export function useMisExpedientes(cliente: ClienteDeLaApi = clienteDeApi) {

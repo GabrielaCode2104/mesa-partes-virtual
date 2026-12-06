@@ -94,6 +94,11 @@ export function rutaDelExpediente(expedienteId: string): string {
   return `/expedientes/${expedienteId}`
 }
 
+/** Subsanar la observación de un expediente (pantalla 46, T293). */
+export function rutaDeSubsanar(expedienteId: string): string {
+  return `/expedientes/${expedienteId}/subsanar`
+}
+
 /** Pago de un expediente pendiente de pago (pantallas 41 y 42, T274). */
 export function rutaDelPago(expedienteId: string): string {
   return `/expedientes/${expedienteId}/pagar`

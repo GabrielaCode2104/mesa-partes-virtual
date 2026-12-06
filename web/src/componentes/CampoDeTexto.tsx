@@ -1,10 +1,10 @@
 /*
- * Campo de texto de varias líneas del área del personal (T291): motivo, indicación y comentarios. Mantiene lo de todo campo del
- * proyecto (RNF-14, RNF-16): etiqueta asociada, error enlazado con `aria-describedby` y anunciado, y el límite de 500 caracteres
- * que el contrato exige a estos textos.
+ * Campo de texto de varias líneas (T291, T293): motivo, indicación y comentarios del personal y del administrado. Mantiene lo de
+ * todo campo del proyecto (RNF-14, RNF-16): etiqueta asociada, error enlazado con `aria-describedby` y anunciado, y el límite de
+ * 500 caracteres que el contrato exige a estos textos.
  */
 import { useId, type Ref } from 'react'
-import { cn } from '../../componentes'
+import { cn } from './cn'
 
 /** Largo máximo que el contrato admite al motivo, a la indicación y al comentario (`maxLength: 500`). */
 export const LARGO_MAXIMO_DEL_TEXTO = 500

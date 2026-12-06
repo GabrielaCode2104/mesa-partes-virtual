@@ -4,8 +4,7 @@
  * motivo no envía nada y deja el foco en el campo con el mensaje (RNF-16).
  */
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Aviso, Boton, Dialogo } from '../../componentes'
-import { CampoDeTexto } from './CampoDeTexto'
+import { Aviso, Boton, CampoDeTexto, Dialogo } from '../../componentes'
 
 /** Largo mínimo del motivo que exige el contrato (`minLength: 3`), medido sobre el texto sin espacios de los bordes. */
 export const LARGO_MINIMO_DEL_MOTIVO = 3

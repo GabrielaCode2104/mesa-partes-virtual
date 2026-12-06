@@ -4,16 +4,16 @@
  * ni nombres del personal.
  * Enlaza a las constancias del expediente. Uno ajeno o inexistente se informa sin detalles. Con un pago en curso (T364, FR-278)
  * muestra el sello, la advertencia de no pagar otra vez y «Continuar el pago» en lugar de «Pagar ahora». Con costo, el historial de
- * intentos de pago en oraciones (T370, FR-284).
+ * intentos de pago en oraciones (T370, FR-284). Observado, la observación con su plazo y el enlace a «Subsanar la observación» (T293).
  */
 import { Link } from 'react-router'
 import { clienteDeApi } from '../../../api/cliente'
 import { ErrorDeApi } from '../../../api/errores'
 import { useEstadoDelPago } from '../../../api/pagos'
-import { fechaDeLima } from '../../../api/formatoDeFechas'
+import { fechaDeLima, fechaYHoraDeLima } from '../../../api/formatoDeFechas'
 import { textoDelEstado, useConstanciasDelExpediente, useMiExpediente } from '../../../api/presentacion'
 import { Boton, DosColumnas, Sello, Tarjeta } from '../../../componentes'
-import { RUTAS, rutaDeLaConstancia, rutaDelPago } from '../../../rutas/areas'
+import { RUTAS, rutaDeLaConstancia, rutaDelPago, rutaDeSubsanar } from '../../../rutas/areas'
 import { ErrorDeCarga } from '../../institucion/comunes'
 import { HistorialDePagos } from '../pago/HistorialDePagos'
 import { AdvertenciaDePagoEnCurso, SelloDePagoEnCurso } from '../pago/PagoEnCurso'
@@ -110,6 +110,32 @@ export function PantallaDeSeguimiento({ cliente = clienteDeApi, expedienteId }: 
               : 'El plazo de atención empieza cuando se confirme el pago.'}
         </p>
       </Tarjeta>
+      {expediente.estado === 'observado' && expediente.observacion !== undefined ? (
+        // T293 (FR-233): la observación vigente con lo que debe corregir y hasta cuándo, y el camino a la pantalla 46.
+        <section aria-labelledby="observacion" className="flex flex-col gap-2 rounded-tarjeta border-2 border-lacre p-4">
+          <h2 id="observacion" className="font-titulo text-lg">
+            Observación
+          </h2>
+          {expediente.observacion.motivo === undefined ? null : <p className="text-base">{expediente.observacion.motivo}</p>}
+          <ul aria-label="Requisitos observados" className="list-disc pl-5 text-base">
+            {(expediente.observacion.requisitos ?? []).map((requisito) => (
+              <li key={requisito}>{requisito}</li>
+            ))}
+          </ul>
+          {expediente.observacion.subsanarHasta === undefined ? null : (
+            <p className="text-base font-semibold">
+              {expediente.observacion.vencida === true
+                ? `El plazo para subsanar venció el ${fechaYHoraDeLima(expediente.observacion.subsanarHasta)}`
+                : `Tiene hasta el ${fechaYHoraDeLima(expediente.observacion.subsanarHasta)} para subsanar.`}
+            </p>
+          )}
+          {expediente.observacion.vencida === true ? null : (
+            <Boton asChild anchoCompleto>
+              <Link to={rutaDeSubsanar(expediente.id)}>Subsanar la observación</Link>
+            </Boton>
+          )}
+        </section>
+      ) : null}
       {expediente.estado === 'pendiente_pago' ? (
         // T274: pantalla 41; el monto lo toma el servidor del expediente. T364: con un pago en curso, la misma orden.
         <Boton asChild anchoCompleto>

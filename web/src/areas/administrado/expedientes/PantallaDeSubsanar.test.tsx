@@ -29,9 +29,9 @@ const EXPEDIENTE = {
 
 const ADJUNTO = {
   id: 'a1',
-  rol: 'subsanacion',
+  rol: 'subsanacion' as const,
   nombre: 'carta-poder.pdf',
-  tipoContenido: 'pdf',
+  tipoContenido: 'pdf' as const,
   tamanoBytes: 1_048_576,
   sha256: 'a'.repeat(64),
   subidoEn: '2026-12-02T15:00:00Z',

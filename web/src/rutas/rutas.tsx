@@ -45,6 +45,7 @@ import {
   ParaQuienDeLaRuta,
   RetornoDelPagoDeLaRuta,
   SeguimientoDeLaRuta,
+  SubsanarDeLaRuta,
 } from './pantallasDePresentacion'
 import { ExpedienteDeGestionDeLaRuta, ObservarDeLaRuta, VerificarYDerivarDeLaRuta } from './pantallasDeGestion'
 import {
@@ -114,6 +115,8 @@ function rutasDeInstitucion(cliente?: ClienteDeApi): RouteObject[] {
             { path: '/presentar/:borradorId/documentos', element: <AdjuntarDeLaRuta {...(cliente === undefined ? {} : { cliente })} /> },
             { path: '/presentar/:borradorId/enviar', element: <DeclararDeLaRuta {...(cliente === undefined ? {} : { cliente })} /> },
             { path: '/expedientes/:expedienteId', element: <SeguimientoDeLaRuta {...(cliente === undefined ? {} : { cliente })} /> },
+            // Pantalla 46 (T293): subsanar la observación.
+            { path: '/expedientes/:expedienteId/subsanar', element: <SubsanarDeLaRuta {...(cliente === undefined ? {} : { cliente })} /> },
             { path: '/constancias/:constanciaId', element: <ConstanciaDeLaRuta {...(cliente === undefined ? {} : { cliente })} /> },
             // Pago (pantallas 41 a 43, T274): con sesión; el retorno de Mercado Pago solo consulta el estado guardado.
             { path: '/expedientes/:expedienteId/pagar', element: <PagoDeLaRuta {...(cliente === undefined ? {} : { cliente })} /> },
