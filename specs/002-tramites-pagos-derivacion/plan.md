@@ -182,6 +182,8 @@ tests/                       # Las mismas cuatro carpetas del módulo 1, con pru
 e2e/                         # Playwright: presentar, pagar y notificar
 ```
 
+**Desviación de ruta (T285, 2026-12-06)**: las pruebas de Playwright viven en `web/e2e/`, con `web/playwright.config.ts`, y no en `e2e/` en la raíz. `@playwright/test` y `@axe-core/playwright` se instalaron en `web/` (T387), y solo desde ahí se resuelven sin un `package.json` nuevo en la raíz. Se corren con `npm run e2e` en `web/` contra el stack de Aspire. La dirección y las cuentas van por variables de entorno (`web/e2e/apoyo.ts`), y sin ellas las pruebas se omiten. Las tareas que nombran `e2e/…` (T267 y siguientes) usan `web/e2e/…`.
+
 **Decisión de estructura**: se agrupa por funcionalidad dentro de cada capa, igual que en el módulo 1, sin crear proyectos nuevos. Los trabajos de segundo plano viven en Infrastructure y solo llaman a casos de uso de Application. El simulador vive en Infrastructure y su registro condicional en Api.
 
 ### Reglas de capas que se verifican con NetArchTest

@@ -1,0 +1,153 @@
+/*
+ * Apoyo de las pruebas de extremo a extremo (T285). Nunca hay claves en el código: cada cuenta llega por variables de entorno.
+ *
+ *   MPV_E2E_URL_BASE              dirección de la institución en el stack de Aspire (por ejemplo http://losandes.mpv.localhost:5173)
+ *   MPV_E2E_TRAMITE               nombre del trámite gratuito cuya ruta va de mesa de partes a Secretaría (por defecto «Constancia de matrícula»)
+ *   MPV_E2E_{CUENTA}_DNI          DNI de la cuenta
+ *   MPV_E2E_{CUENTA}_CLAVE        contraseña de la cuenta
+ *   MPV_E2E_{CUENTA}_TOTP         clave base32 del segundo factor (obligatoria para el personal, opcional para el administrado)
+ *
+ * con {CUENTA} = ADMINISTRADO, MESA, RESPONSABLE (de Secretaría) y PROPIO (personal con casilla propia, para FR-240). Son las
+ * cuentas del paso 5 de la preparación de quickstart.md.
+ */
+import { createHmac } from 'node:crypto'
+import AxeBuilder from '@axe-core/playwright'
+import { expect, type Browser, type Page } from '@playwright/test'
+
+export type NombreDeCuenta = 'ADMINISTRADO' | 'MESA' | 'RESPONSABLE' | 'PROPIO'
+
+export interface Cuenta {
+  dni: string
+  clave: string
+  totp: string | undefined
+}
+
+/** La cuenta de las variables de entorno, o undefined si falta su DNI o su contraseña. */
+export function cuentaDe(nombre: NombreDeCuenta): Cuenta | undefined {
+  const dni = process.env[`MPV_E2E_${nombre}_DNI`]
+  const clave = process.env[`MPV_E2E_${nombre}_CLAVE`]
+  if (dni === undefined || dni === '' || clave === undefined || clave === '') {
+    return undefined
+  }
+  const totp = process.env[`MPV_E2E_${nombre}_TOTP`]
+  return { dni, clave, totp: totp === '' ? undefined : totp }
+}
+
+/** Las variables que faltan para las cuentas indicadas; vacío si están todas. */
+export function faltantes(...nombres: NombreDeCuenta[]): string[] {
+  const sinBase = process.env['MPV_E2E_URL_BASE'] === undefined ? ['MPV_E2E_URL_BASE'] : []
+  return [...sinBase, ...nombres.filter((nombre) => cuentaDe(nombre) === undefined).map((nombre) => `MPV_E2E_${nombre}_DNI y _CLAVE`)]
+}
+
+/** Decodifica base32 (RFC 4648), la forma en que la aplicación entrega la clave del segundo factor. */
+function base32(texto: string): Buffer {
+  const alfabeto = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+  const limpio = texto.replace(/[\s=]/g, '').toUpperCase()
+  let bits = ''
+  for (const caracter of limpio) {
+    const valor = alfabeto.indexOf(caracter)
+    if (valor < 0) {
+      throw new Error('La clave del segundo factor no está en base32.')
+    }
+    bits += valor.toString(2).padStart(5, '0')
+  }
+  const bytes: number[] = []
+  for (let i = 0; i + 8 <= bits.length; i += 8) {
+    bytes.push(Number.parseInt(bits.slice(i, i + 8), 2))
+  }
+  return Buffer.from(bytes)
+}
+
+/** Código TOTP de 6 dígitos con SHA-1 y periodo de 30 segundos (RFC 6238), como `ConstructorDeUriOtpauth`. */
+export function codigoTotp(clave: string, ahora = Date.now()): string {
+  const contador = Buffer.alloc(8)
+  contador.writeBigUInt64BE(BigInt(Math.floor(ahora / 1000 / 30)))
+  const hmac = createHmac('sha1', base32(clave)).update(contador).digest()
+  const desplazamiento = hmac[hmac.length - 1]! & 0x0f
+  const numero = (hmac.readUInt32BE(desplazamiento) & 0x7fffffff) % 1_000_000
+  return numero.toString().padStart(6, '0')
+}
+
+/** Abre un contexto propio para la cuenta e inicia sesión por la pantalla de ingreso (con el segundo factor si lo pide). */
+export async function iniciarSesion(browser: Browser, cuenta: Cuenta): Promise<Page> {
+  const contexto = await browser.newContext()
+  const pagina = await contexto.newPage()
+  await pagina.goto('/ingresar')
+  await pagina.getByLabel('DNI').fill(cuenta.dni)
+  await pagina.getByLabel('Contraseña').fill(cuenta.clave)
+  await pagina.getByRole('button', { name: 'Ingresar' }).click()
+  await pagina.waitForURL((url) => url.pathname !== '/ingresar')
+  if (new URL(pagina.url()).pathname === '/ingresar/verificacion') {
+    if (cuenta.totp === undefined) {
+      throw new Error('La cuenta pide el segundo factor y falta su variable _TOTP.')
+    }
+    await pagina.getByLabel('Código de la aplicación').fill(codigoTotp(cuenta.totp))
+    await pagina.getByRole('button', { name: 'Confirmar' }).click()
+    await pagina.waitForURL((url) => !url.pathname.startsWith('/ingresar'))
+  }
+  return pagina
+}
+
+/** Sin infracciones de axe de WCAG 2.1 A y AA en la pantalla visible (principio V). */
+export async function sinInfraccionesDeAccesibilidad(pagina: Page): Promise<void> {
+  const resultado = await new AxeBuilder({ page: pagina }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+  expect(resultado.violations.map((infraccion) => `${infraccion.id}: ${infraccion.help}`)).toEqual([])
+}
+
+/** Un PDF mínimo: la API reconoce el formato por sus primeros bytes. */
+export const PDF = Buffer.from('%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n')
+
+const CABECERAS = { 'X-Requested-With': 'mpv' }
+
+export interface ExpedientePresentado {
+  id: string
+  numero: string
+}
+
+/**
+ * Presenta por la API, con la sesión de la página, el trámite gratuito de MPV_E2E_TRAMITE para sí misma: crea el borrador, adjunta
+ * un PDF por cada requisito que pide documento y lo envía con la declaración. La pantalla de presentar tiene su propia prueba; aquí
+ * solo se prepara el expediente que recorre la hoja de ruta.
+ */
+export async function presentarPorLaApi(pagina: Page): Promise<ExpedientePresentado> {
+  const nombre = process.env['MPV_E2E_TRAMITE'] ?? 'Constancia de matrícula'
+  const catalogo = await pagina.request.get('/api/tramites')
+  expect(catalogo.ok()).toBe(true)
+  const tramites = ((await catalogo.json()) as { tramites: { id: string; nombre: string }[] }).tramites
+  const tramite = tramites.find((candidato) => candidato.nombre.startsWith(nombre))
+  expect(tramite, `No hay un trámite activo que empiece por «${nombre}».`).toBeDefined()
+
+  const borrador = await pagina.request.post('/api/presentaciones/borradores', {
+    headers: CABECERAS,
+    data: { tramiteId: tramite!.id, paraQuien: 'propio', condicionPropia: { situacion: 'exalumno', anioEgreso: 2019 } },
+  })
+  expect(borrador.status()).toBe(201)
+  const datos = (await borrador.json()) as { id: string; requisitos: { id: string; modalidad: string }[] }
+  for (const requisito of datos.requisitos.filter((candidato) => candidato.modalidad === 'adjuntar')) {
+    const subida = await pagina.request.post(`/api/presentaciones/borradores/${datos.id}/adjuntos`, {
+      headers: CABECERAS,
+      multipart: { archivo: { name: 'solicitud.pdf', mimeType: 'application/pdf', buffer: PDF }, requisitoId: requisito.id },
+    })
+    expect(subida.status()).toBe(201)
+  }
+
+  const enviado = await pagina.request.post(`/api/presentaciones/borradores/${datos.id}/enviar`, {
+    headers: { ...CABECERAS, 'Idempotency-Key': crypto.randomUUID() },
+    data: { declaracionDeVeracidad: true },
+  })
+  expect(enviado.status()).toBe(201)
+  const expediente = (await enviado.json()) as { id: string; numero: string; estado: string }
+  expect(expediente.estado, 'El trámite de la prueba debe ser gratuito para pasar directo a revisión.').toBe('en_revision')
+  return { id: expediente.id, numero: expediente.numero }
+}
+
+/** Mesa de partes abre la pantalla 57 del expediente desde su bandeja y marca todos los requisitos como conformes. */
+export async function abrirLaVerificacion(mesa: Page, expediente: ExpedientePresentado): Promise<void> {
+  await mesa.goto('/institucion/bandeja')
+  await mesa.getByRole('link', { name: expediente.numero }).click()
+  await mesa.getByRole('link', { name: 'Verificar los requisitos' }).click()
+  await expect(mesa.getByRole('heading', { level: 1, name: 'Verificar los requisitos y derivar' })).toBeVisible()
+  for (const conforme of await mesa.getByRole('radio', { name: 'Conforme', exact: true }).all()) {
+    await conforme.check()
+  }
+}
