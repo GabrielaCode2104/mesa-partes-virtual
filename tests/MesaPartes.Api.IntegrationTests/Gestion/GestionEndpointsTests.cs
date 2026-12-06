@@ -391,6 +391,60 @@ public sealed class GestionEndpointsTests(AccesorioPostgres postgres) : IAsyncLi
         Assert.Equal(1, despues.GetProperty("version").GetInt32());
     }
 
+    // ---------- el director atiende su área y no se deriva a un área sin personal (T402, enmienda 19) ----------
+
+    [Fact]
+    public async Task El_director_con_area_ve_lo_derivado_a_su_area_y_lo_toma()
+    {
+        // FR-237: un director con el área Dirección asignada.
+        var cuenta = await _escenario.CrearCuentaAsync("60000010", "directora@ejemplo.pe", conSegundoFactor: true, rolDePersonal: Roles.Director);
+        var areas = (await EscenarioDeInvitaciones.JsonAsync(await AreasAsync(_cookieDeMesa))).GetProperty("areas").EnumerateArray()
+            .ToDictionary(a => a.GetProperty("nombre").GetString()!, a => a.GetProperty("id").GetGuid());
+        await using (var conexion = await _escenario.AbrirComoPropietarioAsync())
+        await using (var comando = new NpgsqlCommand("UPDATE perfiles_personal SET area_id = @a WHERE usuario_id = @u", conexion))
+        {
+            comando.Parameters.AddWithValue("a", areas["Dirección"]);
+            comando.Parameters.AddWithValue("u", cuenta.Id);
+            Assert.Equal(1, await comando.ExecuteNonQueryAsync(TestContext.Current.CancellationToken));
+        }
+
+        var cookie = await _escenario.SesionActivaAsync(cuenta);
+        var expediente = await PresentarAsync(_cookieDeRosa);
+        Assert.Equal(HttpStatusCode.OK, (await VerificarYDerivarAsync(
+            expediente, destino: new { areaId = areas["Dirección"] }, motivoDesvio: "La dirección lo atiende directamente.")).StatusCode);
+
+        var derivados = await BandejaAsync("derivados", cookie);
+        var vista = await ExpedienteAsync(expediente, cookie);
+        var tomado = await AccionAsync(expediente, "tomar", new { versionEsperada = 2 }, cookie);
+
+        Assert.Contains(expediente, derivados);
+        Assert.Equal(["tomar", "devolver"], vista.GetProperty("accionesPermitidas").EnumerateArray().Select(a => a.GetString()));
+        Assert.Equal(HttpStatusCode.OK, tomado.StatusCode);
+        Assert.Equal("en_atencion", await EstadoAsync(tomado));
+        Assert.Contains(expediente, await BandejaAsync("en_atencion", cookie));
+        Assert.DoesNotContain(expediente, await BandejaAsync("derivados", _cookieDeResponsable));
+    }
+
+    [Fact]
+    public async Task Verificar_y_derivar_a_un_area_sin_personal_es_409_area_sin_personal_y_las_areas_lo_marcan()
+    {
+        // FR-293.
+        var sinPersonal = await CrearAreaAsync(_cookieDeAdministrador, "Coordinación académica");
+        var expediente = await PresentarAsync(_cookieDeRosa);
+
+        var areas = (await EscenarioDeInvitaciones.JsonAsync(await AreasAsync(_cookieDeMesa))).GetProperty("areas").EnumerateArray()
+            .ToDictionary(a => a.GetProperty("id").GetGuid(), a => a.GetProperty("atendida").GetBoolean());
+        var respuesta = await VerificarYDerivarAsync(expediente, destino: new { areaId = sinPersonal }, motivoDesvio: "Requiere revisión académica previa.");
+
+        Assert.False(areas[sinPersonal]);
+        Assert.True(areas[_areaDeLaResponsable]);
+        Assert.Equal(HttpStatusCode.Conflict, respuesta.StatusCode);
+        Assert.Equal("area_sin_personal", await CodigoAsync(respuesta));
+        var despues = await ExpedienteAsync(expediente);
+        Assert.Equal("en_revision", despues.GetProperty("estado").GetString());
+        Assert.Equal(1, despues.GetProperty("version").GetInt32());
+    }
+
     // ---------- transiciones y conflictos ----------
 
     [Fact]

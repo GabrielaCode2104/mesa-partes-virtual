@@ -282,8 +282,27 @@ describe('PantallaDeBandeja (pantallas 52 a 54)', () => {
     expect(screen.queryByRole('button', { name: /Archivar/ })).not.toBeInTheDocument()
   })
 
-  it('el director ve una sola lista, «Para aprobación y firma», sin pestañas', async () => {
+  it('el director con área ve «Para aprobación y firma», «Derivados» y «En atención» de su área (T402)', async () => {
+    const usuario = userEvent.setup()
     const api = mostrar('director', {
+      [BANDEJA]: () => Response.json(pagina([elemento('2026-000007', { estado: 'para_aprobacion', version: 4 })])),
+    })
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Bandeja de dirección' })).toBeInTheDocument()
+    const pestanas = within(screen.getByRole('tablist', { name: 'Vistas de la bandeja' })).getAllByRole('tab')
+    expect(pestanas.map((pestana) => pestana.textContent)).toEqual(['Para aprobación y firma', 'Derivados', 'En atención'])
+    expect(pestanas[0]).toHaveAttribute('aria-selected', 'true')
+    await screen.findByRole('link', { name: '2026-000007' })
+    expect(vistaPedida(api)).toBe('para_aprobacion')
+
+    await usuario.click(screen.getByRole('tab', { name: 'Derivados' }))
+
+    await waitFor(() => expect(vistaPedida(api, 1)).toBe('derivados'))
+  })
+
+  it('el director sin área ve una sola lista, «Para aprobación y firma», sin pestañas', async () => {
+    const api = mostrar('director', {
+      [CUENTA]: () => Response.json({ ...cuenta('director'), areaNombre: null }),
       [BANDEJA]: () => Response.json(pagina([elemento('2026-000007', { estado: 'para_aprobacion', version: 4 })])),
     })
 

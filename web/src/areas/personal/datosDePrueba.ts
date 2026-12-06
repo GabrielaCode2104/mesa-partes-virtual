@@ -11,11 +11,16 @@ export const AREA_TESORERIA = 'a-tesoreria'
 /** Áreas activas que la API entrega para elegir el destino, ya ordenadas por nombre. */
 export const AREAS = {
   areas: [
-    { id: AREA_DIRECCION, nombre: 'Dirección' },
-    { id: AREA_MESA, nombre: 'Mesa de partes' },
-    { id: AREA_SECRETARIA, nombre: 'Secretaría' },
-    { id: AREA_TESORERIA, nombre: 'Tesorería' },
+    { id: AREA_DIRECCION, nombre: 'Dirección', atendida: true },
+    { id: AREA_MESA, nombre: 'Mesa de partes', atendida: true },
+    { id: AREA_SECRETARIA, nombre: 'Secretaría', atendida: true },
+    { id: AREA_TESORERIA, nombre: 'Tesorería', atendida: true },
   ],
+}
+
+/** Las mismas áreas con Tesorería sin nadie que la atienda (enmienda 19, FR-293). */
+export const AREAS_CON_TESORERIA_SIN_PERSONAL = {
+  areas: AREAS.areas.map((area) => (area.id === AREA_TESORERIA ? { ...area, atendida: false } : area)),
 }
 
 export type RolDelPersonal = 'mesa_partes' | 'responsable_area' | 'director'

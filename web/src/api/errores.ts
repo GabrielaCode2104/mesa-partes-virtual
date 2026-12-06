@@ -102,6 +102,7 @@ export const MENSAJES_POR_CODIGO: Readonly<Record<string, string>> = {
   firma_invalida: 'La notificación de pago no se pudo verificar y se descartó. No se cambió ningún dato.',
   transicion_no_permitida: 'Esa acción no está permitida para el estado actual del expediente. Actualice la pantalla y revise su estado.',
   conflicto_de_estado: 'Otra persona cambió este expediente mientras usted lo revisaba. Actualice la pantalla y vuelva a intentarlo.',
+  area_sin_personal: 'Nadie atiende esa área en este momento. Elija otra área o pida al administrador que asigne a alguien.',
   expediente_propio: 'No puede gestionar un expediente propio ni uno presentado para usted. Pida a otra persona del personal que lo atienda.',
   documento_de_respuesta_requerido: 'Falta el documento de respuesta. Adjunte el documento antes de continuar.',
   reembolso_no_permitido: 'No se puede solicitar este reembolso porque ya se solicitó o ya se realizó. Revise el estado del pago.',

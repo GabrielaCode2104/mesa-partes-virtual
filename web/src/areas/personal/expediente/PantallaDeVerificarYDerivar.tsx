@@ -8,7 +8,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { clienteDeApi } from '../../../api/cliente'
 import { useAreasDeGestion, useExpedienteDeGestion, useVerificarYDerivar, type ExpedienteDeGestion } from '../../../api/gestion'
-import { Boton, CampoDeTexto } from '../../../componentes'
+import { Aviso, Boton, CampoDeTexto } from '../../../componentes'
 import { RUTAS, rutaDeObservar } from '../../../rutas/areas'
 import { ErrorDeCarga } from '../../institucion/comunes'
 import type { EstadoConAvisoDeGestion } from '../avisoDeGestion'
@@ -16,7 +16,8 @@ import { LARGO_MINIMO_DEL_MOTIVO } from '../DialogoDeMotivo'
 import { Cargando, enlaceDelDocumento, ErrorDeLaAccion, ErrorDelExpediente, ResumenDelExpediente, YaNoEstaEnRevision } from './comunes'
 
 type ClienteDeLaApi = typeof clienteDeApi
-type Area = { id: string; nombre: string }
+/** Área de destino; `atendida` en falso si nadie la atiende (enmienda 19, FR-293). */
+type Area = { id: string; nombre: string; atendida?: boolean }
 
 export interface PropiedadesDeVerificarYDerivar {
   cliente?: ClienteDeLaApi
@@ -71,9 +72,13 @@ function Formulario({
   const [error, setError] = useState<unknown>(null)
   const radios = useRef<Record<string, HTMLInputElement | null>>({})
   const campoDelMotivo = useRef<HTMLTextAreaElement>(null)
+  const campoDelDestino = useRef<HTMLSelectElement>(null)
 
   const destino = elegida ?? sugerida
   const esDesvio = destino !== sugerida
+  // Enmienda 19 (FR-293): no se deriva a un área que nadie atiende; se avisa antes de enviar.
+  const areaDelDestino = areas.find((area) => area.id === destino)
+  const destinoSinPersonal = areaDelDestino?.atendida === false
   const noConformes = requisitos.filter((requisito) => marcas[requisito.clave] === false)
 
   function marcar(clave: string, conforme: boolean) {
@@ -91,6 +96,10 @@ function Formulario({
       return
     }
     if (destino === '') {
+      return
+    }
+    if (destinoSinPersonal) {
+      campoDelDestino.current?.focus()
       return
     }
     const motivoLimpio = motivo.trim()
@@ -193,7 +202,9 @@ function Formulario({
         </label>
         <select
           id="destino-de-la-derivacion"
+          ref={campoDelDestino}
           value={destino}
+          aria-describedby={destinoSinPersonal ? 'destino-sin-personal' : undefined}
           onChange={(evento) => {
             setElegida(evento.target.value)
             setFaltaMotivo(false)
@@ -203,10 +214,15 @@ function Formulario({
           {destino === '' ? <option value="">Elija un área</option> : null}
           {areas.map((area) => (
             <option key={area.id} value={area.id}>
-              {area.nombre}
+              {area.atendida === false ? `${area.nombre} (sin personal)` : area.nombre}
             </option>
           ))}
         </select>
+        {destinoSinPersonal ? (
+          <div id="destino-sin-personal">
+            <Aviso>{`Nadie atiende ${areaDelDestino.nombre} en este momento. Elija otra área o pida al administrador que asigne a alguien.`}</Aviso>
+          </div>
+        ) : null}
         {esDesvio ? (
           <p className="text-sm text-tinta-suave">Esta derivación se registrará como desvío de la ruta sugerida.</p>
         ) : (

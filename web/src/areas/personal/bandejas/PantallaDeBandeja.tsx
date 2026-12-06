@@ -1,6 +1,7 @@
 /*
  * Bandejas del personal (pantallas 52 a 54, T291, FR-237, FR-256): mesa de partes con «En revisión» y «Observados», el responsable
- * de área con «Derivados» y «En atención», y dirección con una sola lista «Para aprobación y firma». El rol sale de la cuenta de la
+ * de área con «Derivados» y «En atención», y dirección con «Para aprobación y firma» (si tiene área, también «Derivados» y «En
+ * atención» de su área, enmienda 19) o sin área con esa sola lista. El rol sale de la cuenta de la
  * sesión y la API entrega solo lo que corresponde a la institución activa y al rol. La mesa de partes puede archivar como no
  * presentado un expediente cuya subsanación venció (FR-231), con su motivo.
  */
@@ -66,9 +67,19 @@ const BANDEJAS: Record<'mesa_partes' | 'responsable_area' | 'director', Configur
   },
 }
 
+/** El director con área atiende además lo derivado a su área y lo que está en atención (enmienda 19, FR-237). */
+const DIRECTOR_CON_AREA: ConfiguracionDeLaBandeja = {
+  titulo: 'Bandeja de dirección',
+  puedeArchivar: false,
+  pestanas: [...BANDEJAS.director.pestanas, ...BANDEJAS.responsable_area.pestanas],
+}
+
 /** La bandeja que corresponde a los roles de la cuenta; si la persona tiene varios, gana el de mesa de partes. */
-function bandejaDeLosRoles(roles: readonly string[]): ConfiguracionDeLaBandeja | undefined {
+function bandejaDeLosRoles(roles: readonly string[], areaNombre: string | null | undefined): ConfiguracionDeLaBandeja | undefined {
   const rol = (['mesa_partes', 'responsable_area', 'director'] as const).find((candidato) => roles.includes(candidato))
+  if (rol === 'director' && areaNombre != null && areaNombre !== '') {
+    return DIRECTOR_CON_AREA
+  }
   return rol === undefined ? undefined : BANDEJAS[rol]
 }
 
@@ -90,7 +101,7 @@ export function PantallaDeBandeja({ cliente = clienteDeApi }: PropiedadesDeLaBan
   if (cuenta.isPending) {
     return <Cargando texto="Cargando…" />
   }
-  const configuracion = bandejaDeLosRoles(cuenta.data.roles)
+  const configuracion = bandejaDeLosRoles(cuenta.data.roles, cuenta.data.areaNombre)
   if (configuracion === undefined) {
     return <EstadoVacio titulo="No tiene una bandeja de expedientes" descripcion="Su perfil no atiende expedientes." />
   }

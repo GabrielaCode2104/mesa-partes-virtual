@@ -2,7 +2,17 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { problema, renderizar, simularApi } from '../../../pruebas/ayudas'
-import { ADJUNTO_CARTA, ADJUNTO_SOLICITUD, AREAS, AREA_SECRETARIA, AREA_TESORERIA, expedienteDeGestion, REQUISITO_CARTA, REQUISITO_SOLICITUD } from '../datosDePrueba'
+import {
+  ADJUNTO_CARTA,
+  ADJUNTO_SOLICITUD,
+  AREAS,
+  AREAS_CON_TESORERIA_SIN_PERSONAL,
+  AREA_SECRETARIA,
+  AREA_TESORERIA,
+  expedienteDeGestion,
+  REQUISITO_CARTA,
+  REQUISITO_SOLICITUD,
+} from '../datosDePrueba'
 import { PantallaDeVerificarYDerivar } from './PantallaDeVerificarYDerivar'
 
 const OBTENER = 'GET /gestion/expedientes/e1'
@@ -119,6 +129,34 @@ describe('PantallaDeVerificarYDerivar (pantalla 57)', () => {
 
     expect(screen.queryByLabelText('Motivo del desvío')).not.toBeInTheDocument()
     expect(screen.queryByText('Esta derivación se registrará como desvío de la ruta sugerida.')).not.toBeInTheDocument()
+  })
+
+  it('un área sin personal se marca, avisa al elegirla y no se envía (T402)', async () => {
+    const usuario = userEvent.setup()
+    const api = mostrar(undefined, { [AREAS_DE_GESTION]: () => Response.json(AREAS_CON_TESORERIA_SIN_PERSONAL) })
+    await marcarTodoConforme(usuario)
+
+    expect(screen.getByRole('option', { name: 'Tesorería (sin personal)' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Secretaría' })).toBeInTheDocument()
+    await usuario.selectOptions(screen.getByLabelText('Derivar a'), AREA_TESORERIA)
+    await usuario.type(screen.getByLabelText('Motivo del desvío'), 'Revisar la deuda primero.')
+
+    expect(screen.getByText('Nadie atiende Tesorería en este momento. Elija otra área o pida al administrador que asigne a alguien.')).toBeInTheDocument()
+    await usuario.click(screen.getByRole('button', { name: 'Derivar el expediente' }))
+    expect(api.veces(DERIVAR)).toBe(0)
+    expect(screen.getByLabelText('Derivar a')).toHaveFocus()
+  })
+
+  it('si el servidor responde que el área no tiene personal lo muestra sin pedir actualizar (T402)', async () => {
+    const usuario = userEvent.setup()
+    mostrar(undefined, { [DERIVAR]: () => problema(409, 'area_sin_personal') })
+    await marcarTodoConforme(usuario)
+
+    await usuario.click(screen.getByRole('button', { name: 'Derivar el expediente' }))
+
+    const alerta = await screen.findByRole('alert')
+    expect(alerta).toHaveTextContent('Nadie atiende esa área en este momento. Elija otra área o pida al administrador que asigne a alguien.')
+    expect(within(alerta).queryByRole('button', { name: 'Actualizar' })).not.toBeInTheDocument()
   })
 
   it('la indicación y el motivo del desvío admiten como máximo 500 caracteres', async () => {

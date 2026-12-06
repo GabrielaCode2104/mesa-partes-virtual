@@ -9,6 +9,7 @@ const CODIGOS_DEL_MODULO_2 = [
   'conflicto_de_estado', 'expediente_propio', 'documento_de_respuesta_requerido', 'reembolso_no_permitido', 'tramite_duplicado',
   'pasarela_no_disponible', 'area_invalida', 'nombre_invalido', 'descripcion_invalida', 'plazo_invalido', 'sin_requisitos', 'requisito_invalido',
   'sin_ruta', 'paso_invalido', 'monto_negativo', 'monto_con_mas_de_dos_decimales', 'monto_demasiado_grande',
+  'area_sin_personal', // enmienda 19 (FR-293)
 ]
 
 describe('errores del módulo 2 (T233)', () => {
