@@ -15,8 +15,8 @@ public sealed record DiaInhabilRespuesta(Guid Id, DateOnly Fecha, string Motivo)
 /// <summary>Cuerpo de <c>POST /admin/areas</c> y <c>PUT /admin/areas/{areaId}</c> (esquema <c>AreaEntrada</c>); las reglas las valida el dominio.</summary>
 public sealed record AreaSolicitud(string? Nombre, string? Descripcion);
 
-/// <summary>Respuesta de las áreas (esquema <c>Area</c>).</summary>
-public sealed record AreaRespuesta(Guid Id, string Nombre, string? Descripcion, bool Activa);
+/// <summary>Respuesta de las áreas (esquema <c>Area</c>); <c>PersonasQueAtienden</c> viene de la enmienda 19 del módulo 2 (FR-293).</summary>
+public sealed record AreaRespuesta(Guid Id, string Nombre, string? Descripcion, bool Activa, int PersonasQueAtienden);
 
 /// <summary>Cuerpo de <c>POST /admin/personal</c> (esquema <c>InvitarPersonal</c>).</summary>
 public sealed record InvitarPersonalSolicitud(string? Nombres, string? Correo, string? Rol, Guid? AreaId);

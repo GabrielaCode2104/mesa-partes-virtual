@@ -2,8 +2,11 @@ using MesaPartes.Domain.Compartido;
 
 namespace MesaPartes.Application.Administracion;
 
-/// <summary>Un área de la institución tal como la entrega la API (esquema <c>Area</c> del contrato).</summary>
-public sealed record AreaVista(Guid Id, string Nombre, string? Descripcion, bool Activa);
+/// <summary>
+/// Un área de la institución tal como la entrega la API (esquema <c>Area</c> del contrato). <c>PersonasQueAtienden</c> cuenta los
+/// perfiles activos de responsable de área o de director con esa área (enmienda 19 del módulo 2, FR-293).
+/// </summary>
+public sealed record AreaVista(Guid Id, string Nombre, string? Descripcion, bool Activa, int PersonasQueAtienden = 0);
 
 /// <summary>
 /// Áreas de la institución del contexto (T123, FR-027). Todo es de la institución de la sesión: un área de otra institución es

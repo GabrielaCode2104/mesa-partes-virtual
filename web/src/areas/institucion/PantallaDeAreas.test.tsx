@@ -11,8 +11,15 @@ const EDITAR = `PUT /admin/areas/${ID_DIRECCION}`
 const DESACTIVAR = `POST /admin/areas/${ID_DIRECCION}/desactivar`
 
 const AREAS = [
-  { id: ID_DIRECCION, nombre: 'Dirección', activa: true },
-  { id: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b53', nombre: 'Tesorería', activa: false },
+  { id: ID_DIRECCION, nombre: 'Dirección', activa: true, personasQueAtienden: 1 },
+  { id: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b53', nombre: 'Tesorería', activa: false, personasQueAtienden: 0 },
+]
+
+/** Con Archivo y Biblioteca activas sin nadie que las atienda (enmienda 19 del módulo 2, FR-293). */
+const AREAS_SIN_PERSONAL = [
+  { id: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b54', nombre: 'Archivo', activa: true, personasQueAtienden: 0 },
+  { id: '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b55', nombre: 'Biblioteca', activa: true, personasQueAtienden: 0 },
+  ...AREAS,
 ]
 
 function mostrar(respuestas: Parameters<typeof simularApi>[0] = {}) {
@@ -39,6 +46,27 @@ describe('PantallaDeAreas', () => {
     expect(within(filas[1]!).getByText('DESACTIVADA')).toBeInTheDocument()
     expect(within(filas[1]!).getByRole('button', { name: 'Editar el área Tesorería' })).toBeInTheDocument()
     expect(within(filas[1]!).queryByRole('button', { name: /Desactivar/ })).not.toBeInTheDocument()
+  })
+
+  it('alerta las áreas activas sin quien las atienda y lo marca en su fila (T403)', async () => {
+    mostrar({ [LISTAR]: () => Response.json(AREAS_SIN_PERSONAL) })
+
+    const alerta = within(await screen.findByRole('region', { name: 'Áreas sin personal' }))
+    expect(alerta.getByText('Nadie atiende estas áreas y no se les pueden derivar expedientes. Asigne un responsable de área o un director con esa área.')).toBeInTheDocument()
+    expect(alerta.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Archivo', 'Biblioteca'])
+    const filas = within(screen.getByRole('table')).getAllByRole('row').slice(1)
+    expect(within(filas[0]!).getByText('Sin personal')).toBeInTheDocument()
+    expect(within(filas[1]!).getByText('Sin personal')).toBeInTheDocument()
+    expect(within(filas[2]!).queryByText('Sin personal')).not.toBeInTheDocument() // Dirección tiene a una persona
+    expect(within(filas[3]!).queryByText('Sin personal')).not.toBeInTheDocument() // Tesorería está desactivada
+  })
+
+  it('sin áreas activas sin personal no hay alerta (T403)', async () => {
+    mostrar()
+
+    await screen.findByRole('table')
+    expect(screen.queryByRole('region', { name: 'Áreas sin personal' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Sin personal')).not.toBeInTheDocument()
   })
 
   it('sin áreas explica cómo empezar', async () => {

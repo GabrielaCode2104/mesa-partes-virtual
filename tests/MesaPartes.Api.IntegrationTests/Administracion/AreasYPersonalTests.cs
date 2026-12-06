@@ -102,6 +102,33 @@ public sealed class AreasYPersonalTests(AccesorioPostgres postgres) : IAsyncLife
     }
 
     [Fact]
+    public async Task La_lista_de_areas_cuenta_las_personas_activas_que_atienden_cada_area()
+    {
+        // T403 (enmienda 19 del módulo 2, FR-293): solo perfiles activos de responsable de área o de director con esa área.
+        var cookie = await SesionDeAdministradorAsync();
+        var archivo = await CrearAreaAsync(cookie, "Archivo");
+        var biblioteca = await CrearAreaAsync(cookie, "Biblioteca");
+        async Task AsignarAsync(string dni, string correo, string rol, Guid area)
+        {
+            var cuenta = await _escenario.CrearCuentaAsync(dni, correo, conSegundoFactor: true, rolDePersonal: Roles.MesaDePartes);
+            Assert.Equal(HttpStatusCode.OK, (await PedirAsync(HttpMethod.Put, $"/admin/personal/{cuenta.Id}", cookie, new { rol, areaId = area })).StatusCode);
+            if (dni == "60000005")
+            {
+                Assert.Equal(HttpStatusCode.NoContent, (await PedirAsync(HttpMethod.Post, $"/admin/personal/{cuenta.Id}/baja", cookie)).StatusCode);
+            }
+        }
+
+        await AsignarAsync("60000002", "responsable@ejemplo.pe", Roles.ResponsableDeArea, archivo);
+        await AsignarAsync("60000003", "director@ejemplo.pe", Roles.Director, archivo);
+        await AsignarAsync("60000004", "mesa@ejemplo.pe", Roles.MesaDePartes, biblioteca);
+        await AsignarAsync("60000005", "de-baja@ejemplo.pe", Roles.ResponsableDeArea, biblioteca);
+
+        var lista = await EscenarioDeInvitaciones.JsonAsync(await PedirAsync(HttpMethod.Get, "/admin/areas", cookie));
+
+        Assert.Equal([2, 0], lista.EnumerateArray().Select(a => a.GetProperty("personasQueAtienden").GetInt32()));
+    }
+
+    [Fact]
     public async Task El_administrador_edita_un_area_y_no_puede_repetir_el_nombre_de_otra()
     {
         var cookie = await SesionDeAdministradorAsync();

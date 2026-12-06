@@ -1,6 +1,7 @@
 /*
  * Pantalla 23: áreas de la institución (T126, FR-027). Lista con editar y desactivar, y el formulario de nueva área, que
- * también sirve para editar. Desactivar un área no borra su historial.
+ * también sirve para editar. Desactivar un área no borra su historial. Las áreas activas sin quien las atienda se alertan
+ * arriba y se marcan en su fila (enmienda 19 del módulo 2, FR-293).
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type SyntheticEvent } from 'react'
@@ -17,6 +18,11 @@ const ERROR_DEL_NOMBRE = 'El nombre del área debe tener entre 2 y 100 caractere
 
 const ACCION_DE_LA_FILA =
   'min-h-11 px-1.5 py-2 text-base text-lacre underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta-sepia'
+
+/** Un área activa sin ninguna persona con perfil activo de responsable de área o de director con ella. */
+function esSinPersonal(area: Area): boolean {
+  return area.activa && area.personasQueAtienden === 0
+}
 
 export interface PropiedadesDeAreas {
   cliente?: typeof clienteDeApi
@@ -85,6 +91,8 @@ export function PantallaDeAreas({ cliente = clienteDeApi }: PropiedadesDeAreas) 
   }
 
   const error = guardar.error ?? desactivar.error
+  // Enmienda 19 del módulo 2 (FR-293): las áreas activas que nadie atiende no reciben derivaciones.
+  const sinPersonal = (lista.data ?? []).filter(esSinPersonal)
 
   return (
     <div className="flex flex-col gap-5">
@@ -94,6 +102,18 @@ export function PantallaDeAreas({ cliente = clienteDeApi }: PropiedadesDeAreas) 
       />
       {aviso !== null ? <Aviso tono="exito">{aviso}</Aviso> : null}
       {error !== null ? <Aviso tono="error">{mensajeDe(error)}</Aviso> : null}
+      {sinPersonal.length === 0 ? null : (
+        <section aria-label="Áreas sin personal">
+          <Aviso>
+            <p>Nadie atiende estas áreas y no se les pueden derivar expedientes. Asigne un responsable de área o un director con esa área.</p>
+            <ul className="mt-2 list-disc pl-5">
+              {sinPersonal.map((area) => (
+                <li key={area.id}>{area.nombre}</li>
+              ))}
+            </ul>
+          </Aviso>
+        </section>
+      )}
       <div className="flex flex-wrap items-start gap-6">
         <div className="min-w-0 flex-[999_1_26rem]">
           {lista.isPending ? (
@@ -125,6 +145,9 @@ export function PantallaDeAreas({ cliente = clienteDeApi }: PropiedadesDeAreas) 
                       <td className={CELDA}>{area.nombre}</td>
                       <td className={CELDA}>
                         <Sello tono={area.activa ? 'positivo' : 'aviso'}>{area.activa ? 'ACTIVA' : 'DESACTIVADA'}</Sello>
+                        {esSinPersonal(area) ? (
+                          <span className="ml-2 text-sm font-semibold text-lacre">Sin personal</span>
+                        ) : null}
                       </td>
                       <td className={CELDA}>
                         <button

@@ -5,6 +5,7 @@ using MesaPartes.Application.Puertos;
 using MesaPartes.Domain.Auditoria;
 using MesaPartes.Domain.Compartido;
 using MesaPartes.Domain.Configuracion;
+using MesaPartes.Domain.Identidad;
 using MesaPartes.Domain.Seguridad;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -24,10 +25,23 @@ public sealed class ServicioDeAreas(MesaPartesDbContext db, IContextoDeInstituci
     public async Task<IReadOnlyList<AreaVista>> ListarAsync(CancellationToken cancelacion)
     {
         var areas = await db.Set<Area>().AsNoTracking().ToListAsync(cancelacion);
+        var personas = await PersonasQueAtiendenAsync(null, cancelacion);
         return [.. areas
             .OrderBy(a => a.Nombre, Comparer<string>.Create((x, y) => Comparador.Compare(x, y, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace)))
-            .Select(Vista)];
+            .Select(a => Vista(a) with { PersonasQueAtienden = personas.GetValueOrDefault(a.Id) })];
     }
+
+    /// <summary>
+    /// Personas que atienden cada área: perfiles activos de responsable de área o de director con esa área (enmienda 19 del módulo 2,
+    /// FR-293), la misma regla con la que gestión decide si un área está atendida. El filtro global pone la institución.
+    /// </summary>
+    private async Task<Dictionary<Guid, int>> PersonasQueAtiendenAsync(Guid? areaId, CancellationToken cancelacion)
+        => await db.Set<PerfilPersonal>().AsNoTracking()
+            .Where(p => p.Estado == EstadoDePerfil.Activo && p.AreaId != null && (areaId == null || p.AreaId == areaId)
+                && (p.Rol == Roles.ResponsableDeArea || p.Rol == Roles.Director))
+            .GroupBy(p => p.AreaId!.Value)
+            .Select(g => new { Area = g.Key, Personas = g.Select(p => p.UsuarioId).Distinct().Count() })
+            .ToDictionaryAsync(g => g.Area, g => g.Personas, cancelacion);
 
     public async Task<Resultado<AreaVista>> CrearAsync(
         Guid actorId, string? nombre, string? descripcion, string? direccionIp, CancellationToken cancelacion)
@@ -115,7 +129,8 @@ public sealed class ServicioDeAreas(MesaPartesDbContext db, IContextoDeInstituci
             return Resultado.Fallo<AreaVista>(Duplicada); // dos solicitudes simultáneas con el mismo nombre
         }
 
-        return Resultado.Exito(Vista(area));
+        var personas = await PersonasQueAtiendenAsync(area.Id, cancelacion);
+        return Resultado.Exito(Vista(area) with { PersonasQueAtienden = personas.GetValueOrDefault(area.Id) });
     }
 
     private static AreaVista Vista(Area a) => new(a.Id, a.Nombre, a.Descripcion, a.Activa);

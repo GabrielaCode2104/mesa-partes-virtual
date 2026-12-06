@@ -116,5 +116,5 @@ public sealed class AdministracionController(IHorarioDeAtencion horario, IDiasIn
 
     private static DiaInhabilRespuesta Contrato(DiaInhabilVista dia) => new(dia.Id, dia.Fecha, dia.Motivo);
 
-    private static AreaRespuesta Contrato(AreaVista area) => new(area.Id, area.Nombre, area.Descripcion, area.Activa);
+    private static AreaRespuesta Contrato(AreaVista area) => new(area.Id, area.Nombre, area.Descripcion, area.Activa, area.PersonasQueAtienden);
 }

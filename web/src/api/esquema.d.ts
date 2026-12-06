@@ -1113,6 +1113,12 @@ export interface components {
             /** Format: uuid */
             id: string;
             activa: boolean;
+            /**
+             * @description Enmienda 19 del módulo 2 (FR-293). Personas con perfil activo de responsable de área o de director
+             *     con esta área. Con cero, nadie atiende lo que se derive a ella: la pantalla de áreas lo alerta y el
+             *     módulo 2 no permite derivar a ella.
+             */
+            personasQueAtienden: number;
         };
         InvitarPersonal: {
             nombres: string;
