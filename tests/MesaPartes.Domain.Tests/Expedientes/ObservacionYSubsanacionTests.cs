@@ -162,6 +162,24 @@ public class ObservacionYSubsanacionTests
         Assert.Equal(Expediente.RolDelAdministrado, cambio.Valor.Movimientos[0].ActorRol);
     }
 
+    [Theory]
+    [InlineData(6, 10, 6, 15, 15)] // observado y subsanado el domingo: sin tiempo hábil, vence igual
+    [InlineData(4, 18, 5, 10, 15)] // observado el viernes después del cierre y subsanado el sábado: vence igual
+    [InlineData(3, 10, 3, 11, 15)] // observado y subsanado el mismo día hábil: vence igual
+    [InlineData(3, 10, 4, 10, 16)] // subsanado un día hábil después: el período suspendido corre el vencimiento un día
+    public void La_suspension_solo_corre_el_vencimiento_por_el_tiempo_habil_que_dura(
+        int diaObservado, int horaObservado, int diaSubsanado, int horaSubsanado, int diaDelVencimiento)
+    {
+        // Enmienda 19 (T397, FR-243, FR-263): el original vence el martes 15/09 a las 17:00.
+        var expediente = Presentar();
+        var observacion = Observar(expediente, Lima(diaObservado, horaObservado)).Observacion!;
+
+        var cambio = expediente.Subsanar(expediente.SolicitanteId, observacion, Horario, SinInhabiles, 4, Lima(diaSubsanado, horaSubsanado));
+
+        Assert.True(cambio.EsExito);
+        Assert.Equal(Lima(diaDelVencimiento, 17), expediente.VenceEn);
+    }
+
     [Fact]
     public void El_comentario_de_la_subsanacion_queda_recortado_en_el_movimiento_subsanado_y_no_en_la_reanudacion()
     {

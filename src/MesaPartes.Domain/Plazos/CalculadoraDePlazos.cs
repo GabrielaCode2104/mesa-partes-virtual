@@ -98,8 +98,9 @@ public static class CalculadoraDePlazos
 
     /// <summary>
     /// Días hábiles completos que quedan entre un instante y un vencimiento (R-208, FR-243): cuenta los días hábiles después del
-    /// día de <paramref name="desdeUtc"/> hasta el del vencimiento, inclusive. Cero si el vencimiento es ese mismo día o ya pasó.
-    /// Al reanudar, <see cref="Calcular"/> con estos días desde la subsanación no cuenta los días suspendidos (día cero incluido).
+    /// día cero de <paramref name="desdeUtc"/> hasta el del vencimiento, inclusive. Cero si el vencimiento es ese mismo día o ya pasó.
+    /// El día cero es el del siguiente momento hábil, el mismo que usa <see cref="Calcular"/> al reanudar (enmienda 19): observar
+    /// y subsanar sin tiempo hábil de por medio no cambia el vencimiento, y el período suspendido no cuenta.
     /// </summary>
     public static int DiasHabilesRestantes(
         DateTimeOffset desdeUtc, DateTimeOffset venceEnUtc, HorarioDeAtencion horario, IReadOnlySet<DateOnly> diasInhabiles)
@@ -107,7 +108,8 @@ public static class CalculadoraDePlazos
         ArgumentNullException.ThrowIfNull(horario);
         ArgumentNullException.ThrowIfNull(diasInhabiles);
 
-        var desde = DateOnly.FromDateTime(CalendarioDeLima.HoraDeLima(desdeUtc));
+        var diaCero = ProximoMomentoHabil(desdeUtc, horario, diasInhabiles) ?? desdeUtc;
+        var desde = DateOnly.FromDateTime(CalendarioDeLima.HoraDeLima(diaCero));
         var vence = DateOnly.FromDateTime(CalendarioDeLima.HoraDeLima(venceEnUtc));
         var dias = 0;
         for (var fecha = desde.AddDays(1); fecha <= vence; fecha = fecha.AddDays(1))

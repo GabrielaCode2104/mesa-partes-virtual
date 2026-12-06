@@ -229,12 +229,37 @@ public class CalculadoraDePlazosTests
     [Theory]
     [InlineData("2026-09-03T08:00")]
     [InlineData("2026-09-03T16:59")]
-    [InlineData("2026-09-03T22:00")] // fuera de horario el mismo día: el día de la observación nunca cuenta
-    public void La_hora_de_la_observacion_dentro_del_dia_no_cambia_los_dias_restantes(string observacion)
+    public void La_hora_de_la_observacion_dentro_del_horario_no_cambia_los_dias_restantes(string observacion)
     {
         var suspension = Suspension.Crear(Lima(observacion), Lima("2026-09-09T17:00"), HorarioConRefrigerio(), ConOchoDeSeptiembre);
 
         Assert.Equal(3, suspension.DiasRestantes);
+    }
+
+    [Theory]
+    [InlineData("2026-09-03T22:00", 2)] // después del cierre: el día cero es el viernes 4, cuentan el 7 y el 9
+    [InlineData("2026-09-05T10:00", 1)] // sábado: el día cero es el lunes 7, cuenta el 9 (el 8 es inhábil)
+    public void Observar_fuera_del_horario_cuenta_desde_el_dia_del_siguiente_momento_habil(string observacion, int restantes)
+    {
+        // Enmienda 19 (T397): el día cero de la suspensión es el mismo que tendría la reanudación en ese instante.
+        var suspension = Suspension.Crear(Lima(observacion), Lima("2026-09-09T17:00"), HorarioConRefrigerio(), ConOchoDeSeptiembre);
+
+        Assert.Equal(restantes, suspension.DiasRestantes);
+        Assert.Equal(restantes, CalculadoraDePlazos.DiasHabilesRestantes(
+            Lima(observacion), Lima("2026-09-09T17:00"), HorarioConRefrigerio(), ConOchoDeSeptiembre));
+    }
+
+    [Fact]
+    public void El_traslado_que_vence_el_28_12_observado_y_subsanado_el_domingo_06_12_sigue_venciendo_el_28_12()
+    {
+        // Enmienda 19 (T397): el caso del recorrido T294, expediente 2026-000003. El domingo no hay tiempo hábil.
+        var horario = HorarioConRefrigerio();
+        var venceEn = Lima("2026-12-28T17:00");
+        var restantes = CalculadoraDePlazos.DiasHabilesRestantes(Lima("2026-12-06T10:00"), venceEn, horario, SinInhabiles);
+
+        var reanudado = CalculadoraDePlazos.Calcular(Lima("2026-12-06T15:00"), restantes, horario, SinInhabiles);
+
+        Assert.Equal(venceEn, reanudado.Valor.VenceEn);
     }
 
     [Fact]

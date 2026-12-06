@@ -12,30 +12,13 @@ namespace MesaPartes.Domain.Plazos;
 public sealed record Suspension(DateTimeOffset SuspendidaEn, int DiasRestantes)
 {
     /// <summary>
-    /// Cuenta los días hábiles que van después del día de Lima de la observación hasta el día del vencimiento inclusive; el día de la
-    /// observación nunca cuenta, así que la hora dentro del día no cambia el resultado. Observar el día del vencimiento o después
-    /// deja cero.
+    /// Cuenta los días hábiles que van después del día cero de la observación hasta el día del vencimiento inclusive, con la regla
+    /// de <see cref="CalculadoraDePlazos.DiasHabilesRestantes"/>: el día cero es el del siguiente momento hábil (enmienda 19), así
+    /// que dentro del horario la hora no cambia el resultado. Observar el día del vencimiento o después deja cero.
     /// </summary>
     public static Suspension Crear(
         DateTimeOffset suspendidaEn, DateTimeOffset venceEn, HorarioDeAtencion horario, IReadOnlySet<DateOnly> diasInhabiles)
-    {
-        ArgumentNullException.ThrowIfNull(horario);
-        ArgumentNullException.ThrowIfNull(diasInhabiles);
-
-        var diaDeLaObservacion = DateOnly.FromDateTime(CalendarioDeLima.HoraDeLima(suspendidaEn));
-        var diaDelVencimiento = DateOnly.FromDateTime(CalendarioDeLima.HoraDeLima(venceEn));
-
-        var restantes = 0;
-        for (var fecha = diaDeLaObservacion.AddDays(1); fecha <= diaDelVencimiento; fecha = fecha.AddDays(1))
-        {
-            if (CalculadoraDePlazos.EsDiaHabil(fecha, horario, diasInhabiles))
-            {
-                restantes++;
-            }
-        }
-
-        return new Suspension(suspendidaEn, restantes);
-    }
+        => new(suspendidaEn, CalculadoraDePlazos.DiasHabilesRestantes(suspendidaEn, venceEn, horario, diasInhabiles));
 
     /// <summary>Recalcula el vencimiento desde el instante de la subsanación con los días que quedaban, con la misma regla de cómputo.</summary>
     public Resultado<PlazoCalculado> Reanudar(
