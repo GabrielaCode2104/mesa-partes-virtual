@@ -40,8 +40,10 @@ export const RUTAS = {
   institucion: {
     /** Pantallas 7 y 25 (T126): personal de la institución, la sección con que abre el panel de administración. */
     inicio: '/institucion',
-    /** Pantalla 35 (T169): bienvenida de mesa de partes, responsable de área y director, que aún no tienen bandeja. */
-    bienvenida: '/institucion/bienvenida',
+    /** Pantallas 52 a 54 (T291): bandeja de mesa de partes, del responsable de área y de dirección. Reemplaza a la bienvenida. */
+    bandeja: '/institucion/bandeja',
+    /** Pantallas 55 a 57 (T292): los expedientes del personal cuelgan de esta ruta (`/:id`, `/:id/verificar` y `/:id/observar`). */
+    expedientes: '/institucion/expedientes',
     /** Pantalla 23. */
     areas: '/institucion/areas',
     /** Pantalla 24. */
@@ -100,6 +102,11 @@ export function rutaDelPago(expedienteId: string): string {
 /** Constancia imprimible (pantalla 48, T256). */
 export function rutaDeLaConstancia(constanciaId: string): string {
   return `/constancias/${constanciaId}`
+}
+
+/** Expediente y hoja de ruta para el personal (pantalla 55, T292); la bandeja enlaza a cada expediente (T291). */
+export function rutaDelExpedienteDeGestion(expedienteId: string): string {
+  return `${RUTAS.institucion.expedientes}/${expedienteId}`
 }
 
 /** Ruta del formulario de edición de un trámite en la administración (pantalla 50, T233). */

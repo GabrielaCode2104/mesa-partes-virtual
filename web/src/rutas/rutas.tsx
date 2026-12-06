@@ -23,13 +23,15 @@ import { DisenoDeAdministracion } from '../areas/institucion/DisenoDeAdministrac
 import { PantallaDeAreas } from '../areas/institucion/PantallaDeAreas'
 import { PantallaDeAuditoria } from '../areas/institucion/PantallaDeAuditoria'
 import { GuardiaDelPanel } from '../areas/institucion/GuardiaDelPanel'
-import { PantallaDeBienvenida } from '../areas/institucion/PantallaDeBienvenida'
 import { PantallaDeBuscarAdministrado } from '../areas/institucion/PantallaDeBuscarAdministrado'
 import { PantallaDeDiasInhabiles } from '../areas/institucion/PantallaDeDiasInhabiles'
 import { PantallaDeHorario } from '../areas/institucion/PantallaDeHorario'
 import { PantallaDeInvitarPersonal } from '../areas/institucion/PantallaDeInvitarPersonal'
 import { PantallaDePersonal } from '../areas/institucion/PantallaDePersonal'
 import { PantallaDePagosEnLinea } from '../areas/institucion/pagos/PantallaDePagosEnLinea'
+import { PantallaDeBandeja } from '../areas/personal/bandejas/PantallaDeBandeja'
+import { DisenoDelPersonal } from '../areas/personal/DisenoDelPersonal'
+import { GuardiaDelPersonal } from '../areas/personal/GuardiaDelPersonal'
 import { PantallaDeListaDeInstituciones } from '../areas/plataforma/instituciones/PantallaDeListaDeInstituciones'
 import { PantallaDeRegistroDeInstitucion } from '../areas/plataforma/instituciones/PantallaDeRegistroDeInstitucion'
 import { EstadoVacio } from '../componentes'
@@ -130,10 +132,18 @@ function rutasDeInstitucion(cliente?: ClienteDeApi): RouteObject[] {
         {
           element: <DisenoDeEscritorioDeInstitucion />,
           children: [
-            // Pantalla 35 (T169): mesa de partes, responsable de área y director; sin el menú del administrador.
-            { path: RUTAS.institucion.bienvenida, element: <PantallaDeBienvenida {...(cliente === undefined ? {} : { cliente })} /> },
             {
-              // Solo el administrador de la institución ve el panel; el resto del personal vuelve a su bienvenida (T169).
+              // Pantallas 52 a 54 (T291): mesa de partes, responsable de área y director, con su menú y sin el del administrador.
+              element: <GuardiaDelPersonal {...(cliente === undefined ? {} : { cliente })} />,
+              children: [
+                {
+                  element: <DisenoDelPersonal />,
+                  children: [{ path: RUTAS.institucion.bandeja, element: <PantallaDeBandeja {...(cliente === undefined ? {} : { cliente })} /> }],
+                },
+              ],
+            },
+            {
+              // Solo el administrador de la institución ve el panel; el resto del personal vuelve a su bandeja (T169, T291).
               element: <GuardiaDelPanel {...(cliente === undefined ? {} : { cliente })} />,
               children: [
                 {

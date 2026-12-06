@@ -8,8 +8,8 @@ import { leerInvitacionPendiente } from './invitacionPendiente'
 
 export type SesionActual = components['schemas']['SesionActual']
 
-/** Roles de personal que todavía no tienen pantalla propia: su bandeja es del módulo 2 (T169). */
-const ROLES_CON_BIENVENIDA: ReadonlySet<string> = new Set(['mesa_partes', 'responsable_area', 'director'])
+/** Roles del personal de gestión: su pantalla de inicio es su bandeja (T291, módulo 2). */
+const ROLES_DE_GESTION: ReadonlySet<string> = new Set(['mesa_partes', 'responsable_area', 'director'])
 
 /** Ruta a la que debe ir la persona según el estado y los roles de su sesión. */
 export function destinoTrasSesion(sesion: SesionActual): string {
@@ -26,12 +26,12 @@ export function destinoTrasSesion(sesion: SesionActual): string {
   if (sesion.roles.includes('superadministrador')) {
     return RUTAS.plataforma.inicio
   }
-  // T169: solo el administrador de la institución entra al panel de administración; el resto del personal, a su bienvenida.
+  // T169 y T291: solo el administrador de la institución entra al panel de administración; el resto del personal, a su bandeja.
   if (sesion.roles.includes('administrador_institucion')) {
     return RUTAS.institucion.inicio
   }
-  if (sesion.roles.some((rol) => ROLES_CON_BIENVENIDA.has(rol))) {
-    return RUTAS.institucion.bienvenida
+  if (sesion.roles.some((rol) => ROLES_DE_GESTION.has(rol))) {
+    return RUTAS.institucion.bandeja
   }
   return RUTAS.administrado.casilla
 }

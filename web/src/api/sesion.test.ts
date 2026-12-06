@@ -10,10 +10,10 @@ describe('destinoTrasSesion', () => {
     [{ estado: 'pendiente_segundo_factor', roles: ['administrado'] }, '/ingresar/verificacion'],
     [{ estado: 'pendiente_configurar_segundo_factor', roles: ['mesa_partes'] }, '/seguridad/segundo-factor'],
     [{ estado: 'activa', roles: ['administrado'] }, '/casilla'],
-    // T169 (escenario 16): solo el administrador de la institución entra al panel; el resto del personal, a su bienvenida.
-    [{ estado: 'activa', roles: ['administrado', 'director'] }, '/institucion/bienvenida'],
-    [{ estado: 'activa', roles: ['responsable_area'] }, '/institucion/bienvenida'],
-    [{ estado: 'activa', roles: ['mesa_partes'] }, '/institucion/bienvenida'],
+    // T169 (escenario 16) y T291: solo el administrador de la institución entra al panel; el resto del personal, a su bandeja.
+    [{ estado: 'activa', roles: ['administrado', 'director'] }, '/institucion/bandeja'],
+    [{ estado: 'activa', roles: ['responsable_area'] }, '/institucion/bandeja'],
+    [{ estado: 'activa', roles: ['mesa_partes'] }, '/institucion/bandeja'],
     [{ estado: 'activa', roles: ['administrador_institucion'] }, '/institucion'],
     [{ estado: 'activa', roles: ['administrado', 'administrador_institucion'] }, '/institucion'],
     [{ estado: 'activa', roles: ['superadministrador'] }, '/plataforma'],

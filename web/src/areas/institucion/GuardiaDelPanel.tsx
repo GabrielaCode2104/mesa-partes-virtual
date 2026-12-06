@@ -1,7 +1,7 @@
 /*
  * Guardia del panel de administración (T169, escenarios 6 y 16). La API ya niega con 403 las rutas del administrador a quien no lo
  * es; esta guardia hace que la interfaz tampoco las ofrezca: solo el administrador de la institución ve las secciones del panel y
- * el resto del personal vuelve a su pantalla de bienvenida. Sin sesión lleva a iniciar sesión.
+ * el resto del personal vuelve a su bandeja (T291). Sin sesión lleva a iniciar sesión.
  */
 import { useQuery } from '@tanstack/react-query'
 import { Navigate, Outlet } from 'react-router'
@@ -36,5 +36,5 @@ export function GuardiaDelPanel({ cliente }: PropiedadesDeLaGuardia) {
       </p>
     )
   }
-  return cuenta.data.roles.includes('administrador_institucion') ? <Outlet /> : <Navigate to={RUTAS.institucion.bienvenida} replace />
+  return cuenta.data.roles.includes('administrador_institucion') ? <Outlet /> : <Navigate to={RUTAS.institucion.bandeja} replace />
 }

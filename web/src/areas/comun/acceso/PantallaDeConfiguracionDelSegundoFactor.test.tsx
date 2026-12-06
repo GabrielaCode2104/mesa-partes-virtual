@@ -219,7 +219,7 @@ describe('PantallaDeConfiguracionDelSegundoFactor: códigos de recuperación', (
     await usuario.click(screen.getByLabelText('Guardé mis códigos en un lugar seguro.'))
     await usuario.click(screen.getByRole('button', { name: 'Continuar' }))
 
-    expect(await screen.findByText('/institucion/bienvenida')).toBeInTheDocument()
+    expect(await screen.findByText('/institucion/bandeja')).toBeInTheDocument()
   })
 
   it('copia los códigos al portapapeles y lo informa', async () => {

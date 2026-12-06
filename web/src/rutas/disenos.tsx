@@ -3,7 +3,7 @@
  * el personal y la plataforma (1280 px). La navegación inferior del administrado tiene Casilla, Trámites y Mi cuenta (T365).
  */
 import type { ReactNode } from 'react'
-import { Link, Outlet } from 'react-router'
+import { Outlet } from 'react-router'
 import type { clienteDeApi } from '../api/cliente'
 import { EncabezadoInstitucional, NavegacionInferior, type ElementoDeNavegacion } from '../componentes'
 import { useEsEscritorio } from '../componentes/useEsEscritorio'
@@ -13,6 +13,7 @@ import { InstitucionNoDisponible } from '../areas/comun/error/InstitucionNoDispo
 import { DisenoDeAdministracion } from '../areas/institucion/DisenoDeAdministracion'
 import { ErrorDeCarga, SinSesion } from '../areas/institucion/comunes'
 import { useCuentaDelPersonal } from '../areas/institucion/GuardiaDelPanel'
+import { DisenoDelPersonal } from '../areas/personal/DisenoDelPersonal'
 import { enlaceDisponible, RUTAS } from './areas'
 
 /**
@@ -134,7 +135,7 @@ export function DisenoDeEscritorioDeInstitucion({ children }: { children?: React
  * diseño que el inicio de la persona y sin cambiar de formato de golpe. Mientras se conoce el rol solo se muestra «Cargando…»,
  * sin dibujar ningún diseño que después haya que cambiar.
  *  - administrador de la institución: panel de escritorio con «Mi cuenta» marcada en el menú lateral;
- *  - mesa de partes, responsable de área y director: escritorio con el enlace «Volver a mi bienvenida»;
+ *  - mesa de partes, responsable de área y director: escritorio con el menú del personal y «Mi cuenta» marcada (T291);
  *  - administrado: columna de celular con sus pestañas.
  */
 export function DisenoDeMiCuenta({ cliente }: PropiedadesConCliente) {
@@ -167,10 +168,7 @@ export function DisenoDeMiCuenta({ cliente }: PropiedadesConCliente) {
   if (roles.some((rol) => ['mesa_partes', 'responsable_area', 'director'].includes(rol))) {
     return (
       <DisenoDeEscritorioDeInstitucion>
-        <Link to={RUTAS.institucion.bienvenida} className="mb-4 inline-block min-h-11 py-2.5 text-base underline">
-          Volver a mi bienvenida
-        </Link>
-        <Outlet />
+        <DisenoDelPersonal />
       </DisenoDeEscritorioDeInstitucion>
     )
   }
