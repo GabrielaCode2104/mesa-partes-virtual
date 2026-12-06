@@ -83,6 +83,35 @@ public class ObservacionYSubsanacionTests
     }
 
     [Fact]
+    public void Un_motivo_de_mas_de_500_caracteres_es_validacion_y_no_observa()
+    {
+        // T393 (enmienda 15): el dominio aplica el maxLength 500 del contrato observarExpediente.
+        var expediente = Presentar();
+
+        var cambio = expediente.Observar(Mesa(), new string('m', Expediente.LongitudMaximaDelComentario + 1), [Clave(expediente, 0)],
+            RelacionConElBeneficiario.Propio, DiasParaSubsanar, Horario, SinInhabiles, 2, Lima(3, 10));
+
+        Assert.True(cambio.EsFallo);
+        Assert.Equal("validacion", cambio.Error!.Codigo);
+        Assert.Equal(EstadoDeExpediente.EnRevision, expediente.Estado);
+        Assert.Equal(1, expediente.Version);
+        Assert.False(expediente.PlazoSuspendido);
+    }
+
+    [Fact]
+    public void Un_motivo_de_500_caracteres_exactos_observa()
+    {
+        var expediente = Presentar();
+        var motivo = new string('m', Expediente.LongitudMaximaDelComentario);
+
+        var cambio = expediente.Observar(Mesa(), $"  {motivo}  ", [Clave(expediente, 0)], RelacionConElBeneficiario.Propio,
+            DiasParaSubsanar, Horario, SinInhabiles, 2, Lima(3, 10));
+
+        Assert.True(cambio.EsExito);
+        Assert.Equal(motivo, cambio.Valor.Observacion!.Motivo);
+    }
+
+    [Fact]
     public void Observar_exige_al_menos_un_requisito_y_que_todos_correspondan_al_expediente()
     {
         var expediente = Presentar();

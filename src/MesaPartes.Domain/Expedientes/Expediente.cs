@@ -318,7 +318,11 @@ public sealed class Expediente : IPerteneceAInstitucion
     /// <summary>Longitud mínima de un motivo (devolver, desvío, observar, archivar), igual que el contrato (<c>minLength: 3</c>).</summary>
     public const int LongitudMinimaDelMotivo = 3;
 
-    /// <summary>Largo máximo del comentario de la subsanación (contrato <c>subsanarExpediente</c>).</summary>
+    /// <summary>
+    /// Largo máximo, sobre el texto recortado, del comentario de la subsanación (<c>subsanarExpediente</c>), del motivo de la
+    /// observación (<c>observarExpediente</c>) y de la indicación de la derivación (<c>verificarYDerivar</c>), igual que el
+    /// <c>maxLength: 500</c> del contrato (enmiendas 13 y 15).
+    /// </summary>
     public const int LongitudMaximaDelComentario = 500;
 
     /// <summary>
@@ -356,6 +360,12 @@ public sealed class Expediente : IPerteneceAInstitucion
         if (esDesvio && !EsMotivoValido(motivoDesvio))
         {
             return Invalido("Explique por qué deriva a un área distinta de la ruta sugerida.");
+        }
+
+        // T393 (enmienda 15): la indicación respeta el maxLength del contrato antes de cambiar nada.
+        if (ExcedeElLargoMaximo(indicacion))
+        {
+            return Invalido($"La indicación puede tener hasta {LongitudMaximaDelComentario} caracteres. Acórtela y vuelva a derivar.");
         }
 
         var anterior = Estado;
@@ -411,6 +421,12 @@ public sealed class Expediente : IPerteneceAInstitucion
         if (!EsMotivoValido(motivo))
         {
             return Invalido("Escriba el motivo de la observación para que el administrado sepa qué corregir.");
+        }
+
+        // T393 (enmienda 15): el motivo respeta el maxLength del contrato antes de cambiar nada.
+        if (ExcedeElLargoMaximo(motivo))
+        {
+            return Invalido($"El motivo de la observación puede tener hasta {LongitudMaximaDelComentario} caracteres. Acórtelo y vuelva a observar.");
         }
 
         var claves = VerificacionDeRequisitos.ClavesQueCorresponden(TramiteCongelado, relacion);
@@ -689,6 +705,8 @@ public sealed class Expediente : IPerteneceAInstitucion
     private static bool EsMotivoValido(string? motivo) => motivo is not null && motivo.Trim().Length >= LongitudMinimaDelMotivo;
 
     private static string? NuloSiVacio(string? texto) => string.IsNullOrWhiteSpace(texto) ? null : texto.Trim();
+
+    private static bool ExcedeElLargoMaximo(string? texto) => NuloSiVacio(texto) is { Length: > LongitudMaximaDelComentario };
 
     private static Resultado<CambioDeGestion> TransicionNoPermitida()
         => Resultado.Fallo<CambioDeGestion>(ErrorDeDominio.Conflicto(

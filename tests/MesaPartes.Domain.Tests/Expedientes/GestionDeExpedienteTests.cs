@@ -112,6 +112,38 @@ public class GestionDeExpedienteTests
         Assert.False(cambio.Valor.Movimientos[1].EsDesvio);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Una_indicacion_de_mas_de_500_caracteres_es_validacion_y_no_deriva(bool desvio)
+    {
+        // T393 (enmienda 15): el dominio aplica el maxLength 500 del contrato verificarYDerivar.
+        var expediente = Presentar();
+        var indicacion = new string('i', Expediente.LongitudMaximaDelComentario + 1);
+
+        var cambio = desvio
+            ? expediente.VerificarYDerivar(Mesa(), TodoConforme(expediente), Tesoreria, null, indicacion, "Debe revisar primero la deuda.", 2, Lima(2, 9))
+            : expediente.VerificarYDerivar(Mesa(), TodoConforme(expediente), null, null, indicacion, null, 2, Lima(2, 9));
+
+        Assert.True(cambio.EsFallo);
+        Assert.Equal("validacion", cambio.Error!.Codigo);
+        Assert.Equal(EstadoDeExpediente.EnRevision, expediente.Estado);
+        Assert.Equal(MesaDePartes, expediente.AreaActualId);
+        Assert.Equal(1, expediente.Version);
+    }
+
+    [Fact]
+    public void Una_indicacion_de_500_caracteres_exactos_deriva_y_queda_en_el_movimiento()
+    {
+        var expediente = Presentar();
+        var indicacion = new string('i', Expediente.LongitudMaximaDelComentario);
+
+        var cambio = expediente.VerificarYDerivar(Mesa(), TodoConforme(expediente), null, null, $" {indicacion} ", null, 2, Lima(2, 9));
+
+        Assert.True(cambio.EsExito);
+        Assert.Equal(indicacion, cambio.Valor.Movimientos[1].Comentario);
+    }
+
     [Fact]
     public void Derivar_a_una_persona_la_deja_asignada()
     {
