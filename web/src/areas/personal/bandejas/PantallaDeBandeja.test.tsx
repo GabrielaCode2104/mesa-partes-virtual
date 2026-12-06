@@ -70,6 +70,23 @@ describe('PantallaDeBandeja (pantallas 52 a 54)', () => {
     expect(vistaPedida(api)).toBe('en_revision')
   })
 
+  it('una respuesta como la real, con el resumen y los campos ausentes en null, se muestra sin error y sin conteos (T396)', async () => {
+    mostrar('mesa_partes', {
+      [BANDEJA]: () =>
+        Response.json({
+          elementos: [elemento('2026-000007', { subsanarHasta: null, subsanacionVencida: null, indicacion: null, beneficiario: null, presentadoEn: null })],
+          total: 1,
+          pagina: 1,
+          resumen: null,
+        }),
+    })
+
+    expect(await screen.findByRole('link', { name: '2026-000007' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'En revisión' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Observados' })).toBeInTheDocument()
+    expect(filas()[0]?.slice(2, 5)).toEqual(['—', '—', '07/12/2026'])
+  })
+
   it('las pestañas muestran los conteos del resumen de la API', async () => {
     mostrar('mesa_partes', {
       [BANDEJA]: () =>

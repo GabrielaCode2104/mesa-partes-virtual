@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { clienteDeApi, RUTA_BASE_DE_LA_API, resolver } from './cliente'
 import { aErrorDeApi, errorSinConexion } from './errores'
 import type { components } from './esquema-modulo2'
+import { sinNulos } from './sinNulos'
 
 export type Borrador = components['schemas']['Borrador']
 export type CrearBorrador = components['schemas']['CrearBorrador']
@@ -112,7 +113,7 @@ export function useMisExpedientes(cliente: ClienteDeLaApi = clienteDeApi) {
 export function useMiExpediente(expedienteId: string, cliente: ClienteDeLaApi = clienteDeApi) {
   return useQuery({
     queryKey: [...CLAVE_DE_MIS_EXPEDIENTES, expedienteId],
-    queryFn: () => resolver(cliente.GET('/expedientes/{expedienteId}', { params: { path: { expedienteId } } })),
+    queryFn: async () => sinNulos(await resolver(cliente.GET('/expedientes/{expedienteId}', { params: { path: { expedienteId } } }))),
   })
 }
 

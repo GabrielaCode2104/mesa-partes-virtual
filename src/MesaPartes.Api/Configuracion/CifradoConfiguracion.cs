@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using FluentValidation;
 using MesaPartes.Api.Middleware;
 using MesaPartes.Application.Compartido;
@@ -38,7 +39,9 @@ public static class CifradoConfiguracion
         servicios.AgregarAutorizacionDelModuloDos();
         servicios.AgregarLimitacion(limites);
         servicios.AddValidatorsFromAssemblyContaining<SeguridadOptions>();
+        // Enmienda 18 (T396): los contratos no declaran campos anulables, así que un dato ausente no se escribe en `null`.
         servicios.AddControllers(opciones => opciones.Filters.Add<FiltroDeValidacion>())
+            .AddJsonOptions(opciones => opciones.JsonSerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)
             .ConfigureApiBehaviorOptions(opciones => opciones.InvalidModelStateResponseFactory = RespuestaDeValidacion.DesdeElModelo);
         return builder;
     }

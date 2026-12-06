@@ -475,6 +475,50 @@ public sealed class GestionEndpointsTests(AccesorioPostgres postgres) : IAsyncLi
         Assert.Equal(2, observado.GetProperty("plazoSubsanacionDias").GetInt32());
     }
 
+    /// <summary>Rutas JSON de toda propiedad escrita en <c>null</c>, a cualquier nivel.</summary>
+    private static List<string> PropiedadesEnNull(JsonElement elemento, string ruta = "$")
+    {
+        var nulas = new List<string>();
+        switch (elemento.ValueKind)
+        {
+            case JsonValueKind.Object:
+                foreach (var propiedad in elemento.EnumerateObject())
+                {
+                    nulas.AddRange(propiedad.Value.ValueKind == JsonValueKind.Null
+                        ? [$"{ruta}.{propiedad.Name}"]
+                        : PropiedadesEnNull(propiedad.Value, $"{ruta}.{propiedad.Name}"));
+                }
+
+                break;
+            case JsonValueKind.Array:
+                var indice = 0;
+                foreach (var hijo in elemento.EnumerateArray())
+                {
+                    nulas.AddRange(PropiedadesEnNull(hijo, $"{ruta}[{indice++}]"));
+                }
+
+                break;
+        }
+
+        return nulas;
+    }
+
+    [Fact]
+    public async Task La_bandeja_y_el_expediente_omiten_los_campos_ausentes_en_lugar_de_enviarlos_en_null()
+    {
+        // Enmienda 18 (T396): el contrato no declara ningún campo anulable, así que la web no espera un null.
+        var expediente = await PresentarAsync(_cookieDeRosa);
+
+        var bandeja = await EscenarioDeInvitaciones.JsonAsync(
+            await _escenario.PedirAsync(HttpMethod.Get, "/gestion/bandeja?vista=en_revision", Sub, cookie: _cookieDeMesa));
+        var detalle = await ExpedienteAsync(expediente);
+
+        Assert.NotEmpty(bandeja.GetProperty("elementos").EnumerateArray());
+        Assert.Empty(PropiedadesEnNull(bandeja));
+        Assert.False(bandeja.TryGetProperty("resumen", out _));
+        Assert.Empty(PropiedadesEnNull(detalle));
+    }
+
     [Fact]
     public async Task Devolver_un_derivado_lo_regresa_a_revision_con_el_motivo()
     {

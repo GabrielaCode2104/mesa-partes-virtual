@@ -6,6 +6,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClie
 import { clienteDeApi, resolver, RUTA_BASE_DE_LA_API } from './cliente'
 import { aErrorDeApi, errorSinConexion } from './errores'
 import type { components } from './esquema-modulo2'
+import { sinNulos } from './sinNulos'
 
 export type ElementoDeBandeja = components['schemas']['BandejaElemento']
 export type PaginaDeBandeja = components['schemas']['BandejaPagina']
@@ -35,7 +36,7 @@ export function useBandeja(vista: VistaDeBandeja, cliente: ClienteDeLaApi = clie
   return useInfiniteQuery({
     queryKey: [...CLAVE_DE_LAS_BANDEJAS, vista],
     initialPageParam: 1,
-    queryFn: ({ pageParam }) => resolver(cliente.GET('/gestion/bandeja', { params: { query: { vista, pagina: pageParam } } })),
+    queryFn: async ({ pageParam }) => sinNulos(await resolver(cliente.GET('/gestion/bandeja', { params: { query: { vista, pagina: pageParam } } }))),
     getNextPageParam: (ultima, paginas) => {
       const cargados = paginas.reduce((suma, pagina) => suma + pagina.elementos.length, 0)
       return ultima.elementos.length > 0 && cargados < ultima.total ? ultima.pagina + 1 : undefined
@@ -57,7 +58,7 @@ export function useAlertasDeGestion(cliente: ClienteDeLaApi = clienteDeApi) {
 export function useExpedienteDeGestion(expedienteId: string, cliente: ClienteDeLaApi = clienteDeApi) {
   return useQuery({
     queryKey: claveDelExpedienteDeGestion(expedienteId),
-    queryFn: () => resolver(cliente.GET('/gestion/expedientes/{expedienteId}', { params: { path: { expedienteId } } })),
+    queryFn: async () => sinNulos(await resolver(cliente.GET('/gestion/expedientes/{expedienteId}', { params: { path: { expedienteId } } }))),
     retry: false,
   })
 }

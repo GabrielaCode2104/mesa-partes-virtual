@@ -51,6 +51,25 @@ describe('PantallaDeExpedienteDeGestion (pantalla 55)', () => {
     expect(estudiante.getByText('Madre')).toBeInTheDocument()
   })
 
+  it('una respuesta como la real, con los campos ausentes en null, se muestra sin error ni sección de observación (T396)', async () => {
+    const real = expedienteDeGestion()
+    mostrar(() => ({
+      ...real,
+      observacion: null,
+      diasHabilesRestantes: null,
+      firma: null,
+      beneficiario: { ...real.beneficiario, gradoOAnioEgreso: null },
+      movimientos: [{ ...real.movimientos[0], desde: null, hacia: null, comentario: null, estadoAnterior: null, esDesvio: null }],
+      requisitosAVerificar: [{ ...real.requisitosAVerificar[0], nombreDocumento: null }],
+    }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Expediente 2026-000007' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Observación vigente' })).not.toBeInTheDocument()
+    const hoja = within(screen.getByRole('list', { name: 'Hoja de ruta' }))
+    expect(hoja.getAllByRole('listitem')).toHaveLength(1)
+    expect(hoja.queryByText(/^De /)).not.toBeInTheDocument()
+  })
+
   it('un trámite propio lo dice en lugar de repetir a la persona', async () => {
     mostrar(() => expedienteDeGestion({ beneficiario: { nombres: 'Rosa Mendoza', dniOculto: '4•••••56', situacion: 'exalumno', gradoOAnioEgreso: '2019', relacion: 'propio' } }))
 
