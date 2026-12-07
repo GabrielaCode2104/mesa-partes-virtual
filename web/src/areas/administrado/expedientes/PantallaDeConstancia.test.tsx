@@ -60,6 +60,71 @@ describe('PantallaDeConstancia (pantalla 48)', () => {
     expect(imprimir).toHaveBeenCalledOnce()
   })
 
+  describe('hoja A4 en escritorio (T418, RNF-31 reglas 6 y 11)', () => {
+    it('la constancia es una hoja blanca de 595 por 842 px, centrada, con sombra y sin el relleno de tarjeta', async () => {
+      mostrar()
+
+      const hoja = await screen.findByRole('article', { name: 'Constancia de presentación' })
+      expect(hoja).toHaveClass('lg:w-[595px]', 'lg:min-h-[842px]', 'lg:self-center', 'bg-white')
+    })
+
+    it('la barra de arriba lleva «Volver al expediente» a la izquierda y el botón de imprimir a la derecha, sin ancho completo', async () => {
+      mostrar({ [OBTENER]: () => Response.json({ ...CONSTANCIA, expedienteId: 'e1' }) })
+
+      const volver = await screen.findByRole('link', { name: 'Volver al expediente' })
+      expect(volver).toHaveAttribute('href', '/expedientes/e1')
+      const imprimir = screen.getByRole('button', { name: 'Imprimir o guardar en PDF' })
+      expect(volver.parentElement).toBe(imprimir.parentElement)
+      expect(volver.compareDocumentPosition(imprimir) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(imprimir).toHaveClass('lg:w-auto')
+      expect(imprimir.parentElement).toHaveClass('no-imprimir')
+      // Ambos van antes de la hoja.
+      const hoja = screen.getByRole('article', { name: 'Constancia de presentación' })
+      expect(imprimir.compareDocumentPosition(hoja) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
+    it('sin el expediente en la constancia el enlace de arriba lleva a la casilla', async () => {
+      mostrar()
+
+      expect(await screen.findByRole('link', { name: 'Volver a mi casilla' })).toHaveAttribute('href', '/casilla')
+      expect(screen.queryByRole('link', { name: 'Volver al expediente' })).not.toBeInTheDocument()
+    })
+
+    it('el título va centrado en mayúsculas con espaciado y el número de expediente no se parte', async () => {
+      mostrar()
+
+      const titulo = await screen.findByRole('heading', { level: 1, name: 'Constancia de presentación' })
+      expect(titulo).toHaveClass('uppercase', 'text-center', 'lg:tracking-[0.125em]')
+      expect(screen.getByText('2026-000001')).toHaveClass('whitespace-nowrap')
+    })
+
+    it('el código de verificación va en una caja al pie con su etiqueta, y la huella y el aviso de datos personales se conservan', async () => {
+      mostrar()
+
+      const codigo = await screen.findByText('ABCD-1234-EFGH')
+      const caja = codigo.closest('[data-caja="codigo"]')
+      expect(caja).not.toBeNull()
+      expect(caja).toHaveClass('border-[1.5px]', 'text-center')
+      expect(within(caja as HTMLElement).getByText('Código de verificación')).toBeInTheDocument()
+      const lista = screen.getByRole('article', { name: 'Constancia de presentación' }).querySelector('dl')!
+      expect(lista).not.toContainElement(codigo)
+      expect(screen.getByText('ab'.repeat(32))).toBeInTheDocument()
+      expect(screen.getByText(/no lleva datos personales/)).toBeInTheDocument()
+    })
+
+    it('en la constancia de pago el número de operación no se parte', async () => {
+      const pago = { monto: '15.00', aprobadoEn: '2026-12-03T20:27:00Z', medio: 'tarjeta', numeroOperacion: '1325987001' }
+      mostrar({ [OBTENER]: () => Response.json({ ...CONSTANCIA, tipo: 'pago', pago }) })
+
+      expect(await screen.findByText('1325987001')).toHaveClass('whitespace-nowrap')
+    })
+
+    it('la impresión no cambia de tamaño por la hoja de pantalla: sin altura mínima ni sombra al imprimir', () => {
+      expect(hojaDeImpresion).toMatch(/\.constancia-imprimible\s*\{[^}]*min-height:\s*0/)
+      expect(hojaDeImpresion).toMatch(/\.constancia-imprimible\s*\{[^}]*box-shadow:\s*none/)
+    })
+  })
+
   it('la hoja de impresión fija A4 y deja solo la constancia', async () => {
     mostrar()
 

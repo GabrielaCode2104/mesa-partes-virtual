@@ -32,6 +32,7 @@
     position: absolute;
     inset: 14mm 14mm auto;
     width: auto;
+    min-height: 0;
     padding: 10mm 8mm;
     border: 1px solid #000 !important;
     background: #fff !important;
