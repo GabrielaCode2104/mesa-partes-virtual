@@ -38,6 +38,7 @@ public static class AccionDeMovimiento
     public const string Devuelto = "devuelto";
     public const string EnviadoAAprobacion = "enviado_a_aprobacion";
     public const string Resuelto = "resuelto";
+    public const string Notificado = "notificado";
     public const string Archivado = "archivado";
     public const string PlazoSuspendido = "plazo_suspendido";
     public const string PlazoReanudado = "plazo_reanudado";
@@ -775,6 +776,19 @@ public sealed class Expediente : IPerteneceAInstitucion
             Firma = firma,
         });
     }
+
+    /// <summary>
+    /// Notifica la respuesta firmada (FR-248, FR-250, FR-303): deposita en la casilla del solicitante la notificación de tipo
+    /// <c>respuesta</c> con el documento de la firma vigente y deja el expediente notificado, con el movimiento <c>notificado</c>.
+    /// </summary>
+    public Resultado<CambioDeGestion> Notificar(
+        ActorDeGestion actor, Firma firmaVigente, Guid casillaDelSolicitante, HorarioDeAtencion horario, IReadOnlySet<DateOnly> diasInhabiles,
+        int secuencia, DateTimeOffset ahora)
+        => throw new NotImplementedException();
+
+    /// <summary>Archiva un expediente notificado con motivo (FR-303).</summary>
+    public Resultado<CambioDeGestion> Archivar(ActorDeGestion actor, string? motivo, int secuencia, DateTimeOffset ahora)
+        => throw new NotImplementedException();
 
     /// <summary>Movimiento de la hoja de ruta de este expediente; el estado nuevo es el actual salvo que se indique otro.</summary>
     private Movimiento NuevoMovimiento(

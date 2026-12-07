@@ -90,6 +90,12 @@ public sealed class NotificacionDeCasilla : IPerteneceAInstitucion
         });
     }
 
+    /// <summary>Deposita la respuesta del expediente con el documento firmado (enmienda 23, FR-248, FR-250, FR-251).</summary>
+    public static Resultado<NotificacionDeCasilla> DeRespuesta(
+        Guid institucionId, Guid expedienteId, Guid casillaId, Guid adjuntoId, NumeroDeExpediente numero, DateTimeOffset depositadaEn,
+        HorarioDeAtencion horario, IReadOnlySet<DateOnly> diasInhabiles)
+        => throw new NotImplementedException();
+
     /// <summary>
     /// Cuándo surte efecto un depósito hecho en <paramref name="depositadaEn"/> (FR-250): el siguiente momento hábil, que es el
     /// inicio efectivo de un plazo de cero días.

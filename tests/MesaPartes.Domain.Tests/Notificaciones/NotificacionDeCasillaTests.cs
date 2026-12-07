@@ -87,4 +87,71 @@ public sealed class NotificacionDeCasillaTests
 
         Assert.Equal(Diciembre(14, 11), notificacion.PrimeraLecturaEn);
     }
+
+    // T439 (enmienda 23, FR-248, FR-250, FR-251, FR-302, FR-303): la respuesta del expediente.
+
+    private static readonly Guid Documento = Guid.NewGuid();
+
+    private static NotificacionDeCasilla DepositarRespuesta(DateTimeOffset cuando)
+        => NotificacionDeCasilla.DeRespuesta(
+            Institucion, Expediente, Casilla, Documento, NumeroDeExpediente.Crear(2026, 7), cuando, Horario, SinInhabiles).Valor;
+
+    [Fact]
+    public void La_respuesta_se_deposita_con_el_documento_firmado_y_un_titulo_sin_el_resultado()
+    {
+        var notificacion = DepositarRespuesta(Diciembre(14, 10));
+
+        Assert.NotEqual(Guid.Empty, notificacion.Id);
+        Assert.Equal(Institucion, notificacion.InstitucionId);
+        Assert.Equal(Expediente, notificacion.ExpedienteId);
+        Assert.Equal(Casilla, notificacion.CasillaId);
+        Assert.Equal(TipoDeNotificacion.Respuesta, notificacion.Tipo);
+        Assert.Equal("Respuesta del expediente 2026-000007", notificacion.Titulo);
+        Assert.DoesNotContain("aprob", notificacion.Titulo, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("deneg", notificacion.Titulo, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(Documento, notificacion.AdjuntoId);
+        Assert.Null(notificacion.ObservacionId);
+        Assert.Equal(Diciembre(14, 10), notificacion.DepositadaEn);
+        Assert.Null(notificacion.PrimeraLecturaEn);
+    }
+
+    [Theory]
+    [InlineData(10, 10, 0, 10, 10, 0, 17)] // jueves 10 dentro del horario: surte efecto en el instante; cinco días hábiles hasta el jueves 17
+    [InlineData(10, 18, 40, 11, 8, 0, 18)] // jueves 10 a las 18:40: surte efecto el viernes 11 a la apertura; hasta el viernes 18
+    [InlineData(12, 10, 0, 14, 8, 0, 21)] // sábado 12: el lunes 14 a la apertura; hasta el lunes 21
+    [InlineData(8, 10, 0, 10, 8, 0, 17)] // martes 8, feriado (y el miércoles 9 también): el jueves 10 a la apertura; hasta el jueves 17
+    public void La_respuesta_surte_efecto_en_el_siguiente_momento_habil_y_el_plazo_para_confirmar_son_cinco_dias_habiles_desde_ahi(
+        int dia, int hora, int minuto, int diaDeEfecto, int horaDeEfecto, int minutoDeEfecto, int diaDelPlazo)
+    {
+        var notificacion = DepositarRespuesta(Diciembre(dia, hora, minuto));
+
+        Assert.Equal(Diciembre(dia, hora, minuto), notificacion.DepositadaEn);
+        Assert.Equal(Diciembre(diaDeEfecto, horaDeEfecto, minutoDeEfecto), notificacion.SurteEfectoEn);
+        Assert.Equal(Diciembre(diaDelPlazo, 17), notificacion.PlazoConfirmacionHasta);
+    }
+
+    [Fact]
+    public void Sin_horario_de_atencion_no_se_deposita_la_respuesta()
+    {
+        var sinHorario = Domain.Configuracion.HorarioDeAtencion.Crear([]).Valor;
+
+        var resultado = NotificacionDeCasilla.DeRespuesta(
+            Institucion, Expediente, Casilla, Documento, NumeroDeExpediente.Crear(2026, 7), Diciembre(14, 10), sinHorario, SinInhabiles);
+
+        Assert.True(resultado.EsFallo);
+        Assert.Equal("sin_horario_de_atencion", resultado.Error!.Codigo);
+    }
+
+    [Fact]
+    public void La_primera_lectura_de_la_respuesta_es_idempotente_y_no_cambia_el_plazo_para_confirmar()
+    {
+        var notificacion = DepositarRespuesta(Diciembre(14, 10));
+        var plazo = notificacion.PlazoConfirmacionHasta;
+
+        Assert.True(notificacion.RegistrarLectura(Diciembre(15, 9)));
+        Assert.False(notificacion.RegistrarLectura(Diciembre(16, 9)));
+
+        Assert.Equal(Diciembre(15, 9), notificacion.PrimeraLecturaEn);
+        Assert.Equal(plazo, notificacion.PlazoConfirmacionHasta);
+    }
 }
