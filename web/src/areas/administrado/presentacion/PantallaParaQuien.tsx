@@ -13,8 +13,9 @@ import { clienteDeApi, resolver } from '../../../api/cliente'
 import { ErrorDeApi, mensajeParaCodigo } from '../../../api/errores'
 import type { CrearBorrador } from '../../../api/presentacion'
 import { Aviso, Boton, CampoDeFormulario, cn } from '../../../componentes'
-import { RUTAS, rutaDeDocumentos } from '../../../rutas/areas'
-import { CabeceraDelPaso } from './comunes'
+import { useTramitePublico } from '../../../api/tramites'
+import { RUTAS, rutaDeDocumentos, rutaDelTramite } from '../../../rutas/areas'
+import { AsistenteDePresentacion, CabeceraDelPaso, PieDelPaso } from './comunes'
 
 type ParaQuien = 'propio' | 'representacion'
 type Situacion = 'estudiante' | 'exalumno'
@@ -60,13 +61,17 @@ export interface PropiedadesParaQuien {
   tramiteId: string
 }
 
+// T415 (RNF-31): desde 1024 px las opciones se ven como botones segmentados en fila (el radio queda para los lectores de pantalla).
 const ESTILO_DE_OPCION =
-  'flex min-h-11 items-center gap-3 rounded-control border-2 border-borde-campo bg-papel-claro px-3 py-2 text-base has-[:checked]:border-tinta-sepia'
+  'flex min-h-11 items-center gap-3 rounded-control border-2 border-borde-campo bg-papel-claro px-3 py-2 text-base has-[:checked]:border-tinta-sepia ' +
+  'lg:min-h-[2.875rem] lg:justify-center lg:border lg:border-borde-campo lg:bg-transparent lg:px-[1.125rem] lg:font-semibold lg:cursor-pointer ' +
+  'lg:has-[:checked]:border-lacre lg:has-[:checked]:bg-lacre lg:has-[:checked]:text-papel-claro ' +
+  'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-tinta-sepia'
 
 function Opcion({ nombre, valor, elegido, alElegir, children }: { nombre: string; valor: string; elegido: boolean; alElegir: () => void; children: string }) {
   return (
     <label className={ESTILO_DE_OPCION}>
-      <input type="radio" name={nombre} value={valor} checked={elegido} onChange={alElegir} className="size-5 accent-tinta-sepia" />
+      <input type="radio" name={nombre} value={valor} checked={elegido} onChange={alElegir} className="size-5 accent-tinta-sepia lg:sr-only" />
       {children}
     </label>
   )
@@ -187,8 +192,10 @@ export function PantallaParaQuien({ cliente = clienteDeApi, tramiteId }: Propied
   }
 
   const esPropio = paraQuien === 'propio'
+  const tramite = useTramitePublico(tramiteId, cliente).data
   return (
-    <form noValidate onSubmit={alEnviar} className="flex flex-col gap-4 py-4">
+    <AsistenteDePresentacion paso={2} tramiteId={tramiteId} tramite={tramite === undefined ? undefined : { nombre: tramite.nombre, costo: tramite.costo }}>
+    <form noValidate onSubmit={alEnviar} className="flex flex-col gap-4 lg:gap-5">
       <CabeceraDelPaso
         paso={2}
         titulo="¿Para quién es el trámite?"
@@ -201,12 +208,14 @@ export function PantallaParaQuien({ cliente = clienteDeApi, tramiteId }: Propied
       )}
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-base font-semibold">El trámite es</legend>
-        <Opcion nombre="para-quien" valor="propio" elegido={esPropio} alElegir={() => setParaQuien('propio')}>
-          Para mí
-        </Opcion>
-        <Opcion nombre="para-quien" valor="representacion" elegido={paraQuien === 'representacion'} alElegir={() => setParaQuien('representacion')}>
-          Para un estudiante que represento
-        </Opcion>
+        <div className="flex flex-col gap-2 lg:flex-row lg:gap-2.5">
+          <Opcion nombre="para-quien" valor="propio" elegido={esPropio} alElegir={() => setParaQuien('propio')}>
+            Para mí
+          </Opcion>
+          <Opcion nombre="para-quien" valor="representacion" elegido={paraQuien === 'representacion'} alElegir={() => setParaQuien('representacion')}>
+            Para un estudiante que represento
+          </Opcion>
+        </div>
       </fieldset>
 
       {paraQuien === 'representacion' ? (
@@ -271,7 +280,7 @@ export function PantallaParaQuien({ cliente = clienteDeApi, tramiteId }: Propied
                 {mensajeDe('relacion')}
               </p>
             )}
-            {relacion === 'apoderado' ? <p className="text-sm text-tinta-tenue">Como apoderado, le pediremos una carta poder simple.</p> : null}
+            {relacion === 'apoderado' ? <p className="text-sm text-tinta-tenue">Como apoderado deberá adjuntar una carta poder simple en el siguiente paso.</p> : null}
           </div>
         </>
       ) : null}
@@ -279,12 +288,14 @@ export function PantallaParaQuien({ cliente = clienteDeApi, tramiteId }: Propied
       {paraQuien === undefined ? null : (
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-base font-semibold">{esPropio ? 'Usted es' : 'El estudiante es'}</legend>
-          <Opcion nombre="situacion" valor="estudiante" elegido={situacion === 'estudiante'} alElegir={() => setSituacion('estudiante')}>
-            Estudiante
-          </Opcion>
-          <Opcion nombre="situacion" valor="exalumno" elegido={situacion === 'exalumno'} alElegir={() => setSituacion('exalumno')}>
-            Exalumno
-          </Opcion>
+          <div className="flex flex-col gap-2 lg:flex-row lg:gap-2.5">
+            <Opcion nombre="situacion" valor="estudiante" elegido={situacion === 'estudiante'} alElegir={() => setSituacion('estudiante')}>
+              Estudiante
+            </Opcion>
+            <Opcion nombre="situacion" valor="exalumno" elegido={situacion === 'exalumno'} alElegir={() => setSituacion('exalumno')}>
+              Exalumno
+            </Opcion>
+          </div>
           {situacion === 'estudiante' ? (
             <CampoDeFormulario
               etiqueta="Grado"
@@ -319,9 +330,12 @@ export function PantallaParaQuien({ cliente = clienteDeApi, tramiteId }: Propied
         </fieldset>
       )}
 
-      <Boton type="submit" cargando={crear.isPending} anchoCompleto>
-        {crear.isPending ? 'Guardando…' : 'Continuar'}
-      </Boton>
+      <PieDelPaso volverA={rutaDelTramite(tramiteId)}>
+        <Boton type="submit" cargando={crear.isPending} anchoCompleto>
+          {crear.isPending ? 'Guardando…' : 'Continuar'}
+        </Boton>
+      </PieDelPaso>
     </form>
+    </AsistenteDePresentacion>
   )
 }

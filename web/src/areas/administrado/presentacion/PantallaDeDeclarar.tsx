@@ -11,11 +11,11 @@ import { Link } from 'react-router'
 import { clienteDeApi, resolver } from '../../../api/cliente'
 import { ErrorDeApi, mensajeParaCodigo } from '../../../api/errores'
 import { CLAVE_DE_MIS_EXPEDIENTES, useBorrador, type ExpedientePresentado } from '../../../api/presentacion'
-import { Aviso, Boton, DosColumnas, NombreDeArchivo, Sello, Tarjeta } from '../../../componentes'
-import { RUTAS, rutaDeLaConstancia, rutaDelExpediente, rutaDelPago } from '../../../rutas/areas'
+import { Aviso, Boton, NombreDeArchivo, Sello, Tarjeta } from '../../../componentes'
+import { RUTAS, rutaDeDocumentos, rutaDeLaConstancia, rutaDelExpediente, rutaDelPago } from '../../../rutas/areas'
 import { ErrorDeCarga } from '../../institucion/comunes'
 import { formatearCosto } from '../tramites/formatos'
-import { avisoDeBorrador, CabeceraDelPaso, Cargando } from './comunes'
+import { AsistenteDePresentacion, avisoDeBorrador, CabeceraDelPaso, Cargando, PieDelPaso } from './comunes'
 
 export interface PropiedadesDeDeclarar {
   cliente?: typeof clienteDeApi
@@ -114,17 +114,17 @@ export function PantallaDeDeclarar({ cliente = clienteDeApi, borradorId }: Propi
 
   const borrador = consulta.data
   const esPropio = borrador.paraQuien === 'propio'
+  const conCosto = Number(borrador.tramite.costo) !== 0
   return (
-    <div className="flex flex-col gap-4 py-4">
+    <AsistenteDePresentacion paso={4} tramiteId={borrador.tramite.id} tramite={{ nombre: borrador.tramite.nombre, costo: borrador.tramite.costo }}>
+    <div className="flex flex-col gap-4 lg:gap-5">
       <CabeceraDelPaso paso={4} titulo="Revise y envíe su trámite" />
       {error === undefined ? null : (
         <Aviso key={error.vez} tono="error">
           {error.mensaje}
         </Aviso>
       )}
-      {/* T382 (RNF-30): el resumen a la izquierda; la declaración con el botón de enviar, a la derecha. */}
-      <DosColumnas
-        izquierda={
+      {/* T415 (RNF-31): una sola columna; el resumen, el aviso del pago, la declaración y el pie con «Volver» y «Enviar trámite». */}
       <section aria-labelledby="resumen" className="flex flex-col gap-2">
         <h2 id="resumen" className="font-titulo text-lg">
           Resumen
@@ -180,9 +180,11 @@ export function PantallaDeDeclarar({ cliente = clienteDeApi, borradorId }: Propi
           ) : null}
         </Tarjeta>
       </section>
-        }
-        derecha={
-          <>
+      {conCosto ? (
+        <p className="text-[0.9375rem] leading-normal text-tinta-suave">
+          Después de enviar podrá pagar. Su expediente no pasará a revisión hasta que el pago se confirme.
+        </p>
+      ) : null}
       <label className="flex items-start gap-3 rounded-control border-2 border-borde-campo bg-papel-claro px-3 py-3 text-base">
         <input type="checkbox" checked={declara} onChange={(e) => setDeclara(e.target.checked)} className="mt-1 size-5 shrink-0 accent-tinta-sepia" />
         <span>
@@ -190,17 +192,17 @@ export function PantallaDeDeclarar({ cliente = clienteDeApi, borradorId }: Propi
           tiene consecuencias legales.
         </span>
       </label>
-      {Number(borrador.tramite.costo) === 0 ? null : (
+      {conCosto ? (
         <Sello tono="aviso" className="self-start">
           {`Trámite con costo de ${formatearCosto(borrador.tramite.costo)}`}
         </Sello>
-      )}
-      <Boton anchoCompleto cargando={enviar.isPending} onClick={alEnviar}>
-        {enviar.isPending ? 'Enviando…' : 'Enviar trámite'}
-      </Boton>
-          </>
-        }
-      />
+      ) : null}
+      <PieDelPaso volverA={rutaDeDocumentos(borradorId)}>
+        <Boton anchoCompleto cargando={enviar.isPending} onClick={alEnviar}>
+          {enviar.isPending ? 'Enviando…' : 'Enviar trámite'}
+        </Boton>
+      </PieDelPaso>
     </div>
+    </AsistenteDePresentacion>
   )
 }

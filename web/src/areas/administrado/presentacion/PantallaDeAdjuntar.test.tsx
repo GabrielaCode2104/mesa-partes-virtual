@@ -30,6 +30,17 @@ describe('PantallaDeAdjuntar (pantalla 39)', () => {
     expect(requisitos.map((r) => within(r).getByRole('heading').textContent)).toEqual(['Solicitud firmada', 'Carta poder simple'])
   })
 
+  it('T415: en escritorio es el paso 3 de la columna de 45 rem, con «Volver» al paso anterior y «Continuar» al ancho de su texto (RNF-31)', async () => {
+    mostrar(() => borrador('apoderado'))
+    await screen.findByRole('heading', { level: 1, name: 'Adjunte sus documentos' })
+
+    expect(document.querySelector('[data-ancho="asistente"]')).toHaveClass('lg:max-w-[45rem]')
+    const pasos = within(screen.getByRole('list', { name: 'Pasos para presentar el trámite' })).getAllByRole('listitem')
+    expect(pasos[2]).toHaveAttribute('aria-current', 'step')
+    expect(screen.getByRole('link', { name: 'Volver' })).toHaveAttribute('href', '/tramites/t1/presentar')
+    expect(screen.getByRole('button', { name: 'Continuar' })).toHaveClass('lg:w-auto')
+  })
+
   it('con la madre no pide la carta poder', async () => {
     mostrar(() => borrador('madre'))
 

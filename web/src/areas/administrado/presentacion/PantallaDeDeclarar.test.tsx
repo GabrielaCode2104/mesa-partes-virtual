@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { columnaDe, problema, renderizar, simularApi } from '../../../pruebas/ayudas'
+import { problema, renderizar, simularApi } from '../../../pruebas/ayudas'
 import { ADJUNTO, borrador } from './datosDePrueba'
 import { PantallaDeDeclarar } from './PantallaDeDeclarar'
 
@@ -41,17 +41,30 @@ describe('PantallaDeDeclarar (pantalla 40)', () => {
     expect(resumen).toHaveTextContent('Gratuito')
   })
 
-  it('en el escritorio el resumen va a la izquierda y la declaración con el botón de enviar a la derecha (T382, RNF-30)', async () => {
+  it('T415: en escritorio es el paso 4 de la columna de 45 rem, con «Volver» y «Enviar trámite» al ancho de su texto (RNF-31)', async () => {
     mostrar()
     await screen.findByRole('heading', { level: 1, name: 'Revise y envíe su trámite' })
 
-    const izquierda = within(columnaDe('izquierda'))
-    expect(izquierda.getByRole('region', { name: 'Resumen' })).toBeInTheDocument()
-    expect(izquierda.queryByRole('button', { name: 'Enviar trámite' })).not.toBeInTheDocument()
+    expect(document.querySelector('[data-ancho="asistente"]')).toHaveClass('lg:max-w-[45rem]')
+    expect(document.querySelector('[data-columna]')).toBeNull()
+    const pasos = within(screen.getByRole('list', { name: 'Pasos para presentar el trámite' })).getAllByRole('listitem')
+    expect(pasos[3]).toHaveAttribute('aria-current', 'step')
+    expect(screen.getByRole('link', { name: 'Volver' })).toHaveAttribute('href', '/presentar/b1/documentos')
+    expect(screen.getByRole('button', { name: 'Enviar trámite' })).toHaveClass('lg:w-auto')
+    expect(screen.getByRole('checkbox')).toBeInTheDocument()
+  })
 
-    const derecha = within(columnaDe('derecha'))
-    expect(derecha.getByRole('checkbox')).toBeInTheDocument()
-    expect(derecha.getByRole('button', { name: 'Enviar trámite' })).toBeInTheDocument()
+  it('T415: con costo avisa que el expediente no pasa a revisión hasta que el pago se confirme', async () => {
+    mostrar({}, borrador('apoderado', [ADJUNTO], '30.00'))
+
+    expect(await screen.findByText('Después de enviar podrá pagar. Su expediente no pasará a revisión hasta que el pago se confirme.')).toBeInTheDocument()
+  })
+
+  it('T415: sin costo no habla de pagar', async () => {
+    mostrar()
+    await screen.findByRole('heading', { level: 1, name: 'Revise y envíe su trámite' })
+
+    expect(screen.queryByText(/podrá pagar/)).not.toBeInTheDocument()
   })
 
   it('un nombre de archivo largo se acorta con la extensión y el nombre completo sigue disponible (RNF-29 d)', async () => {

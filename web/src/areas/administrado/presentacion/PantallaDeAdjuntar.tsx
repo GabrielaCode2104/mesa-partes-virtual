@@ -11,9 +11,9 @@ import { clienteDeApi, resolver } from '../../../api/cliente'
 import { ErrorDeApi, mensajeParaCodigo } from '../../../api/errores'
 import { claveDelBorrador, megabytes, subirConProgreso, useBorrador, type AdjuntoDeBorrador, type SubirArchivo } from '../../../api/presentacion'
 import { Aviso, Boton, NombreDeArchivo, Tarjeta } from '../../../componentes'
-import { RUTAS, rutaDeEnvio } from '../../../rutas/areas'
+import { RUTAS, rutaDeEnvio, rutaDePresentacion } from '../../../rutas/areas'
 import { ErrorDeCarga } from '../../institucion/comunes'
-import { avisoDeBorrador, CabeceraDelPaso, Cargando } from './comunes'
+import { AsistenteDePresentacion, avisoDeBorrador, CabeceraDelPaso, Cargando, PieDelPaso } from './comunes'
 
 export type { SubirArchivo } from '../../../api/presentacion'
 
@@ -96,7 +96,8 @@ export function PantallaDeAdjuntar({ cliente = clienteDeApi, borradorId, subir =
   const faltan = requisitos.filter((r) => r.obligatorio && !borrador.adjuntos.some((a) => a.requisitoId === r.id))
 
   return (
-    <div className="flex flex-col gap-4 py-4">
+    <AsistenteDePresentacion paso={3} tramiteId={borrador.tramite.id} tramite={{ nombre: borrador.tramite.nombre, costo: borrador.tramite.costo }}>
+    <div className="flex flex-col gap-4 lg:gap-5">
       <CabeceraDelPaso
         paso={3}
         titulo="Adjunte sus documentos"
@@ -170,9 +171,12 @@ export function PantallaDeAdjuntar({ cliente = clienteDeApi, borradorId, subir =
       )}
 
       {faltan.length === 0 ? null : <p className="text-sm text-tinta-suave">{`Falta adjuntar ${faltan.map((r) => `«${r.texto}»`).join(', ')}.`}</p>}
-      <Boton anchoCompleto disabled={faltan.length > 0 || subida !== undefined} onClick={() => void navegar(rutaDeEnvio(borradorId))}>
-        Continuar
-      </Boton>
+      <PieDelPaso volverA={rutaDePresentacion(borrador.tramite.id)}>
+        <Boton anchoCompleto disabled={faltan.length > 0 || subida !== undefined} onClick={() => void navegar(rutaDeEnvio(borradorId))}>
+          Continuar
+        </Boton>
+      </PieDelPaso>
     </div>
+    </AsistenteDePresentacion>
   )
 }

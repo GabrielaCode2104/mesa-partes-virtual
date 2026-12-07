@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { problema, renderizar, simularApi } from '../../../pruebas/ayudas'
@@ -22,6 +22,36 @@ describe('PantallaParaQuien (pantalla 60)', () => {
     expect(screen.getByText('Paso 2 de 4')).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'Para mí' })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'Para un estudiante que represento' })).toBeInTheDocument()
+  })
+
+  it('T415: en escritorio es el paso 2 de la columna de 45 rem, con «Volver» al trámite y «Continuar» al ancho de su texto (RNF-31)', () => {
+    mostrar()
+
+    expect(document.querySelector('[data-ancho="asistente"]')).toHaveClass('lg:max-w-[45rem]')
+    const pasos = within(screen.getByRole('list', { name: 'Pasos para presentar el trámite' })).getAllByRole('listitem')
+    expect(pasos[1]).toHaveAttribute('aria-current', 'step')
+    expect(screen.getByRole('link', { name: 'Volver' })).toHaveAttribute('href', `/tramites/${TRAMITE}`)
+    expect(screen.getByRole('button', { name: 'Continuar' })).toHaveClass('lg:w-auto')
+  })
+
+  it('T415: con el trámite conocido las migas y el resumen dicen su nombre y su costo', async () => {
+    mostrar({
+      [`GET /tramites/${TRAMITE}`]: () =>
+        Response.json({ id: TRAMITE, nombre: 'Certificado de estudios', descripcion: 'Documento.', costo: '30.00', plazoDiasHabiles: 5, area: 'Secretaría', requisitos: [] }),
+    })
+
+    expect(await screen.findByRole('link', { name: 'Certificado de estudios' })).toHaveAttribute('href', `/tramites/${TRAMITE}`)
+    expect(screen.getByText(/S\/ 30\.00/)).toBeInTheDocument()
+  })
+
+  it('T415: «Apoderado» explica que se pedirá la carta poder en el siguiente paso', async () => {
+    const usuario = userEvent.setup()
+    mostrar()
+
+    await usuario.click(screen.getByRole('radio', { name: 'Para un estudiante que represento' }))
+    await usuario.selectOptions(screen.getByLabelText('Su relación con el estudiante'), 'apoderado')
+
+    expect(screen.getByText('Como apoderado deberá adjuntar una carta poder simple en el siguiente paso.')).toBeInTheDocument()
   })
 
   it('para mí como exalumno crea el borrador con el año de egreso y lleva a adjuntar', async () => {
@@ -71,7 +101,7 @@ describe('PantallaParaQuien (pantalla 60)', () => {
     const alerta = await screen.findByRole('alert')
     expect(alerta).toHaveTextContent('Elija para quién es el trámite')
     expect(alerta).toHaveFocus()
-    expect(api.total()).toBe(0)
+    expect(api.veces(CREAR)).toBe(0)
   })
 
   /** Llena la representación con un estudiante exalumno; el DNI y los nombres se pueden cambiar. */
@@ -116,7 +146,7 @@ describe('PantallaParaQuien (pantalla 60)', () => {
 
     await screen.findByRole('alert')
     esperarErrorJuntoAlCampo(screen.getByLabelText('DNI del estudiante'), 'El DNI del estudiante tiene 8 dígitos')
-    expect(api.total()).toBe(0)
+    expect(api.veces(CREAR)).toBe(0)
   })
 
   it('un DNI igual al del solicitante muestra el mensaje del servidor junto al campo, con el foco en él y conserva lo escrito', async () => {

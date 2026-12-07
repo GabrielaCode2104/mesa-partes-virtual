@@ -2,18 +2,108 @@
  * Piezas comunes de los pasos de la presentación (T255): cabecera con el paso, aviso de solicitud que ya no está disponible y
  * aviso de trámite ya presentado al volver atrás después de enviar (T371, FR-285).
  */
-import type { ReactElement } from 'react'
+import { Check } from 'lucide-react'
+import type { ReactElement, ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ErrorDeApi } from '../../../api/errores'
-import { Boton } from '../../../componentes'
-import { rutaDelExpediente } from '../../../rutas/areas'
+import { AnchoDePantalla, Boton, cn, MigasDePan } from '../../../componentes'
+import { RUTAS, rutaDelExpediente, rutaDelTramite } from '../../../rutas/areas'
+import { formatearCosto } from '../tramites/formatos'
 
 export function CabeceraDelPaso({ paso, titulo, descripcion }: { paso: number; titulo: string; descripcion?: string }) {
   return (
     <div>
-      <p className="text-xs tracking-[0.2em] text-tinta-tenue">{`Paso ${paso} de 4`}</p>
-      <h1 className="font-titulo text-2xl leading-snug">{titulo}</h1>
+      {/* En escritorio el indicador numerado de pasos (T415) reemplaza a este rótulo. */}
+      <p className="text-xs tracking-[0.2em] text-tinta-tenue lg:hidden">{`Paso ${paso} de 4`}</p>
+      <h1 className="font-titulo text-2xl leading-snug lg:font-normal">{titulo}</h1>
       {descripcion === undefined ? null : <p className="mt-1.5 max-w-prose text-base text-tinta-suave">{descripcion}</p>}
+    </div>
+  )
+}
+
+const PASOS = ['Trámite', 'Para quién', 'Documentos', 'Enviar'] as const
+
+/**
+ * Indicador numerado de pasos del asistente (RNF-31, regla 3): los pasos hechos llevan una marca, el actual su número y
+ * `aria-current="step"`, y los pendientes su número. Solo se ve desde 1024 px; en el celular queda el rótulo «Paso N de 4».
+ */
+export function PasosDeLaPresentacion({ actual }: { actual: 2 | 3 | 4 }) {
+  return (
+    <ol aria-label="Pasos para presentar el trámite" className="m-0 hidden list-none items-center p-0 lg:flex">
+      {PASOS.map((nombre, indice) => {
+        const numero = indice + 1
+        const estado = numero < actual ? 'hecho' : numero === actual ? 'actual' : 'pendiente'
+        return (
+          <li
+            key={nombre}
+            data-estado={estado}
+            aria-current={estado === 'actual' ? 'step' : undefined}
+            className={cn('flex items-center gap-2.5', numero > 1 && 'flex-1 before:mx-3 before:h-0.5 before:min-w-6 before:flex-1', estado === 'pendiente' ? 'before:bg-filete' : 'before:bg-lacre')}
+          >
+            <span
+              className={cn(
+                'flex size-[1.875rem] shrink-0 items-center justify-center rounded-full border-[1.5px] text-[0.9375rem] font-semibold',
+                estado === 'pendiente' ? 'border-borde-campo bg-transparent text-tinta-suave' : 'border-lacre bg-lacre text-papel-claro',
+              )}
+            >
+              {estado === 'hecho' ? <Check aria-hidden="true" className="size-4" strokeWidth={3} /> : numero > 1 ? numero : null}
+            </span>
+            <span className={cn('text-[0.9375rem]', estado === 'actual' ? 'font-semibold' : 'text-tinta-suave')}>{nombre}</span>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+/**
+ * Marco de los pasos 2, 3 y 4 de la presentación (T415, RNF-31, lienzo versión 41): columna centrada de 45 rem, migas de pan hasta
+ * «Presentar», el indicador de pasos, el trámite con su costo y el contenido del paso dentro de una tarjeta. En el celular solo
+ * apila el contenido.
+ */
+export function AsistenteDePresentacion({
+  paso,
+  tramiteId,
+  tramite,
+  children,
+}: {
+  paso: 2 | 3 | 4
+  tramiteId: string
+  /** Se desconoce mientras carga o si la consulta falla; entonces las migas dicen «Trámite» y no hay resumen. */
+  tramite: { nombre: string; costo: string } | undefined
+  children: ReactNode
+}) {
+  return (
+    <AnchoDePantalla ancho="asistente" className="flex flex-col gap-4 py-4 lg:gap-5 lg:py-0">
+      <MigasDePan
+        elementos={[
+          { etiqueta: 'Inicio', ruta: RUTAS.administrado.portada },
+          { etiqueta: 'Trámites', ruta: RUTAS.administrado.tramites },
+          { etiqueta: tramite?.nombre ?? 'Trámite', ruta: rutaDelTramite(tramiteId) },
+          { etiqueta: 'Presentar' },
+        ]}
+      />
+      <div className="flex flex-col gap-4 lg:gap-5 lg:rounded-tarjeta lg:border lg:border-filete lg:bg-pergamino lg:px-9 lg:py-8">
+        <PasosDeLaPresentacion actual={paso} />
+        {tramite === undefined ? null : (
+          <p className="text-[0.9375rem]">
+            Trámite <strong>{tramite.nombre}</strong> · {formatearCosto(tramite.costo)}
+          </p>
+        )}
+        {children}
+      </div>
+    </AnchoDePantalla>
+  )
+}
+
+/** Pie de cada paso (RNF-31, reglas 1 y 8): «Volver» como botón secundario y la acción principal, separados por un filete. */
+export function PieDelPaso({ volverA, children }: { volverA: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:border-t lg:border-filete lg:pt-5">
+      <Boton asChild variante="secundario" className="hidden lg:inline-flex">
+        <Link to={volverA}>Volver</Link>
+      </Boton>
+      {children}
     </div>
   )
 }
