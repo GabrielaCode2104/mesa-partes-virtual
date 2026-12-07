@@ -234,6 +234,57 @@ describe('PantallaDePersonal', () => {
   })
 
   /** T166 (RNF-14): en escritorio la tabla se ve completa; solo en un celular se desplaza dentro de su caja. */
+  describe('escritorio (T421, RNF-31 reglas 11 y 13)', () => {
+    async function filasDeLaTabla() {
+      return within(await screen.findByRole('table')).getAllByRole('row').slice(1)
+    }
+
+    it('los sellos de estado, de segundo factor y «Usted» no se parten en dos líneas', async () => {
+      mostrar()
+      const tabla = await screen.findByRole('table')
+
+      for (const texto of ['ACTIVO', 'INVITADO', 'DE BAJA', 'PENDIENTE DE CONFIGURAR', 'SIN CONFIGURAR', 'USTED']) {
+        const sellos = within(tabla).getAllByText(texto)
+        expect(sellos.length).toBeGreaterThan(0)
+        for (const sello of sellos) {
+          expect(sello).toHaveClass('whitespace-nowrap')
+        }
+      }
+    })
+
+    it('el personal activo tiene «Cambiar rol o área» y «Dar de baja» y no dice «Sin acciones»', async () => {
+      mostrar()
+      const filas = await filasDeLaTabla()
+
+      for (const indice of [0, 1]) {
+        const celdaDeAcciones = within(filas[indice]!).getAllByRole('cell').at(-1) as HTMLElement
+        expect(within(celdaDeAcciones).getByRole('button', { name: /^Cambiar el rol o el área de / })).toHaveTextContent('Cambiar rol o área')
+        expect(within(celdaDeAcciones).getByRole('button', { name: /^Dar de baja a / })).toHaveTextContent('Dar de baja')
+        expect(celdaDeAcciones).not.toHaveTextContent('Sin acciones')
+      }
+    })
+
+    it('una fila sin acciones dice «Sin acciones» en lugar de dejar la celda vacía', async () => {
+      mostrar()
+      const filas = await filasDeLaTabla()
+
+      // Invitado, de baja y la persona que consulta (administradora).
+      for (const indice of [2, 3, 4]) {
+        const celdaDeAcciones = within(filas[indice]!).getAllByRole('cell').at(-1) as HTMLElement
+        expect(celdaDeAcciones).toHaveTextContent('Sin acciones')
+        expect(within(celdaDeAcciones).queryByRole('button')).not.toBeInTheDocument()
+      }
+    })
+
+    it('no ofrece «Reenviar invitación» ni «Cancelar invitación» porque el contrato aún no las tiene (enmienda 22)', async () => {
+      mostrar()
+      await screen.findByRole('table')
+
+      expect(screen.queryByText(/Reenviar invitación/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/Cancelar invitación/)).not.toBeInTheDocument()
+    })
+  })
+
   describe('tabla en escritorio y en celular', () => {
     it('no fuerza un ancho mínimo fuera del celular (sin barra de desplazamiento a 1280 px)', async () => {
       mostrar()

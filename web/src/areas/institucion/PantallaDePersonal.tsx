@@ -133,15 +133,19 @@ export function PantallaDePersonal({ cliente = clienteDeApi }: PropiedadesDelPer
                 <tr key={persona.usuarioId}>
                   <td className={cn(CELDA, 'min-w-44')}>
                     {persona.nombres}
-                    {persona.esUsted ? <Sello tono="aviso" className="ml-2">USTED</Sello> : null}
+                    {persona.esUsted ? <Sello tono="aviso" className="ml-2 whitespace-nowrap">USTED</Sello> : null}
                   </td>
                   <td className={CELDA}>{ROLES[persona.rol]}</td>
                   <td className={CELDA}>{persona.areaNombre ?? '—'}</td>
                   <td className={CELDA}>
-                    <Sello tono={ESTADOS[persona.estado].tono}>{ESTADOS[persona.estado].texto}</Sello>
+                    <Sello tono={ESTADOS[persona.estado].tono} className="whitespace-nowrap">
+                      {ESTADOS[persona.estado].texto}
+                    </Sello>
                   </td>
                   <td className={CELDA}>
-                    <Sello tono={segundoFactorDe(persona).tono}>{segundoFactorDe(persona).texto}</Sello>
+                    <Sello tono={segundoFactorDe(persona).tono} className="whitespace-nowrap">
+                      {segundoFactorDe(persona).texto}
+                    </Sello>
                   </td>
                   <td className={CELDA}>
                     {persona.estado === 'activo' && persona.rol !== 'administrador_institucion' && !persona.esUsted ? (
@@ -174,7 +178,10 @@ export function PantallaDePersonal({ cliente = clienteDeApi }: PropiedadesDelPer
                           Dar de baja
                         </AccionDeLaLista>
                       </div>
-                    ) : null}
+                    ) : (
+                      // RNF-31 (regla 13, T421): una fila sin acciones lo dice, no deja la celda vacía.
+                      <span className="text-tinta-suave">Sin acciones</span>
+                    )}
                   </td>
                 </tr>
               ))}
