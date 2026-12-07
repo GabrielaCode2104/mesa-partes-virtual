@@ -53,5 +53,43 @@ public sealed class Firma : IPerteneceAInstitucion
     public DateTimeOffset FirmadoEn { get; private set; }
 
     /// <summary>Recalcula la huella del documento guardado y la compara con la firmada.</summary>
-    public VerificacionDeFirma Verificar(byte[] contenidoGuardado) => throw new NotImplementedException();
+    public VerificacionDeFirma Verificar(byte[] contenidoGuardado)
+    {
+        ArgumentNullException.ThrowIfNull(contenidoGuardado);
+        var actual = ReglasDeDocumentos.Huella(contenidoGuardado);
+        return new VerificacionDeFirma(string.Equals(actual, Sha256, StringComparison.Ordinal), actual);
+    }
+
+    /// <summary>
+    /// Firma el documento con la huella de su contenido en este momento, nunca la que el adjunto guardó al subirse (escenario 4
+    /// de la historia 6). Solo un documento de respuesta del mismo expediente; lo demás es un error de quien llama.
+    /// </summary>
+    internal static Firma Registrar(
+        Guid institucionId, Guid expedienteId, DocumentoAFirmar documento, Guid firmanteId, string resultado, string? motivo,
+        DateTimeOffset firmadoEn)
+    {
+        ArgumentNullException.ThrowIfNull(documento);
+        if (documento.Adjunto.Rol != RolDeAdjunto.Respuesta)
+        {
+            throw new ArgumentException("Solo se firma un documento de respuesta.", nameof(documento));
+        }
+
+        if (documento.Adjunto.ExpedienteId != expedienteId)
+        {
+            throw new ArgumentException("El documento de respuesta es de otro expediente.", nameof(documento));
+        }
+
+        return new Firma
+        {
+            Id = Guid.CreateVersion7(),
+            InstitucionId = institucionId,
+            ExpedienteId = expedienteId,
+            AdjuntoId = documento.Adjunto.Id,
+            FirmanteId = firmanteId,
+            Resultado = resultado,
+            Motivo = motivo,
+            Sha256 = ReglasDeDocumentos.Huella(documento.Contenido),
+            FirmadoEn = firmadoEn,
+        };
+    }
 }

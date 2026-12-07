@@ -723,7 +723,58 @@ public sealed class Expediente : IPerteneceAInstitucion
     /// </summary>
     public Resultado<CambioDeGestion> Resolver(
         ActorDeGestion actor, string? resultado, string? motivo, DocumentoAFirmar? documento, int secuencia, DateTimeOffset ahora)
-        => throw new NotImplementedException();
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+
+        if (!TablaDeTransiciones.Permite(Estado, AccionDeTransicion.Resolver, actor.Rol))
+        {
+            return TransicionNoPermitida();
+        }
+
+        if (resultado is not (ResultadoDeFirma.Aprobado or ResultadoDeFirma.Denegado))
+        {
+            return Invalido("Elija si aprueba o deniega el expediente.");
+        }
+
+        var motivoRecortado = NuloSiVacio(motivo);
+        if (resultado == ResultadoDeFirma.Denegado && motivoRecortado is null)
+        {
+            return Invalido("Escriba el motivo de la denegación.");
+        }
+
+        // Ningún dato del contrato se descarta: el motivo solo se guarda al denegar.
+        if (resultado == ResultadoDeFirma.Aprobado && motivoRecortado is not null)
+        {
+            return Invalido("El motivo solo se escribe al denegar. Bórrelo para aprobar.");
+        }
+
+        // Enmienda 16: el motivo respeta el maxLength del contrato antes de cambiar nada.
+        if (ExcedeElLargoMaximo(motivoRecortado))
+        {
+            return Invalido($"El motivo de la denegación puede tener hasta {LongitudMaximaDelComentario} caracteres. Acórtelo y vuelva a firmar.");
+        }
+
+        if (documento is null)
+        {
+            return Resultado.Fallo<CambioDeGestion>(ErrorDeDominio.Validacion(
+                "documento_de_respuesta_requerido", "Falta el documento de respuesta. Devuelva el expediente para que lo adjunten."));
+        }
+
+        var firma = Firma.Registrar(InstitucionId, Id, documento, actor.Id, resultado, motivoRecortado, ahora);
+
+        // FR-302: el resuelto se queda en el área que preparó la respuesta, con la misma persona asignada.
+        var anterior = Estado;
+        Estado = EstadoDeExpediente.Resuelto;
+        Version++;
+
+        return Resultado.Exito(new CambioDeGestion(
+        [
+            NuevoMovimiento(AccionDeMovimiento.Resuelto, actor.Id, actor.Rol, secuencia, ahora, anterior, comentario: motivoRecortado),
+        ])
+        {
+            Firma = firma,
+        });
+    }
 
     /// <summary>Movimiento de la hoja de ruta de este expediente; el estado nuevo es el actual salvo que se indique otro.</summary>
     private Movimiento NuevoMovimiento(
