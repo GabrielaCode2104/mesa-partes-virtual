@@ -88,6 +88,24 @@ describe('PantallaDeBandeja (pantallas 52 a 54)', () => {
       expect(screen.queryByText('Sin acciones')).not.toBeInTheDocument()
     })
 
+    it('T299: en «Para aprobación y firma» cada fila lleva «Revisar y firmar», que abre la pantalla 58, en lugar de «Abrir»', async () => {
+      const usuario = userEvent.setup()
+      mostrar('director', {
+        [BANDEJA]: () => Response.json(pagina([elemento('2026-000007', { estado: 'para_aprobacion', version: 4 })])),
+      })
+
+      const revisar = await screen.findByRole('link', { name: 'Revisar y firmar el expediente 2026-000007' })
+      expect(revisar).toHaveAttribute('href', '/institucion/expedientes/id-2026-000007/resolver')
+      expect(filas().map((celdas) => celdas.at(-1))).toEqual(['Revisar y firmar'])
+      expect(screen.getByRole('link', { name: '2026-000007' })).toHaveAttribute('href', '/institucion/expedientes/id-2026-000007')
+
+      // En las otras vistas del director la fila sigue llevando «Abrir».
+      await usuario.click(screen.getByRole('tab', { name: 'Derivados' }))
+
+      expect(await screen.findByRole('link', { name: 'Abrir el expediente 2026-000007' })).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Revisar y firmar el expediente 2026-000007' })).not.toBeInTheDocument()
+    })
+
     it('T425: en las bandejas que no archivan cada fila solo lleva «Abrir»', async () => {
       mostrar('responsable_area', {
         [BANDEJA]: () => Response.json(pagina([elemento('2026-000007', { estado: 'derivado' }), elemento('2026-000008', { estado: 'derivado' })])),

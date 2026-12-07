@@ -175,6 +175,64 @@ export function expedienteDerivado(cambios: Record<string, unknown> = {}) {
   })
 }
 
+const ENVIADO_A_APROBACION = {
+  secuencia: 4,
+  accion: 'enviado_a_aprobacion',
+  creadoEn: '2026-12-03T15:30:00Z',
+  actor: 'Carlos Huamaní Rojas, Responsable de área',
+  desde: 'Secretaría',
+  hacia: 'Dirección',
+  estadoAnterior: 'en_atencion',
+  estadoNuevo: 'para_aprobacion',
+}
+
+/** El expediente con su respuesta, enviado por Secretaría a aprobación y firma, visto por el director (pantalla 58, T299). */
+export function expedienteParaAprobacion(cambios: Record<string, unknown> = {}) {
+  return expedienteDeGestion({
+    estado: 'para_aprobacion',
+    version: 5,
+    ruta: RUTA(2),
+    requisitosAVerificar: [],
+    movimientos: [PRESENTADO, ENVIADO_A_APROBACION],
+    adjuntos: [ADJUNTO_SOLICITUD, ADJUNTO_RESPUESTA],
+    accionesPermitidas: ['resolver', 'devolver'],
+    ...cambios,
+  })
+}
+
+/** La firma electrónica simple de la respuesta, comprobada contra el documento guardado (FR-246, FR-305). */
+export const FIRMA = {
+  firmante: 'Jorge Palomino Ccori, Dirección',
+  firmadoEn: '2026-12-04T15:12:00Z',
+  resultado: 'aprobado',
+  sha256: ADJUNTO_RESPUESTA.sha256,
+  documentoIntegro: true,
+  sha256Actual: ADJUNTO_RESPUESTA.sha256,
+}
+
+/** El expediente resuelto y firmado, que se queda en el área que preparó la respuesta (FR-302). */
+export function expedienteResuelto(cambios: Record<string, unknown> = {}) {
+  return expedienteParaAprobacion({
+    estado: 'resuelto',
+    version: 6,
+    movimientos: [
+      PRESENTADO,
+      ENVIADO_A_APROBACION,
+      {
+        secuencia: 5,
+        accion: 'resuelto',
+        creadoEn: FIRMA.firmadoEn,
+        actor: FIRMA.firmante,
+        estadoAnterior: 'para_aprobacion',
+        estadoNuevo: 'resuelto',
+      },
+    ],
+    accionesPermitidas: ['devolver'],
+    firma: FIRMA,
+    ...cambios,
+  })
+}
+
 /** El expediente observado con la subsanación vigente o vencida. */
 export function expedienteObservado(vencida: boolean, cambios: Record<string, unknown> = {}) {
   return expedienteDeGestion({
