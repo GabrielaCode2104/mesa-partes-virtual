@@ -216,6 +216,8 @@ Las 24 pantallas nuevas del lienzo versión 37 y su correspondencia con el dise�
 
 **Reglas de interfaz heredadas**: tokens de RNF-14 (Tailwind 4), mensajes claros y foco en errores (RNF-16, lo verifican las pruebas de interfaz), encabezado institucional (RNF-17), `CampoDeContrasena` en los campos de credenciales de pago (RNF-15), subida de archivos con progreso mediante `XMLHttpRequest` (sin paquetes nuevos).
 
+**Pantallas de escritorio del lienzo versión 41 (enmienda 21, RNF-31)**: las 14 pantallas de `docs/prototipos/v41` no cambian los endpoints ni las áreas de la tabla anterior. Solo cambia la presentación de las pantallas del administrado (`administrado/*`, ingreso, segundo factor e invitación en `comun/*`) y la lista de personal y la bandeja de mesa de partes (`institucion`, `personal/bandejas`), con un ancho de contenido propio por pantalla dentro del tope de 72 rem de RNF-30. La base compartida (ancho por pantalla, botones al ancho de su texto y migas de pan) está en `web/src/componentes` y `web/src/rutas/disenos.tsx`. La pestaña «En trámite» y las acciones «Reenviar invitación» y «Cancelar invitación» no están en el contrato y quedan fuera de esta entrega.
+
 **Diferencias detectadas entre el lienzo y la especificación** (a resolver en las tareas, sin cambiar el alcance):
 
 - La pantalla 48 dice «Descargar en PDF»; con la decisión de R-206 el botón dice «Imprimir o guardar como PDF» (HTML imprimible).

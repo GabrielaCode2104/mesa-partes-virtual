@@ -646,6 +646,39 @@ Las decisiones están en `spec.md`, sesión 2026-12-06 (enmienda 20), y en FR-29
 
     En verde: 464 pruebas de vitest de la casilla, los expedientes, el expediente del personal y `src/api`, además de 131 de rutas, pruebas comunes y formato de fechas. `npm run typecheck` sin errores.
 
+### Enmienda 21: pantallas de escritorio del lienzo versión 41 (P141)
+
+Las decisiones están en `spec.md`, sesión 2026-12-07 (enmienda 21), y en RNF-31. La fuente de verdad visual es `docs/prototipos/v41` (medidas, colores, tipografía, textos y estructura). Cada tarea es solo de la web, un commit `T###` propio, con pruebas primero (vistas en rojo) y sin cambiar contratos. Cada prueba comprueba el ancho del contenido de la pantalla, que ningún botón de escritorio sea de ancho completo, que el número de expediente y los sellos no se partan, los textos (usted, sin dos puntos, `dd/mm/aaaa`, «a. m.» y «p. m.») y axe sin violaciones. Al terminar cada grupo se informa y se espera la aprobación antes de seguir.
+
+**Grupo 1: ingreso, casilla y catálogo**
+
+- [ ] T410 (P141) Base de escritorio (RNF-31, reglas 1, 2, 4 y 7). Pruebas primero (deben fallar): `Boton` y los enlaces con forma de botón miden su texto desde 1024 px (sin `w-full`), existe un contenedor de ancho único por pantalla (`AnchoDePantalla` con 28, 35, 45, 50 y 65 rem, tope de 72 rem de RNF-30) y un componente de migas de pan con `aria-label="Ruta de navegación"` y `aria-current="page"` en el último elemento. Implementación en `web/src/componentes/` y `web/src/rutas/disenos.tsx` sin cambiar el celular. Cubre: RNF-31, RNF-30. Archivos: `web/src/componentes/Boton.tsx`, `web/src/componentes/AnchoDePantalla.tsx`, `web/src/componentes/MigasDePan.tsx`, `web/src/rutas/disenos.tsx` y sus pruebas.
+- [ ] T411 [US9] (P141) Ingreso (`LoginEscritorio`): tarjeta de 28 rem centrada, título «Ingresar a Mesa de Partes Virtual», «Use su DNI y su contraseña.», botón «Ingresar» al ancho de su texto y centrado, «Olvidé mi contraseña» a la derecha, «¿Aún no tiene casilla? Crear mi casilla» y la nota de bloqueo temporal con filete. Cubre: RNF-31 (1, 2). Archivos: `web/src/areas/comun/acceso/PantallaDeInicioDeSesion.tsx` y su prueba. Depende de T410.
+- [ ] T412 [US9] (P141) Casilla (`CasillaEscritorio`): ancho de 50 rem, título y subtítulo con «Presentar un trámite» como botón principal a la derecha, tres tarjetas de resumen (Notificaciones, Solicitudes, Documentos) con la etiqueta arriba y el valor abajo, y el estado vacío «Su casilla está lista». Conserva las pestañas y las tarjetas con datos de la pantalla 44. Cubre: RNF-31 (1, 4, 8, 10). Archivos: `web/src/areas/administrado/casilla/PantallaDeCasilla.tsx` y su prueba. Depende de T410.
+- [ ] T413 [US1] (P141) Catálogo (`CatalogoPublicoEscritorio`): ancho de 65 rem, migas «Inicio / Trámites», título «Trámites · TUPA» (o «Tarifario» según FR-274), cuadrícula de 3 columnas y cada tarjeta con nombre, «costo · plazo», «Área …» y «Ver detalle y requisitos». Cubre: RNF-31 (4, 5, 7). Archivos: `web/src/areas/administrado/tramites/PantallaDeCatalogo.tsx` y su prueba. Depende de T410.
+
+**Grupo 2: detalle del trámite y asistente de presentar**
+
+- [ ] T414 [US1] (P141) Detalle del trámite (`TramiteDetalleEscritorio`): ancho de 65 rem con migas, requisitos a la izquierda y tarjeta lateral de 300 px con costo, plazo, área, «Presentar este trámite» al ancho de su texto y la nota de que el pago no se devuelve automáticamente. Cubre: RNF-31 (1, 4, 7, 8). Archivos: `web/src/areas/administrado/tramites/PantallaDeDetalleDeTramite.tsx` y su prueba. Depende de T410.
+- [ ] T415 [US2] (P141) Asistente de presentar, pasos 2, 3 y 4 (`PresentarParaEscritorio`, `PresentarAdjuntosEscritorio`, `PresentarEnviarEscritorio`): columna de 45 rem dentro de una tarjeta, migas, indicador numerado de pasos (Trámite, Para quién, Documentos, Enviar) con los pasos hechos marcados y `aria-current="step"`, «Volver» como botón secundario y «Continuar» o «Enviar trámite» como única acción principal, y en el paso 4 la lista de datos con la declaración. Cubre: RNF-31 (1, 3, 4, 8). Archivos: `web/src/areas/administrado/presentacion/` y sus pruebas. Depende de T410.
+
+**Grupo 3: trámite presentado, resultado del pago y constancia**
+
+- [ ] T416 [US2] (P141) Trámite presentado (`TramitePresentadoEscritorio`): tarjeta de 45 rem, «Su trámite fue presentado», número de expediente sin partirse, aviso «Falta un paso…» y «Pagar ahora» como única acción principal, con «Ver la constancia de presentación» e «Ir a mi casilla» como enlaces; gratis, la principal es «Ir a mi casilla». Cubre: RNF-31 (1, 8, 11). Archivos: `web/src/areas/administrado/presentacion/` y su prueba. Depende de T410.
+- [ ] T417 [US3] (P141) Resultado del pago aprobado (`PagoResultadoEscritorio`): tarjeta de 45 rem con el sello «PAGADO» sin partirse, la lista de datos, la línea de que la constancia no reemplaza la boleta, «Ver la constancia de pago» como acción principal y «Ver mi expediente» como enlace. Cubre: RNF-31 (1, 8, 11). Archivos: `web/src/areas/administrado/pago/PantallaDeRetornoDelPago.tsx` y su prueba. Depende de T410.
+- [ ] T418 [US9] (P141) Constancia en hoja A4 (`ConstanciaEscritorio`): barra con «Volver al expediente» y el botón de imprimir o guardar como PDF (R-206), hoja blanca de 595 por 842 px (proporción A4) centrada con el logotipo, el título «CONSTANCIA DE PAGO» (o el del tipo), la lista de datos, el código de verificación en caja y el pie sin datos personales; la impresión no cambia. Cubre: RNF-31 (6, 11). Archivos: `web/src/areas/administrado/expedientes/PantallaDeConstancia.tsx`, `web/src/estilos/impresion.css` y su prueba. Depende de T410.
+
+**Grupo 4: segundo factor e invitación**
+
+- [ ] T419 [US9] (P141) Configurar el segundo factor (`SegundoFactorConfigurarEscritorio`): tarjeta de 35 rem con tres pasos numerados, QR centrado, una sola caja con la clave en grupos y «Copiar la clave» debajo, y «Confirmar y activar» al ancho de su texto a la derecha. Cubre: RNF-31 (1, 2, 9). Archivos: `web/src/areas/comun/acceso/PantallaDeConfiguracionDelSegundoFactor.tsx` y su prueba. Depende de T410.
+- [ ] T420 [US9] (P141) Activar la invitación (`InvitacionDatosEscritorio`): tarjeta de 35 rem con «PASO 1 DE 2 · SUS DATOS», lista de institución, rol, área, para y correo enmascarado, DNI y celular en dos columnas alineados por abajo y «Enviar códigos de verificación» al ancho de su texto a la derecha. Cubre: RNF-31 (1, 2). Archivos: `web/src/areas/comun/invitacion/PantallaDeActivacionDeInvitacion.tsx` y su prueba. Depende de T410.
+
+**Grupo 5: lista de personal y bandeja de mesa de partes (solo lo que el contrato ya soporta)**
+
+- [ ] T421 [US9] (P141) Lista de personal (`PersonalListaEscritorio`): sellos ACTIVO, INVITADO y DE BAJA sin partirse, «Cambiar rol o área» y «Dar de baja» para el personal activo, y «Sin acciones» en lugar de una celda vacía. No incluye «Reenviar invitación» ni «Cancelar invitación». Cubre: RNF-31 (11, 13). Archivos: `web/src/areas/institucion/PantallaDePersonal.tsx` y su prueba. Depende de T410.
+- [ ] T422 [US9] (P141) Bandeja de mesa de partes (`BandejaMesa`): número de expediente y sellos sin partirse y «Sin acciones» donde una fila no tenga acciones, con las pestañas que el contrato ya tiene. No incluye la pestaña «En trámite». Cubre: RNF-31 (11, 13). Archivos: `web/src/areas/personal/bandejas/PantallaDeBandeja.tsx` y su prueba. Depende de T410.
+- [ ] T423 [PENDIENTE DE ENMIENDA] La pestaña «En trámite» de la bandeja de mesa de partes (vista `en_tramite` de `obtenerBandeja`, de solo lectura, con los expedientes que mesa de partes derivó) y las acciones «Reenviar invitación» y «Cancelar invitación» del personal (dos endpoints nuevos en `/admin/personal/{usuarioId}`) no están en el contrato. No se implementan hasta que una enmienda los especifique con su contrato, dominio, pruebas y tareas.
+
 ---
 
 ## Dependencias entre cortes y entre tareas
