@@ -6,7 +6,7 @@ import { cn } from './cn'
 const estilosDelBoton = cva(
   [
     'inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-5 py-2.5',
-    'font-texto text-campo font-semibold transition-colors',
+    'font-texto text-campo font-semibold transition-colors lg:whitespace-nowrap',
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta-sepia',
     'disabled:cursor-not-allowed disabled:opacity-60',
   ],
@@ -18,7 +18,8 @@ const estilosDelBoton = cva(
         // Acción secundaria: contorno en tinta sepia.
         secundario: 'border-2 border-tinta-sepia bg-transparent text-tinta-sepia hover:bg-papel-viejo',
       },
-      anchoCompleto: { true: 'w-full', false: '' },
+      // RNF-31 (regla 1): ocupa todo el ancho en el celular y mide lo que mide su texto desde 1024 px.
+      anchoCompleto: { true: 'w-full lg:w-auto', false: '' },
     },
     defaultVariants: { variante: 'principal', anchoCompleto: false },
   },

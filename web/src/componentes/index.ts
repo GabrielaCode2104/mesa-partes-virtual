@@ -1,4 +1,6 @@
+export { AnchoDePantalla, type AnchoDeLaPantalla, type PropiedadesDelAnchoDePantalla } from './AnchoDePantalla'
 export { Aviso, type PropiedadesDelAviso } from './Aviso'
+export { MigasDePan, type ElementoDeMigas } from './MigasDePan'
 export { Boton, type PropiedadesDelBoton } from './Boton'
 export { CampoDeContrasena, type PropiedadesDelCampoDeContrasena } from './CampoDeContrasena'
 export { CampoDeFormulario, type PropiedadesDelCampo } from './CampoDeFormulario'
