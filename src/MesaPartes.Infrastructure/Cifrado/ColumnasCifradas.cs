@@ -103,6 +103,11 @@ public static class ColumnasCifradas
         // Gestión del expediente (T289): el motivo de la observación puede nombrar a personas.
         new ColumnaCifrada(typeof(Observacion), "observaciones", "motivo", nameof(Observacion.Motivo), nameof(Observacion.MotivoCifrado)),
 
+        // Firmas (T303, data-model.md firmas.motivo [C]): el motivo de la denegación puede nombrar a personas; nulo al aprobar.
+        new ColumnaCifrada(
+            typeof(MesaPartes.Domain.Firmas.Firma), "firmas", "motivo_cifrado",
+            nameof(MesaPartes.Domain.Firmas.Firma.Motivo), nameof(MesaPartes.Domain.Firmas.Firma.MotivoCifrado)),
+
         // Credenciales de Mercado Pago (T272, R-203): el token y la firma secreta del webhook.
         new ColumnaCifrada(
             typeof(MesaPartes.Domain.Pagos.CredencialesDePago), "credenciales_pago", "access_token",

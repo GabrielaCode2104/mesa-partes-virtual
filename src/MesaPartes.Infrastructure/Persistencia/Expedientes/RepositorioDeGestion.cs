@@ -115,14 +115,35 @@ public sealed class RepositorioDeGestion(MesaPartesDbContext db) : IRepositorioD
 
     public void Agregar(Domain.Constancias.Constancia constancia) => db.Add(constancia);
 
-    // Firmas (FR-246): la tabla y sus consultas llegan con T303.
-    public void Agregar(Domain.Firmas.Firma firma) => throw new NotImplementedException();
+    /// <summary>La firma de la decisión (FR-246, T303); se guarda con el movimiento y las auditorías, en el mismo guardado.</summary>
+    public void Agregar(Domain.Firmas.Firma firma) => db.Add(firma);
 
+    /// <summary>El último documento de respuesta adjuntado al expediente (el vigente, FR-234); nulo si no hay.</summary>
     public Task<Adjunto?> DocumentoDeRespuestaVigenteAsync(Guid expedienteId, CancellationToken cancelacion)
-        => throw new NotImplementedException();
+        => db.Set<Adjunto>().AsNoTracking()
+            .Where(a => a.ExpedienteId == expedienteId && a.Rol == RolDeAdjunto.Respuesta)
+            .OrderByDescending(a => a.SubidoEn).ThenByDescending(a => a.Id)
+            .FirstOrDefaultAsync(cancelacion);
 
-    public Task<FirmaVigente?> FirmaVigenteAsync(Guid expedienteId, CancellationToken cancelacion)
-        => throw new NotImplementedException();
+    /// <summary>
+    /// La última firma del expediente con el motivo descifrado, quien firmó («nombre, Dirección») y el documento firmado; nula si
+    /// nunca se firmó. Los identificadores son UUID v7, así que a igual hora desempata el más reciente.
+    /// </summary>
+    public async Task<FirmaVigente?> FirmaVigenteAsync(Guid expedienteId, CancellationToken cancelacion)
+    {
+        var firma = await db.Set<Domain.Firmas.Firma>().AsNoTracking()
+            .Where(f => f.ExpedienteId == expedienteId)
+            .OrderByDescending(f => f.FirmadoEn).ThenByDescending(f => f.Id)
+            .FirstOrDefaultAsync(cancelacion);
+        if (firma is null)
+        {
+            return null;
+        }
+
+        var documento = await db.Set<Adjunto>().AsNoTracking().SingleAsync(a => a.Id == firma.AdjuntoId, cancelacion);
+        var firmante = await db.Set<Usuario>().AsNoTracking().SingleOrDefaultAsync(u => u.Id == firma.FirmanteId, cancelacion);
+        return new FirmaVigente(firma, $"{firmante?.Nombres ?? string.Empty}, {EtiquetasDeRol[Roles.Director]}", documento);
+    }
 
     public Task<DateTimeOffset?> SurteEfectoDeLaObservacionAsync(Guid observacionId, CancellationToken cancelacion)
         => db.Set<NotificacionDeCasilla>().AsNoTracking()

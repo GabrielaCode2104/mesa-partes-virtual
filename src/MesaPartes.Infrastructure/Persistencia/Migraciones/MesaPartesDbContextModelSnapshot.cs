@@ -830,6 +830,83 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                     b.ToTable("verificaciones_requisito", (string)null);
                 });
 
+            modelBuilder.Entity("MesaPartes.Domain.Firmas.Firma", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AdjuntoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("adjunto_id");
+
+                    b.Property<string>("AdjuntoRol")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("respuesta")
+                        .HasColumnName("adjunto_rol");
+
+                    b.Property<Guid>("ExpedienteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("expediente_id");
+
+                    b.Property<DateTimeOffset>("FirmadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("firmado_en");
+
+                    b.Property<Guid>("FirmanteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("firmante_id");
+
+                    b.Property<Guid>("InstitucionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("institucion_id");
+
+                    b.Property<byte[]>("MotivoCifrado")
+                        .HasColumnType("bytea")
+                        .HasColumnName("motivo_cifrado");
+
+                    b.Property<string>("Resultado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("resultado");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("sha256");
+
+                    b.HasKey("Id")
+                        .HasName("pk_firmas");
+
+                    b.HasIndex("AdjuntoId")
+                        .HasDatabaseName("ix_firmas_adjunto_id");
+
+                    b.HasIndex("ExpedienteId")
+                        .HasDatabaseName("ix_firmas_expediente_id");
+
+                    b.HasIndex("FirmanteId")
+                        .HasDatabaseName("ix_firmas_firmante_id");
+
+                    b.HasIndex("InstitucionId", "ExpedienteId", "FirmadoEn")
+                        .HasDatabaseName("ix_firmas_expediente_firmado");
+
+                    b.ToTable("firmas", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_firmas_adjunto_rol", "adjunto_rol = 'respuesta'");
+
+                            t.HasCheckConstraint("ck_firmas_motivo", "(resultado = 'denegado') = (motivo_cifrado IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_firmas_resultado", "resultado IN ('aprobado', 'denegado')");
+
+                            t.HasCheckConstraint("ck_firmas_sha256", "sha256 ~ '^[0-9a-f]{64}$'");
+                        });
+                });
+
             modelBuilder.Entity("MesaPartes.Domain.Identidad.Aceptacion", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2578,6 +2655,37 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_verificaciones_requisito_movimientos_movimiento_id");
+                });
+
+            modelBuilder.Entity("MesaPartes.Domain.Firmas.Firma", b =>
+                {
+                    b.HasOne("MesaPartes.Domain.Documentos.Adjunto", null)
+                        .WithMany()
+                        .HasForeignKey("AdjuntoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_firmas_adjuntos_adjunto_id");
+
+                    b.HasOne("MesaPartes.Domain.Expedientes.Expediente", null)
+                        .WithMany()
+                        .HasForeignKey("ExpedienteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_firmas_expedientes_expediente_id");
+
+                    b.HasOne("MesaPartes.Infrastructure.Identidad.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("FirmanteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_firmas_usuarios_firmante_id");
+
+                    b.HasOne("MesaPartes.Domain.Instituciones.Institucion", null)
+                        .WithMany()
+                        .HasForeignKey("InstitucionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_firmas_instituciones_institucion_id");
                 });
 
             modelBuilder.Entity("MesaPartes.Domain.Identidad.Aceptacion", b =>
