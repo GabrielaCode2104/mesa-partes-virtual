@@ -38,6 +38,7 @@ erDiagram
     EXPEDIENTES ||--o{ CONSTANCIAS : "emite"
     EXPEDIENTES ||--o{ NOTIFICACIONES_CASILLA : "notifica"
     CASILLAS ||--o{ NOTIFICACIONES_CASILLA : "recibe"
+    OBSERVACIONES ||--o| NOTIFICACIONES_CASILLA : "se notifica con (enmienda 20)"
     NOTIFICACIONES_CASILLA |o--o{ MENSAJES_SALIENTES : "avisa por correo y SMS"
     USUARIOS ||--o{ MOVIMIENTOS : "actua en (nulo = sistema)"
     USUARIOS ||--o{ AUDITORIA : "actua en"
@@ -235,9 +236,10 @@ erDiagram
         uuid id PK
         uuid expediente_id FK
         uuid casilla_id FK
-        text tipo "respuesta|aviso"
+        text tipo "respuesta|aviso|observacion"
         text titulo
         uuid adjunto_id FK
+        uuid observacion_id FK "enmienda 20"
         timestamptz depositada_en
         timestamptz surte_efecto_en
         timestamptz primera_lectura_en
@@ -326,7 +328,7 @@ Resultado por requisito de una verificación (FR-266): `(movimiento_id, requisit
 
 ### observaciones *(Institución)*
 
-Una por observación (FR-231, FR-263). `motivo` **[C]**, `requisitos_observados` (lista de claves), `plazo_subsanacion_hasta` (calculado con la calculadora, `plazo_subsanacion_dias` de la institución), `estado` (`pendiente`, `subsanada`, `vencida`). «Vencida» se **deriva al leer** (`pendiente` con el plazo pasado); no hay trabajo que la marque. Varias por expediente; solo una `pendiente` a la vez. Enmienda 19 (FR-292): `adjuntos_subsanacion` (`uuid[]`, vacío hasta subsanar) guarda los documentos enviados con la subsanación y `movimiento_subsanado_id` el movimiento `subsanado`; los dos se escriben una sola vez, al subsanar. Un adjunto de subsanación lleva el `requisito_id` del requisito observado que corrige.
+Una por observación (FR-231, FR-263). `motivo` **[C]**, `requisitos_observados` (lista de claves), `plazo_subsanacion_hasta` (calculado con la calculadora, `plazo_subsanacion_dias` de la institución), `estado` (`pendiente`, `subsanada`, `vencida`). «Vencida» se **deriva al leer** (`pendiente` con el plazo pasado); no hay trabajo que la marque. Varias por expediente; solo una `pendiente` a la vez. Enmienda 19 (FR-292): `adjuntos_subsanacion` (`uuid[]`, vacío hasta subsanar) guarda los documentos enviados con la subsanación y `movimiento_subsanado_id` el movimiento `subsanado`; los dos se escriben una sola vez, al subsanar. Un adjunto de subsanación lleva el `requisito_id` del requisito observado que corrige. Enmienda 20 (FR-294): `plazo_subsanacion_hasta` se calcula desde el `surte_efecto_en` de la notificación de la observación, que es el día cero y no se cuenta.
 
 ### pagos *(Institución)*
 
@@ -362,11 +364,13 @@ Firma electrónica simple (FR-246, R-211): `expediente_id`, `adjunto_id` (el doc
 
 ### constancias *(Institución, solo inserción)*
 
-Constancia de presentación, de pago o de notificación (FR-211, FR-225, FR-244; R-206): `tipo`, `codigo` (12 caracteres base32 de Crockford, **único por institución**), `contenido_hash` (SHA-256 del contenido canónico), `referencia_id` (el pago o la notificación, si corresponde) y `emitida_en`. No guarda datos personales: la vista pública (P2) solo muestra tipo, número, fecha y hora e institución.
+Constancia de presentación, de pago o de notificación (FR-211, FR-225, FR-244; R-206): `tipo`, `codigo` (12 caracteres base32 de Crockford, **único por institución**), `contenido_hash` (SHA-256 del contenido canónico), `referencia_id` (el pago o la notificación, si corresponde) y `emitida_en`. No guarda datos personales: la vista pública (P2) solo muestra tipo, número, fecha y hora e institución. Enmienda 20 (FR-250, FR-294): el contenido canónico de la constancia de notificación incluye `surteEfectoEn`, que se lee de la notificación de su `referencia_id`.
 
 ### notificaciones_casilla *(Institución)*
 
 Depósito en la casilla del solicitante (FR-248 a FR-251; R-212). `tipo`: `respuesta` (con `adjunto_id`) o `aviso` (aviso del sistema: tercer día hábil, pago recibido con expediente archivado, observación, recordatorios). `depositada_en`; `surte_efecto_en` (primera hora hábil siguiente si se depositó fuera de horario, Ley 31736); `primera_lectura_en` (acuse automático, PA-12); `plazo_confirmacion_hasta` (cinco días hábiles, solo para `respuesta`); `aviso_correo` y `aviso_sms` (`pendiente`, `enviado`, `fallido`, copiados del estado de los mensajes de la bandeja de salida). Solo el titular de la casilla la lee.
+
+Enmienda 20 (FR-294): `tipo` admite además `observacion`, con `observacion_id` (clave foránea compuesta con `institucion_id` hacia `observaciones`, única cuando no es nula). Se deposita al observar, en la misma transacción que la observación, su constancia de notificación y los mensajes. `titulo` es «Observación del expediente AAAA-NNNNNN», sin el motivo. `plazo_confirmacion_hasta` queda nulo (solo es para `respuesta`). `aviso_correo` y `aviso_sms` empiezan en `pendiente`, y su copia desde la bandeja de salida llega con T303. Restricción `CHECK`: `observacion_id` no nulo si y solo si `tipo = 'observacion'`. Índice `(institucion_id, casilla_id, depositada_en desc)` para la lista de la casilla.
 
 ## Estados del expediente y transiciones permitidas
 

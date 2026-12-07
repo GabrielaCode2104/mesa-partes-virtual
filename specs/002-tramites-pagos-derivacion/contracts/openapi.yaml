@@ -716,6 +716,8 @@ paths:
       summary: Notificaciones y avisos de la casilla
       description: |
         FR-248 a FR-251. Amplía `GET /casilla` del módulo 1, cuyos contadores dejan de ser cero. Solo el titular.
+        Enmienda 20 (FR-294): de la más reciente a la más antigua por `depositadaEn`, de 20 en 20; el contador
+        `notificaciones` de `GET /casilla` es el total y `sinLeer` las que no tienen `primeraLecturaEn`.
       operationId: listarNotificaciones
       parameters:
         - $ref: '#/components/parameters/Pagina'
@@ -724,7 +726,7 @@ paths:
           required: false
           schema:
             type: string
-            enum: [respuesta, aviso]
+            enum: [respuesta, aviso, observacion]
       responses:
         '200':
           description: Notificaciones
@@ -744,7 +746,10 @@ paths:
     post:
       tags: [Casilla]
       summary: Abrir una notificación (acuse de recibo automático)
-      description: Registra la primera lectura de forma idempotente; la lectura repetida no la cambia. No hay botón de confirmación (PA-12).
+      description: |
+        Registra la primera lectura de forma idempotente; la lectura repetida no la cambia. No hay botón de confirmación
+        (PA-12). Enmienda 20: la notificación de otro titular o de otra institución responde `404` igual que una
+        inexistente.
       operationId: abrirNotificacion
       parameters:
         - $ref: '#/components/parameters/NotificacionId'
@@ -896,7 +901,11 @@ paths:
       summary: Observar el expediente (mesa de partes)
       description: |
         FR-231, FR-263. Devuelve el expediente al administrado para subsanar dentro del plazo configurable (por
-        defecto 2 días hábiles según el TUO de la Ley 27444) y suspende el plazo de atención.
+        defecto 2 días hábiles según el TUO de la Ley 27444) y suspende el plazo de atención. Enmienda 20 (FR-294):
+        en la misma transacción deposita la observación en la casilla del solicitante como notificación de tipo
+        `observacion`, emite su constancia de notificación y encola el correo y el SMS sin el motivo. La notificación
+        surte efecto en el instante si es dentro del horario de un día hábil y, si no, a primera hora del siguiente día
+        hábil (FR-250); el plazo de subsanación corre desde entonces.
       operationId: observarExpediente
       parameters:
         - $ref: '#/components/parameters/ExpedienteId'
@@ -1993,6 +2002,12 @@ components:
                 subsanarHasta:
                   type: string
                   format: date-time
+                surteEfectoEn:
+                  type: string
+                  format: date-time
+                  description: |
+                    Enmienda 20 (FR-294). Cuándo surte efecto la notificación de la observación; el plazo para
+                    subsanar corre desde entonces. Se omite en las observaciones anteriores a la enmienda.
                 vencida:
                   type: boolean
             avance:
@@ -2116,6 +2131,13 @@ components:
           description: |
             Enmienda 9 (FR-283). Solo en la constancia de pago. La pantalla agrega la línea «Esta constancia no
             reemplaza la boleta o el recibo de la institución.».
+        surteEfectoEn:
+          type: string
+          format: date-time
+          description: |
+            Enmienda 20 (FR-250, FR-294). Solo en la constancia de notificación: cuándo surte efecto. Si es posterior a
+            `emitidaEn`, la pantalla dice que se depositó fuera del horario de atención y surte efecto a primera hora del
+            siguiente día hábil.
         codigo:
           type: string
           pattern: '^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$'
@@ -2145,11 +2167,16 @@ components:
           format: uuid
         tipo:
           type: string
-          enum: [respuesta, aviso]
+          enum: [respuesta, aviso, observacion]
+          description: Enmienda 20 (FR-294). `observacion` es la observación del expediente notificada en la casilla.
         titulo:
           type: string
         numeroExpediente:
           type: string
+        expedienteId:
+          type: string
+          format: uuid
+          description: Enmienda 20. Para llevar al seguimiento del expediente al abrir la notificación.
         resultado:
           type: string
           enum: [aprobado, denegado]
@@ -2177,6 +2204,7 @@ components:
         avisoCorreo:
           type: string
           enum: [pendiente, enviado, fallido]
+          description: Enmienda 20. Se omite hasta que T303 copie el estado de la bandeja de salida; lo mismo `avisoSms`.
         avisoSms:
           type: string
           enum: [pendiente, enviado, fallido]
@@ -2373,6 +2401,10 @@ components:
             subsanarHasta:
               type: string
               format: date-time
+            surteEfectoEn:
+              type: string
+              format: date-time
+              description: Enmienda 20 (FR-294). Como en el seguimiento del administrado; se omite si no hay notificación.
             vencida:
               type: boolean
         ruta:
