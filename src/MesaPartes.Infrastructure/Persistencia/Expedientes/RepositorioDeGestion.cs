@@ -115,6 +115,15 @@ public sealed class RepositorioDeGestion(MesaPartesDbContext db) : IRepositorioD
 
     public void Agregar(Domain.Constancias.Constancia constancia) => db.Add(constancia);
 
+    // Firmas (FR-246): la tabla y sus consultas llegan con T303.
+    public void Agregar(Domain.Firmas.Firma firma) => throw new NotImplementedException();
+
+    public Task<Adjunto?> DocumentoDeRespuestaVigenteAsync(Guid expedienteId, CancellationToken cancelacion)
+        => throw new NotImplementedException();
+
+    public Task<FirmaVigente?> FirmaVigenteAsync(Guid expedienteId, CancellationToken cancelacion)
+        => throw new NotImplementedException();
+
     public Task<DateTimeOffset?> SurteEfectoDeLaObservacionAsync(Guid observacionId, CancellationToken cancelacion)
         => db.Set<NotificacionDeCasilla>().AsNoTracking()
             .Where(n => n.ObservacionId == observacionId)

@@ -1,6 +1,7 @@
 using MesaPartes.Domain.Constancias;
 using MesaPartes.Domain.Documentos;
 using MesaPartes.Domain.Expedientes;
+using MesaPartes.Domain.Firmas;
 using MesaPartes.Domain.Notificaciones;
 
 namespace MesaPartes.Application.Gestion;
@@ -20,6 +21,9 @@ public sealed record ExpedienteParaGestion(
 /// expedientes propios (como solicitante o beneficiaria) no aparecen (FR-240).
 /// </summary>
 public sealed record FiltroDeBandeja(string Vista, IReadOnlyList<string> Estados, Guid? AreaId, Guid ActorId, string? ActorDniIdx);
+
+/// <summary>La última firma del expediente, con el nombre y el rol de quien firmó y el documento firmado (FR-246, FR-305).</summary>
+public sealed record FirmaVigente(Firma Firma, string Firmante, Adjunto Documento);
 
 /// <summary>Archivos y bytes que ya tiene un expediente (FR-209).</summary>
 public sealed record CupoDeAdjuntos(int Archivos, long Bytes);
@@ -68,6 +72,15 @@ public interface IRepositorioDeGestion
 
     /// <summary>La constancia de notificación (enmienda 20, FR-244).</summary>
     void Agregar(Constancia constancia);
+
+    /// <summary>La firma electrónica simple que deja resolver (FR-246).</summary>
+    void Agregar(Firma firma);
+
+    /// <summary>El documento de respuesta vigente: el último adjunto de respuesta del expediente; nulo si no hay.</summary>
+    Task<Adjunto?> DocumentoDeRespuestaVigenteAsync(Guid expedienteId, CancellationToken cancelacion);
+
+    /// <summary>La última firma del expediente; nula si nunca se firmó.</summary>
+    Task<FirmaVigente?> FirmaVigenteAsync(Guid expedienteId, CancellationToken cancelacion);
 
     /// <summary>Cuándo surte efecto la notificación de la observación; nulo si no se notificó en la casilla (enmienda 20).</summary>
     Task<DateTimeOffset?> SurteEfectoDeLaObservacionAsync(Guid observacionId, CancellationToken cancelacion);

@@ -3,6 +3,7 @@ using MesaPartes.Application.Presentacion;
 using MesaPartes.Domain.Constancias;
 using MesaPartes.Domain.Documentos;
 using MesaPartes.Domain.Expedientes;
+using MesaPartes.Domain.Firmas;
 using MesaPartes.Domain.Notificaciones;
 using MesaPartes.Domain.Seguridad;
 
@@ -111,6 +112,24 @@ internal sealed class RepositorioDeGestionFalso : IRepositorioDeGestion
 
     public void Agregar(Constancia constancia) => _porGuardar.Add(constancia);
 
+    /// <summary>Firmas guardadas (T296), de solo inserción.</summary>
+    public List<Firma> Firmas { get; } = [];
+
+    /// <summary>Nombre y rol con que figura quien firmó, como lo arma Infrastructure.</summary>
+    public string Firmante { get; set; } = "Jorge Palomino Ccori · Director";
+
+    public void Agregar(Firma firma) => _porGuardar.Add(firma);
+
+    /// <summary>Como Infrastructure: el último documento de respuesta agregado al expediente.</summary>
+    public Task<Adjunto?> DocumentoDeRespuestaVigenteAsync(Guid expedienteId, CancellationToken cancelacion)
+        => Task.FromResult(Adjuntos.LastOrDefault(a => a.ExpedienteId == expedienteId && a.Rol == RolDeAdjunto.Respuesta));
+
+    public Task<FirmaVigente?> FirmaVigenteAsync(Guid expedienteId, CancellationToken cancelacion)
+    {
+        var firma = Firmas.LastOrDefault(f => f.ExpedienteId == expedienteId);
+        return Task.FromResult(firma is null ? null : new FirmaVigente(firma, Firmante, Adjuntos.Single(a => a.Id == firma.AdjuntoId)));
+    }
+
     public Task<DateTimeOffset?> SurteEfectoDeLaObservacionAsync(Guid observacionId, CancellationToken cancelacion)
         => Task.FromResult(Notificaciones.FirstOrDefault(n => n.ObservacionId == observacionId)?.SurteEfectoEn);
 
@@ -130,6 +149,7 @@ internal sealed class RepositorioDeGestionFalso : IRepositorioDeGestion
         Adjuntos.AddRange(_porGuardar.OfType<Adjunto>());
         Notificaciones.AddRange(_porGuardar.OfType<NotificacionDeCasilla>());
         Constancias.AddRange(_porGuardar.OfType<Constancia>());
+        Firmas.AddRange(_porGuardar.OfType<Firma>());
         _porGuardar.Clear();
         return Task.FromResult(true);
     }

@@ -16,6 +16,17 @@ public sealed record EntradaObservar(int VersionEsperada, string? Motivo, IReadO
 /// <summary>Entrada de <c>devolverExpediente</c> y <c>archivarExpediente</c> (esquema <c>ConMotivo</c>).</summary>
 public sealed record EntradaConMotivo(int VersionEsperada, string? Motivo);
 
+/// <summary>Entrada de <c>resolverExpediente</c> (esquema <c>Resolver</c>): <c>aprobado</c> o <c>denegado</c>, y el motivo al denegar.</summary>
+public sealed record EntradaResolver(int VersionEsperada, string? Resultado, string? Motivo);
+
+/// <summary>
+/// Firma vigente del expediente para el personal (esquema <c>ExpedienteDeGestion.firma</c>, FR-246, FR-305): quién y cuándo, el
+/// resultado, la huella firmada y la recalculada ahora sobre el documento guardado. <c>Sha256Actual</c> es nulo si el documento ya
+/// no está en el almacén, y entonces tampoco está íntegro.
+/// </summary>
+public sealed record FirmaDeGestionVista(
+    string Firmante, DateTimeOffset FirmadoEn, string Resultado, string Sha256, bool DocumentoIntegro, string? Sha256Actual);
+
 /// <summary>Elemento de una bandeja (esquema <c>BandejaElemento</c>); el beneficiario va con el DNI parcialmente oculto.</summary>
 public sealed record ElementoDeBandejaVista(
     Guid Id, string Numero, string Tramite, string Estado, DateTimeOffset PresentadoEn, DateTimeOffset? VenceEn,
@@ -61,7 +72,7 @@ public sealed record ExpedienteDeGestionVista(
     BeneficiarioDeGestionVista Beneficiario, DateTimeOffset PresentadoEn, DateTimeOffset? VenceEn, bool PlazoSuspendido,
     int? DiasHabilesRestantes, IReadOnlyList<PasoDeRutaVista> Ruta, IReadOnlyList<RequisitoAVerificarVista> RequisitosAVerificar,
     IReadOnlyList<MovimientoDeGestionVista> Movimientos, IReadOnlyList<AdjuntoVista> Adjuntos, IReadOnlyList<string> AccionesPermitidas,
-    ObservacionDelAdministradoVista? Observacion = null, int PlazoSubsanacionDias = 0);
+    ObservacionDelAdministradoVista? Observacion = null, int PlazoSubsanacionDias = 0, FirmaDeGestionVista? Firma = null);
 
 /// <summary>Plantillas de mensajes de la gestión de expedientes.</summary>
 public static class PlantillasDeGestion
@@ -104,4 +115,8 @@ public interface IGestion
 
     Task<Resultado<ExpedienteDeGestionVista>> ArchivarAsync(
         Guid usuarioId, string rol, Guid expedienteId, EntradaConMotivo entrada, CancellationToken cancelacion);
+
+    /// <summary>El director aprueba o deniega y firma el documento de respuesta vigente (FR-246, FR-302).</summary>
+    Task<Resultado<ExpedienteDeGestionVista>> ResolverAsync(
+        Guid usuarioId, string rol, Guid expedienteId, EntradaResolver entrada, CancellationToken cancelacion);
 }
