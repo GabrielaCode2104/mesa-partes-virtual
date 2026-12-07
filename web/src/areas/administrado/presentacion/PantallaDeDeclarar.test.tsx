@@ -137,25 +137,59 @@ describe('PantallaDeDeclarar (pantalla 40)', () => {
     expect(api.veces(ENVIAR)).toBe(0)
   })
 
-  it('envía la declaración con una clave de solicitud y muestra el número, la constancia y el seguimiento', async () => {
+  it('envía la declaración con una clave de solicitud y muestra el número y la constancia', async () => {
     const api = mostrar()
 
     await declararYEnviar()
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Trámite presentado' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Su trámite fue presentado' })).toBeInTheDocument()
     expect(screen.getByText('2026-000001')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Ver constancia de presentación' })).toHaveAttribute('href', '/constancias/c1')
-    expect(screen.getByRole('link', { name: 'Ver el seguimiento' })).toHaveAttribute('href', '/expedientes/e1')
+    expect(screen.getByRole('link', { name: 'Ver la constancia de presentación' })).toHaveAttribute('href', '/constancias/c1')
     expect(await api.cuerpoDe(ENVIAR)).toEqual({ declaracionDeVeracidad: true })
     expect(api.solicitudDe(ENVIAR).headers.get('Idempotency-Key')).toMatch(/^[0-9a-f-]{36}$/)
   })
 
-  it('con costo avisa el monto que queda pendiente de pago', async () => {
+  /** Pares etiqueta y valor de la lista de «Su trámite fue presentado». */
+  function filasDelPresentado(): [string, string][] {
+    const lista = screen.getByRole('heading', { level: 1, name: 'Su trámite fue presentado' }).closest('section')!
+    return [...lista.querySelectorAll('dt')].map((etiqueta) => [etiqueta.textContent ?? '', etiqueta.nextElementSibling?.textContent ?? ''])
+  }
+
+  it('T416: es una tarjeta de 45 rem con la lista del expediente, sin partir el número, y la constancia depositada en la casilla', async () => {
+    mostrar()
+
+    await declararYEnviar()
+
+    await screen.findByRole('heading', { level: 1, name: 'Su trámite fue presentado' })
+    expect(document.querySelector('[data-ancho="asistente"]')).toHaveClass('lg:max-w-[45rem]')
+    const filas = filasDelPresentado()
+    expect(filas.map(([etiqueta]) => etiqueta)).toEqual(['Número de expediente', 'Trámite', 'Para', 'Fecha y hora', 'Constancia'])
+    const valores = new Map(filas)
+    expect(valores.get('Número de expediente')).toBe('2026-000001')
+    expect(valores.get('Trámite')).toBe('Constancia de estudios')
+    expect(valores.get('Para')).toBe('Un estudiante que usted representa')
+    expect(valores.get('Fecha y hora')).toMatch(/^\d{2}\/\d{2}\/\d{4}, \d{1,2}:\d{2} [ap]\. m\.$/)
+    expect(valores.get('Constancia')).toBe('Depositada en su casilla')
+    expect(screen.getByText('2026-000001')).toHaveClass('whitespace-nowrap')
+  })
+
+  it('con costo dice qué falta, con el monto y el plazo de archivo', async () => {
     mostrar({ [ENVIAR]: () => Response.json({ ...PRESENTADO, estado: 'pendiente_pago', costo: '15.00', debePagar: true }, { status: 201 }) })
 
     await declararYEnviar()
 
-    expect(await screen.findByText(/pendiente de pago de S\/ 15\.00/)).toBeInTheDocument()
+    const aviso = await screen.findByRole('status')
+    expect(aviso).toHaveTextContent('Falta un paso. Pague S/ 15.00 para que su expediente pase a revisión. Si no paga en 5 días hábiles, se archivará.')
+  })
+
+  it('sin costo no dice que falte pagar', async () => {
+    mostrar()
+
+    await declararYEnviar()
+
+    await screen.findByRole('heading', { level: 1, name: 'Su trámite fue presentado' })
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Falta un paso/)).not.toBeInTheDocument()
   })
 
   it('con costo ofrece pagar ahora (pantalla 41, T274); sin costo no', async () => {
@@ -171,7 +205,7 @@ describe('PantallaDeDeclarar (pantalla 40)', () => {
 
     await declararYEnviar()
 
-    await screen.findByRole('heading', { level: 1, name: 'Trámite presentado' })
+    await screen.findByRole('heading', { level: 1, name: 'Su trámite fue presentado' })
     expect(screen.queryByRole('link', { name: 'Pagar ahora' })).not.toBeInTheDocument()
   })
 
@@ -183,16 +217,20 @@ describe('PantallaDeDeclarar (pantalla 40)', () => {
       .map((enlace) => enlace.textContent ?? '')
   }
 
-  it('con costo solo «Pagar ahora» es el botón principal y la constancia y el seguimiento son secundarios (observación 14)', async () => {
+  it('con costo solo «Pagar ahora» es el botón principal y la constancia y la casilla son enlaces (observación 14, RNF-31 regla 8)', async () => {
     mostrar({ [ENVIAR]: () => Response.json({ ...PRESENTADO, estado: 'pendiente_pago', costo: '15.00', debePagar: true }, { status: 201 }) })
 
     await declararYEnviar()
 
     await screen.findByRole('link', { name: 'Pagar ahora' })
     expect(enlacesPrincipales()).toEqual(['Pagar ahora'])
-    expect(screen.getByRole('link', { name: 'Ver constancia de presentación' }).className).toContain('border-tinta-sepia')
-    expect(screen.getByRole('link', { name: 'Ver el seguimiento' }).className).toContain('border-tinta-sepia')
-    expect(screen.queryByRole('link', { name: 'Ir a mi casilla' })).not.toBeInTheDocument()
+    for (const nombre of ['Ver la constancia de presentación', 'Ir a mi casilla']) {
+      const enlace = screen.getByRole('link', { name: nombre })
+      expect(enlace.className).not.toContain('bg-lacre')
+      expect(enlace.className).not.toContain('border-tinta-sepia')
+    }
+    expect(screen.getByRole('link', { name: 'Ir a mi casilla' })).toHaveAttribute('href', '/casilla')
+    expect(screen.queryByRole('link', { name: 'Ver el seguimiento' })).not.toBeInTheDocument()
   })
 
   it('sin costo «Ir a mi casilla» es el único botón principal y lleva a la casilla (observación 14)', async () => {
@@ -200,11 +238,11 @@ describe('PantallaDeDeclarar (pantalla 40)', () => {
 
     await declararYEnviar()
 
-    await screen.findByRole('heading', { level: 1, name: 'Trámite presentado' })
+    await screen.findByRole('heading', { level: 1, name: 'Su trámite fue presentado' })
     expect(enlacesPrincipales()).toEqual(['Ir a mi casilla'])
     expect(screen.getByRole('link', { name: 'Ir a mi casilla' })).toHaveAttribute('href', '/casilla')
-    expect(screen.getByRole('link', { name: 'Ver constancia de presentación' }).className).toContain('border-tinta-sepia')
-    expect(screen.getByRole('link', { name: 'Ver el seguimiento' }).className).toContain('border-tinta-sepia')
+    expect(screen.getByRole('link', { name: 'Ver la constancia de presentación' }).className).not.toContain('bg-lacre')
+    expect(screen.queryByRole('link', { name: 'Ver el seguimiento' })).not.toBeInTheDocument()
   })
 
   it('mientras envía deshabilita el botón, así que un doble clic no envía dos veces', async () => {
@@ -217,7 +255,7 @@ describe('PantallaDeDeclarar (pantalla 40)', () => {
     await usuario.click(boton)
     responder(Response.json(PRESENTADO, { status: 201 }))
 
-    expect(await screen.findByRole('heading', { name: 'Trámite presentado' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Su trámite fue presentado' })).toBeInTheDocument()
     expect(api.veces(ENVIAR)).toBe(1)
   })
 
@@ -231,7 +269,7 @@ describe('PantallaDeDeclarar (pantalla 40)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos conectarnos')
     await usuario.click(screen.getByRole('button', { name: 'Enviar trámite' }))
 
-    expect(await screen.findByRole('heading', { name: 'Trámite presentado' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Su trámite fue presentado' })).toBeInTheDocument()
     expect(api.solicitudDe(ENVIAR, 1).headers.get('Idempotency-Key')).toBe(api.solicitudDe(ENVIAR, 0).headers.get('Idempotency-Key'))
   })
 
