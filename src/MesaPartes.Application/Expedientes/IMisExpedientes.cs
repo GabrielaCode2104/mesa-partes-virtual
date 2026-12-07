@@ -3,6 +3,7 @@ using MesaPartes.Domain.Compartido;
 using MesaPartes.Domain.Constancias;
 using MesaPartes.Domain.Documentos;
 using MesaPartes.Domain.Expedientes;
+using MesaPartes.Domain.Notificaciones;
 using MesaPartes.Domain.Pagos;
 
 namespace MesaPartes.Application.Expedientes;
@@ -30,11 +31,12 @@ public sealed record PaginaDeMisExpedientes(IReadOnlyList<ExpedienteResumenVista
 /// <summary>
 /// Constancia (esquema <c>Constancia</c>): sin datos personales; el código va en grupos de cuatro. <paramref name="ExpedienteId"/>
 /// enlaza al seguimiento desde la pestaña Documentos (T366, FR-280). <paramref name="Pago"/> solo en la constancia de pago, con el
-/// pago de su referencia (T369, FR-283).
+/// pago de su referencia (T369, FR-283). <paramref name="SurteEfectoEn"/> solo en la constancia de notificación, con la fecha de
+/// efecto de su notificación (enmienda 20, FR-250).
 /// </summary>
 public sealed record ConstanciaVista(
     Guid Id, string Tipo, string NumeroExpediente, Guid ExpedienteId, DateTimeOffset EmitidaEn, string Institucion, string? Detalle, string Codigo,
-    string Huella, PagoAprobadoVista? Pago = null);
+    string Huella, PagoAprobadoVista? Pago = null, DateTimeOffset? SurteEfectoEn = null);
 
 /// <summary>Una constancia con el expediente al que pertenece.</summary>
 public sealed record ConstanciaDeExpediente(Constancia Constancia, Expediente Expediente);
@@ -101,6 +103,12 @@ public interface IRepositorioDeExpedientes
 
     /// <summary>La observación pendiente del expediente, con el motivo descifrado; nula si no hay (T288).</summary>
     Task<Observacion?> ObservacionPendienteAsync(Guid expedienteId, CancellationToken cancelacion);
+
+    /// <summary>Cuándo surte efecto la notificación de la observación; nulo si no se notificó en la casilla (enmienda 20).</summary>
+    Task<DateTimeOffset?> SurteEfectoDeLaObservacionAsync(Guid observacionId, CancellationToken cancelacion);
+
+    /// <summary>Las notificaciones indicadas, por identificador (para las constancias de notificación, enmienda 20).</summary>
+    Task<IReadOnlyDictionary<Guid, NotificacionDeCasilla>> NotificacionesAsync(IReadOnlyCollection<Guid> notificacionIds, CancellationToken cancelacion);
 
     Task<string> NombreDeInstitucionAsync(CancellationToken cancelacion);
 

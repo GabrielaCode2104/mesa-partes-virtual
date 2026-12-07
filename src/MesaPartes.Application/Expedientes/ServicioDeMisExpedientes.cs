@@ -5,6 +5,7 @@ using MesaPartes.Domain.Auditoria;
 using MesaPartes.Domain.Compartido;
 using MesaPartes.Domain.Constancias;
 using MesaPartes.Domain.Expedientes;
+using MesaPartes.Domain.Notificaciones;
 using MesaPartes.Domain.Pagos;
 using MesaPartes.Domain.Seguridad;
 
@@ -59,21 +60,25 @@ public sealed class ServicioDeMisExpedientes(
             Resumen(expediente, beneficiarios, movimientos, pagoEnCurso), expediente.PresentadoEn, expediente.VenceEn,
             expediente.PlazoSuspendido, expediente.CostoCongelado.ToString(),
             DebePagar: expediente.Estado == EstadoDeExpediente.PendientePago, Avance(expediente, pagoEnCurso),
-            observacion is null ? null : VistaDeObservacion(observacion, expediente.TramiteCongelado, reloj.AhoraUtc)));
+            observacion is null
+                ? null
+                : VistaDeObservacion(observacion, expediente.TramiteCongelado, reloj.AhoraUtc,
+                    await repositorio.SurteEfectoDeLaObservacionAsync(observacion.Id, cancelacion))));
     }
 
     /// <summary>
     /// La observación pendiente para el administrado (T288, FR-233): el motivo, los requisitos observados por su texto y el plazo
-    /// para subsanar, con <c>vencida</c> si ya pasó.
+    /// para subsanar, con <c>vencida</c> si ya pasó, y cuándo surte efecto su notificación en la casilla (enmienda 20, FR-294).
     /// </summary>
-    public static ObservacionDelAdministradoVista VistaDeObservacion(Observacion observacion, TramiteCongelado tramite, DateTimeOffset ahora)
+    public static ObservacionDelAdministradoVista VistaDeObservacion(
+        Observacion observacion, TramiteCongelado tramite, DateTimeOffset ahora, DateTimeOffset? surteEfectoEn = null)
     {
         ArgumentNullException.ThrowIfNull(observacion);
         ArgumentNullException.ThrowIfNull(tramite);
         var observados = RequisitosObservados(observacion, tramite);
         return new ObservacionDelAdministradoVista(
             observacion.Motivo ?? string.Empty, [.. observados.Select(r => r.Texto)], observacion.PlazoSubsanacionHasta,
-            observacion.EstadoEn(ahora) == EstadoDeObservacion.Vencida, observados);
+            observacion.EstadoEn(ahora) == EstadoDeObservacion.Vencida, observados, surteEfectoEn);
     }
 
     /// <summary>
@@ -106,7 +111,9 @@ public sealed class ServicioDeMisExpedientes(
         var institucion = await repositorio.NombreDeInstitucionAsync(cancelacion);
         var constancias = await repositorio.ConstanciasAsync(expediente.Id, cancelacion);
         var pagos = await PagosDeAsync(constancias, cancelacion);
-        return Resultado.Exito<IReadOnlyList<ConstanciaVista>>([.. constancias.OrderBy(c => c.EmitidaEn).Select(c => Vista(c, expediente, institucion, pagos))]);
+        var notificaciones = await NotificacionesDeAsync(constancias, cancelacion);
+        return Resultado.Exito<IReadOnlyList<ConstanciaVista>>(
+            [.. constancias.OrderBy(c => c.EmitidaEn).Select(c => Vista(c, expediente, institucion, pagos, notificaciones))]);
     }
 
     public async Task<Resultado<ConstanciaVista>> ConstanciaAsync(Guid solicitanteId, Guid constanciaId, CancellationToken cancelacion)
@@ -119,7 +126,8 @@ public sealed class ServicioDeMisExpedientes(
         }
 
         var pagos = await PagosDeAsync([constancia], cancelacion);
-        return Resultado.Exito(Vista(constancia, expediente, await repositorio.NombreDeInstitucionAsync(cancelacion), pagos));
+        var notificaciones = await NotificacionesDeAsync([constancia], cancelacion);
+        return Resultado.Exito(Vista(constancia, expediente, await repositorio.NombreDeInstitucionAsync(cancelacion), pagos, notificaciones));
     }
 
     public async Task<IReadOnlyList<ConstanciaVista>> MisConstanciasAsync(Guid solicitanteId, CancellationToken cancelacion)
@@ -132,9 +140,10 @@ public sealed class ServicioDeMisExpedientes(
 
         var institucion = await repositorio.NombreDeInstitucionAsync(cancelacion);
         var pagos = await PagosDeAsync([.. constancias.Select(c => c.Constancia)], cancelacion);
+        var notificaciones = await NotificacionesDeAsync([.. constancias.Select(c => c.Constancia)], cancelacion);
         return [.. constancias
             .OrderByDescending(c => c.Constancia.EmitidaEn).ThenByDescending(c => c.Constancia.Id)
-            .Select(c => Vista(c.Constancia, c.Expediente, institucion, pagos))];
+            .Select(c => Vista(c.Constancia, c.Expediente, institucion, pagos, notificaciones))];
     }
 
     public async Task<Resultado<DocumentoDescargado>> DescargarAdjuntoAsync(
@@ -223,9 +232,23 @@ public sealed class ServicioDeMisExpedientes(
         return [.. pasos.Select((p, i) => new PasoDeAvance(p, i < indiceActual ? "hecho" : i == indiceActual && enCurso ? "actual" : "pendiente"))];
     }
 
-    private static ConstanciaVista Vista(Constancia c, Expediente e, string institucion, IReadOnlyDictionary<Guid, Pago> pagos)
+    private static ConstanciaVista Vista(
+        Constancia c, Expediente e, string institucion, IReadOnlyDictionary<Guid, Pago> pagos,
+        IReadOnlyDictionary<Guid, NotificacionDeCasilla> notificaciones)
         => new(c.Id, c.Tipo, e.NumeroVisible, e.Id, c.EmitidaEn, institucion, e.TramiteCongelado.Nombre, CodigoDeVerificacion.Formatear(c.Codigo), c.ContenidoHash,
-            c.Tipo == TipoDeConstancia.Pago && c.ReferenciaId is { } pagoId ? PagoAprobadoVista.Desde(pagos.GetValueOrDefault(pagoId)) : null);
+            c.Tipo == TipoDeConstancia.Pago && c.ReferenciaId is { } pagoId ? PagoAprobadoVista.Desde(pagos.GetValueOrDefault(pagoId)) : null,
+            c.Tipo == TipoDeConstancia.Notificacion && c.ReferenciaId is { } notificacionId
+                ? notificaciones.GetValueOrDefault(notificacionId)?.SurteEfectoEn
+                : null);
+
+    /// <summary>Las notificaciones a las que se refieren las constancias de notificación (enmienda 20); ninguna consulta si no hay.</summary>
+    private async Task<IReadOnlyDictionary<Guid, NotificacionDeCasilla>> NotificacionesDeAsync(
+        IReadOnlyCollection<Constancia> constancias, CancellationToken cancelacion)
+    {
+        var ids = constancias.Where(c => c.Tipo == TipoDeConstancia.Notificacion && c.ReferenciaId is not null)
+            .Select(c => c.ReferenciaId!.Value).Distinct().ToList();
+        return ids.Count == 0 ? new Dictionary<Guid, NotificacionDeCasilla>() : await repositorio.NotificacionesAsync(ids, cancelacion);
+    }
 
     /// <summary>Los pagos a los que se refieren las constancias de pago (T369); una sola consulta, y ninguna si no hay.</summary>
     private async Task<IReadOnlyDictionary<Guid, Pago>> PagosDeAsync(IReadOnlyCollection<Constancia> constancias, CancellationToken cancelacion)

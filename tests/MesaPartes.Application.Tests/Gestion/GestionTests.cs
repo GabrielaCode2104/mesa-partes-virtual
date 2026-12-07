@@ -1,11 +1,14 @@
 using System.Text;
 using MesaPartes.Application.Gestion;
+using MesaPartes.Application.Mensajeria;
 using MesaPartes.Application.Tests.Presentacion;
 using MesaPartes.Domain.Auditoria;
 using MesaPartes.Domain.Compartido;
 using MesaPartes.Domain.Configuracion;
+using MesaPartes.Domain.Constancias;
 using MesaPartes.Domain.Documentos;
 using MesaPartes.Domain.Expedientes;
+using MesaPartes.Domain.Notificaciones;
 using MesaPartes.Domain.Seguridad;
 using MesaPartes.Domain.Tramites;
 
@@ -36,6 +39,7 @@ public sealed class GestionTests
     private readonly RelojDePresentacion _reloj = new(Ahora);
     private readonly ServicioDeGestion _gestion;
     private readonly Guid _solicitante = Guid.NewGuid();
+    private readonly Guid _casilla = Guid.NewGuid();
     private readonly ActorDeGestion _mesa = new(Guid.NewGuid(), Roles.MesaDePartes, AreaMesa, "idx-mesa");
     private readonly ActorDeGestion _responsable = new(Guid.NewGuid(), Roles.ResponsableDeArea, AreaSecretaria, "idx-responsable");
     private readonly ActorDeGestion _director = new(Guid.NewGuid(), Roles.Director, AreaDireccion, "idx-director");
@@ -44,7 +48,8 @@ public sealed class GestionTests
     public GestionTests()
     {
         _gestion = new ServicioDeGestion(
-            _repositorio, _almacen, new CalendarioFalso(), _bandeja, _auditoria, new ContextoDePresentacionFalso(Institucion), _reloj);
+            _repositorio, _almacen, new CalendarioFalso(), _bandeja, _auditoria, new ContextoDePresentacionFalso(Institucion), _reloj,
+            new GeneradorDeCodigosFalso());
         _repositorio.Agregar(_mesa);
         _repositorio.Agregar(_responsable);
         _repositorio.Agregar(_director);
@@ -63,7 +68,8 @@ public sealed class GestionTests
         var horario = HorarioDeAtencion.Crear([.. Enumerable.Range(1, 5).Select(d => new TramoDeAtencion(d, new TimeOnly(8, 0), new TimeOnly(17, 0)))]).Valor;
         var expediente = Expediente.Presentar(Institucion, NumeroDeExpediente.Crear(2026, 7), TramiteCongelado.Desde(tramite), _solicitante,
             Guid.NewGuid(), Presentado, horario, new HashSet<DateOnly>()).Valor.Expediente;
-        _repositorio.Agregar(new ExpedienteParaGestion(expediente, "idx-solicitante", "idx-beneficiario", relacion, "rosa@ejemplo.pe"));
+        _repositorio.Agregar(new ExpedienteParaGestion(
+            expediente, "idx-solicitante", "idx-beneficiario", relacion, "rosa@ejemplo.pe", _casilla, "987654321"));
         return expediente;
     }
 
@@ -407,13 +413,111 @@ public sealed class GestionTests
         var observacion = Assert.Single(_repositorio.Observaciones);
         Assert.Equal(new DateTimeOffset(2026, 9, 7, 22, 0, 0, TimeSpan.Zero), observacion.PlazoSubsanacionHasta); // 3, 4 y 7
         Assert.Equal([AccionDeMovimiento.Observado, AccionDeMovimiento.PlazoSuspendido], _repositorio.Movimientos.Select(m => m.Accion));
-        Assert.Equal([CatalogoDeAcciones.ExpedienteObservado], Acciones());
+        Assert.Equal(
+            [CatalogoDeAcciones.ExpedienteObservado, CatalogoDeAcciones.NotificacionDepositada, CatalogoDeAcciones.ConstanciaEmitida], Acciones());
 
-        var aviso = Assert.Single(_bandeja.Mensajes);
+        var aviso = Assert.Single(_bandeja.Mensajes, m => m.Canal == CanalDeMensaje.Correo);
         Assert.Equal(PlantillasDeGestion.ExpedienteObservado, aviso.Plantilla);
         Assert.Equal("rosa@ejemplo.pe", aviso.Destinatario);
         Assert.Equal("2026-000007", aviso.Parametros["numero"]);
         Assert.DoesNotContain("no está firmada", string.Join(' ', aviso.Parametros.Values), StringComparison.Ordinal);
+    }
+
+    // La observación se notifica en la casilla (T406, enmienda 20, FR-249, FR-294, PA-12)
+
+    [Fact]
+    public async Task Observar_deposita_la_notificacion_con_su_constancia_en_el_mismo_guardado()
+    {
+        var resultado = await _gestion.ObservarAsync(
+            _mesa.Id, _mesa.Rol, _expediente.Id, new EntradaObservar(1, "La solicitud no está firmada.", [Solicitud]), Ct);
+
+        Assert.True(resultado.EsExito, resultado.Error?.Codigo);
+        Assert.Equal(1, _repositorio.Guardados);
+        var observacion = Assert.Single(_repositorio.Observaciones);
+        var notificacion = Assert.Single(_repositorio.Notificaciones);
+        Assert.Equal(TipoDeNotificacion.Observacion, notificacion.Tipo);
+        Assert.Equal(_casilla, notificacion.CasillaId);
+        Assert.Equal(observacion.Id, notificacion.ObservacionId);
+        Assert.Equal("Observación del expediente 2026-000007", notificacion.Titulo);
+        Assert.Equal(Ahora, notificacion.DepositadaEn);
+        Assert.Equal(Ahora, notificacion.SurteEfectoEn); // miércoles a las 10:00, dentro del horario
+
+        var constancia = Assert.Single(_repositorio.Constancias);
+        Assert.Equal(TipoDeConstancia.Notificacion, constancia.Tipo);
+        Assert.Equal("ABCD1234EFGH", constancia.Codigo);
+        Assert.Equal(notificacion.Id, constancia.ReferenciaId);
+        Assert.Equal(_expediente.Id, constancia.ExpedienteId);
+        Assert.Equal(Ahora, constancia.EmitidaEn);
+        var contenido = new ContenidoDeConstancia(TipoDeConstancia.Notificacion, NumeroDeExpediente.Crear(2026, 7), Ahora, Institucion,
+            "Constancia de estudios", null, "ABCD1234EFGH", Ahora);
+        Assert.Equal(contenido.Huella(), constancia.ContenidoHash);
+
+        var depositada = Assert.Single(_auditoria.Eventos, e => e.Accion == CatalogoDeAcciones.NotificacionDepositada);
+        Assert.Equal(notificacion.Id, depositada.EntidadId);
+        Assert.Equal(_mesa.Id, depositada.ActorUsuarioId);
+        var emitida = Assert.Single(_auditoria.Eventos, e => e.Accion == CatalogoDeAcciones.ConstanciaEmitida);
+        Assert.Equal(constancia.Id, emitida.EntidadId);
+    }
+
+    [Fact]
+    public async Task Observar_avisa_por_correo_y_por_sms_con_el_numero_y_la_fecha_de_efecto_sin_el_motivo()
+    {
+        // Viernes 04/09 a las 18:00 en Lima, fuera del horario: surte efecto el lunes 07/09 a las 8:00.
+        _reloj.AhoraUtc = new DateTimeOffset(2026, 9, 4, 23, 0, 0, TimeSpan.Zero);
+
+        var resultado = await _gestion.ObservarAsync(
+            _mesa.Id, _mesa.Rol, _expediente.Id, new EntradaObservar(1, "La solicitud no está firmada.", [Solicitud]), Ct);
+
+        Assert.True(resultado.EsExito, resultado.Error?.Codigo);
+        Assert.Equal(new DateTimeOffset(2026, 9, 7, 13, 0, 0, TimeSpan.Zero), Assert.Single(_repositorio.Notificaciones).SurteEfectoEn);
+        Assert.Equal(new DateTimeOffset(2026, 9, 9, 22, 0, 0, TimeSpan.Zero), Assert.Single(_repositorio.Observaciones).PlazoSubsanacionHasta);
+        Assert.Equal([CanalDeMensaje.Correo, CanalDeMensaje.Sms], _bandeja.Mensajes.Select(m => m.Canal));
+        Assert.Equal(["rosa@ejemplo.pe", "987654321"], _bandeja.Mensajes.Select(m => m.Destinatario));
+        foreach (var mensaje in _bandeja.Mensajes)
+        {
+            Assert.Equal(PlantillasDeGestion.ExpedienteObservado, mensaje.Plantilla);
+            Assert.Equal("2026-000007", mensaje.Parametros["numero"]);
+            Assert.Equal("07/09/2026 8:00", mensaje.Parametros["surte_efecto"]);
+            Assert.DoesNotContain("no está firmada", string.Join(' ', mensaje.Parametros.Values), StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task Sin_celular_la_observacion_solo_se_avisa_por_correo()
+    {
+        _repositorio.Agregar(_repositorio.Expedientes[_expediente.Id] with { CelularDelSolicitante = null });
+
+        await _gestion.ObservarAsync(
+            _mesa.Id, _mesa.Rol, _expediente.Id, new EntradaObservar(1, "La solicitud no está firmada.", [Solicitud]), Ct);
+
+        Assert.Equal(CanalDeMensaje.Correo, Assert.Single(_bandeja.Mensajes).Canal);
+        Assert.Single(_repositorio.Notificaciones);
+    }
+
+    [Fact]
+    public async Task Si_otra_solicitud_gana_la_version_al_observar_no_queda_ni_la_notificacion_ni_la_constancia()
+    {
+        _repositorio.OtraSolicitudGanaLaCarrera = true;
+
+        var resultado = await _gestion.ObservarAsync(
+            _mesa.Id, _mesa.Rol, _expediente.Id, new EntradaObservar(1, "La solicitud no está firmada.", [Solicitud]), Ct);
+
+        Assert.Equal("conflicto_de_estado", resultado.Error!.Codigo);
+        Assert.Empty(_repositorio.Observaciones);
+        Assert.Empty(_repositorio.Notificaciones);
+        Assert.Empty(_repositorio.Constancias);
+    }
+
+    [Fact]
+    public async Task La_vista_del_personal_trae_cuando_surte_efecto_la_observacion_vigente()
+    {
+        _reloj.AhoraUtc = new DateTimeOffset(2026, 9, 4, 23, 0, 0, TimeSpan.Zero);
+        await _gestion.ObservarAsync(
+            _mesa.Id, _mesa.Rol, _expediente.Id, new EntradaObservar(1, "La solicitud no está firmada.", [Solicitud]), Ct);
+
+        var vista = await _gestion.ObtenerAsync(_mesa.Id, _mesa.Rol, _expediente.Id, Ct);
+
+        Assert.Equal(new DateTimeOffset(2026, 9, 7, 13, 0, 0, TimeSpan.Zero), vista.Valor.Observacion!.SurteEfectoEn);
     }
 
     // La observación vigente y el plazo de subsanación en la vista del personal (T395, enmienda 17, FR-231)

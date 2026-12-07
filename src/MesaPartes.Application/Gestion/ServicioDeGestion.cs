@@ -1,12 +1,17 @@
+using System.Globalization;
 using MesaPartes.Application.Auditoria;
+using MesaPartes.Application.Constancias;
 using MesaPartes.Application.Mensajeria;
 using MesaPartes.Application.Presentacion;
 using MesaPartes.Application.Puertos;
 using MesaPartes.Application.Tramites;
 using MesaPartes.Domain.Auditoria;
 using MesaPartes.Domain.Compartido;
+using MesaPartes.Domain.Configuracion;
+using MesaPartes.Domain.Constancias;
 using MesaPartes.Domain.Documentos;
 using MesaPartes.Domain.Expedientes;
+using MesaPartes.Domain.Notificaciones;
 using MesaPartes.Domain.Seguridad;
 
 namespace MesaPartes.Application.Gestion;
@@ -24,10 +29,13 @@ public sealed class ServicioDeGestion(
     IBandejaDeSalida bandeja,
     IRegistroDeAuditoria auditoria,
     IContextoDeInstitucion contexto,
-    IReloj reloj) : IGestion
+    IReloj reloj,
+    IGeneradorDeCodigosDeConstancia codigos) : IGestion
 {
     private const string EntidadExpediente = "expediente";
     private const string EntidadAdjunto = "adjunto";
+    private const string EntidadNotificacion = "notificacion";
+    private const string EntidadConstancia = "constancia";
 
     private static readonly ErrorDeDominio NoExiste = ErrorDeDominio.NoEncontrado("no_encontrado", "El expediente no existe.");
 
@@ -131,10 +139,11 @@ public sealed class ServicioDeGestion(
             var dias = await repositorio.PlazoSubsanacionDiasAsync(cancelacion);
             var calendarioDeLaInstitucion = await calendario.ObtenerAsync(cancelacion);
             return datos.Expediente.Observar(actor, entrada.Motivo, entrada.RequisitosObservados ?? [], datos.Relacion, dias,
-                calendarioDeLaInstitucion.Horario, calendarioDeLaInstitucion.DiasInhabiles, secuencia, reloj.AhoraUtc);
+                calendarioDeLaInstitucion.Horario, calendarioDeLaInstitucion.DiasInhabiles, secuencia, reloj.AhoraUtc,
+                datos.CasillaDelSolicitante);
         },
         _ => [CatalogoDeAcciones.ExpedienteObservado],
-        (datos, _) => AvisarObservacion(datos),
+        AvisarObservacion,
         cancelacion);
     }
 
@@ -315,6 +324,16 @@ public sealed class ServicioDeGestion(
             Auditar(accion, ResultadoDeAuditoria.Exito, actor, expediente.Id);
         }
 
+        // Enmienda 20 (FR-244, FR-294): la notificación de la observación y su constancia, en el mismo guardado.
+        if (cambio.Valor.Notificacion is { } notificacion)
+        {
+            var constancia = ConstanciaDeNotificacion(expediente, notificacion);
+            repositorio.Agregar(notificacion);
+            repositorio.Agregar(constancia);
+            Auditar(CatalogoDeAcciones.NotificacionDepositada, actor, EntidadNotificacion, notificacion.Id);
+            Auditar(CatalogoDeAcciones.ConstanciaEmitida, actor, EntidadConstancia, constancia.Id);
+        }
+
         despues?.Invoke(datos, cambio.Valor);
         if (!await repositorio.GuardarCambiosAsync(cancelacion))
         {
@@ -371,7 +390,8 @@ public sealed class ServicioDeGestion(
             AccionesPermitidas = AccionesPermitidas(actor, expediente),
             Observacion = pendiente is null
                 ? null
-                : Expedientes.ServicioDeMisExpedientes.VistaDeObservacion(pendiente, expediente.TramiteCongelado, reloj.AhoraUtc)
+                : Expedientes.ServicioDeMisExpedientes.VistaDeObservacion(pendiente, expediente.TramiteCongelado, reloj.AhoraUtc,
+                    await repositorio.SurteEfectoDeLaObservacionAsync(pendiente.Id, cancelacion))
                     with { RequisitosObservados = null }, // el contrato del personal no la declara
             PlazoSubsanacionDias = await repositorio.PlazoSubsanacionDiasAsync(cancelacion),
         });
@@ -407,16 +427,48 @@ public sealed class ServicioDeGestion(
     }
 
     /// <summary>Aviso por correo al solicitante (FR-231): solo el número, sin el motivo; el detalle lo ve en su seguimiento.</summary>
-    private void AvisarObservacion(ExpedienteParaGestion datos)
+    /// <summary>
+    /// Avisa de la observación por correo y, con la notificación en la casilla, también por SMS si el solicitante tiene celular
+    /// (enmienda 20, FR-249, FR-294). Los mensajes llevan el número y cuándo surte efecto, nunca el motivo.
+    /// </summary>
+    private void AvisarObservacion(ExpedienteParaGestion datos, CambioDeGestion cambio)
     {
-        if (string.IsNullOrWhiteSpace(datos.CorreoDelSolicitante))
+        var parametros = new Dictionary<string, string> { ["numero"] = datos.Expediente.NumeroVisible };
+        if (cambio.Notificacion is { } notificacion)
         {
-            return;
+            parametros["surte_efecto"] = CalendarioDeLima.HoraDeLima(notificacion.SurteEfectoEn)
+                .ToString("dd/MM/yyyy H:mm", CultureInfo.InvariantCulture);
         }
 
-        bandeja.Encolar(CanalDeMensaje.Correo, PlantillasDeGestion.ExpedienteObservado, datos.CorreoDelSolicitante,
-            new Dictionary<string, string> { ["numero"] = datos.Expediente.NumeroVisible });
+        if (!string.IsNullOrWhiteSpace(datos.CorreoDelSolicitante))
+        {
+            bandeja.Encolar(CanalDeMensaje.Correo, PlantillasDeGestion.ExpedienteObservado, datos.CorreoDelSolicitante, parametros);
+        }
+
+        if (cambio.Notificacion is not null && !string.IsNullOrWhiteSpace(datos.CelularDelSolicitante))
+        {
+            bandeja.Encolar(CanalDeMensaje.Sms, PlantillasDeGestion.ExpedienteObservado, datos.CelularDelSolicitante, parametros);
+        }
     }
+
+    /// <summary>
+    /// Constancia de notificación (FR-244, enmienda 20): emitida al depositar, con la fecha de efecto en su contenido y la
+    /// notificación como referencia.
+    /// </summary>
+    private Constancia ConstanciaDeNotificacion(Expediente expediente, NotificacionDeCasilla notificacion)
+        => Constancia.Emitir(contexto.InstitucionId, expediente.Id, new ContenidoDeConstancia(
+            TipoDeConstancia.Notificacion, NumeroDeExpediente.Crear(expediente.Anio, expediente.Numero), notificacion.DepositadaEn,
+            contexto.InstitucionId, expediente.TramiteCongelado.Nombre, null, codigos.Generar(), notificacion.SurteEfectoEn),
+            notificacion.Id);
+
+    private void Auditar(string accion, ActorDeGestion actor, string entidadTipo, Guid entidadId)
+        => auditoria.Registrar(new SolicitudDeAuditoria(accion, ResultadoDeAuditoria.Exito)
+        {
+            ActorUsuarioId = actor.Id,
+            ActorRol = actor.Rol,
+            EntidadTipo = entidadTipo,
+            EntidadId = entidadId,
+        });
 
     private void Auditar(string accion, string resultado, ActorDeGestion actor, Guid expedienteId, string? motivo = null)
         => auditoria.Registrar(new SolicitudDeAuditoria(accion, resultado)

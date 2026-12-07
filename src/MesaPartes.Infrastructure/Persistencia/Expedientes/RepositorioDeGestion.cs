@@ -103,6 +103,15 @@ public sealed class RepositorioDeGestion(MesaPartesDbContext db) : IRepositorioD
 
     public void Agregar(Adjunto adjunto) => db.Add(adjunto);
 
+    // Enmienda 20: la tabla notificaciones_casilla, su mapeo y la casilla del solicitante llegan con T407. Hasta entonces
+    // ExpedienteAsync no trae la casilla, así que observar no deposita notificación y la observación no tiene fecha de efecto.
+    public void Agregar(Domain.Notificaciones.NotificacionDeCasilla notificacion) => db.Add(notificacion);
+
+    public void Agregar(Domain.Constancias.Constancia constancia) => db.Add(constancia);
+
+    public Task<DateTimeOffset?> SurteEfectoDeLaObservacionAsync(Guid observacionId, CancellationToken cancelacion)
+        => Task.FromResult<DateTimeOffset?>(null);
+
     /// <summary>
     /// Otra solicitud ganó si la versión del expediente ya no es la leída (concurrencia de EF) o si ya escribió la misma secuencia
     /// de la hoja de ruta o la observación pendiente (índices únicos): la transacción de <c>SaveChanges</c> se revierte entera.

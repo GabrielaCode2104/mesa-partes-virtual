@@ -222,6 +222,15 @@ public sealed class RepositorioDeExpedientes(MesaPartesDbContext db) : Applicati
             .OrderByDescending(o => o.ObservadaEn)
             .FirstOrDefaultAsync(cancelacion);
 
+    // Enmienda 20: la tabla notificaciones_casilla y su mapeo llegan con T407; hasta entonces no hay notificaciones que leer.
+    public Task<DateTimeOffset?> SurteEfectoDeLaObservacionAsync(Guid observacionId, CancellationToken cancelacion)
+        => Task.FromResult<DateTimeOffset?>(null);
+
+    public Task<IReadOnlyDictionary<Guid, Domain.Notificaciones.NotificacionDeCasilla>> NotificacionesAsync(
+        IReadOnlyCollection<Guid> notificacionIds, CancellationToken cancelacion)
+        => Task.FromResult<IReadOnlyDictionary<Guid, Domain.Notificaciones.NotificacionDeCasilla>>(
+            new Dictionary<Guid, Domain.Notificaciones.NotificacionDeCasilla>());
+
     public async Task<string> NombreDeInstitucionAsync(CancellationToken cancelacion)
     {
         var institucion = db.InstitucionActual;

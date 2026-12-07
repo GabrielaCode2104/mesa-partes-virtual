@@ -1,15 +1,19 @@
+using MesaPartes.Domain.Constancias;
 using MesaPartes.Domain.Documentos;
 using MesaPartes.Domain.Expedientes;
+using MesaPartes.Domain.Notificaciones;
 
 namespace MesaPartes.Application.Gestion;
 
 /// <summary>
 /// Expediente con lo que la gestión necesita y el expediente no guarda: los índices ciegos del DNI del solicitante y del
 /// beneficiario (regla del propio expediente, FR-240), la relación declarada (lista de verificación, FR-266) y el correo del
-/// solicitante (aviso de observación).
+/// solicitante (aviso de observación). Con la enmienda 20 (FR-294), la casilla del solicitante en la institución, donde se deposita
+/// la observación, y su celular, al que va el SMS; los dos son nulos si el solicitante no los tiene.
 /// </summary>
 public sealed record ExpedienteParaGestion(
-    Expediente Expediente, string? SolicitanteDniIdx, string? BeneficiarioDniIdx, string Relacion, string? CorreoDelSolicitante);
+    Expediente Expediente, string? SolicitanteDniIdx, string? BeneficiarioDniIdx, string Relacion, string? CorreoDelSolicitante,
+    Guid? CasillaDelSolicitante = null, string? CelularDelSolicitante = null);
 
 /// <summary>
 /// Qué expedientes lista una bandeja: los estados de la vista, el área (nula si no se filtra por área) y la persona, cuyos
@@ -58,6 +62,15 @@ public interface IRepositorioDeGestion
     void Agregar(Observacion observacion);
 
     void Agregar(Adjunto adjunto);
+
+    /// <summary>La notificación de la observación en la casilla del solicitante (enmienda 20, FR-294).</summary>
+    void Agregar(NotificacionDeCasilla notificacion);
+
+    /// <summary>La constancia de notificación (enmienda 20, FR-244).</summary>
+    void Agregar(Constancia constancia);
+
+    /// <summary>Cuándo surte efecto la notificación de la observación; nulo si no se notificó en la casilla (enmienda 20).</summary>
+    Task<DateTimeOffset?> SurteEfectoDeLaObservacionAsync(Guid observacionId, CancellationToken cancelacion);
 
     /// <summary>Guarda la unidad de trabajo; falso si otra solicitud cambió el expediente antes (no se guarda nada).</summary>
     Task<bool> GuardarCambiosAsync(CancellationToken cancelacion);

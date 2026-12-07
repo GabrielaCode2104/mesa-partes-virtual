@@ -2,6 +2,7 @@ using MesaPartes.Application.Expedientes;
 using MesaPartes.Domain.Constancias;
 using MesaPartes.Domain.Documentos;
 using MesaPartes.Domain.Expedientes;
+using MesaPartes.Domain.Notificaciones;
 using MesaPartes.Domain.Pagos;
 
 namespace MesaPartes.Application.Tests.Expedientes;
@@ -11,7 +12,11 @@ internal sealed class RepositorioDeExpedientesFalso : IRepositorioDeExpedientes
 {
     public List<Expediente> Expedientes { get; } = [];
 
-    public List<Constancia> Constancias { get; } = [];
+    /// <summary>Constancias visibles; las pruebas de subsanación comparten la lista del repositorio de gestión (T406).</summary>
+    public List<Constancia> Constancias { get; set; } = [];
+
+    /// <summary>Notificaciones de la casilla; las pruebas de subsanación comparten la lista del repositorio de gestión (T406).</summary>
+    public List<NotificacionDeCasilla> Notificaciones { get; set; } = [];
 
     public HashSet<Guid> ConPagoEnCurso { get; } = [];
 
@@ -61,6 +66,13 @@ internal sealed class RepositorioDeExpedientesFalso : IRepositorioDeExpedientes
 
     public Task<Observacion?> ObservacionPendienteAsync(Guid expedienteId, CancellationToken cancelacion)
         => Task.FromResult(Observaciones.LastOrDefault(o => o.ExpedienteId == expedienteId && o.Estado == EstadoDeObservacion.Pendiente));
+
+    public Task<DateTimeOffset?> SurteEfectoDeLaObservacionAsync(Guid observacionId, CancellationToken cancelacion)
+        => Task.FromResult(Notificaciones.FirstOrDefault(n => n.ObservacionId == observacionId)?.SurteEfectoEn);
+
+    public Task<IReadOnlyDictionary<Guid, NotificacionDeCasilla>> NotificacionesAsync(IReadOnlyCollection<Guid> notificacionIds, CancellationToken cancelacion)
+        => Task.FromResult<IReadOnlyDictionary<Guid, NotificacionDeCasilla>>(
+            Notificaciones.Where(n => notificacionIds.Contains(n.Id)).ToDictionary(n => n.Id));
 
     public Task<string> NombreDeInstitucionAsync(CancellationToken cancelacion) => Task.FromResult("Colegio de Prueba");
 

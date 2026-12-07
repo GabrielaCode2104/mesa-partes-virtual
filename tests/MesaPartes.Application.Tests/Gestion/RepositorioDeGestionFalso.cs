@@ -1,7 +1,9 @@
 using MesaPartes.Application.Gestion;
 using MesaPartes.Application.Presentacion;
+using MesaPartes.Domain.Constancias;
 using MesaPartes.Domain.Documentos;
 using MesaPartes.Domain.Expedientes;
+using MesaPartes.Domain.Notificaciones;
 using MesaPartes.Domain.Seguridad;
 
 namespace MesaPartes.Application.Tests.Gestion;
@@ -26,6 +28,12 @@ internal sealed class RepositorioDeGestionFalso : IRepositorioDeGestion
     public List<Observacion> Observaciones { get; } = [];
 
     public List<Adjunto> Adjuntos { get; } = [];
+
+    /// <summary>Notificaciones depositadas (T406); las pruebas de subsanación la comparten con el repositorio de expedientes.</summary>
+    public List<NotificacionDeCasilla> Notificaciones { get; } = [];
+
+    /// <summary>Constancias emitidas (T406); las pruebas de subsanación la comparten con el repositorio de expedientes.</summary>
+    public List<Constancia> Constancias { get; } = [];
 
     public int PlazoSubsanacionDias { get; set; } = 2;
 
@@ -99,6 +107,13 @@ internal sealed class RepositorioDeGestionFalso : IRepositorioDeGestion
 
     public void Agregar(Adjunto adjunto) => _porGuardar.Add(adjunto);
 
+    public void Agregar(NotificacionDeCasilla notificacion) => _porGuardar.Add(notificacion);
+
+    public void Agregar(Constancia constancia) => _porGuardar.Add(constancia);
+
+    public Task<DateTimeOffset?> SurteEfectoDeLaObservacionAsync(Guid observacionId, CancellationToken cancelacion)
+        => Task.FromResult(Notificaciones.FirstOrDefault(n => n.ObservacionId == observacionId)?.SurteEfectoEn);
+
     public Task<bool> GuardarCambiosAsync(CancellationToken cancelacion)
     {
         Guardados++;
@@ -113,6 +128,8 @@ internal sealed class RepositorioDeGestionFalso : IRepositorioDeGestion
         Verificaciones.AddRange(_porGuardar.OfType<VerificacionDeRequisito>());
         Observaciones.AddRange(_porGuardar.OfType<Observacion>());
         Adjuntos.AddRange(_porGuardar.OfType<Adjunto>());
+        Notificaciones.AddRange(_porGuardar.OfType<NotificacionDeCasilla>());
+        Constancias.AddRange(_porGuardar.OfType<Constancia>());
         _porGuardar.Clear();
         return Task.FromResult(true);
     }

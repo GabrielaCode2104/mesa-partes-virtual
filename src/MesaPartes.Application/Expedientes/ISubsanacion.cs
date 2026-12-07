@@ -5,11 +5,12 @@ namespace MesaPartes.Application.Expedientes;
 
 /// <summary>
 /// Observación pendiente tal como la ve el administrado en su seguimiento (FR-233, esquema <c>ExpedienteDelAdministrado.observacion</c>):
-/// el motivo, los requisitos observados por su texto, hasta cuándo puede subsanar y si ya venció ese plazo.
+/// el motivo, los requisitos observados por su texto, hasta cuándo puede subsanar y si ya venció ese plazo. Con la enmienda 20
+/// (FR-294), cuándo surte efecto su notificación en la casilla; nulo en las observaciones anteriores a la enmienda.
 /// </summary>
 public sealed record ObservacionDelAdministradoVista(
     string Motivo, IReadOnlyList<string> Requisitos, DateTimeOffset SubsanarHasta, bool Vencida,
-    IReadOnlyList<RequisitoObservadoVista>? RequisitosObservados = null);
+    IReadOnlyList<RequisitoObservadoVista>? RequisitosObservados = null, DateTimeOffset? SurteEfectoEn = null);
 
 /// <summary>
 /// Requisito observado con su clave (el identificador del requisito o <c>relacion_estudiante</c>). Con <c>NombreDocumento</c> pide un

@@ -6,6 +6,7 @@ using MesaPartes.Application.Tests.Presentacion;
 using MesaPartes.Domain.Auditoria;
 using MesaPartes.Domain.Compartido;
 using MesaPartes.Domain.Configuracion;
+using MesaPartes.Domain.Constancias;
 using MesaPartes.Domain.Documentos;
 using MesaPartes.Domain.Expedientes;
 using MesaPartes.Domain.Seguridad;
@@ -43,11 +44,14 @@ public sealed class SubsanacionTests
     public SubsanacionTests()
     {
         var contexto = new ContextoDePresentacionFalso(Institucion);
-        _gestion = new ServicioDeGestion(_repositorio, _almacen, new CalendarioFalso(), new BandejaFalsa(), _auditoria, contexto, _reloj);
+        _gestion = new ServicioDeGestion(
+            _repositorio, _almacen, new CalendarioFalso(), new BandejaFalsa(), _auditoria, contexto, _reloj, new GeneradorDeCodigosFalso());
         _misExpedientes = new ServicioDeMisExpedientes(_expedientes, _almacen, _auditoria, contexto, _reloj);
         _subsanacion = new ServicioDeSubsanacion(_repositorio, _misExpedientes, _almacen, new CalendarioFalso(), _auditoria, contexto, _reloj);
         _repositorio.Agregar(_mesa);
         _expedientes.Observaciones = _repositorio.Observaciones;
+        _expedientes.Notificaciones = _repositorio.Notificaciones;
+        _expedientes.Constancias = _repositorio.Constancias;
 
         var tramite = Tramite.Crear(Institucion, "Constancia de estudios", "Constancia.", Dinero.Crear(0m).Valor, 10, AreaMesa,
             [new NuevoRequisito("Solicitud dirigida al director", true, ModalidadDeRequisito.Adjuntar, "Solicitud", CondicionDeRequisito.Siempre)],
@@ -55,7 +59,8 @@ public sealed class SubsanacionTests
         var horario = HorarioDeAtencion.Crear([.. Enumerable.Range(1, 5).Select(d => new TramoDeAtencion(d, new TimeOnly(8, 0), new TimeOnly(17, 0)))]).Valor;
         _expediente = Expediente.Presentar(Institucion, NumeroDeExpediente.Crear(2026, 7), TramiteCongelado.Desde(tramite), _solicitante,
             Guid.NewGuid(), Presentado, horario, new HashSet<DateOnly>()).Valor.Expediente;
-        _repositorio.Agregar(new ExpedienteParaGestion(_expediente, "idx-solicitante", "idx-solicitante", RelacionConElBeneficiario.Propio, "rosa@ejemplo.pe"));
+        _repositorio.Agregar(new ExpedienteParaGestion(
+            _expediente, "idx-solicitante", "idx-solicitante", RelacionConElBeneficiario.Propio, "rosa@ejemplo.pe", Guid.NewGuid(), null));
         _expedientes.Expedientes.Add(_expediente);
     }
 
@@ -293,6 +298,35 @@ public sealed class SubsanacionTests
 
         Assert.Null(seguimiento.Observacion);
         Assert.False(seguimiento.PlazoSuspendido);
+    }
+
+    // Enmienda 20 (T406, FR-250, FR-294): la observación se notifica en la casilla
+
+    [Fact]
+    public async Task El_seguimiento_trae_cuando_surte_efecto_la_notificacion_de_la_observacion()
+    {
+        _reloj.AhoraUtc = new DateTimeOffset(2026, 9, 4, 23, 0, 0, TimeSpan.Zero); // viernes a las 18:00 en Lima
+        await ObservarAsync();
+
+        var observacion = (await _misExpedientes.ObtenerAsync(_solicitante, _expediente.Id, Ct)).Valor.Observacion!;
+
+        Assert.Equal(new DateTimeOffset(2026, 9, 7, 13, 0, 0, TimeSpan.Zero), observacion.SurteEfectoEn); // lunes a las 8:00
+        Assert.Equal(new DateTimeOffset(2026, 9, 9, 22, 0, 0, TimeSpan.Zero), observacion.SubsanarHasta);
+    }
+
+    [Fact]
+    public async Task La_constancia_de_notificacion_trae_cuando_surte_efecto()
+    {
+        _reloj.AhoraUtc = new DateTimeOffset(2026, 9, 4, 23, 0, 0, TimeSpan.Zero);
+        await ObservarAsync();
+
+        var constancias = (await _misExpedientes.ConstanciasAsync(_solicitante, _expediente.Id, Ct)).Valor;
+
+        var constancia = Assert.Single(constancias);
+        Assert.Equal(TipoDeConstancia.Notificacion, constancia.Tipo);
+        Assert.Equal(new DateTimeOffset(2026, 9, 4, 23, 0, 0, TimeSpan.Zero), constancia.EmitidaEn);
+        Assert.Equal(new DateTimeOffset(2026, 9, 7, 13, 0, 0, TimeSpan.Zero), constancia.SurteEfectoEn);
+        Assert.Equal(constancia, (await _misExpedientes.ConstanciaAsync(_solicitante, constancia.Id, Ct)).Valor);
     }
 
     // Enmienda 19 (T399, FR-292): el documento corregido responde a un requisito observado y reemplaza al anterior

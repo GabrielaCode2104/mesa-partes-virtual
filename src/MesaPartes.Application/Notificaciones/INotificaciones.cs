@@ -1,0 +1,47 @@
+using MesaPartes.Domain.Compartido;
+using MesaPartes.Domain.Notificaciones;
+
+namespace MesaPartes.Application.Notificaciones;
+
+/// <summary>
+/// Notificación de la casilla tal como la ve su titular (esquema <c>Notificacion</c>; enmienda 20, FR-294). No lleva el estado de
+/// los avisos por correo y SMS, que el contrato omite hasta T303.
+/// </summary>
+public sealed record NotificacionVista(
+    Guid Id, string Tipo, string Titulo, string NumeroExpediente, Guid ExpedienteId, Guid? ConstanciaId, DateTimeOffset DepositadaEn,
+    DateTimeOffset SurteEfectoEn, DateTimeOffset? PrimeraLecturaEn, DateTimeOffset? PlazoConfirmacionHasta);
+
+/// <summary>Una página de notificaciones del titular y cuántas tiene sin leer en total (<c>listarNotificaciones</c>).</summary>
+public sealed record NotificacionesDeLaCasilla(IReadOnlyList<NotificacionVista> Notificaciones, int SinLeer);
+
+/// <summary>Una notificación con el número visible de su expediente y su constancia de notificación, si tiene una.</summary>
+public sealed record NotificacionEnCasilla(NotificacionDeCasilla Notificacion, string NumeroExpediente, Guid? ConstanciaId);
+
+/// <summary>
+/// Casos de uso del titular sobre las notificaciones de su casilla (FR-249, FR-294, PA-12). La notificación de otro titular o de
+/// otra institución es <c>no_encontrado</c>, igual que una inexistente.
+/// </summary>
+public interface INotificaciones
+{
+    /// <summary>Las notificaciones del titular, de la más reciente a la más antigua, de 20 en 20; con <paramref name="tipo"/>, solo ese tipo.</summary>
+    Task<NotificacionesDeLaCasilla> ListarAsync(Guid titularId, string? tipo, int pagina, CancellationToken cancelacion);
+
+    /// <summary>Abre la notificación: registra la primera lectura una sola vez (acuse automático, PA-12) y la audita.</summary>
+    Task<Resultado<NotificacionVista>> AbrirAsync(Guid titularId, Guid notificacionId, CancellationToken cancelacion);
+}
+
+/// <summary>Puerto de las notificaciones de la casilla del titular en la institución activa (filtro global y RLS).</summary>
+public interface IRepositorioDeNotificaciones
+{
+    /// <summary>Una página de las notificaciones de la casilla del titular, de la más reciente a la más antigua.</summary>
+    Task<IReadOnlyList<NotificacionEnCasilla>> DelTitularAsync(Guid titularId, string? tipo, int saltar, int tomar, CancellationToken cancelacion);
+
+    /// <summary>Cuántas notificaciones de la casilla del titular no tienen primera lectura.</summary>
+    Task<int> SinLeerAsync(Guid titularId, CancellationToken cancelacion);
+
+    /// <summary>La notificación de la casilla del titular, con seguimiento de cambios; nula si no existe o es de otra casilla.</summary>
+    Task<NotificacionEnCasilla?> DelTitularAsync(Guid titularId, Guid notificacionId, CancellationToken cancelacion);
+
+    /// <summary>Guarda la lectura y los eventos de auditoría de la unidad de trabajo.</summary>
+    Task GuardarCambiosAsync(CancellationToken cancelacion);
+}
