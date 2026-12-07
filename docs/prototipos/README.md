@@ -373,6 +373,46 @@ La versión 41 del lienzo (identificador `1796331930-0e7f`, 2026-12-03) recoge l
 
 Las pantallas 41 y 51 no cambian. La 41 ya mostraba el monto en grande y la 51 ya decía «Mostrar credencial». La implementación se corrige para seguirlas (T368 y T383). Las variantes de escritorio de las pantallas del administrado no se dibujan en esta versión. Las rige RNF-30 (encabezado a todo lo ancho con la navegación, columnas dentro de 72 rem y la barra de desplazamiento reservada), con la casilla en laptop (pantalla 31) como referencia del encabezado. Los textos y fechas de las demás pantallas del lienzo se corrigen en la implementación (T372 y T373) sin otra versión del lienzo.
 
+## Versión 41 del lienzo: pantallas de escritorio del bloque 2
+
+La versión 41 del lienzo incluye las variantes de escritorio de las pantallas del administrado y de la invitación del personal. El lienzo completo está en https://claude.ai/artifact/6cquTRuH3FTfAtpZ2z4EbC. Como no se puede abrir desde el repositorio, la fuente de verdad visual es la carpeta `docs/prototipos/v41`, que guarda cada pantalla como HTML (`*.dc.html`) y su `LEEME.md`. Las etiquetas `{{ }}`, `sc-if` y `sc-for` solo sirven en el lienzo y no se copian; los archivos se leen para tomar medidas, colores, tipografía, textos y estructura.
+
+Pantallas nuevas de escritorio (14 archivos):
+
+| Archivo | Pantalla |
+|---------|----------|
+| `LoginEscritorio` | Ingreso, «Ingresar a Mesa de Partes Virtual» |
+| `CasillaEscritorio` | Casilla del administrado |
+| `CatalogoPublicoEscritorio` | Catálogo de trámites en cuadrícula |
+| `TramiteDetalleEscritorio` | Detalle del trámite |
+| `PresentarParaEscritorio`, `PresentarAdjuntosEscritorio`, `PresentarEnviarEscritorio` | Asistente de presentar, pasos 2, 3 y 4 |
+| `TramitePresentadoEscritorio` | Trámite presentado, con «Pagar ahora» como única acción principal |
+| `PagoResultadoEscritorio` | Pago aprobado |
+| `ConstanciaEscritorio` | Constancia en hoja con proporción A4 |
+| `SegundoFactorConfigurarEscritorio` | Configurar el segundo factor, con pasos numerados y QR |
+| `InvitacionDatosEscritorio` | Activar la invitación del personal |
+| `PersonalListaEscritorio` | Lista de personal con «Reenviar invitación» y «Cancelar invitación» |
+| `BandejaMesa` | Bandeja de mesa de partes con la pestaña «En trámite» |
+
+Reglas de diseño de escritorio (obligatorias):
+
+1. Los botones miden lo que mide su texto en escritorio. Nunca ocupan todo el ancho.
+2. Los formularios cortos van en una tarjeta angosta y centrada de unos 28 a 32 rem.
+3. Los asistentes van en una columna centrada de unos 40 rem, con indicador numerado de pasos.
+4. Cada pantalla tiene un solo ancho de contenido.
+5. El catálogo se muestra en cuadrícula de 2 a 3 columnas.
+6. Las constancias se muestran como hoja con proporción A4.
+7. La navegación es una barra superior con migas de pan donde hay jerarquía.
+8. Cada pantalla tiene una sola acción principal. En «Trámite presentado» es «Pagar ahora» y las demás son enlaces.
+9. La pantalla del segundo factor lleva pasos numerados, QR centrado y una sola caja con la clave y el botón de copiar debajo.
+10. Las tarjetas de resumen muestran la etiqueta arriba y el valor abajo.
+11. El número de expediente y los sellos nunca se parten en dos líneas.
+12. La bandeja de mesa de partes tiene la pestaña «En trámite», de solo lectura, con los expedientes derivados.
+13. No hay columnas de acciones vacías. Si una fila no tiene acciones se escribe «Sin acciones».
+14. Los invitados tienen «Reenviar invitación» y «Cancelar invitación».
+
+Reglas de texto: en la aplicación se trata de usted (el tuteo es solo del chat), sin dos puntos en medio de los textos, con fechas `dd/mm/aaaa` y horas con «a. m.» y «p. m.».
+
 ## Identidad visual de los prototipos
 
 Paleta base (RNF-14): pergamino `#F3EBDD`, papel viejo `#E6D7B8`, tinta sepia `#3B2A1A`, lacre `#7A2E22`, cuero verde `#2F4A3A` y dorado `#A8823F` (solo decorativo). Tipografías: Libre Baskerville para títulos y Source Serif 4 para textos y formularios. Los estados se muestran como sellos y los separadores como filetes. El color y el logotipo de cada institución se aplican como acento. Los tokens quedan definidos en `specs/001-instituciones-auth-casilla/plan.md`.
