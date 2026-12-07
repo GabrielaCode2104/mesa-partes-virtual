@@ -800,6 +800,9 @@ paths:
     get:
       tags: [Gestión]
       summary: Conteo de expedientes por vencer y vencidos
+      description: |
+        Enmienda 22 (FR-301): además de los totales devuelve la lista completa de los expedientes por vencer y vencidos
+        (`expedientesPorVencer` y `expedientesVencidos`), con el mismo alcance que los totales.
       operationId: obtenerAlertas
       responses:
         '200':
@@ -2325,6 +2328,30 @@ components:
           type: integer
         vencidos:
           type: integer
+        expedientesPorVencer:
+          type: array
+          description: |
+            Enmienda 22 (FR-301). Lista completa de los expedientes por vencer, con el mismo alcance que `porVencer` y
+            ordenada por vencimiento. Nunca sale de la página visible de la bandeja. **Planificado**: no está implementado.
+          items:
+            $ref: '#/components/schemas/AlertaDeExpediente'
+        expedientesVencidos:
+          type: array
+          description: |
+            Enmienda 22 (FR-301). Lista completa de los expedientes vencidos, con el mismo alcance que `vencidos` y
+            ordenada por vencimiento, sin tope para que ningún vencido quede fuera. **Planificado**: no está implementado.
+          items:
+            $ref: '#/components/schemas/AlertaDeExpediente'
+    AlertaDeExpediente:
+      type: object
+      required: [id, numero]
+      properties:
+        id:
+          type: string
+          format: uuid
+        numero:
+          type: string
+          pattern: '^[0-9]{4}-[0-9]{6}$'
     Movimiento:
       type: object
       required: [secuencia, accion, creadoEn, estadoNuevo]
