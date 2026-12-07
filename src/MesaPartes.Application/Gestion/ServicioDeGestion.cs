@@ -340,6 +340,13 @@ public sealed class ServicioDeGestion(
             return Resultado.Fallo<ExpedienteDeGestionVista>(await ConflictoAsync(actor, expediente.Id, cancelacion));
         }
 
+        // Los avisos encolados en «despues» se publican solo después de guardar (IBandejaDeSalida); si el proceso muere antes,
+        // el barrido recurrente los publica (T408).
+        if (despues is not null)
+        {
+            await bandeja.PublicarPendientesAsync(cancelacion);
+        }
+
         return await VistaAsync(actor, expediente, cancelacion);
     }
 

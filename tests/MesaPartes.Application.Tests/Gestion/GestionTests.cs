@@ -480,6 +480,9 @@ public sealed class GestionTests
             Assert.Equal("07/09/2026 8:00", mensaje.Parametros["surte_efecto"]);
             Assert.DoesNotContain("no está firmada", string.Join(' ', mensaje.Parametros.Values), StringComparison.Ordinal);
         }
+
+        // T408: los avisos se publican después de guardar, como en la presentación y los pagos (IBandejaDeSalida).
+        Assert.Equal(1, _bandeja.Publicaciones);
     }
 
     [Fact]
@@ -506,6 +509,7 @@ public sealed class GestionTests
         Assert.Empty(_repositorio.Observaciones);
         Assert.Empty(_repositorio.Notificaciones);
         Assert.Empty(_repositorio.Constancias);
+        Assert.Equal(0, _bandeja.Publicaciones); // no se guardó nada: no se publica ningún aviso
     }
 
     [Fact]
