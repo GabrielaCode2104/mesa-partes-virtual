@@ -14,7 +14,7 @@ import { clienteDeApi, resolver } from '../../../api/cliente'
 import { ErrorDeApi } from '../../../api/errores'
 import { fechaDeLima, fechaYHoraDeLima } from '../../../api/formatoDeFechas'
 import { textoDelEstado, useMisConstancias, useMisExpedientes } from '../../../api/presentacion'
-import { Aviso, Boton, DosColumnas, Filete, Sello } from '../../../componentes'
+import { AnchoDePantalla, Aviso, Boton, Filete, Sello } from '../../../componentes'
 import { RUTAS, rutaDeLaConstancia, rutaDelExpediente, rutaDelPago } from '../../../rutas/areas'
 import { useAvisosPorSms } from '../../comun/ContextoDeInstitucion'
 import { porCorreoYSms } from '../../comun/avisosPorSms'
@@ -59,21 +59,24 @@ export function PantallaDeCasilla({ cliente = clienteDeApi }: PropiedadesDeLaCas
     { rotulo: 'Documentos', cantidad: contadores.documentos },
   ]
 
-  // T382 (RNF-30): el sello, el botón y los contadores a la izquierda; las pestañas con su contenido, a la derecha.
+  // T412 (RNF-31, lienzo versión 41): en escritorio una sola columna de 50 rem, con «Presentar un trámite» a la derecha del título,
+  // los contadores con la etiqueta arriba y el valor abajo, y las pestañas debajo. En el celular se conserva el sello.
   return (
-    <DosColumnas
-      izquierda={
-        <>
-      {sesion.data?.nombres ? <p className="text-sm text-tinta-suave">{`Casilla de ${sesion.data.nombres}`}</p> : null}
+    <AnchoDePantalla ancho="casilla" className="flex flex-col gap-4 lg:gap-6">
+      {sesion.data?.nombres ? <p className="text-sm text-tinta-suave lg:hidden">{`Casilla de ${sesion.data.nombres}`}</p> : null}
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="font-titulo text-2xl leading-snug">Su casilla electrónica</h1>
-          <p className="mt-1.5 text-base text-tinta-suave">Domicilio digital ante la institución</p>
+          <h1 className="font-titulo text-2xl leading-snug lg:text-[1.625rem] lg:font-normal">Su casilla electrónica</h1>
+          <p className="mt-1.5 text-base text-tinta-suave">
+            Domicilio digital ante la institución
+            <span className="hidden lg:inline">{`. Activa desde el ${fechaDeLima(activadaEn)}.`}</span>
+          </p>
         </div>
         <div
           role="img"
           aria-label={`Casilla activa desde el ${fechaDeLima(activadaEn)}`}
-          className="flex size-19 shrink-0 -rotate-12 items-center justify-center rounded-full border-2 border-cuero-verde text-center text-[0.6875rem] leading-snug tracking-widest text-cuero-verde"
+          className="flex size-19 shrink-0 -rotate-12 items-center justify-center rounded-full border-2 border-cuero-verde text-center text-[0.6875rem] leading-snug tracking-widest text-cuero-verde lg:hidden"
         >
           <span aria-hidden="true">
             CASILLA
@@ -88,23 +91,18 @@ export function PantallaDeCasilla({ cliente = clienteDeApi }: PropiedadesDeLaCas
       <Boton asChild anchoCompleto>
         <Link to={RUTAS.administrado.tramites}>Presentar un trámite</Link>
       </Boton>
-      <div className="grid grid-cols-3 gap-2">
+      </div>
+      <div className="grid grid-cols-3 gap-2 lg:gap-4">
         {contadoresVisibles.map(({ rotulo, cantidad }) => (
-          <div key={rotulo} className="rounded-tarjeta bg-papel-viejo px-2 py-3 text-center">
-            <p className="font-titulo text-2xl">{cantidad}</p>
-            <p className="mt-1 text-sm">{rotulo}</p>
+          <div key={rotulo} className="rounded-tarjeta bg-papel-viejo px-2 py-3 text-center lg:border lg:border-filete lg:bg-pergamino lg:px-5 lg:py-4 lg:text-left">
+            <p className="text-sm lg:text-tinta-suave">{rotulo}</p>
+            <p className="mt-1 font-titulo text-2xl lg:text-[1.75rem]">{cantidad}</p>
           </div>
         ))}
       </div>
-        </>
-      }
-      derecha={
-        <>
       <Filete />
       <PestanasDeLaCasilla cliente={cliente} contadores={contadores} />
-        </>
-      }
-    />
+    </AnchoDePantalla>
   )
 }
 

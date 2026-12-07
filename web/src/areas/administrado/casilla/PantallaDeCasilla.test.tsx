@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { columnaDe, problema, renderizar, simularApi } from '../../../pruebas/ayudas'
+import { problema, renderizar, simularApi } from '../../../pruebas/ayudas'
 import { ProveedorDeInstitucion } from '../../comun/ContextoDeInstitucion'
 import { PantallaDeCasilla } from './PantallaDeCasilla'
 
@@ -88,22 +88,35 @@ describe('PantallaDeCasilla (pantalla 4)', () => {
     expect(sello).toBeInTheDocument()
     expect(sello).toHaveTextContent('22/11/2026')
     for (const rotulo of ['Notificaciones', 'Solicitudes', 'Documentos']) {
-      expect(screen.getByText(rotulo).previousElementSibling).toHaveTextContent('0')
+      // RNF-31 (regla 10): la etiqueta va arriba y el valor abajo.
+      expect(screen.getByText(rotulo).nextElementSibling).toHaveTextContent('0')
     }
   })
 
-  it('en el escritorio el sello, el botón y los contadores van a la izquierda y las pestañas a la derecha (T382, RNF-30)', async () => {
+  it('T412: en el escritorio es una sola columna de 50 rem con la fecha de activación en el subtítulo y «Presentar un trámite» al ancho de su texto (RNF-31)', async () => {
     mostrar()
     await screen.findByRole('heading', { level: 1, name: 'Su casilla electrónica' })
 
-    const izquierda = within(columnaDe('izquierda'))
-    expect(izquierda.getByRole('heading', { level: 1, name: 'Su casilla electrónica' })).toBeInTheDocument()
-    expect(izquierda.getByRole('img', { name: 'Casilla activa desde el 22/11/2026' })).toBeInTheDocument()
-    expect(izquierda.getByRole('link', { name: 'Presentar un trámite' })).toBeInTheDocument()
-    expect(izquierda.getByText('Notificaciones')).toBeInTheDocument()
-    expect(izquierda.queryByRole('tablist')).not.toBeInTheDocument()
+    const columna = document.querySelector('[data-ancho="casilla"]')
+    expect(columna).not.toBeNull()
+    expect(columna).toHaveClass('lg:max-w-[50rem]')
+    expect(document.querySelector('[data-columna]')).toBeNull()
 
-    expect(within(columnaDe('derecha')).getByRole('tablist', { name: 'Contenido de la casilla' })).toBeInTheDocument()
+    const dentro = within(columna as HTMLElement)
+    expect(dentro.getByRole('heading', { level: 1, name: 'Su casilla electrónica' })).toBeInTheDocument()
+    expect(dentro.getByText(/Activa desde el 22\/11\/2026/)).toBeInTheDocument()
+    const presentar = dentro.getByRole('link', { name: 'Presentar un trámite' })
+    expect(presentar).toHaveClass('lg:w-auto')
+    expect(dentro.getByText('Notificaciones')).toBeInTheDocument()
+    expect(dentro.getByRole('tablist', { name: 'Contenido de la casilla' })).toBeInTheDocument()
+  })
+
+  it('T412: «Presentar un trámite» es la única acción principal de la pantalla (RNF-31, regla 8)', async () => {
+    mostrar()
+    await screen.findByRole('heading', { level: 1, name: 'Su casilla electrónica' })
+
+    const principales = screen.getAllByRole('link').filter((enlace) => enlace.className.includes('bg-lacre'))
+    expect(principales.map((enlace) => enlace.textContent)).toEqual(['Presentar un trámite'])
   })
 
   it('explica que no hay contenido todavía (FR-016)', async () => {
@@ -221,7 +234,7 @@ describe('PantallaDeCasilla (pantalla 4)', () => {
     expect(elementos[1]).toHaveTextContent('En revisión')
     expect(elementos[1]).not.toHaveTextContent('Para ')
     expect(within(elementos[1]!).getByRole('link', { name: 'Ver seguimiento del 2026-000001' })).toHaveAttribute('href', '/expedientes/e1')
-    expect(screen.getByText('Solicitudes').previousElementSibling).toHaveTextContent('2')
+    expect(screen.getByText('Solicitudes').nextElementSibling).toHaveTextContent('2')
     expect(screen.queryByRole('heading', { name: 'Su casilla está lista' })).toBeNull()
   })
 
