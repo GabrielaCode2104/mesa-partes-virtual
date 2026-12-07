@@ -25,8 +25,8 @@ public static class EstadoDeAviso
 /// Notificación depositada en la casilla del solicitante (FR-248 a FR-251, FR-294; data-model.md <c>notificaciones_casilla.*</c>).
 /// Surte efecto en el instante del depósito si ocurre dentro del horario de atención de un día hábil y, si no, a primera hora del
 /// siguiente día hábil (Ley 31736, FR-250), con el mismo siguiente momento hábil de <see cref="CalculadoraDePlazos"/>. La primera
-/// lectura es el acuse de recibo automático (PA-12) y no cambia con las siguientes. Por ahora solo se depositan observaciones
-/// (enmienda 20); la respuesta llega con el corte 5.
+/// lectura es el acuse de recibo automático (PA-12) y no cambia con las siguientes. Se depositan observaciones (enmienda 20) y la
+/// respuesta del expediente (enmienda 23).
 /// </summary>
 public sealed class NotificacionDeCasilla : IPerteneceAInstitucion
 {
@@ -90,11 +90,44 @@ public sealed class NotificacionDeCasilla : IPerteneceAInstitucion
         });
     }
 
-    /// <summary>Deposita la respuesta del expediente con el documento firmado (enmienda 23, FR-248, FR-250, FR-251).</summary>
+    /// <summary>Días hábiles que tiene el administrado para confirmar la recepción de la respuesta (FR-251).</summary>
+    public const int DiasHabilesParaConfirmar = 5;
+
+    /// <summary>
+    /// Deposita la respuesta del expediente con el documento firmado (enmienda 23, FR-248, FR-250, FR-251). El título lleva solo
+    /// el número, nunca el resultado. El plazo para confirmar son cinco días hábiles contados desde que surte efecto, que es el
+    /// día cero. Sin horario de atención o sin días hábiles responde el error de la calculadora.
+    /// </summary>
     public static Resultado<NotificacionDeCasilla> DeRespuesta(
         Guid institucionId, Guid expedienteId, Guid casillaId, Guid adjuntoId, NumeroDeExpediente numero, DateTimeOffset depositadaEn,
         HorarioDeAtencion horario, IReadOnlySet<DateOnly> diasInhabiles)
-        => throw new NotImplementedException();
+    {
+        var efecto = SurteEfecto(depositadaEn, horario, diasInhabiles);
+        if (efecto.EsFallo)
+        {
+            return Resultado.Fallo<NotificacionDeCasilla>(efecto.Error!);
+        }
+
+        var confirmacion = CalculadoraDePlazos.Calcular(efecto.Valor, DiasHabilesParaConfirmar, horario, diasInhabiles);
+        if (confirmacion.EsFallo)
+        {
+            return Resultado.Fallo<NotificacionDeCasilla>(confirmacion.Error!);
+        }
+
+        return Resultado.Exito(new NotificacionDeCasilla
+        {
+            Id = Guid.CreateVersion7(),
+            InstitucionId = institucionId,
+            ExpedienteId = expedienteId,
+            CasillaId = casillaId,
+            Tipo = TipoDeNotificacion.Respuesta,
+            Titulo = $"Respuesta del expediente {numero}",
+            AdjuntoId = adjuntoId,
+            DepositadaEn = depositadaEn,
+            SurteEfectoEn = efecto.Valor,
+            PlazoConfirmacionHasta = confirmacion.Valor.VenceEn,
+        });
+    }
 
     /// <summary>
     /// Cuándo surte efecto un depósito hecho en <paramref name="depositadaEn"/> (FR-250): el siguiente momento hábil, que es el

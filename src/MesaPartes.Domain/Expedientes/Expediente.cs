@@ -781,14 +781,91 @@ public sealed class Expediente : IPerteneceAInstitucion
     /// Notifica la respuesta firmada (FR-248, FR-250, FR-303): deposita en la casilla del solicitante la notificación de tipo
     /// <c>respuesta</c> con el documento de la firma vigente y deja el expediente notificado, con el movimiento <c>notificado</c>.
     /// </summary>
+    /// <remarks>
+    /// Notifica mesa de partes en cualquier área o el responsable del área actual (<c>sin_permiso</c> si es de otra área); el
+    /// director no notifica (<c>transicion_no_permitida</c>). La huella del documento la comprueba Application antes de llamar,
+    /// porque el expediente no lee el almacén (FR-304). No cambia el área ni la persona asignada.
+    /// </remarks>
     public Resultado<CambioDeGestion> Notificar(
         ActorDeGestion actor, Firma firmaVigente, Guid casillaDelSolicitante, HorarioDeAtencion horario, IReadOnlySet<DateOnly> diasInhabiles,
         int secuencia, DateTimeOffset ahora)
-        => throw new NotImplementedException();
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        ArgumentNullException.ThrowIfNull(firmaVigente);
 
-    /// <summary>Archiva un expediente notificado con motivo (FR-303).</summary>
+        if (firmaVigente.ExpedienteId != Id)
+        {
+            throw new ArgumentException("La firma es de otro expediente.", nameof(firmaVigente));
+        }
+
+        if (!TablaDeTransiciones.Permite(Estado, AccionDeTransicion.Notificar, actor.Rol))
+        {
+            return TransicionNoPermitida();
+        }
+
+        if (actor.Rol != Roles.MesaDePartes && actor.AreaId != AreaActualId)
+        {
+            return SinPermiso("Este expediente está en otra área.");
+        }
+
+        var notificacion = NotificacionDeCasilla.DeRespuesta(
+            InstitucionId, Id, casillaDelSolicitante, firmaVigente.AdjuntoId, NumeroDeExpediente.Crear(Anio, Numero), ahora, horario, diasInhabiles);
+        if (notificacion.EsFallo)
+        {
+            return Resultado.Fallo<CambioDeGestion>(notificacion.Error!);
+        }
+
+        var anterior = Estado;
+        Estado = EstadoDeExpediente.Notificado;
+        Version++;
+
+        return Resultado.Exito(new CambioDeGestion(
+        [
+            NuevoMovimiento(AccionDeMovimiento.Notificado, actor.Id, actor.Rol, secuencia, ahora, anterior),
+        ])
+        {
+            Notificacion = notificacion.Valor,
+        });
+    }
+
+    /// <summary>
+    /// Archiva un expediente notificado con motivo (FR-303): mesa de partes en cualquier área, o el responsable de área o el
+    /// director del área actual (<c>sin_permiso</c> si es de otra). El motivo, recortado, va en el movimiento <c>archivado</c>.
+    /// Un resuelto sin notificar no se archiva (<c>transicion_no_permitida</c>).
+    /// </summary>
     public Resultado<CambioDeGestion> Archivar(ActorDeGestion actor, string? motivo, int secuencia, DateTimeOffset ahora)
-        => throw new NotImplementedException();
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+
+        if (!TablaDeTransiciones.Permite(Estado, AccionDeTransicion.Archivar, actor.Rol))
+        {
+            return TransicionNoPermitida();
+        }
+
+        if (!EsMotivoValido(motivo))
+        {
+            return Invalido("Escriba el motivo del archivo.");
+        }
+
+        if (ExcedeElLargoMaximo(motivo))
+        {
+            return Invalido($"El motivo del archivo puede tener hasta {LongitudMaximaDelComentario} caracteres. Acórtelo y vuelva a archivar.");
+        }
+
+        if (actor.Rol != Roles.MesaDePartes && actor.AreaId != AreaActualId)
+        {
+            return SinPermiso("Este expediente está en otra área.");
+        }
+
+        var anterior = Estado;
+        Estado = EstadoDeExpediente.Archivado;
+        Version++;
+
+        return Resultado.Exito(new CambioDeGestion(
+        [
+            NuevoMovimiento(AccionDeMovimiento.Archivado, actor.Id, actor.Rol, secuencia, ahora, anterior, comentario: motivo!.Trim()),
+        ]));
+    }
 
     /// <summary>Movimiento de la hoja de ruta de este expediente; el estado nuevo es el actual salvo que se indique otro.</summary>
     private Movimiento NuevoMovimiento(
