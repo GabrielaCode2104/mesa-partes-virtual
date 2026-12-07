@@ -23,7 +23,7 @@ import {
 } from '../../../api/gestion'
 import { megabytes } from '../../../api/presentacion'
 import { Aviso, Boton, Sello } from '../../../componentes'
-import { rutaDeVerificarYDerivar } from '../../../rutas/areas'
+import { rutaDeResolver, rutaDeVerificarYDerivar } from '../../../rutas/areas'
 import { mensajeDe } from '../../institucion/comunes'
 import { DialogoDeMotivo } from '../DialogoDeMotivo'
 import {
@@ -104,6 +104,7 @@ function Contenido({
   const archivable = acciones.includes('archivar_no_presentado') && expediente.observacion?.vencida === true
   const ofrece = {
     verificar: acciones.includes('verificar_y_derivar'),
+    resolver: acciones.includes('resolver'),
     tomar: acciones.includes('tomar'),
     devolver: acciones.includes('devolver'),
     enviar: acciones.includes('enviar_a_aprobacion'),
@@ -276,6 +277,15 @@ function Contenido({
           <div>
             <Boton asChild>
               <Link to={rutaDeVerificarYDerivar(expediente.id)}>Verificar los requisitos</Link>
+            </Boton>
+          </div>
+        ) : null}
+
+        {/* T448 (FR-246): la decisión y la firma se hacen en la pantalla 58, que se abre en la misma pestaña (FR-289). */}
+        {ofrece.resolver ? (
+          <div>
+            <Boton asChild>
+              <Link to={rutaDeResolver(expediente.id)}>Revisar y firmar</Link>
             </Boton>
           </div>
         ) : null}

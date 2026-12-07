@@ -173,4 +173,13 @@ describe('mensajes de error (RNF-16)', () => {
   it('el mensaje de un correo no disponible pide usar otro', () => {
     expect(mensajeParaCodigo('correo_no_disponible')).toContain('Use otro correo')
   })
+
+  it('T448: sin permiso tiene su propio mensaje en lenguaje simple, con usted y sin dos puntos en medio', () => {
+    const mensaje = mensajeParaCodigo('sin_permiso')
+
+    expect(mensaje).not.toBe(MENSAJE_GENERICO)
+    expect(mensaje).not.toMatch(/inesperado/)
+    expect(mensaje).toMatch(/\b(su|usted)\b/i)
+    expect(mensaje).not.toMatch(/[:;]/)
+  })
 })

@@ -30,6 +30,9 @@ export const MENSAJES_POR_CODIGO: Readonly<Record<string, string>> = {
   validacion: 'Algunos datos no son válidos. Revise los campos marcados y corríjalos para continuar.',
   no_autenticado: 'Su sesión no está activa. Inicie sesión para continuar.',
   prohibido: 'Su cuenta no tiene permiso para hacer esto. Si cree que es un error, pida ayuda al administrador de su institución.',
+  // T448: lo devuelve la API cuando el rol o el área de la persona no permiten la acción o la bandeja.
+  sin_permiso:
+    'Su rol o su área no permiten esta acción en este expediente. Vuelva a su bandeja y elija otra opción. Si cree que es un error, pida ayuda al administrador de su institución.',
   accion_no_permitida: 'Esta acción no se puede realizar en este momento. Vuelva a la pantalla anterior y elija otra opción.',
   no_encontrado: 'No encontramos lo que busca. Puede que ya no exista. Vuelva al inicio e inténtelo de nuevo.',
   demasiadas_solicitudes: 'Hizo demasiados intentos. Espere un momento e inténtelo de nuevo.',

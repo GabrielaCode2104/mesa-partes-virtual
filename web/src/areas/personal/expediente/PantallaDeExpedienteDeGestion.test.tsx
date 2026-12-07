@@ -320,6 +320,23 @@ describe('PantallaDeExpedienteDeGestion (pantalla 55)', () => {
     expect(screen.queryByRole('button', { name: /Aprobar|Denegar|Firmar/ })).not.toBeInTheDocument()
   })
 
+  it('T448: con resolver, el director ve «Revisar y firmar», que abre la pantalla 58 en la misma pestaña (FR-289)', async () => {
+    mostrar(() => expedienteDerivado({ estado: 'para_aprobacion', version: 4, accionesPermitidas: ['resolver', 'devolver'] }))
+
+    const enlace = await screen.findByRole('link', { name: 'Revisar y firmar' })
+    expect(enlace).toHaveAttribute('href', '/institucion/expedientes/e1/resolver')
+    expect(enlace).not.toHaveAttribute('target')
+    expect(screen.queryByText('No tiene acciones disponibles para este expediente.')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Aprobar|Denegar|Firmar/ })).not.toBeInTheDocument()
+  })
+
+  it('T448: quien no tiene resolver no ve «Revisar y firmar» aunque el expediente esté para aprobación', async () => {
+    mostrar(() => expedienteDerivado({ estado: 'para_aprobacion', version: 4, accionesPermitidas: [] }))
+
+    expect(await screen.findByText('No tiene acciones disponibles para este expediente.')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Revisar y firmar' })).not.toBeInTheDocument()
+  })
+
   it('una persona sin acciones sobre el expediente lo dice y no ofrece botones', async () => {
     mostrar(() => expedienteDerivado({ accionesPermitidas: [] }))
 
