@@ -426,6 +426,10 @@ function ObservacionVigente({ observacion }: { observacion: NonNullable<Expedien
           ? `La subsanación venció el ${fechaYHoraDeLima(observacion.subsanarHasta)}`
           : `Subsanar hasta el ${fechaYHoraDeLima(observacion.subsanarHasta)}`}
       </p>
+      {/* T409 (enmienda 20, FR-294): cuándo surte efecto la notificación de la observación en la casilla del solicitante. */}
+      {observacion.surteEfectoEn ? (
+        <p className="text-sm text-tinta-suave">{`La notificación surte efecto el ${fechaYHoraDeLima(observacion.surteEfectoEn)}`}</p>
+      ) : null}
     </section>
   )
 }

@@ -8,10 +8,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { Mail } from 'lucide-react'
 import { useState } from 'react'
-import { Link, Navigate } from 'react-router'
+import { Link, Navigate, useNavigate } from 'react-router'
+import { type NotificacionDeCasilla, useAbrirNotificacion, useNotificacionesDeLaCasilla } from '../../../api/casilla'
 import { clienteDeApi, resolver } from '../../../api/cliente'
 import { ErrorDeApi } from '../../../api/errores'
-import { fechaDeLima } from '../../../api/formatoDeFechas'
+import { fechaDeLima, fechaYHoraDeLima } from '../../../api/formatoDeFechas'
 import { textoDelEstado, useMisConstancias, useMisExpedientes } from '../../../api/presentacion'
 import { Aviso, Boton, DosColumnas, Filete, Sello } from '../../../componentes'
 import { RUTAS, rutaDeLaConstancia, rutaDelExpediente, rutaDelPago } from '../../../rutas/areas'
@@ -117,7 +118,7 @@ const PESTANAS: readonly { id: Pestana; rotulo: string; contador: 'solicitudes' 
 
 /**
  * Pestañas de la casilla (pantalla 44, T256, FR-215, R-212): Solicitudes lista los expedientes del titular con su estado, para quién
- * son y el enlace al seguimiento; Documentos, sus constancias (T366); Avisos explica dónde estarán hasta el corte 5.
+ * son y el enlace al seguimiento; Documentos, sus constancias (T366); Avisos, las notificaciones de la casilla (T409).
  */
 function PestanasDeLaCasilla({
   cliente,
@@ -151,11 +152,87 @@ function PestanasDeLaCasilla({
       </div>
       <div role="tabpanel" id={`panel-${elegida}`} aria-labelledby={`pestana-${elegida}`}>
         {elegida === 'solicitudes' ? <Solicitudes consulta={expedientes} /> : null}
-        {elegida === 'avisos' ? (
-          <p className="py-2 text-base text-tinta-suave">No tiene avisos. Aquí verá los avisos de la institución sobre sus trámites, como un plazo por vencer.</p>
-        ) : null}
+        {elegida === 'avisos' ? <Avisos cliente={cliente} /> : null}
         {elegida === 'documentos' ? <Documentos cliente={cliente} /> : null}
       </div>
+    </div>
+  )
+}
+
+/**
+ * Pestaña Avisos (T409, enmienda 20, FR-294, PA-12): las notificaciones de la casilla, de la más reciente a la más antigua, cada una
+ * con su título, el expediente, cuándo se depositó, cuándo surte efecto y el sello «Sin leer» hasta la primera lectura. «Abrir»
+ * registra la lectura (no hay botón de confirmación) y lleva al seguimiento del expediente.
+ */
+function Avisos({ cliente }: { cliente: typeof clienteDeApi }) {
+  const consulta = useNotificacionesDeLaCasilla(cliente)
+  const abrir = useAbrirNotificacion(cliente)
+  const navegar = useNavigate()
+
+  if (consulta.isPending) {
+    return (
+      <p role="status" aria-busy="true" className="py-2 text-base">
+        Cargando sus avisos…
+      </p>
+    )
+  }
+  if (consulta.isError) {
+    return (
+      <Aviso tono="error">
+        <p>{consulta.error instanceof ErrorDeApi ? consulta.error.message : 'No pudimos cargar sus avisos. Revise su conexión e inténtelo de nuevo.'}</p>
+        <Boton variante="secundario" className="mt-2" onClick={() => void consulta.refetch()}>
+          Reintentar
+        </Boton>
+      </Aviso>
+    )
+  }
+  if (consulta.data.notificaciones.length === 0) {
+    return <p className="py-2 text-base text-tinta-suave">No tiene avisos. Aquí verá los avisos de la institución sobre sus trámites, como un plazo por vencer.</p>
+  }
+
+  const abrirNotificacion = (notificacion: NotificacionDeCasilla) =>
+    abrir.mutate(notificacion.id, {
+      onSuccess: () => {
+        if (notificacion.expedienteId !== undefined) {
+          void navegar(rutaDelExpediente(notificacion.expedienteId))
+        }
+      },
+    })
+
+  return (
+    <div className="flex flex-col gap-2">
+      {abrir.isError ? (
+        <Aviso tono="error">
+          <p>{abrir.error instanceof ErrorDeApi ? abrir.error.message : 'No pudimos abrir el aviso. Revise su conexión e inténtelo de nuevo.'}</p>
+        </Aviso>
+      ) : null}
+      <ul aria-label="Sus avisos" className="flex flex-col gap-2">
+        {consulta.data.notificaciones.map((notificacion) => (
+          <li key={notificacion.id} className="flex flex-col gap-1 rounded-tarjeta border border-filete bg-papel-claro px-3 py-3">
+            <div className="flex items-start justify-between gap-2">
+              <p className="font-titulo text-lg">{notificacion.titulo}</p>
+              {notificacion.primeraLecturaEn === undefined ? <Sello tono="aviso">Sin leer</Sello> : null}
+            </div>
+            {notificacion.numeroExpediente ? <p className="text-base">{`Expediente ${notificacion.numeroExpediente}`}</p> : null}
+            <p className="text-sm text-tinta-suave">{`Depositada el ${fechaYHoraDeLima(notificacion.depositadaEn)}`}</p>
+            {notificacion.surteEfectoEn === undefined ? null : (
+              <p className="text-sm text-tinta-suave">{`Surte efecto el ${fechaYHoraDeLima(notificacion.surteEfectoEn)}`}</p>
+            )}
+            {notificacion.primeraLecturaEn === undefined ? null : (
+              <p className="text-sm text-tinta-suave">{`Leída el ${fechaYHoraDeLima(notificacion.primeraLecturaEn)}`}</p>
+            )}
+            <Boton
+              variante="secundario"
+              className="self-start"
+              disabled={abrir.isPending}
+              aria-label={`Abrir la ${notificacion.titulo.charAt(0).toLowerCase()}${notificacion.titulo.slice(1)}`}
+              onClick={() => abrirNotificacion(notificacion)}
+            >
+              Abrir
+            </Boton>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }

@@ -437,6 +437,8 @@ export interface paths {
         /**
          * Notificaciones y avisos de la casilla
          * @description FR-248 a FR-251. Amplía `GET /casilla` del módulo 1, cuyos contadores dejan de ser cero. Solo el titular.
+         *     Enmienda 20 (FR-294): de la más reciente a la más antigua por `depositadaEn`, de 20 en 20; el contador
+         *     `notificaciones` de `GET /casilla` es el total y `sinLeer` las que no tienen `primeraLecturaEn`.
          */
         get: operations["listarNotificaciones"];
         put?: never;
@@ -458,7 +460,9 @@ export interface paths {
         put?: never;
         /**
          * Abrir una notificación (acuse de recibo automático)
-         * @description Registra la primera lectura de forma idempotente; la lectura repetida no la cambia. No hay botón de confirmación (PA-12).
+         * @description Registra la primera lectura de forma idempotente; la lectura repetida no la cambia. No hay botón de confirmación
+         *     (PA-12). Enmienda 20: la notificación de otro titular o de otra institución responde `404` igual que una
+         *     inexistente.
          */
         post: operations["abrirNotificacion"];
         delete?: never;
@@ -589,7 +593,11 @@ export interface paths {
         /**
          * Observar el expediente (mesa de partes)
          * @description FR-231, FR-263. Devuelve el expediente al administrado para subsanar dentro del plazo configurable (por
-         *     defecto 2 días hábiles según el TUO de la Ley 27444) y suspende el plazo de atención.
+         *     defecto 2 días hábiles según el TUO de la Ley 27444) y suspende el plazo de atención. Enmienda 20 (FR-294):
+         *     en la misma transacción deposita la observación en la casilla del solicitante como notificación de tipo
+         *     `observacion`, emite su constancia de notificación y encola el correo y el SMS sin el motivo. La notificación
+         *     surte efecto en el instante si es dentro del horario de un día hábil y, si no, a primera hora del siguiente día
+         *     hábil (FR-250); el plazo de subsanación corre desde entonces.
          */
         post: operations["observarExpediente"];
         delete?: never;
@@ -1197,6 +1205,12 @@ export interface components {
                 }[];
                 /** Format: date-time */
                 subsanarHasta?: string;
+                /**
+                 * Format: date-time
+                 * @description Enmienda 20 (FR-294). Cuándo surte efecto la notificación de la observación; el plazo para
+                 *     subsanar corre desde entonces. Se omite en las observaciones anteriores a la enmienda.
+                 */
+                surteEfectoEn?: string;
                 vencida?: boolean;
             };
             avance?: {
@@ -1282,6 +1296,13 @@ export interface components {
              *     reemplaza la boleta o el recibo de la institución.».
              */
             pago?: components["schemas"]["PagoAprobado"];
+            /**
+             * Format: date-time
+             * @description Enmienda 20 (FR-250, FR-294). Solo en la constancia de notificación: cuándo surte efecto. Si es posterior a
+             *     `emitidaEn`, la pantalla dice que se depositó fuera del horario de atención y surte efecto a primera hora del
+             *     siguiente día hábil.
+             */
+            surteEfectoEn?: string;
             codigo: string;
             /** @description SHA-256 del contenido canónico (abreviado en pantalla) */
             huella: string;
@@ -1296,10 +1317,18 @@ export interface components {
         Notificacion: {
             /** Format: uuid */
             id: string;
-            /** @enum {string} */
-            tipo: "respuesta" | "aviso";
+            /**
+             * @description Enmienda 20 (FR-294). `observacion` es la observación del expediente notificada en la casilla.
+             * @enum {string}
+             */
+            tipo: "respuesta" | "aviso" | "observacion";
             titulo: string;
             numeroExpediente?: string;
+            /**
+             * Format: uuid
+             * @description Enmienda 20. Para llevar al seguimiento del expediente al abrir la notificación.
+             */
+            expedienteId?: string;
             /** @enum {string} */
             resultado?: "aprobado" | "denegado";
             motivoDenegacion?: string;
@@ -1315,7 +1344,10 @@ export interface components {
             /** Format: date-time */
             plazoConfirmacionHasta?: string;
             diasHabilesRestantes?: number;
-            /** @enum {string} */
+            /**
+             * @description Enmienda 20. Se omite hasta que T303 copie el estado de la bandeja de salida; lo mismo `avisoSms`.
+             * @enum {string}
+             */
             avisoCorreo?: "pendiente" | "enviado" | "fallido";
             /** @enum {string} */
             avisoSms?: "pendiente" | "enviado" | "fallido";
@@ -1428,6 +1460,11 @@ export interface components {
                 requisitos: string[];
                 /** Format: date-time */
                 subsanarHasta: string;
+                /**
+                 * Format: date-time
+                 * @description Enmienda 20 (FR-294). Como en el seguimiento del administrado; se omite si no hay notificación.
+                 */
+                surteEfectoEn?: string;
                 vencida: boolean;
             };
             ruta: {
@@ -2295,7 +2332,7 @@ export interface operations {
         parameters: {
             query?: {
                 pagina?: components["parameters"]["Pagina"];
-                tipo?: "respuesta" | "aviso";
+                tipo?: "respuesta" | "aviso" | "observacion";
             };
             header?: never;
             path?: never;

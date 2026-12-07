@@ -1,7 +1,8 @@
 /*
  * Pantalla 48: constancia con código de verificación (T256, FR-211, FR-225, FR-244, R-206, RNF-23). Muestra la institución, el tipo,
  * el número de expediente, el trámite, la fecha de emisión, el código en grupos de cuatro y la huella SHA-256, sin datos personales.
- * «Imprimir o guardar en PDF» abre el diálogo del navegador; la hoja `impresion.css` deja solo la constancia en una hoja A4.
+ * «Imprimir o guardar en PDF» abre el diálogo del navegador; la hoja `impresion.css` deja solo la constancia en una hoja A4. La de
+ * notificación dice cuándo surte efecto y, si es después de emitida, que se depositó fuera del horario de atención (T409, FR-250).
  */
 import { Printer } from 'lucide-react'
 import { Link } from 'react-router'
@@ -79,6 +80,13 @@ export function PantallaDeConstancia({ cliente = clienteDeApi, constanciaId }: P
             <dt className="text-sm text-tinta-tenue">Emitida el</dt>
             <dd>{fechaYHoraDeLima(constancia.emitidaEn)}</dd>
           </div>
+          {/* T409 (enmienda 20, FR-250, FR-294): la constancia de notificación dice cuándo surte efecto. */}
+          {constancia.tipo === 'notificacion' && constancia.surteEfectoEn !== undefined ? (
+            <div>
+              <dt className="text-sm text-tinta-tenue">Surte efecto el</dt>
+              <dd>{fechaYHoraDeLima(constancia.surteEfectoEn)}</dd>
+            </div>
+          ) : null}
           {constancia.tipo === 'pago' && constancia.pago !== undefined ? (
             <>
               <div>
@@ -111,6 +119,13 @@ export function PantallaDeConstancia({ cliente = clienteDeApi, constanciaId }: P
           </div>
         </dl>
         {constancia.tipo === 'pago' ? <p className="text-sm font-semibold">{NO_REEMPLAZA_LA_BOLETA}</p> : null}
+        {constancia.tipo === 'notificacion' &&
+        constancia.surteEfectoEn !== undefined &&
+        Date.parse(constancia.surteEfectoEn) > Date.parse(constancia.emitidaEn) ? (
+          <p className="text-sm font-semibold">
+            Se depositó fuera del horario de atención y surte efecto a primera hora del siguiente día hábil.
+          </p>
+        ) : null}
         <p className="text-sm text-tinta-suave">
           Esta constancia no lleva datos personales. Con el número de expediente y el código, la institución puede comprobar que es auténtica.
         </p>

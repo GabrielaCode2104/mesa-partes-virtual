@@ -635,7 +635,16 @@ Las decisiones están en `spec.md`, sesión 2026-12-06 (enmienda 20), y en FR-29
     - Un `tipo` desconocido en la lista no responde `400`, porque el contrato no lo declara. Se aplica como filtro y no encuentra nada.
 
     En verde: Application 835, arquitectura 55 de 55 y 76 de integración (notificaciones de la casilla, aislamiento de notificaciones y de gestión, gestión, subsanación, mis expedientes y políticas del módulo 2).
-- [ ] T409 [US9] (P137) La casilla y el seguimiento muestran la notificación de la observación (FR-294). Pruebas primero (deben fallar): pantalla 44, la pestaña Avisos lista las notificaciones con su título, el expediente, la fecha de depósito, cuándo surte efecto y el sello «Sin leer», «Abrir» registra la lectura y lleva al seguimiento, y sin notificaciones conserva el texto vacío; pantalla 45, la observación dice cuándo surte efecto; pantalla 48, la constancia de notificación dice cuándo surte efecto y, si es posterior a la emisión, que se depositó fuera del horario de atención; pantalla 55, la observación vigente dice cuándo surte efecto. Implementación: tipos regenerados con `npm run api:generar`, consultas de la casilla en `web/src/api/` y las pantallas en `web/src/areas/administrado/` y `web/src/areas/personal/expediente/`. Depende de T408.
+- [x] T409 [US9] (P137) La casilla y el seguimiento muestran la notificación de la observación (FR-294). Pruebas primero (deben fallar): pantalla 44, la pestaña Avisos lista las notificaciones con su título, el expediente, la fecha de depósito, cuándo surte efecto y el sello «Sin leer», «Abrir» registra la lectura y lleva al seguimiento, y sin notificaciones conserva el texto vacío; pantalla 45, la observación dice cuándo surte efecto; pantalla 48, la constancia de notificación dice cuándo surte efecto y, si es posterior a la emisión, que se depositó fuera del horario de atención; pantalla 55, la observación vigente dice cuándo surte efecto. Implementación: tipos regenerados con `npm run api:generar`, consultas de la casilla en `web/src/api/` y las pantallas en `web/src/areas/administrado/` y `web/src/areas/personal/expediente/`. Depende de T408.
+  - Hecho: antes de implementar fallaron 8 pruebas nuevas de vitest. Fueron 4 de la pantalla 44, 2 de la 48, 1 de la 45 y 1 de la 55.
+    - Pantalla 44: la pestaña Avisos lista las notificaciones de `GET /casilla/notificaciones` (consultas nuevas en `web/src/api/casilla.ts`). Cada una muestra su título, el expediente, cuándo se depositó, cuándo surte efecto, el sello «Sin leer» o la fecha de lectura, y el botón «Abrir». «Abrir» registra la lectura, refresca la lista y los contadores, y lleva al seguimiento; si falla, lo dice y se queda en la casilla. Sin notificaciones conserva el texto vacío.
+    - Pantalla 45: «El plazo para subsanar corre desde que la notificación surte efecto, el …».
+    - Pantalla 48: la constancia de notificación agrega «Surte efecto el» y, si es posterior a la emisión, que se depositó fuera del horario de atención.
+    - Pantalla 55: «La notificación surte efecto el …».
+    - Las observaciones anteriores a la enmienda, sin `surteEfectoEn`, no dicen nada de eso.
+    - Los tipos se regeneraron con `npm run api:generar`; solo cambió `esquema-modulo2.d.ts`.
+
+    En verde: 464 pruebas de vitest de la casilla, los expedientes, el expediente del personal y `src/api`, además de 131 de rutas, pruebas comunes y formato de fechas. `npm run typecheck` sin errores.
 
 ---
 

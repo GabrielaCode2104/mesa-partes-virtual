@@ -236,6 +236,22 @@ describe('PantallaDeSeguimiento (pantalla 45)', () => {
     expect(screen.getByText(/El plazo está suspendido/)).toBeInTheDocument()
   })
 
+  it('la observación notificada en la casilla dice cuándo surte efecto (T409, FR-294)', async () => {
+    mostrar({ [OBTENER]: () => Response.json({ ...OBSERVADO, observacion: { ...OBSERVADO.observacion, surteEfectoEn: '2026-12-01T13:00:00Z' } }) })
+
+    const observacion = await screen.findByRole('region', { name: 'Observación' })
+    expect(
+      within(observacion).getByText('El plazo para subsanar corre desde que la notificación surte efecto, el 01/12/2026 a las 8:00 a. m.'),
+    ).toBeInTheDocument()
+  })
+
+  it('una observación anterior a la enmienda 20 no menciona cuándo surte efecto', async () => {
+    mostrar({ [OBTENER]: () => Response.json(OBSERVADO) })
+
+    const observacion = await screen.findByRole('region', { name: 'Observación' })
+    expect(within(observacion).queryByText(/surte efecto/)).not.toBeInTheDocument()
+  })
+
   it('observado ofrece «Subsanar la observación» hacia la pantalla 46', async () => {
     mostrar({ [OBTENER]: () => Response.json(OBSERVADO) })
 

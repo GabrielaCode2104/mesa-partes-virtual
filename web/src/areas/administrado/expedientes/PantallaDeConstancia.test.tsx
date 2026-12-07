@@ -151,6 +151,38 @@ describe('PantallaDeConstancia (pantalla 48)', () => {
     expect(screen.queryByText(/no reemplaza la boleta/)).not.toBeInTheDocument()
   })
 
+  // ---------- T409 (enmienda 20, FR-250, FR-294): constancia de notificación ----------
+
+  it('la constancia de notificación dice cuándo surte efecto y que se depositó fuera del horario si es posterior', async () => {
+    mostrar({
+      [OBTENER]: () =>
+        Response.json({ ...CONSTANCIA, tipo: 'notificacion', emitidaEn: '2026-12-01T12:00:00Z', surteEfectoEn: '2026-12-01T13:00:00Z' }),
+    })
+
+    const constancia = await screen.findByRole('article', { name: 'Constancia de notificación' })
+    expect(constancia).toHaveTextContent('Surte efecto el')
+    expect(constancia).toHaveTextContent('01/12/2026 a las 8:00 a. m.')
+    expect(constancia).toHaveTextContent(
+      'Se depositó fuera del horario de atención y surte efecto a primera hora del siguiente día hábil.',
+    )
+  })
+
+  it('depositada dentro del horario surte efecto en el instante y no menciona el horario de atención', async () => {
+    const instante = '2026-12-01T15:00:00Z'
+    mostrar({ [OBTENER]: () => Response.json({ ...CONSTANCIA, tipo: 'notificacion', emitidaEn: instante, surteEfectoEn: instante }) })
+
+    const constancia = await screen.findByRole('article', { name: 'Constancia de notificación' })
+    expect(constancia).toHaveTextContent('Surte efecto el')
+    expect(constancia).not.toHaveTextContent(/horario de atención/)
+  })
+
+  it('una constancia que no es de notificación no dice cuándo surte efecto', async () => {
+    mostrar()
+
+    await screen.findByRole('article', { name: 'Constancia de presentación' })
+    expect(screen.queryByText(/Surte efecto/)).not.toBeInTheDocument()
+  })
+
   it('una constancia ajena o inexistente se informa sin detalles', async () => {
     mostrar({ [OBTENER]: () => problema(404, 'no_encontrado') })
 

@@ -129,6 +129,12 @@ export function PantallaDeSeguimiento({ cliente = clienteDeApi, expedienteId }: 
                 : `Tiene hasta el ${fechaYHoraDeLima(expediente.observacion.subsanarHasta)} para subsanar.`}
             </p>
           )}
+          {/* T409 (enmienda 20, FR-250, FR-294): la observación se notificó en la casilla; el plazo corre desde que surte efecto. */}
+          {expediente.observacion.surteEfectoEn === undefined ? null : (
+            <p className="text-sm text-tinta-suave">
+              {`El plazo para subsanar corre desde que la notificación surte efecto, el ${fechaYHoraDeLima(expediente.observacion.surteEfectoEn)}`}
+            </p>
+          )}
           {expediente.observacion.vencida === true ? null : (
             <Boton asChild anchoCompleto>
               <Link to={rutaDeSubsanar(expediente.id)}>Subsanar la observación</Link>

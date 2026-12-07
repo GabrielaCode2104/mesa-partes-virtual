@@ -50,12 +50,28 @@ const DOS_CONSTANCIAS = {
   ],
 }
 
+const NOTIFICACIONES = 'GET /casilla/notificaciones'
+const ABRIR = 'POST /casilla/notificaciones/n1/abrir'
+
+// Enmienda 20 (FR-294): la observación depositada el martes 01/12 a las 7:00 de Lima surte efecto a las 8:00.
+const OBSERVACION_SIN_LEER = {
+  id: 'n1',
+  tipo: 'observacion',
+  titulo: 'Observación del expediente 2026-000001',
+  numeroExpediente: '2026-000001',
+  expedienteId: 'e1',
+  constanciaId: 'c9',
+  depositadaEn: '2026-12-01T12:00:00Z',
+  surteEfectoEn: '2026-12-01T13:00:00Z',
+}
+
 function mostrar(respuestas: Parameters<typeof simularApi>[0] = {}) {
   const api = simularApi({
     [CASILLA]: () => Response.json(VACIA),
     [SESION]: () => Response.json({ estado: 'activa', roles: ['administrado'], nombres: 'María Elena Quispe Huamán' }),
     [EXPEDIENTES]: () => Response.json({ total: 0, expedientes: [] }),
     [CONSTANCIAS]: () => Response.json({ constancias: [] }),
+    [NOTIFICACIONES]: () => Response.json({ notificaciones: [], sinLeer: 0 }),
     ...respuestas,
   })
   renderizar(<PantallaDeCasilla cliente={api.cliente} />, { ruta: '/casilla' })
@@ -214,7 +230,63 @@ describe('PantallaDeCasilla (pantalla 4)', () => {
     mostrar()
 
     await usuario.click(await screen.findByRole('tab', { name: /Avisos/ }))
-    expect(screen.getByRole('tabpanel')).toHaveTextContent('No tiene avisos')
+    expect(await within(screen.getByRole('tabpanel')).findByText(/No tiene avisos/)).toBeInTheDocument()
+  })
+
+  // ---------- T409 (enmienda 20, FR-294): notificaciones en la pestaña Avisos ----------
+
+  it('Avisos lista la notificación con su título, el expediente, la fecha de depósito, cuándo surte efecto y «Sin leer»', async () => {
+    const usuario = userEvent.setup()
+    mostrar({ [NOTIFICACIONES]: () => Response.json({ notificaciones: [OBSERVACION_SIN_LEER], sinLeer: 1 }) })
+
+    await usuario.click(await screen.findByRole('tab', { name: /Avisos/ }))
+    const lista = await screen.findByRole('list', { name: 'Sus avisos' })
+    const aviso = within(lista).getByRole('listitem')
+    expect(aviso).toHaveTextContent('Observación del expediente 2026-000001')
+    expect(aviso).toHaveTextContent('Expediente 2026-000001')
+    expect(aviso).toHaveTextContent('Depositada el 01/12/2026 a las 7:00 a. m.')
+    expect(aviso).toHaveTextContent('Surte efecto el 01/12/2026 a las 8:00 a. m.')
+    expect(within(aviso).getByText('Sin leer')).toBeInTheDocument()
+    expect(screen.queryByText(/No tiene avisos/)).not.toBeInTheDocument()
+  })
+
+  it('una notificación ya leída no lleva el sello «Sin leer»', async () => {
+    const usuario = userEvent.setup()
+    const leida = { ...OBSERVACION_SIN_LEER, primeraLecturaEn: '2026-12-01T14:00:00Z' }
+    mostrar({ [NOTIFICACIONES]: () => Response.json({ notificaciones: [leida], sinLeer: 0 }) })
+
+    await usuario.click(await screen.findByRole('tab', { name: /Avisos/ }))
+    const aviso = within(await screen.findByRole('list', { name: 'Sus avisos' })).getByRole('listitem')
+    expect(within(aviso).queryByText('Sin leer')).not.toBeInTheDocument()
+    expect(aviso).toHaveTextContent('Leída el 01/12/2026 a las 9:00 a. m.')
+  })
+
+  it('«Abrir» registra la lectura y lleva al seguimiento del expediente', async () => {
+    const usuario = userEvent.setup()
+    const api = mostrar({
+      [NOTIFICACIONES]: () => Response.json({ notificaciones: [OBSERVACION_SIN_LEER], sinLeer: 1 }),
+      [ABRIR]: () => Response.json({ ...OBSERVACION_SIN_LEER, primeraLecturaEn: '2026-12-01T14:00:00Z' }),
+    })
+
+    await usuario.click(await screen.findByRole('tab', { name: /Avisos/ }))
+    await usuario.click(await screen.findByRole('button', { name: 'Abrir la observación del expediente 2026-000001' }))
+
+    await waitFor(() => expect(screen.getByTestId('ruta')).toHaveTextContent('/expedientes/e1'))
+    expect(api.veces(ABRIR)).toBe(1)
+  })
+
+  it('si abrir falla lo dice y no sale de la casilla', async () => {
+    const usuario = userEvent.setup()
+    mostrar({
+      [NOTIFICACIONES]: () => Response.json({ notificaciones: [OBSERVACION_SIN_LEER], sinLeer: 1 }),
+      [ABRIR]: () => problema(404, 'no_encontrado'),
+    })
+
+    await usuario.click(await screen.findByRole('tab', { name: /Avisos/ }))
+    await usuario.click(await screen.findByRole('button', { name: 'Abrir la observación del expediente 2026-000001' }))
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByTestId('ruta')).toHaveTextContent('/casilla')
   })
 
   // ---------- T366 (enmienda 9, FR-280): pestaña Documentos ----------

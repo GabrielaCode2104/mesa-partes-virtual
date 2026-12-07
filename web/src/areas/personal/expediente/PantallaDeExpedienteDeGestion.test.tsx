@@ -339,6 +339,30 @@ describe('PantallaDeExpedienteDeGestion (pantalla 55)', () => {
     expect(screen.queryByRole('button', { name: 'Archivar como no presentado' })).not.toBeInTheDocument()
   })
 
+  it('la observación vigente dice cuándo surte efecto su notificación (T409, FR-294)', async () => {
+    mostrar(() =>
+      expedienteObservado(false, {
+        observacion: {
+          motivo: 'La solicitud no tiene firma.',
+          requisitos: ['Solicitud firmada'],
+          subsanarHasta: '2026-12-03T16:20:00Z',
+          vencida: false,
+          surteEfectoEn: '2026-12-01T13:00:00Z',
+        },
+      }),
+    )
+
+    const observacion = await screen.findByRole('region', { name: 'Observación vigente' })
+    expect(within(observacion).getByText('La notificación surte efecto el 01/12/2026 a las 8:00 a. m.')).toBeInTheDocument()
+  })
+
+  it('sin notificación la observación vigente no menciona cuándo surte efecto', async () => {
+    mostrar(() => expedienteObservado(false))
+
+    const observacion = await screen.findByRole('region', { name: 'Observación vigente' })
+    expect(within(observacion).queryByText(/surte efecto/)).not.toBeInTheDocument()
+  })
+
   it('con la subsanación vencida lo dice y ofrece «Archivar como no presentado»', async () => {
     mostrar(() => expedienteObservado(true))
 
