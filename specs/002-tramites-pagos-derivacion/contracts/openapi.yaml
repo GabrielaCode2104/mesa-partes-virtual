@@ -771,7 +771,9 @@ paths:
         o director (para aprobación y firma). Paginada y ordenada por vencimiento; los nombres se descifran solo
         para la página devuelta. Cada elemento trae `porVencer` y `vencido` derivados del plazo. Enmienda 19
         (FR-237): el director con área asignada también usa `derivados` y `en_atencion`, solo de su área; sin área,
-        esas vistas responden `403 sin_permiso`.
+        esas vistas responden `403 sin_permiso`. Enmienda 22 (FR-295): la vista `en_tramite`, solo para mesa de
+        partes y de solo lectura, lista los expedientes de la institución en estado `derivado`, `en_atencion` o
+        `para_aprobacion`, con `areaActual`; los demás roles responden `403 sin_permiso`.
       operationId: obtenerBandeja
       parameters:
         - name: vista
@@ -779,7 +781,7 @@ paths:
           required: true
           schema:
             type: string
-            enum: [en_revision, observados, derivados, en_atencion, para_aprobacion]
+            enum: [en_revision, observados, derivados, en_atencion, para_aprobacion, en_tramite]
         - $ref: '#/components/parameters/Pagina'
       responses:
         '200':
@@ -1806,6 +1808,23 @@ components:
         anioEgreso:
           type: integer
           minimum: 1950
+    BeneficiarioDelBorrador:
+      type: object
+      description: |
+        Enmienda 22 (FR-298). Solo cuando `paraQuien = representacion`: el estudiante que el solicitante representa,
+        para mostrar «Para» en el paso 4. Se descifra solo para el solicitante dueño del borrador, nunca incluye el
+        DNI y no se escribe en los registros (RNF-20, RNF-28).
+      required: [nombres, situacion]
+      properties:
+        nombres:
+          type: string
+        situacion:
+          type: string
+          enum: [estudiante, exalumno]
+        grado:
+          type: string
+        anioEgreso:
+          type: integer
     CrearBorrador:
       type: object
       required: [tramiteId, paraQuien]
@@ -1850,6 +1869,8 @@ components:
         relacion:
           type: string
           enum: [propio, padre, madre, apoderado]
+        beneficiario:
+          $ref: '#/components/schemas/BeneficiarioDelBorrador'
         requisitos:
           type: array
           description: Solo los requisitos que corresponden según la relación (la carta poder, solo para apoderados)
@@ -1908,8 +1929,14 @@ components:
       enum: [pendiente_pago, en_revision, observado, derivado, en_atencion, para_aprobacion, resuelto, notificado, archivado]
     ExpedientePresentado:
       type: object
-      required: [id, numero, estado, constanciaId]
+      required: [id, numero, estado, constanciaId, presentadoEn]
       properties:
+        presentadoEn:
+          type: string
+          format: date-time
+          description: |
+            Enmienda 22 (FR-299). Hora del servidor en que se presentó el trámite. Un reintento con la misma
+            `Idempotency-Key` devuelve la misma hora.
         id:
           type: string
           format: uuid
@@ -2240,6 +2267,11 @@ components:
           type: string
         beneficiario:
           type: string
+        areaActual:
+          type: string
+          description: |
+            Enmienda 22 (FR-295). Solo en la vista `en_tramite`: nombre del área que tiene el expediente. Nunca
+            su identificador interno.
         version:
           type: integer
     BandejaPagina:
