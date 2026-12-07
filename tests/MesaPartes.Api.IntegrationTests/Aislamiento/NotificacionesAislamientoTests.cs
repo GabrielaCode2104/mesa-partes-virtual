@@ -1,10 +1,13 @@
+using MesaPartes.Api.IntegrationTests.Autenticacion;
 using MesaPartes.Api.IntegrationTests.Gestion;
 using MesaPartes.Api.IntegrationTests.Invitaciones;
 using MesaPartes.Api.IntegrationTests.Soporte;
 using MesaPartes.Application.Expedientes;
+using MesaPartes.Application.Gestion;
 using MesaPartes.Application.Notificaciones;
 using MesaPartes.Domain.Identidad;
 using MesaPartes.Domain.Notificaciones;
+using MesaPartes.Domain.Seguridad;
 using MesaPartes.Infrastructure.Persistencia;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -205,7 +208,7 @@ public sealed class NotificacionesAislamientoTests(AccesorioPostgres postgres) :
         return await comando.ExecuteNonQueryAsync(Ct);
     }
 
-    private static NpgsqlCommand Crear(NpgsqlConnection conexion, string sql, (string Nombre, object Valor)[] parametros)
+    internal static NpgsqlCommand Crear(NpgsqlConnection conexion, string sql, (string Nombre, object Valor)[] parametros)
     {
         var comando = new NpgsqlCommand(sql, conexion);
         foreach (var (nombre, valor) in parametros)
@@ -214,5 +217,203 @@ public sealed class NotificacionesAislamientoTests(AccesorioPostgres postgres) :
         }
 
         return comando;
+    }
+}
+
+/// <summary>
+/// T443 (enmienda 23; FR-305 a FR-307, RNF-18): las notificaciones de respuesta y los mensajes de sus avisos con datos de dos
+/// instituciones, como en T407. En cada institución un expediente llega a resuelto por la API y mesa de partes lo notifica: A lo
+/// aprueba y B lo deniega. La clase es propia para no cambiar los conteos de la observación de <see cref="NotificacionesAislamientoTests"/>.
+/// </summary>
+[Collection(ColeccionPostgres.Nombre)]
+public sealed class NotificacionesDeRespuestaAislamientoTests(AccesorioPostgres postgres) : IAsyncLifetime
+{
+    private EscenarioDeInvitaciones _escenario = null!;
+    private SiembraDeGestion _a = null!;
+    private SiembraDeGestion _b = null!;
+    private Guid _notificadoDeA;
+    private Guid _notificadoDeB;
+    private Guid _resueltoDeA;
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public async ValueTask InitializeAsync()
+    {
+        _escenario = await EscenarioDeInvitaciones.CrearAsync(postgres, c =>
+        {
+            EscenarioDeInvitaciones.SubirLimites(c);
+            c["Documentos:Almacen"] = "Memoria";
+        });
+        _a = await SiembraDeGestion.CrearAsync(_escenario, _escenario.InstitucionA, "70");
+        _b = await SiembraDeGestion.CrearAsync(_escenario, _escenario.InstitucionB, "80");
+        var directorDeA = await DirectorAsync(_escenario.InstitucionA, "70");
+        var directorDeB = await DirectorAsync(_escenario.InstitucionB, "80");
+
+        _notificadoDeA = await NotificadoAsync(_a, directorDeA, "aprobado", null);
+        _notificadoDeB = await NotificadoAsync(_b, directorDeB, "denegado", "Las notas no están regularizadas.");
+        _resueltoDeA = await _a.PresentarAsync();
+        await _a.ResueltoAsync(_resueltoDeA, directorDeA);
+    }
+
+    public async ValueTask DisposeAsync() => await _escenario.DisposeAsync();
+
+    // ---------- las tablas ----------
+
+    [Fact]
+    public async Task Con_la_variable_de_una_institucion_el_SQL_directo_solo_ve_sus_respuestas_y_sus_avisos()
+    {
+        await using var comoB = await _escenario.AbrirComoAplicacionAsync("institucion", _escenario.InstitucionB);
+
+        Assert.Equal(1, await EscalarAsync(comoB, "SELECT count(*) FROM notificaciones_casilla WHERE tipo = 'respuesta'"));
+        Assert.Equal(0, await EscalarAsync(comoB, "SELECT count(*) FROM notificaciones_casilla WHERE expediente_id = @a", ("a", _notificadoDeA)));
+        Assert.Equal(2, await EscalarAsync(comoB, "SELECT count(*) FROM mensajes_salientes WHERE plantilla = 'respuesta_notificada'"));
+        Assert.Equal(0, await EscalarAsync(comoB,
+            "SELECT count(*) FROM mensajes_salientes WHERE plantilla = 'respuesta_notificada' AND institucion_id = @a", ("a", _escenario.InstitucionA)));
+    }
+
+    [Fact]
+    public async Task Sin_variable_o_con_contexto_de_plataforma_la_aplicacion_no_ve_respuestas_ni_sus_avisos()
+    {
+        await using var sinContexto = await _escenario.AbrirComoAplicacionSinContextoAsync();
+        await using var plataforma = await _escenario.AbrirComoAplicacionAsync("plataforma", null);
+
+        foreach (var conexion in new[] { sinContexto, plataforma })
+        {
+            Assert.Equal(0, await EscalarAsync(conexion, "SELECT count(*) FROM notificaciones_casilla WHERE tipo = 'respuesta'"));
+            Assert.Equal(0, await EscalarAsync(conexion, "SELECT count(*) FROM mensajes_salientes WHERE plantilla = 'respuesta_notificada'"));
+        }
+    }
+
+    [Fact]
+    public async Task IgnoreQueryFilters_no_trae_respuestas_de_otra_institucion_porque_RLS_las_oculta()
+    {
+        await using var ambito = _escenario.Ambito(_escenario.InstitucionB);
+        var db = ambito.ServiceProvider.GetRequiredService<MesaPartesDbContext>();
+
+        var respuestas = await db.Set<NotificacionDeCasilla>().IgnoreQueryFilters()
+            .Where(n => n.Tipo == TipoDeNotificacion.Respuesta).ToListAsync(Ct);
+
+        var respuesta = Assert.Single(respuestas);
+        Assert.Equal(_notificadoDeB, respuesta.ExpedienteId);
+        Assert.NotNull(respuesta.MensajeCorreoId);
+        Assert.NotNull(respuesta.MensajeSmsId);
+    }
+
+    [Fact]
+    public async Task Los_avisos_y_el_documento_de_una_respuesta_no_pueden_ser_de_otra_institucion_ni_de_otro_expediente()
+    {
+        await using var propietario = await _escenario.AbrirComoPropietarioAsync();
+
+        var correoDeB = await Assert.ThrowsAsync<PostgresException>(() => CambiarRespuestaDeAAsync(propietario,
+            "mensaje_correo_id = (SELECT mensaje_correo_id FROM notificaciones_casilla WHERE institucion_id = @b AND tipo = 'respuesta')"));
+        var smsDeB = await Assert.ThrowsAsync<PostgresException>(() => CambiarRespuestaDeAAsync(propietario,
+            "mensaje_sms_id = (SELECT mensaje_sms_id FROM notificaciones_casilla WHERE institucion_id = @b AND tipo = 'respuesta')"));
+        var documentoDeB = await Assert.ThrowsAsync<PostgresException>(() => CambiarRespuestaDeAAsync(propietario,
+            "adjunto_id = (SELECT adjunto_id FROM notificaciones_casilla WHERE institucion_id = @b AND tipo = 'respuesta')"));
+        var documentoDeOtroExpediente = await Assert.ThrowsAsync<PostgresException>(() => CambiarRespuestaDeAAsync(propietario,
+            "adjunto_id = (SELECT id FROM adjuntos WHERE expediente_id = @resuelto AND rol = 'respuesta')"));
+
+        Assert.All([correoDeB, smsDeB, documentoDeB, documentoDeOtroExpediente], e => Assert.Equal("23503", e.SqlState)); // clave foránea
+    }
+
+    [Fact]
+    public async Task El_documento_va_si_y_solo_si_el_tipo_es_respuesta()
+    {
+        await using var propietario = await _escenario.AbrirComoPropietarioAsync();
+
+        var respuestaSinDocumento = await Assert.ThrowsAsync<PostgresException>(() => CambiarRespuestaDeAAsync(propietario, "adjunto_id = NULL"));
+        var avisoConDocumento = await Assert.ThrowsAsync<PostgresException>(() => CambiarRespuestaDeAAsync(propietario, "tipo = 'aviso'"));
+
+        Assert.Equal("23514", respuestaSinDocumento.SqlState); // violación de CHECK
+        Assert.Equal("23514", avisoConDocumento.SqlState);
+    }
+
+    [Fact]
+    public async Task Modificar_o_borrar_respuestas_de_otra_institucion_no_afecta_a_ninguna()
+    {
+        await using var comoB = await _escenario.AbrirComoAplicacionAsync("institucion", _escenario.InstitucionB);
+
+        Assert.Equal(0, await EjecutarAsync(comoB, "UPDATE notificaciones_casilla SET mensaje_sms_id = NULL WHERE institucion_id = @a", ("a", _escenario.InstitucionA)));
+        Assert.Equal(0, await EjecutarAsync(comoB, "DELETE FROM notificaciones_casilla WHERE institucion_id = @a", ("a", _escenario.InstitucionA)));
+        Assert.Equal(1, await _escenario.ContarAsync(
+            $"SELECT count(*) FROM notificaciones_casilla WHERE expediente_id = '{_notificadoDeA}' AND mensaje_sms_id IS NOT NULL"));
+    }
+
+    // ---------- lo que leen los repositorios ----------
+
+    [Fact]
+    public async Task Los_repositorios_leen_la_respuesta_notificada_de_la_institucion_activa_y_no_la_de_otra()
+    {
+        await using var ambito = _escenario.Ambito(_escenario.InstitucionA);
+        var gestion = ambito.ServiceProvider.GetRequiredService<IRepositorioDeGestion>();
+        var expedientes = ambito.ServiceProvider.GetRequiredService<IRepositorioDeExpedientes>();
+
+        var deA = await gestion.NotificacionDeRespuestaAsync(_notificadoDeA, Ct);
+
+        Assert.NotNull(deA);
+        Assert.Equal(_notificadoDeA, deA.Notificacion.ExpedienteId);
+        Assert.Equal(deA.Notificacion.Id, deA.Constancia.ReferenciaId);
+        Assert.Equal(new EstadoDeMensaje("pendiente", 0), deA.Correo);
+        Assert.Equal(new EstadoDeMensaje("pendiente", 0), deA.Sms);
+        Assert.Equal(deA.Notificacion.AdjuntoId, await expedientes.DocumentoNotificadoAsync(_notificadoDeA, Ct));
+        Assert.Null(await gestion.NotificacionDeRespuestaAsync(_resueltoDeA, Ct));
+        Assert.Null(await expedientes.DocumentoNotificadoAsync(_resueltoDeA, Ct));
+        Assert.Null(await gestion.NotificacionDeRespuestaAsync(_notificadoDeB, Ct));
+        Assert.Null(await expedientes.DocumentoNotificadoAsync(_notificadoDeB, Ct));
+    }
+
+    [Fact]
+    public async Task La_casilla_de_cada_titular_trae_su_respuesta_con_la_decision_firmada_y_sus_avisos()
+    {
+        await using var ambito = _escenario.Ambito(_escenario.InstitucionB);
+        var repositorio = ambito.ServiceProvider.GetRequiredService<IRepositorioDeNotificaciones>();
+
+        var deB = Assert.Single(await repositorio.DelTitularAsync(_b.Administrada.Id, TipoDeNotificacion.Respuesta, 0, 20, Ct));
+
+        Assert.Equal(_notificadoDeB, deB.Notificacion.ExpedienteId);
+        Assert.NotNull(deB.ConstanciaId);
+        Assert.Equal("denegado", deB.Respuesta!.Resultado);
+        Assert.Equal("Las notas no están regularizadas.", deB.Respuesta.Motivo);
+        Assert.Equal(deB.Notificacion.AdjuntoId, deB.Respuesta.Documento.Id);
+        Assert.Equal("pendiente", deB.Correo!.Estado);
+        Assert.Equal("pendiente", deB.Sms!.Estado);
+        Assert.Empty(await repositorio.DelTitularAsync(_a.Administrada.Id, TipoDeNotificacion.Respuesta, 0, 20, Ct));
+    }
+
+    // ---------- ayudantes ----------
+
+    private async Task<string> DirectorAsync(Guid institucion, string prefijo)
+    {
+        var director = await _escenario.CrearCuentaAsync($"{prefijo}000004", $"director{prefijo}@ejemplo.pe", conSegundoFactor: true,
+            rolDePersonal: Roles.Director, institucion: institucion);
+        return await _escenario.SesionActivaAsync(director);
+    }
+
+    private static async Task<Guid> NotificadoAsync(SiembraDeGestion siembra, string cookieDeDirector, string resultado, string? motivo)
+    {
+        var expediente = await siembra.PresentarAsync();
+        var version = await siembra.ResueltoAsync(expediente, cookieDeDirector, resultado: resultado, motivo: motivo);
+        var notificado = await siembra.AccionAsync(expediente, "notificar", new { versionEsperada = version });
+        Assert.Equal(System.Net.HttpStatusCode.OK, notificado.StatusCode);
+        return expediente;
+    }
+
+    /// <summary>Cambia con SQL directo la notificación de respuesta de A (como propietario, sin RLS).</summary>
+    private Task<int> CambiarRespuestaDeAAsync(NpgsqlConnection propietario, string asignacion)
+        => EjecutarAsync(
+            propietario,
+            $"UPDATE notificaciones_casilla SET {asignacion} WHERE expediente_id = @notificado AND tipo = 'respuesta'",
+            ("notificado", _notificadoDeA), ("b", _escenario.InstitucionB), ("resuelto", _resueltoDeA));
+
+    private static async Task<long> EscalarAsync(NpgsqlConnection conexion, string sql, params (string Nombre, object Valor)[] parametros)
+    {
+        await using var comando = NotificacionesAislamientoTests.Crear(conexion, sql, parametros);
+        return Convert.ToInt64(await comando.ExecuteScalarAsync(Ct), System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    private static async Task<int> EjecutarAsync(NpgsqlConnection conexion, string sql, params (string Nombre, object Valor)[] parametros)
+    {
+        await using var comando = NotificacionesAislamientoTests.Crear(conexion, sql, parametros);
+        return await comando.ExecuteNonQueryAsync(Ct);
     }
 }

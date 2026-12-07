@@ -89,8 +89,9 @@ public sealed class NotificacionesDeCasillaTests(AccesorioPostgres postgres) : I
     }
 
     [Fact]
-    public async Task La_casilla_lista_la_notificacion_sin_leer_y_sin_el_estado_de_los_avisos()
+    public async Task La_casilla_lista_la_notificacion_sin_leer_con_el_estado_de_los_avisos_leido_de_sus_mensajes()
     {
+        // Enmienda 23 (FR-306, T443): el estado de cada aviso se lee de su mensaje de la bandeja de salida; aún no se envió ninguno.
         var cuerpo = await NotificacionesAsync(_siembra.CookieDeAdministrada);
 
         Assert.Equal(1, cuerpo.GetProperty("sinLeer").GetInt32());
@@ -102,8 +103,10 @@ public sealed class NotificacionesDeCasillaTests(AccesorioPostgres postgres) : I
         Assert.NotEqual(Guid.Empty, notificacion.GetProperty("constanciaId").GetGuid());
         Assert.Equal(SurteEfecto, notificacion.GetProperty("surteEfectoEn").GetDateTimeOffset());
         Assert.False(notificacion.TryGetProperty("primeraLecturaEn", out _));
-        Assert.False(notificacion.TryGetProperty("avisoCorreo", out _));
-        Assert.False(notificacion.TryGetProperty("avisoSms", out _));
+        Assert.Equal("pendiente", notificacion.GetProperty("avisoCorreo").GetString());
+        Assert.Equal("pendiente", notificacion.GetProperty("avisoSms").GetString());
+        Assert.False(notificacion.TryGetProperty("resultado", out _));
+        Assert.False(notificacion.TryGetProperty("adjunto", out _));
         Assert.Empty((await NotificacionesAsync(_siembra.CookieDeAdministrada, "?tipo=respuesta")).GetProperty("notificaciones").EnumerateArray());
     }
 

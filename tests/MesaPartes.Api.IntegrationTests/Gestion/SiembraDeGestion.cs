@@ -217,6 +217,19 @@ internal sealed class SiembraDeGestion
         return (await EscenarioDeInvitaciones.JsonAsync(enviado)).GetProperty("version").GetInt32();
     }
 
+    /// <summary>
+    /// Lleva un expediente presentado hasta «resuelto» (enmienda 23, T443): lo deja para aprobación con <paramref name="respuesta"/>
+    /// y el director de <paramref name="cookieDeDirector"/> lo aprueba o lo deniega con <paramref name="motivo"/>. Devuelve la versión.
+    /// </summary>
+    public async Task<int> ResueltoAsync(
+        Guid expediente, string cookieDeDirector, byte[]? respuesta = null, string resultado = "aprobado", string? motivo = null)
+    {
+        var version = await ParaAprobacionAsync(expediente, respuesta);
+        var resuelto = await AccionAsync(expediente, "resolver", new { versionEsperada = version, resultado, motivo }, cookieDeDirector);
+        Assert.Equal(HttpStatusCode.OK, resuelto.StatusCode);
+        return (await EscenarioDeInvitaciones.JsonAsync(resuelto)).GetProperty("version").GetInt32();
+    }
+
     /// <summary>Ids de una vista de bandeja con la cookie indicada (mesa de partes por defecto); exige 200.</summary>
     public async Task<List<Guid>> BandejaAsync(string vista, string? cookie = null)
     {
