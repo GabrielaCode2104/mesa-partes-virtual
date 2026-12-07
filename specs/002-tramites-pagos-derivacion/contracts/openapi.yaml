@@ -1118,7 +1118,8 @@ paths:
         '409':
           description: |
             `transicion_no_permitida`, `conflicto_de_estado` o, enmienda 23 (FR-304), `documento_alterado` cuando el
-            documento guardado ya no coincide con la huella de la firma.
+            documento guardado ya no coincide con la huella de la firma. Si dos solicitudes notifican a la vez, solo una
+            deposita y la otra recibe `conflicto_de_estado` (FR-307: una sola notificación de respuesta por expediente).
           content:
             application/problem+json:
               schema:
