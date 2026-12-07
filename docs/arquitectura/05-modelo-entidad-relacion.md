@@ -234,7 +234,7 @@ erDiagram
 
 # Módulo 2 (planificado)
 
-Fuente: [data-model.md del módulo 2](../../specs/002-tramites-pagos-derivacion/data-model.md). **Estado**: las 19 tablas de esta sección están **planificadas**; no tienen migración ni código. Mismas convenciones del módulo 1 (`uuid` v7, `timestamptz` en UTC, `snake_case` en español, `C` columna cifrada, `I` índice ciego). Las entidades del módulo 1 que se referencian aparecen sin atributos.
+Fuente: [data-model.md del módulo 2](../../specs/002-tramites-pagos-derivacion/data-model.md). **Estado** (actualizado en P138): de las tablas de esta sección, 17 ya tienen migración y código, con filtro global y RLS forzada. Son las de los cortes 1 a 4 (con `verificaciones_requisito`, `observaciones` y la subsanación por requisito de la enmienda 19), `notificaciones_casilla` de la enmienda 20 y `ejecuciones_unicas` de la enmienda 10. Siguen **planificadas** `firmas` y `reembolsos`, de los cortes 5 y 7. Mismas convenciones del módulo 1 (`uuid` v7, `timestamptz` en UTC, `snake_case` en español, `C` columna cifrada, `I` índice ciego). Las entidades del módulo 1 que se referencian aparecen sin atributos.
 
 ## 5.2 Trámites, expedientes, pagos y notificaciones
 
@@ -258,6 +258,9 @@ erDiagram
     EXPEDIENTES ||--o{ MOVIMIENTOS : "registra la hoja de ruta"
     MOVIMIENTOS ||--o{ VERIFICACIONES_REQUISITO : "resulta en"
     EXPEDIENTES ||--o{ OBSERVACIONES : "recibe"
+    MOVIMIENTOS ||--o| OBSERVACIONES : "el movimiento observado abre"
+    OBSERVACIONES |o--o| NOTIFICACIONES_CASILLA : "se notifica como"
+    INSTITUCIONES ||--o{ EJECUCIONES_UNICAS : "registra tareas de una sola vez"
     EXPEDIENTES ||--o{ PAGOS : "se paga con"
     PAGOS ||--o{ EVENTOS_PAGO : "recibe notificaciones"
     PAGOS ||--o{ REEMBOLSOS : "se devuelve con"
@@ -328,6 +331,7 @@ erDiagram
     ADJUNTOS {
         uuid id PK
         text rol "requisito, subsanacion, respuesta"
+        uuid requisito_id "requisito de la copia congelada, sin FK (enmienda 19)"
         text nombre_original "C"
         text sha256
         text clave_objeto "R2, contenido cifrado"
@@ -341,15 +345,28 @@ erDiagram
         bool es_desvio
     }
     VERIFICACIONES_REQUISITO {
-        uuid movimiento_id PK
-        text requisito_clave PK
+        uuid id PK
+        uuid movimiento_id FK "el movimiento verificado"
+        text requisito_clave "único por movimiento, incluye la relación"
         bool conforme
     }
     OBSERVACIONES {
         uuid id PK
+        uuid movimiento_id FK "el movimiento observado"
         text motivo "C"
-        timestamptz plazo_subsanacion_hasta
-        text estado "pendiente, subsanada, vencida"
+        text[] requisitos_observados
+        timestamptz observada_en
+        timestamptz plazo_subsanacion_hasta "desde que surte efecto la notificación"
+        text estado "pendiente o subsanada, una pendiente por expediente"
+        timestamptz subsanada_en
+        uuid[] adjuntos_subsanacion "documentos enviados al subsanar"
+        uuid movimiento_subsanado_id
+    }
+    EJECUCIONES_UNICAS {
+        uuid institucion_id PK
+        text clave PK "por ejemplo plazos.dias_habiles_r223"
+        timestamptz ejecutada_en
+        int cantidad "expedientes cambiados"
     }
     PAGOS {
         uuid id PK
@@ -390,11 +407,26 @@ erDiagram
     }
     NOTIFICACIONES_CASILLA {
         uuid id PK
-        text tipo "respuesta o aviso"
+        uuid casilla_id FK
+        uuid expediente_id FK
+        text tipo "respuesta, aviso u observacion"
+        text titulo
+        uuid observacion_id FK "solo y siempre en las de tipo observacion"
+        uuid adjunto_id FK "la respuesta firmada"
         timestamptz depositada_en
-        timestamptz surte_efecto_en
-        timestamptz primera_lectura_en
+        timestamptz surte_efecto_en "mayor o igual que depositada_en"
+        timestamptz primera_lectura_en "acuse automático, una sola vez"
+        timestamptz plazo_confirmacion_hasta
+        text aviso_correo "pendiente, enviado o fallido"
+        text aviso_sms "pendiente, enviado o fallido"
     }
 ```
 
 **Explicación.** El centro del módulo es `expedientes`, que nace de un `tramites` pero guarda una **copia congelada** (`tramite_congelado` y `costo_congelado`), de modo que cambiar el TUPA después no altera lo ya presentado, y que lleva el número `AAAA-NNNNNN` tomado de `contadores_expediente` en la misma transacción. El solicitante es la cuenta dueña de la casilla; el beneficiario (el estudiante o exalumno) vive en su propia tabla con nombres y DNI cifrados y un índice ciego del DNI, que permite comprobar sin descifrar que el personal no atiende un expediente propio. La hoja de ruta es `movimientos`, de solo inserción, junto con `verificaciones_requisito` (la lista de verificación, incluida la relación con el estudiante) y `observaciones` (con su plazo de subsanación). Los pagos cuelgan del expediente: cada intento es un `pagos` con el monto del servidor, `eventos_pago` guarda las notificaciones válidas con una clave única que sostiene la idempotencia, `reembolsos` registra los reembolsos manuales por Mercado Pago y `credenciales_pago` guarda cifradas las credenciales de cada institución. Los documentos están en `adjuntos` (el contenido cifrado en R2, no en la base) y `firmas` apunta al adjunto de respuesta con el SHA-256 calculado al firmar. `constancias` y `notificaciones_casilla` cierran el ciclo hacia la casilla del solicitante, con las fechas que exige la Ley 31736 (`depositada_en`, `surte_efecto_en`, `primera_lectura_en`). Todas las tablas llevan `institucion_id`, filtro global y RLS; `movimientos`, `firmas`, `constancias` y `eventos_pago` no admiten `UPDATE` ni `DELETE`.
+
+**Corte 4 y enmiendas 10, 19 y 20 (implementadas).**
+
+- **Verificación y observación.** Verificar y derivar escribe el movimiento `verificado` y una fila de `verificaciones_requisito` por cada requisito que corresponde al expediente, incluida la relación con el estudiante. Cada fila dice si el requisito está conforme, y la clave del requisito es única por movimiento. Observar abre una fila de `observaciones` ligada al movimiento `observado`, con el motivo cifrado, las claves de los requisitos observados y el plazo de subsanación. Un índice único filtrado permite una sola observación pendiente por expediente. «Vencida» no se guarda: se deriva al leer, comparando el plazo con el reloj.
+- **Subsanación por requisito (enmienda 19, FR-292).** Cada documento corregido es un `adjuntos` de rol `subsanacion` con el `requisito_id` del requisito observado que corrige. Ese identificador sale de la copia congelada del trámite, por eso no lleva clave foránea. Al subsanar, la observación guarda en `adjuntos_subsanacion` los documentos que se enviaron y en `movimiento_subsanado_id` el movimiento `subsanado`. Así el personal ve como vigente el último documento enviado de cada requisito y los anteriores como reemplazados. Un documento subido y no enviado no aparece en ese arreglo, de modo que el personal no lo ve.
+- **Notificación de la observación (enmienda 20, FR-294).** Con la observación se inserta en la misma transacción una fila de `notificaciones_casilla` de tipo `observacion`, con `observacion_id`. Un CHECK exige ese campo en las de este tipo y lo prohíbe en las demás, y un índice único admite una sola notificación por observación. Se inserta además su constancia de notificación y los avisos de correo y SMS de `mensajes_salientes`. `surte_efecto_en` es el instante del depósito si cae dentro del horario de un día hábil y, si no, la apertura del siguiente día hábil (FR-250). `plazo_subsanacion_hasta` se cuenta desde ese momento. Las claves foráneas hacia la casilla, el expediente y la observación son compuestas con `institucion_id`, para que una notificación no pueda apuntar a filas de otra institución.
+- **Ejecuciones únicas (enmienda 10, R-226).** `ejecuciones_unicas` es de solo inserción, con clave primaria `(institucion_id, clave)`. El recálculo de plazos del arranque escribe su fila en el mismo guardado que los expedientes recalculados, y la clave primaria impide que dos instancias lo apliquen dos veces.

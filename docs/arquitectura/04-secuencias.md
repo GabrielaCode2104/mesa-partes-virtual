@@ -159,7 +159,7 @@ sequenceDiagram
 
 # Módulo 2 (planificado)
 
-Fuentes: [research.md del módulo 2](../../specs/002-tramites-pagos-derivacion/research.md) (R-202, R-204, R-205, R-208, R-209, R-211, R-212 y R-215), [data-model.md](../../specs/002-tramites-pagos-derivacion/data-model.md) y [contracts/openapi.yaml](../../specs/002-tramites-pagos-derivacion/contracts/openapi.yaml). **Los cinco flujos siguientes están planificados y no existen en el código**; reutilizan las piezas del módulo 1 ya implementadas (Worker, resolución de institución, RLS, cifrado de sobre, bandeja de salida).
+Fuentes: [research.md del módulo 2](../../specs/002-tramites-pagos-derivacion/research.md) (R-202, R-204, R-205, R-208, R-209, R-211, R-212 y R-215), [data-model.md](../../specs/002-tramites-pagos-derivacion/data-model.md) y [contracts/openapi.yaml](../../specs/002-tramites-pagos-derivacion/contracts/openapi.yaml). Los flujos 4.5 a 4.9 se dibujaron como **planificados** y reutilizan las piezas del módulo 1 (Worker, resolución de institución, RLS, cifrado de sobre, bandeja de salida). La firma y la notificación de la respuesta de 4.7 siguen planificadas para el corte 5. Los flujos 4.10 a 4.12, agregados en P138, describen lo **implementado** en el corte 4 y en las enmiendas 10, 19 y 20.
 
 ## 4.5 Presentación de un trámite (borrador, adjuntos y envío con número)
 
@@ -324,3 +324,94 @@ sequenceDiagram
 ```
 
 **Explicación.** La regla impide dejar a una institución sin horario mientras tenga trámites activos, porque los plazos de esos trámites se cuentan con el horario. El módulo 1 no conoce los trámites, así que consulta un puerto que declara él mismo y que el módulo 2 implementa; sin el módulo 2 el puerto devuelve una lista vacía y el horario se comporta como antes. Un bloqueo consultivo por institución, compartido con la activación de un trámite, evita la carrera en la que alguien activa un trámite al mismo tiempo que otra persona vacía el horario. Una operación rechazada no cambia nada y queda en la auditoría con el mismo patrón del código `ultimo_administrador` del módulo 1.
+
+## 4.10 Verificación de requisitos, observación y su notificación en la casilla (corte 4 y enmienda 20)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor MP as Mesa de partes
+    participant A as API
+    participant P as PostgreSQL
+    participant H as Hangfire y bandeja de salida
+    actor C as Administrado
+
+    alt Todos los requisitos conformes
+        MP->>A: POST /gestion/expedientes/{id}/verificar-y-derivar (filas por requisito, área, versión)
+        A->>A: Rol, transición permitida y que el área tenga quien la atienda (409 area_sin_personal)
+        A->>P: UPDATE expediente WHERE version = esperada
+        A->>P: Movimientos «verificado» y «derivado» y una fila de verificaciones_requisito por requisito
+    else Algún requisito no conforme
+        MP->>A: POST /gestion/expedientes/{id}/observar (motivo, requisitos observados, versión)
+        A->>P: Lee el expediente, la casilla activa y el celular del solicitante
+        A->>A: surte_efecto_en = ahora si es horario de un día hábil, si no la apertura del siguiente día hábil (FR-250)
+        A->>A: Plazo de subsanación contado desde surte_efecto_en (Ley 31736)
+        A->>P: Una transacción con la versión esperada
+        Note over A,P: Movimientos «observado» y «plazo_suspendido», la observación con el motivo cifrado,<br/>la notificación de tipo observacion con su constancia, la auditoría<br/>y el correo y el SMS en mensajes_salientes, sin el motivo
+        A->>H: Publica los mensajes después de confirmar
+        H-->>C: Correo y SMS con el número y cuándo surte efecto
+    end
+    C->>A: GET /casilla/notificaciones (pestaña Avisos)
+    A->>P: Notificaciones de su casilla con filtro global y RLS
+    A-->>C: Lista con sinLeer, sin el estado de los avisos
+    C->>A: POST /casilla/notificaciones/{id}/abrir
+    A->>P: primera_lectura_en solo si estaba vacía y auditoría notificacion.leida
+    A-->>C: La notificación (la de otro titular responde 404)
+```
+
+**Explicación.** La verificación deja constancia requisito por requisito en `verificaciones_requisito`, ligada al movimiento `verificado`, y la derivación se rechaza con `409 area_sin_personal` si nadie atiende el área (FR-293). Cuando hay algo que corregir, observar es un único comando con control optimista por versión. En la misma transacción se guarda la hoja de ruta, la observación, la notificación en la casilla con su constancia, la auditoría y los mensajes de la bandeja de salida. Si otra persona cambió el expediente antes, no queda nada de eso. La notificación surte efecto según el horario de la institución, y el plazo para subsanar empieza en ese momento y no en el del clic. Los avisos solo dicen que hay una observación, el número y cuándo surte efecto; el motivo se lee en la casilla. Los mensajes se publican a Hangfire después de confirmar, y si el proceso cae antes, el barrido de la bandeja de salida los publica. Abrir la notificación es el acuse automático (PA-12): registra la primera lectura una sola vez, sin botón de confirmación.
+
+## 4.11 Subsanación por requisito (enmienda 19)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor C as Administrado
+    participant A as API
+    participant R as R2 (bucket privado)
+    participant P as PostgreSQL
+    actor MP as Mesa de partes
+
+    loop Por cada requisito observado que pide documento
+        C->>A: POST /expedientes/{id}/adjuntos (multipart con requisitoId)
+        A->>P: Observación pendiente y no vencida del expediente del solicitante
+        A->>A: El requisito es uno de los observados que piden documento, firma de bytes y cupo
+        A->>R: Sube el objeto cifrado
+        A->>P: Adjunto de rol subsanacion con requisito_id (si falla el guardado, borra el objeto)
+    end
+    C->>A: POST /expedientes/{id}/subsanar (adjuntoIds, comentario)
+    A->>A: Los documentos son correcciones de esta observación
+    A->>P: UPDATE expediente WHERE version = esperada, vuelve a revisión y reanuda el plazo
+    A->>P: Movimientos «subsanado» (con el comentario) y «plazo_reanudado»
+    A->>P: Observación subsanada con adjuntos_subsanacion y movimiento_subsanado_id
+    MP->>A: GET /gestion/expedientes/{id}
+    A->>P: Adjuntos y observaciones del expediente
+    A-->>MP: Por requisito, el último documento enviado como vigente y los anteriores como reemplazados
+```
+
+**Explicación.** Cada documento corregido declara qué requisito corrige, y la API solo lo acepta si ese requisito es uno de los observados que piden documento. Si la observación fue solo sobre la relación con el estudiante, el documento va sin requisito. Subir no cambia el estado del expediente. Lo que cuenta es el envío de la subsanación, que guarda en la observación los documentos enviados y el movimiento `subsanado`. Por eso el personal nunca ve un documento subido y no enviado, y para cada requisito ve como vigente el último documento enviado, sea el original o una corrección. La hoja de ruta muestra en «Observado» los requisitos observados y en «Subsanado» los documentos adjuntados. Si la subsanación pierde la carrera de versión, responde `conflicto_de_estado` sin guardar nada.
+
+## 4.12 Recálculo de plazos de una sola vez por institución (enmienda 10)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant I as Arranque de la API (segundo plano)
+    participant U as Recálculo de plazos
+    participant P as PostgreSQL
+
+    loop Por cada institución, en su propio ámbito con su contexto fijado
+        I->>U: Recalcular
+        U->>P: ¿Existe ejecuciones_unicas (institución, plazos.dias_habiles_r223)?
+        alt Ya existe
+            U-->>I: 0 cambios
+        else No existe
+            U->>P: Expedientes con plazo en curso (filtro global y RLS)
+            U->>U: Recalcula cada vencimiento con el calendario vigente
+            U->>P: Un guardado con los expedientes que cambiaron, plazo.recalculado y la fila de ejecuciones_unicas
+            Note over U,P: Si otra instancia insertó la fila antes, la clave primaria rechaza el guardado y no se aplica dos veces
+        end
+    end
+```
+
+**Explicación.** Cuando cambia la regla de cómputo de plazos, los vencimientos ya guardados se recalculan una sola vez por institución. Cada institución se procesa con su contexto fijado, así que el filtro global y RLS limitan el recálculo a sus expedientes, y la auditoría (`plazo.recalculado`, a nombre del sistema, con la fecha anterior y la nueva) queda en esa institución. La fila de `ejecuciones_unicas` se escribe en el mismo guardado que los cambios. Su clave primaria impide que dos réplicas que arrancan a la vez apliquen el recálculo dos veces. Si algún vencimiento no se pudo calcular, por ejemplo por falta de horario, se guarda lo que cambió pero no la fila, y la institución se reintenta en el siguiente arranque. Un error no detiene la API.
