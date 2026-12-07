@@ -1,5 +1,6 @@
 using MesaPartes.Domain.Compartido;
 using MesaPartes.Domain.Configuracion;
+using MesaPartes.Domain.Firmas;
 using MesaPartes.Domain.Notificaciones;
 using MesaPartes.Domain.Plazos;
 using MesaPartes.Domain.Seguridad;
@@ -36,6 +37,7 @@ public static class AccionDeMovimiento
     public const string Subsanado = "subsanado";
     public const string Devuelto = "devuelto";
     public const string EnviadoAAprobacion = "enviado_a_aprobacion";
+    public const string Resuelto = "resuelto";
     public const string Archivado = "archivado";
     public const string PlazoSuspendido = "plazo_suspendido";
     public const string PlazoReanudado = "plazo_reanudado";
@@ -714,6 +716,14 @@ public sealed class Expediente : IPerteneceAInstitucion
             NuevoMovimiento(AccionDeMovimiento.EnviadoAAprobacion, actor.Id, actor.Rol, secuencia, ahora, anterior),
         ]));
     }
+
+    /// <summary>
+    /// El director aprueba o deniega y firma con firma electrónica simple (FR-246, FR-302, R-211): recalcula el SHA-256 del
+    /// documento de respuesta vigente, deja la firma y el movimiento <c>resuelto</c> y no cambia el área ni la persona asignada.
+    /// </summary>
+    public Resultado<CambioDeGestion> Resolver(
+        ActorDeGestion actor, string? resultado, string? motivo, DocumentoAFirmar? documento, int secuencia, DateTimeOffset ahora)
+        => throw new NotImplementedException();
 
     /// <summary>Movimiento de la hoja de ruta de este expediente; el estado nuevo es el actual salvo que se indique otro.</summary>
     private Movimiento NuevoMovimiento(

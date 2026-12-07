@@ -94,4 +94,7 @@ public sealed record CambioDeGestion(IReadOnlyList<Movimiento> Movimientos)
     public Observacion? Observacion { get; init; }
 
     public Notificaciones.NotificacionDeCasilla? Notificacion { get; init; }
+
+    /// <summary>Firma electrónica simple que deja resolver (FR-246).</summary>
+    public Firmas.Firma? Firma { get; init; }
 }
