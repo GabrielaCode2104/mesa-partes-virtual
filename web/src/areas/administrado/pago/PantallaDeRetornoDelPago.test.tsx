@@ -185,9 +185,52 @@ describe('PantallaDeRetornoDelPago (pantallas 42 y 43)', () => {
 
     await screen.findByRole('heading', { level: 1, name: 'Recibimos su pago' })
     expect(screen.getByText('S/ 15.00')).toBeInTheDocument()
-    expect(screen.getByText('03/12/2026 a las 3:27 p. m.')).toBeInTheDocument()
+    expect(screen.getByText('03/12/2026, 3:27 p. m.')).toBeInTheDocument()
     expect(screen.getByText('Yape')).toBeInTheDocument()
     expect(screen.getByText('123456789')).toBeInTheDocument()
+  })
+
+  /** Pares etiqueta y valor de la lista del resultado. */
+  function filasDelPago(): [string, string][] {
+    const tarjeta = screen.getByRole('heading', { level: 1, name: 'Recibimos su pago' }).closest('section')!
+    return [...tarjeta.querySelectorAll('dt')].map((etiqueta) => [etiqueta.textContent ?? '', etiqueta.nextElementSibling?.textContent ?? ''])
+  }
+
+  it('T417: es una tarjeta de 45 rem con la lista del pago y el número de expediente y el de operación sin partirse (RNF-31)', async () => {
+    mostrar([APROBADO], { expediente: { ...BASE, estado: 'en_revision' } })
+
+    await screen.findByRole('heading', { level: 1, name: 'Recibimos su pago' })
+    expect(document.querySelector('[data-ancho="asistente"]')).toHaveClass('lg:max-w-[45rem]')
+    expect(filasDelPago()).toEqual([
+      ['Expediente', '2026-000123'],
+      ['Monto', 'S/ 15.00'],
+      ['Fecha y hora', '03/12/2026, 3:27 p. m.'],
+      ['Medio de pago', 'Yape'],
+      ['N.º de operación de Mercado Pago', '123456789'],
+    ])
+    expect(screen.getByText('2026-000123')).toHaveClass('whitespace-nowrap')
+    expect(screen.getByText('123456789')).toHaveClass('whitespace-nowrap')
+    expect(screen.getByText('Pagado')).toHaveClass('whitespace-nowrap')
+  })
+
+  it('T417: dice que la constancia no reemplaza la boleta y que el plazo vence con su hora', async () => {
+    mostrar([APROBADO], { expediente: { ...BASE, estado: 'en_revision', venceEn: '2026-12-09T22:00:00Z' } })
+
+    await screen.findByRole('heading', { level: 1, name: 'Recibimos su pago' })
+    expect(screen.getByText('Esta constancia no reemplaza la boleta o el recibo de la institución.')).toBeInTheDocument()
+    expect(screen.getByText(/vence el 09\/12\/2026 a las 5:00 p\. m\./)).toBeInTheDocument()
+  })
+
+  it('T417: «Ver la constancia de pago» es la única acción principal y «Ver mi expediente» es un enlace (RNF-31, regla 8)', async () => {
+    mostrar([APROBADO], { expediente: { ...BASE, estado: 'en_revision' } })
+
+    await screen.findByRole('heading', { level: 1, name: 'Recibimos su pago' })
+    const principal = screen.getByRole('link', { name: 'Ver la constancia de pago' })
+    expect(principal.className).toContain('bg-lacre')
+    expect(principal).toHaveClass('lg:w-auto')
+    const enlace = screen.getByRole('link', { name: 'Ver mi expediente' })
+    expect(enlace.className).not.toContain('bg-lacre')
+    expect(enlace.className).not.toContain('border-tinta-sepia')
   })
 
   it('«Actualizar estado» vuelve a consultar el servidor', async () => {

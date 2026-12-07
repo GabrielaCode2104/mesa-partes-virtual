@@ -3,7 +3,7 @@
  * aprobación en la hora de Lima, medio de pago en lenguaje simple y número de operación de Mercado Pago. Sin datos de la tarjeta
  * ni del pagador. En toda la interfaz se dice «constancia de pago», nunca «comprobante», que en el Perú es término de la SUNAT.
  */
-import { fechaYHoraDeLima } from '../../../api/formatoDeFechas'
+import { fechaDeLima, horaDeLima } from '../../../api/formatoDeFechas'
 import type { MedioDePago, PagoAprobado } from '../../../api/pagos'
 import { formatearCosto } from '../tramites/formatos'
 
@@ -19,24 +19,27 @@ export const MEDIOS_DE_PAGO: Record<MedioDePago, string> = {
 
 interface Propiedades {
   pago: PagoAprobado
-  className?: string
 }
 
-export function DatosDelPago({ pago, className }: Propiedades) {
+/**
+ * Filas de etiqueta y valor del pago aprobado (T417, RNF-31): el que la usa las pone dentro de su propia lista, junto al número de
+ * expediente. La fecha y la hora van como «03/12/2026, 10:20 a. m.» y el número de operación no se parte en dos líneas.
+ */
+export function DatosDelPago({ pago }: Propiedades) {
   return (
-    <dl className={className ?? 'grid grid-cols-[max-content_1fr] gap-x-3.5 gap-y-2 text-base'}>
-      <dt className="text-tinta-suave">Monto pagado</dt>
+    <>
+      <dt className="text-tinta-suave">Monto</dt>
       <dd className="font-semibold">{formatearCosto(pago.monto)}</dd>
       <dt className="text-tinta-suave">Fecha y hora</dt>
-      <dd>{fechaYHoraDeLima(pago.aprobadoEn)}</dd>
+      <dd className="font-semibold">{`${fechaDeLima(pago.aprobadoEn)}, ${horaDeLima(pago.aprobadoEn)}`}</dd>
       <dt className="text-tinta-suave">Medio de pago</dt>
-      <dd>{MEDIOS_DE_PAGO[pago.medio]}</dd>
+      <dd className="font-semibold">{MEDIOS_DE_PAGO[pago.medio]}</dd>
       {pago.numeroOperacion === undefined ? null : (
         <>
-          <dt className="text-tinta-suave">Número de operación</dt>
-          <dd className="font-mono">{pago.numeroOperacion}</dd>
+          <dt className="text-tinta-suave">N.º de operación de Mercado Pago</dt>
+          <dd className="whitespace-nowrap font-semibold">{pago.numeroOperacion}</dd>
         </>
       )}
-    </dl>
+    </>
   )
 }

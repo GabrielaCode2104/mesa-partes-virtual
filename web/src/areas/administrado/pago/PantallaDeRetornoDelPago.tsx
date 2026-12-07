@@ -6,19 +6,19 @@
  * consultas) pide no pagar otra vez y ofrece ir al expediente; cada visita empieza su propia cuenta (T367, FR-281).
  */
 import { useQuery } from '@tanstack/react-query'
-import { CircleAlert, Clock } from 'lucide-react'
+import { CircleAlert, CircleCheck, Clock } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { clienteDeApi, resolver } from '../../../api/cliente'
 import { claveDelEstadoDelPago } from '../../../api/pagos'
-import { fechaDeLima, horaDeLima } from '../../../api/formatoDeFechas'
+import { fechaYHoraDeLima, horaDeLima } from '../../../api/formatoDeFechas'
 import { useMiExpediente } from '../../../api/presentacion'
-import { Aviso, Boton, Sello, Tarjeta } from '../../../componentes'
+import { AnchoDePantalla, Aviso, Boton, Sello } from '../../../componentes'
 import { rutaDeLaConstancia, rutaDelExpediente, rutaDelPago } from '../../../rutas/areas'
 import { useAvisosPorSms } from '../../comun/ContextoDeInstitucion'
 import { porCorreoYSms } from '../../comun/avisosPorSms'
 import { Cargando } from '../presentacion/comunes'
-import { DatosDelPago } from './DatosDelPago'
+import { DatosDelPago, NO_REEMPLAZA_LA_BOLETA } from './DatosDelPago'
 
 interface Propiedades {
   expedienteId: string
@@ -164,36 +164,45 @@ export function PantallaDeRetornoDelPago({
 
   if (pago.estado === 'aprobado') {
     const venceEn = expediente.data?.venceEn
+    // T417 (RNF-31, lienzo versión 41): tarjeta de 45 rem; «Ver la constancia de pago» es la única acción principal.
     return (
-      <div className="flex flex-col gap-4 py-4">
-        <Sello className="self-center">Pagado</Sello>
-        <h1 className="font-titulo text-2xl leading-snug">Recibimos su pago</h1>
-        {numero === undefined && pago.pagoAprobado === undefined ? null : (
-          <Tarjeta>
-            {numero === undefined ? null : (
-              <dl className="grid grid-cols-[max-content_1fr] gap-x-3.5 gap-y-2 text-base">
-                <dt className="text-tinta-suave">Expediente</dt>
-                <dd className="font-semibold">{numero}</dd>
-              </dl>
+      <AnchoDePantalla ancho="asistente" className="flex flex-col gap-4 py-4 lg:py-0">
+        <section className="flex flex-col gap-5 lg:rounded-tarjeta lg:border lg:border-filete lg:bg-pergamino lg:px-9 lg:py-8">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              <CircleCheck aria-hidden="true" className="size-10 shrink-0 text-cuero-verde" strokeWidth={1.8} />
+              <h1 className="font-titulo text-2xl leading-snug lg:font-normal">Recibimos su pago</h1>
+            </div>
+            <Sello className="whitespace-nowrap">Pagado</Sello>
+          </div>
+          {numero === undefined && pago.pagoAprobado === undefined ? null : (
+            <dl className="flex flex-col gap-2 text-base lg:grid lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-x-5 lg:gap-y-3">
+              {numero === undefined ? null : (
+                <>
+                  <dt className="text-tinta-suave">Expediente</dt>
+                  <dd className="whitespace-nowrap font-semibold">{numero}</dd>
+                </>
+              )}
+              {pago.pagoAprobado === undefined ? null : <DatosDelPago pago={pago.pagoAprobado} />}
+            </dl>
+          )}
+          <p className="text-base leading-normal">
+            Su expediente pasó a revisión en mesa de partes.
+            {venceEn === undefined ? ' El plazo de atención empezó a contar.' : ` El plazo de atención empezó a contar y vence el ${fechaYHoraDeLima(venceEn)}.`}
+          </p>
+          <p className="text-sm text-tinta-suave">{NO_REEMPLAZA_LA_BOLETA}</p>
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-6">
+            {pago.constanciaPagoId === undefined ? null : (
+              <Boton asChild anchoCompleto>
+                <Link to={rutaDeLaConstancia(pago.constanciaPagoId)}>Ver la constancia de pago</Link>
+              </Boton>
             )}
-            {pago.pagoAprobado === undefined ? null : (
-              <DatosDelPago pago={pago.pagoAprobado} className="mt-2 grid grid-cols-[max-content_1fr] gap-x-3.5 gap-y-2 text-base" />
-            )}
-          </Tarjeta>
-        )}
-        <Aviso tono="exito">
-          Su expediente pasó a revisión en mesa de partes.
-          {venceEn === undefined ? ' El plazo de atención empezó a contar.' : ` El plazo de atención empezó a contar y vence el ${fechaDeLima(venceEn)}.`}
-        </Aviso>
-        {pago.constanciaPagoId === undefined ? null : (
-          <Boton asChild anchoCompleto>
-            <Link to={rutaDeLaConstancia(pago.constanciaPagoId)}>Ver la constancia de pago</Link>
-          </Boton>
-        )}
-        <Boton asChild variante="secundario" anchoCompleto>
-          <Link to={alExpediente}>Ver mi expediente</Link>
-        </Boton>
-      </div>
+            <Link to={alExpediente} className="inline-flex min-h-11 items-center text-base text-lacre underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta-sepia">
+              Ver mi expediente
+            </Link>
+          </div>
+        </section>
+      </AnchoDePantalla>
     )
   }
 
