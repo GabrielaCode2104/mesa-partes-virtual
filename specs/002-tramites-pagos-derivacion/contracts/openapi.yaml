@@ -773,7 +773,9 @@ paths:
         (FR-237): el director con área asignada también usa `derivados` y `en_atencion`, solo de su área; sin área,
         esas vistas responden `403 sin_permiso`. Enmienda 22 (FR-295): la vista `en_tramite`, solo para mesa de
         partes y de solo lectura, lista los expedientes de la institución en estado `derivado`, `en_atencion` o
-        `para_aprobacion`, con `areaActual`; los demás roles responden `403 sin_permiso`.
+        `para_aprobacion`, con `areaActual`; los demás roles responden `403 sin_permiso`. Enmienda 23 (FR-303): las
+        vistas `por_notificar` (estado `resuelto`) y `notificados` (estado `notificado`) son de mesa de partes, con
+        toda la institución, y del responsable de área, solo con su área; los demás roles responden `403 sin_permiso`.
       operationId: obtenerBandeja
       parameters:
         - name: vista
@@ -781,7 +783,7 @@ paths:
           required: true
           schema:
             type: string
-            enum: [en_revision, observados, derivados, en_atencion, para_aprobacion, en_tramite]
+            enum: [en_revision, observados, derivados, en_atencion, para_aprobacion, en_tramite, por_notificar, notificados]
         - $ref: '#/components/parameters/Pagina'
       responses:
         '200':
@@ -1065,10 +1067,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ExpedienteDeGestion'
+        '403':
+          description: No es director (`sin_permiso`) o es su propio expediente (`expediente_propio`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
         '409':
           $ref: '#/components/responses/ConflictoDeEstado'
         '422':
-          description: Falta el documento (`documento_de_respuesta_requerido`) o el motivo de la denegación (`validacion`)
+          description: |
+            Falta el documento (`documento_de_respuesta_requerido`) o el motivo de la denegación, o este pasa de 500
+            caracteres sobre el texto recortado (`validacion`, enmienda 16)
           content:
             application/problem+json:
               schema:
@@ -1080,7 +1090,9 @@ paths:
       description: |
         FR-248 a FR-250. Deposita la respuesta en la casilla del solicitante, emite la constancia de notificación y
         publica los avisos de correo y SMS en la bandeja de salida. Fuera del horario, surte efecto a primera hora
-        del siguiente día hábil. Un aviso fallido no deshace el depósito.
+        del siguiente día hábil. Un aviso fallido no deshace el depósito. Enmienda 23 (FR-303, FR-304): solo mesa de
+        partes o el responsable del área actual (`403 sin_permiso`); si el SHA-256 recalculado del documento no
+        coincide con el de la firma, no notifica y responde `409 documento_alterado`.
       operationId: notificarExpediente
       parameters:
         - $ref: '#/components/parameters/ExpedienteId'
@@ -1097,8 +1109,20 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ExpedienteDeGestion'
+        '403':
+          description: No es mesa de partes ni el responsable del área actual (`sin_permiso`), o es su propio expediente (`expediente_propio`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
         '409':
-          $ref: '#/components/responses/ConflictoDeEstado'
+          description: |
+            `transicion_no_permitida`, `conflicto_de_estado` o, enmienda 23 (FR-304), `documento_alterado` cuando el
+            documento guardado ya no coincide con la huella de la firma.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
   /gestion/expedientes/{expedienteId}/archivar:
     post:
       tags: [Gestión]
@@ -2234,7 +2258,9 @@ components:
         avisoCorreo:
           type: string
           enum: [pendiente, enviado, fallido]
-          description: Enmienda 20. Se omite hasta que T303 copie el estado de la bandeja de salida; lo mismo `avisoSms`.
+          description: |
+            Enmienda 20. Se omite hasta que T444 lea el estado de la bandeja de salida; lo mismo `avisoSms`. Enmienda 23
+            (FR-306): `fallido` desde el primer intento fallido mientras no se envíe; `avisoSms` se omite sin celular.
         avisoSms:
           type: string
           enum: [pendiente, enviado, fallido]
@@ -2517,6 +2543,59 @@ components:
             documentoIntegro:
               type: boolean
               description: Falso si el SHA-256 recalculado ya no coincide (posible alteración)
+            sha256Actual:
+              type: string
+              pattern: '^[0-9a-f]{64}$'
+              description: Enmienda 23 (FR-305). SHA-256 recalculado ahora sobre el documento guardado.
+        notificacionPrevista:
+          type: object
+          description: |
+            Enmienda 23 (FR-305). Solo con el expediente `resuelto` y para quien puede notificarlo: a dónde irán los
+            avisos y cuándo surtiría efecto la notificación si se hiciera en este momento (FR-250).
+          required: [correoOculto, surteEfectoEn, dentroDelHorario]
+          properties:
+            correoOculto:
+              type: string
+              example: 'm•••••@correo.com'
+            celularOculto:
+              type: string
+              description: Se omite si el solicitante no tiene celular
+              example: '9•• ••• 123'
+            surteEfectoEn:
+              type: string
+              format: date-time
+            dentroDelHorario:
+              type: boolean
+        notificacion:
+          type: object
+          description: Enmienda 23 (FR-305, FR-306). Solo si la respuesta ya se notificó.
+          required: [depositadaEn, surteEfectoEn, constanciaId, codigoConstancia, avisoCorreo]
+          properties:
+            depositadaEn:
+              type: string
+              format: date-time
+            surteEfectoEn:
+              type: string
+              format: date-time
+            constanciaId:
+              type: string
+              format: uuid
+            codigoConstancia:
+              type: string
+              pattern: '^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$'
+            primeraLecturaEn:
+              type: string
+              format: date-time
+            plazoConfirmacionHasta:
+              type: string
+              format: date-time
+            avisoCorreo:
+              type: string
+              enum: [pendiente, enviado, fallido]
+            avisoSms:
+              type: string
+              enum: [pendiente, enviado, fallido]
+              description: Se omite si el solicitante no tiene celular
         accionesPermitidas:
           type: array
           items:

@@ -225,6 +225,7 @@ Las 24 pantallas nuevas del lienzo versión 37 y su correspondencia con el dise�
 - El lienzo no dibuja la página de pago simulada (`/dev/mercadopago/checkout/...`): es de desarrollo y no forma parte del producto.
 - El rótulo se adapta al tipo de institución, **confirmado** en la aprobación del plan: «TUPA» en las públicas y «Tarifario» en las privadas, con un solo catálogo (R-220, FR-274). El lienzo muestra siempre «TUPA».
 - La pantalla 41 (lienzo versión 37) anuncia «Puede pagar con tarjeta o Yape» (FR-216, R-221).
+- Enmienda 23 (prototipos de `docs/prototipos/cortes5a7`, P149): las pantallas 58 y 59 leen `firma.sha256Actual`, `notificacionPrevista` y `notificacion` de `obtenerExpedienteDeGestion`, y la bandeja agrega las vistas `por_notificar` y `notificados` (FR-302 a FR-306). No se implementan «Reintentar el SMS ahora», «adjuntado por» ni la frase del reembolso en la notificación denegada. «Devolver a Dirección, para corregir la respuesta» se escribe «Devolver para corregir la respuesta». Mandan RNF-31 y las reglas de texto sobre el dibujo (sin dos puntos en medio, fechas dd/mm/aaaa, horas con a. m. y p. m.). El estado de los avisos se lee de `mensajes_salientes` por `mensaje_correo_id` y `mensaje_sms_id`, así que el módulo 1 no conoce las notificaciones (regla de arquitectura 7).
 
 ## Enlaces con token (correo y SMS)
 

@@ -244,8 +244,8 @@ erDiagram
         timestamptz surte_efecto_en
         timestamptz primera_lectura_en
         timestamptz plazo_confirmacion_hasta
-        text aviso_correo "pendiente|enviado|fallido"
-        text aviso_sms "pendiente|enviado|fallido"
+        uuid mensaje_correo_id FK "enmienda 23"
+        uuid mensaje_sms_id FK "enmienda 23"
     }
 ```
 
@@ -372,6 +372,8 @@ Depósito en la casilla del solicitante (FR-248 a FR-251; R-212). `tipo`: `respu
 
 Enmienda 20 (FR-294): `tipo` admite además `observacion`, con `observacion_id` (clave foránea compuesta con `institucion_id` hacia `observaciones`, única cuando no es nula). Se deposita al observar, en la misma transacción que la observación, su constancia de notificación y los mensajes. `titulo` es «Observación del expediente AAAA-NNNNNN», sin el motivo. `plazo_confirmacion_hasta` queda nulo (solo es para `respuesta`). `aviso_correo` y `aviso_sms` empiezan en `pendiente`, y su copia desde la bandeja de salida llega con T303. Restricción `CHECK`: `observacion_id` no nulo si y solo si `tipo = 'observacion'`. Índice `(institucion_id, casilla_id, depositada_en desc)` para la lista de la casilla.
 
+Enmienda 23 (FR-305, FR-306): `aviso_correo` y `aviso_sms` se reemplazan por `mensaje_correo_id` y `mensaje_sms_id`, claves foráneas nulas hacia `mensajes_salientes` (el SMS es nulo si el solicitante no tiene celular). El estado de cada aviso se lee de su mensaje, sin copias: `enviado` si el mensaje se envió, `fallido` si tiene al menos un intento fallido o quedó `fallido`, y `pendiente` en otro caso. Una notificación `respuesta` lleva `adjunto_id` (CHECK: no nulo si y solo si `tipo = 'respuesta'`) y `plazo_confirmacion_hasta`, cinco días hábiles contados desde `surte_efecto_en`. Su `titulo` es «Respuesta del expediente AAAA-NNNNNN», sin el resultado.
+
 ## Estados del expediente y transiciones permitidas
 
 Estados (FR-228): `pendiente_pago`, `en_revision`, `observado`, `derivado`, `en_atencion`, `para_aprobacion`, `resuelto` (con resultado `aprobado` o `denegado` en la firma), `notificado` y `archivado`. «Registrado» es el estado instantáneo de la presentación: se escribe en el movimiento `presentado` y el expediente pasa en la misma transacción a `pendiente_pago` (con costo) o a `en_revision` (gratuito).
@@ -396,6 +398,8 @@ Estados (FR-228): `pendiente_pago`, `en_revision`, `observado`, `derivado`, `en_
 | `notificado` | Archivar | Personal | `archivado` | — |
 
 Enmienda 19 (FR-237, FR-293): el director actúa sobre `derivado` y `en_atencion` solo si el expediente está en su área, igual que el responsable de área. Verificar y derivar también exige que el área destino tenga quien la atienda (una persona con perfil activo de responsable de área o de director con esa área).
+
+Enmienda 23 (FR-302 a FR-304): resolver no cambia el área actual ni la persona asignada; el resuelto queda en el área que preparó la respuesta. Notificar lo hace mesa de partes en toda la institución o el responsable de área solo si es el área actual. Archivar un notificado lo hace mesa de partes, o el responsable de área o el director del área actual. Antes de notificar, Application recalcula el SHA-256 del documento firmado; si no coincide con `firmas.sha256` de la última firma, responde `409 documento_alterado` sin cambiar nada.
 
 Cualquier otra combinación responde `409 transicion_no_permitida`. **Regla transversal**: ninguna transición del personal se permite si el actor es el solicitante o el beneficiario del expediente (FR-240).
 
