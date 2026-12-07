@@ -154,6 +154,14 @@ public sealed class ServicioDeMisExpedientes(
         var rolDelPersonal = PersonalConAcceso.FirstOrDefault(roles.Contains);
         var puede = expediente is not null && (expediente.SolicitanteId == usuarioId || rolDelPersonal is not null);
         var adjunto = puede ? await repositorio.AdjuntoAsync(expedienteId, adjuntoId, cancelacion) : null;
+
+        // Enmienda 23 (FR-248): el titular recibe el documento de la respuesta al notificarse, y solo el que se le notificó.
+        if (adjunto is { Rol: Domain.Documentos.RolDeAdjunto.Respuesta } && rolDelPersonal is null
+            && await repositorio.DocumentoNotificadoAsync(expedienteId, cancelacion) != adjunto.Id)
+        {
+            adjunto = null;
+        }
+
         var contenido = adjunto is null ? null : await almacen.LeerAsync(contexto.InstitucionId, adjunto.Id, adjunto.ClaveObjeto, cancelacion);
         if (adjunto is null || contenido is null)
         {

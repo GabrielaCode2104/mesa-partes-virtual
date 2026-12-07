@@ -58,7 +58,19 @@ public sealed class ServicioDeGestion(
         [(Roles.Director, "para_aprobacion")] = EstadoDeExpediente.ParaAprobacion,
         [(Roles.Director, "derivados")] = EstadoDeExpediente.Derivado, // enmienda 19 (FR-237), solo con área
         [(Roles.Director, "en_atencion")] = EstadoDeExpediente.EnAtencion,
+
+        // Enmienda 23 (FR-303): mesa de partes con toda la institución y el responsable de área solo con la suya.
+        [(Roles.MesaDePartes, "por_notificar")] = EstadoDeExpediente.Resuelto,
+        [(Roles.MesaDePartes, "notificados")] = EstadoDeExpediente.Notificado,
+        [(Roles.ResponsableDeArea, "por_notificar")] = EstadoDeExpediente.Resuelto,
+        [(Roles.ResponsableDeArea, "notificados")] = EstadoDeExpediente.Notificado,
     };
+
+    private static readonly ErrorDeDominio EnOtraArea = ErrorDeDominio.Prohibido("sin_permiso", "Este expediente está en otra área.");
+
+    private static readonly ErrorDeDominio DocumentoAlterado = ErrorDeDominio.Conflicto(
+        "documento_alterado",
+        "El documento firmado cambió después de la firma y no se puede notificar. Devuelva el expediente para que se vuelva a firmar.");
 
     public async Task<Resultado<BandejaVista>> BandejaAsync(Guid usuarioId, string rol, string? vista, int pagina, CancellationToken cancelacion)
     {
@@ -101,7 +113,7 @@ public sealed class ServicioDeGestion(
         var preparado = await PrepararAsync(usuarioId, rol, expedienteId, cancelacion);
         return preparado.EsFallo
             ? Resultado.Fallo<ExpedienteDeGestionVista>(preparado.Error!)
-            : await VistaAsync(preparado.Valor.Actor, preparado.Valor.Datos.Expediente, cancelacion);
+            : await VistaAsync(preparado.Valor.Actor, preparado.Valor.Datos, cancelacion);
     }
 
     public Task<Resultado<ExpedienteDeGestionVista>> VerificarYDerivarAsync(
@@ -265,10 +277,14 @@ public sealed class ServicioDeGestion(
         ArgumentNullException.ThrowIfNull(entrada);
         return MoverAsync(usuarioId, rol, expedienteId, entrada.VersionEsperada, async (actor, datos, secuencia) =>
         {
-            // En el corte 4 solo se archiva un observado como no presentado; archivar un notificado llega con el corte 5.
-            var observacion = datos.Expediente.Estado == EstadoDeExpediente.Observado
-                ? await repositorio.ObservacionPendienteAsync(datos.Expediente.Id, cancelacion)
-                : null;
+            // Un observado se archiva como no presentado (FR-231); cualquier otro estado, como archivo del notificado (enmienda
+            // 23, FR-303), que el expediente rechaza si no está notificado.
+            if (datos.Expediente.Estado != EstadoDeExpediente.Observado)
+            {
+                return datos.Expediente.Archivar(actor, entrada.Motivo, secuencia, reloj.AhoraUtc);
+            }
+
+            var observacion = await repositorio.ObservacionPendienteAsync(datos.Expediente.Id, cancelacion);
             return observacion is null
                 ? Resultado.Fallo<CambioDeGestion>(ErroresDelModuloDos.Obtener("transicion_no_permitida"))
                 : datos.Expediente.ArchivarComoNoPresentado(actor, entrada.Motivo, observacion, secuencia, reloj.AhoraUtc);
@@ -310,9 +326,52 @@ public sealed class ServicioDeGestion(
         cancelacion: cancelacion);
     }
 
+    /// <remarks>
+    /// El director y los demás roles reciben <c>sin_permiso</c>, igual que el responsable de otra área. Antes de depositar se
+    /// recalcula la huella del documento firmado tal como está en el almacén: si cambió o ya no está, responde
+    /// <c>documento_alterado</c>, lo registra en la auditoría y no cambia nada (FR-304). La notificación, su constancia, los
+    /// mensajes de los avisos y las auditorías van en el mismo guardado; si otra solicitud notificó antes (versión o índice único de
+    /// FR-307), no queda nada y los avisos no se publican.
+    /// </remarks>
     public Task<Resultado<ExpedienteDeGestionVista>> NotificarAsync(
         Guid usuarioId, string rol, Guid expedienteId, int versionEsperada, CancellationToken cancelacion)
-        => throw new NotImplementedException();
+        => MoverAsync(usuarioId, rol, expedienteId, versionEsperada, async (actor, datos, secuencia) =>
+        {
+            if (actor.Rol is not (Roles.MesaDePartes or Roles.ResponsableDeArea))
+            {
+                return Resultado.Fallo<CambioDeGestion>(SinPermiso);
+            }
+
+            var expediente = datos.Expediente;
+            if (!TablaDeTransiciones.Permite(expediente.Estado, AccionDeTransicion.Notificar, actor.Rol)
+                || await repositorio.FirmaVigenteAsync(expediente.Id, cancelacion) is not { } vigente)
+            {
+                return Resultado.Fallo<CambioDeGestion>(ErroresDelModuloDos.Obtener("transicion_no_permitida"));
+            }
+
+            // La huella solo se comprueba para quien puede notificar este expediente.
+            if (actor.Rol == Roles.ResponsableDeArea && actor.AreaId != expediente.AreaActualId)
+            {
+                return Resultado.Fallo<CambioDeGestion>(EnOtraArea);
+            }
+
+            var contenido = await almacen.LeerAsync(contexto.InstitucionId, vigente.Documento.Id, vigente.Documento.ClaveObjeto, cancelacion);
+            if (contenido is null || !vigente.Firma.Verificar(contenido).DocumentoIntegro)
+            {
+                AuditarAlteracion(actor, vigente.Firma);
+                await repositorio.GuardarCambiosAsync(cancelacion);
+                return Resultado.Fallo<CambioDeGestion>(DocumentoAlterado);
+            }
+
+            var casilla = datos.CasillaDelSolicitante
+                ?? throw new InvalidOperationException("El solicitante del expediente no tiene casilla en la institución.");
+            var calendarioDeLaInstitucion = await calendario.ObtenerAsync(cancelacion);
+            return expediente.Notificar(actor, vigente.Firma, casilla, calendarioDeLaInstitucion.Horario,
+                calendarioDeLaInstitucion.DiasInhabiles, secuencia, reloj.AhoraUtc);
+        },
+        _ => [CatalogoDeAcciones.ExpedienteNotificado],
+        AvisarRespuesta,
+        cancelacion);
 
     /// <summary>
     /// Pasos comunes de un movimiento: la persona y el expediente (con la regla del propio expediente), la versión vista, la
@@ -397,7 +456,7 @@ public sealed class ServicioDeGestion(
             await bandeja.PublicarPendientesAsync(cancelacion);
         }
 
-        return await VistaAsync(actor, expediente, cancelacion);
+        return await VistaAsync(actor, datos, cancelacion);
     }
 
     /// <summary>La persona del personal y el expediente; rechaza y audita si el expediente es propio (FR-240).</summary>
@@ -426,8 +485,9 @@ public sealed class ServicioDeGestion(
         return Resultado.Exito((actor, datos));
     }
 
-    private async Task<Resultado<ExpedienteDeGestionVista>> VistaAsync(ActorDeGestion actor, Expediente expediente, CancellationToken cancelacion)
+    private async Task<Resultado<ExpedienteDeGestionVista>> VistaAsync(ActorDeGestion actor, ExpedienteParaGestion datos, CancellationToken cancelacion)
     {
+        var expediente = datos.Expediente;
         var vista = await repositorio.VistaAsync(expediente.Id, cancelacion);
         if (vista is null)
         {
@@ -452,7 +512,59 @@ public sealed class ServicioDeGestion(
                     with { RequisitosObservados = null }, // el contrato del personal no la declara
             PlazoSubsanacionDias = await repositorio.PlazoSubsanacionDiasAsync(cancelacion),
             Firma = EstadosFirmados.Contains(expediente.Estado) ? await FirmaVerificadaAsync(actor, expediente.Id, cancelacion) : null,
+            NotificacionPrevista = await NotificacionPrevistaAsync(actor, datos, cancelacion),
+            Notificacion = expediente.Estado is EstadoDeExpediente.Notificado or EstadoDeExpediente.Archivado
+                ? NotificacionDeLaRespuesta(await repositorio.NotificacionDeRespuestaAsync(expediente.Id, cancelacion))
+                : null,
         });
+    }
+
+    /// <summary>
+    /// A dónde irán los avisos y cuándo surtiría efecto la notificación si se hiciera ahora (enmienda 23, FR-250, FR-305): solo con
+    /// el expediente resuelto y para quien puede notificarlo.
+    /// </summary>
+    private async Task<NotificacionPrevistaVista?> NotificacionPrevistaAsync(
+        ActorDeGestion actor, ExpedienteParaGestion datos, CancellationToken cancelacion)
+    {
+        var expediente = datos.Expediente;
+        var puedeNotificar = actor.Rol == Roles.MesaDePartes
+            || (actor.Rol == Roles.ResponsableDeArea && actor.AreaId == expediente.AreaActualId);
+        if (expediente.Estado != EstadoDeExpediente.Resuelto || !puedeNotificar)
+        {
+            return null;
+        }
+
+        var calendarioDeLaInstitucion = await calendario.ObtenerAsync(cancelacion);
+        var ahora = reloj.AhoraUtc;
+        var efecto = NotificacionDeCasilla.SurteEfecto(ahora, calendarioDeLaInstitucion.Horario, calendarioDeLaInstitucion.DiasInhabiles);
+        if (efecto.EsFallo)
+        {
+            return null; // sin horario de atención no se puede notificar; la acción lo dirá al intentarlo
+        }
+
+        return new NotificacionPrevistaVista(
+            DatosOcultos.Correo(datos.CorreoDelSolicitante),
+            string.IsNullOrWhiteSpace(datos.CelularDelSolicitante) ? null : DatosOcultos.Celular(datos.CelularDelSolicitante),
+            efecto.Valor, efecto.Valor == ahora);
+    }
+
+    /// <summary>
+    /// La respuesta notificada para el personal (FR-305, FR-306), con el estado de cada aviso leído de su mensaje. Una notificación
+    /// sin mensaje de correo figura con el correo fallido, porque el aviso que exige FR-249 no salió; sin SMS, el SMS se omite.
+    /// </summary>
+    private static NotificacionDeGestionVista? NotificacionDeLaRespuesta(NotificacionDeRespuesta? respuesta)
+    {
+        if (respuesta is null)
+        {
+            return null;
+        }
+
+        var n = respuesta.Notificacion;
+        return new NotificacionDeGestionVista(
+            n.DepositadaEn, n.SurteEfectoEn, respuesta.Constancia.Id, CodigoDeVerificacion.Formatear(respuesta.Constancia.Codigo),
+            n.PrimeraLecturaEn, n.PlazoConfirmacionHasta,
+            Notificaciones.AvisosDeNotificacion.Estado(respuesta.Correo) ?? EstadoDeAviso.Fallido,
+            Notificaciones.AvisosDeNotificacion.Estado(respuesta.Sms));
     }
 
     /// <summary>
@@ -472,14 +584,7 @@ public sealed class ServicioDeGestion(
         var integro = verificacion?.DocumentoIntegro ?? false;
         if (!integro)
         {
-            auditoria.Registrar(new SolicitudDeAuditoria(CatalogoDeAcciones.FirmaAlteracionDetectada, ResultadoDeAuditoria.Fallo)
-            {
-                ActorUsuarioId = actor.Id,
-                ActorRol = actor.Rol,
-                EntidadTipo = EntidadFirma,
-                EntidadId = firma.Id,
-                Motivo = "documento_alterado",
-            });
+            AuditarAlteracion(actor, firma);
             await repositorio.GuardarCambiosAsync(cancelacion);
         }
 
@@ -487,13 +592,26 @@ public sealed class ServicioDeGestion(
             vigente.Firmante, firma.FirmadoEn, firma.Resultado, firma.Sha256, integro, verificacion?.Sha256Actual);
     }
 
+    /// <summary>Posible alteración del documento firmado (FR-246, FR-304), en la auditoría y sin datos personales.</summary>
+    private void AuditarAlteracion(ActorDeGestion actor, Firma firma)
+        => auditoria.Registrar(new SolicitudDeAuditoria(CatalogoDeAcciones.FirmaAlteracionDetectada, ResultadoDeAuditoria.Fallo)
+        {
+            ActorUsuarioId = actor.Id,
+            ActorRol = actor.Rol,
+            EntidadTipo = EntidadFirma,
+            EntidadId = firma.Id,
+            Motivo = "documento_alterado",
+        });
+
     /// <summary>
     /// Acciones de la tabla de transiciones que la persona puede hacer ahora; quien atiende un área, solo en su área (el director
-    /// en derivado y en atención, enmienda 19).
+    /// en derivado y en atención, enmienda 19, y al archivar un notificado, enmienda 23).
     /// </summary>
     private static List<string> AccionesPermitidas(ActorDeGestion actor, Expediente expediente)
     {
-        if (TablaDeTransiciones.ExigeSuArea(expediente.Estado, actor.Rol) && actor.AreaId != expediente.AreaActualId)
+        var soloEnSuArea = TablaDeTransiciones.ExigeSuArea(expediente.Estado, actor.Rol)
+            || (actor.Rol == Roles.Director && expediente.Estado == EstadoDeExpediente.Notificado);
+        if (soloEnSuArea && actor.AreaId != expediente.AreaActualId)
         {
             return [];
         }
@@ -516,30 +634,53 @@ public sealed class ServicioDeGestion(
         return error;
     }
 
-    /// <summary>Aviso por correo al solicitante (FR-231): solo el número, sin el motivo; el detalle lo ve en su seguimiento.</summary>
     /// <summary>
     /// Avisa de la observación por correo y, con la notificación en la casilla, también por SMS si el solicitante tiene celular
-    /// (enmienda 20, FR-249, FR-294). Los mensajes llevan el número y cuándo surte efecto, nunca el motivo.
+    /// (enmienda 20, FR-249, FR-294). Los mensajes llevan el número y cuándo surte efecto, nunca el motivo. La notificación anota
+    /// sus mensajes para leer de ellos el estado de los avisos (enmienda 23, FR-306).
     /// </summary>
     private void AvisarObservacion(ExpedienteParaGestion datos, CambioDeGestion cambio)
     {
         var parametros = new Dictionary<string, string> { ["numero"] = datos.Expediente.NumeroVisible };
         if (cambio.Notificacion is { } notificacion)
         {
-            parametros["surte_efecto"] = CalendarioDeLima.HoraDeLima(notificacion.SurteEfectoEn)
-                .ToString("dd/MM/yyyy H:mm", CultureInfo.InvariantCulture);
+            parametros["surte_efecto"] = SurteEfectoDelAviso(notificacion);
         }
 
-        if (!string.IsNullOrWhiteSpace(datos.CorreoDelSolicitante))
-        {
-            bandeja.Encolar(CanalDeMensaje.Correo, PlantillasDeGestion.ExpedienteObservado, datos.CorreoDelSolicitante, parametros);
-        }
-
-        if (cambio.Notificacion is not null && !string.IsNullOrWhiteSpace(datos.CelularDelSolicitante))
-        {
-            bandeja.Encolar(CanalDeMensaje.Sms, PlantillasDeGestion.ExpedienteObservado, datos.CelularDelSolicitante, parametros);
-        }
+        Guid? correo = string.IsNullOrWhiteSpace(datos.CorreoDelSolicitante)
+            ? null
+            : bandeja.Encolar(CanalDeMensaje.Correo, PlantillasDeGestion.ExpedienteObservado, datos.CorreoDelSolicitante, parametros);
+        Guid? sms = cambio.Notificacion is null || string.IsNullOrWhiteSpace(datos.CelularDelSolicitante)
+            ? null
+            : bandeja.Encolar(CanalDeMensaje.Sms, PlantillasDeGestion.ExpedienteObservado, datos.CelularDelSolicitante, parametros);
+        cambio.Notificacion?.RegistrarAvisos(correo, sms);
     }
+
+    /// <summary>
+    /// Avisa de la respuesta por correo y, si el solicitante tiene celular, por SMS (enmienda 23, FR-249, FR-305): el número y cuándo
+    /// surte efecto, sin el resultado, el motivo ni nombres. La notificación anota sus mensajes (FR-306).
+    /// </summary>
+    private void AvisarRespuesta(ExpedienteParaGestion datos, CambioDeGestion cambio)
+    {
+        var notificacion = cambio.Notificacion ?? throw new InvalidOperationException("Notificar no depositó la respuesta.");
+        var parametros = new Dictionary<string, string>
+        {
+            ["numero"] = datos.Expediente.NumeroVisible,
+            ["surte_efecto"] = SurteEfectoDelAviso(notificacion),
+        };
+
+        Guid? correo = string.IsNullOrWhiteSpace(datos.CorreoDelSolicitante)
+            ? null
+            : bandeja.Encolar(CanalDeMensaje.Correo, PlantillasDeGestion.RespuestaNotificada, datos.CorreoDelSolicitante, parametros);
+        Guid? sms = string.IsNullOrWhiteSpace(datos.CelularDelSolicitante)
+            ? null
+            : bandeja.Encolar(CanalDeMensaje.Sms, PlantillasDeGestion.RespuestaNotificada, datos.CelularDelSolicitante, parametros);
+        notificacion.RegistrarAvisos(correo, sms);
+    }
+
+    /// <summary>Fecha y hora de efecto en Lima para el texto de los avisos, por ejemplo <c>07/09/2026 8:00</c>.</summary>
+    private static string SurteEfectoDelAviso(NotificacionDeCasilla notificacion)
+        => CalendarioDeLima.HoraDeLima(notificacion.SurteEfectoEn).ToString("dd/MM/yyyy H:mm", CultureInfo.InvariantCulture);
 
     /// <summary>
     /// Constancia de notificación (FR-244, enmienda 20): emitida al depositar, con la fecha de efecto en su contenido y la

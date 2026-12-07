@@ -69,7 +69,11 @@ public sealed class NotificacionDeCasilla : IPerteneceAInstitucion
     public Guid? MensajeSmsId { get; private set; }
 
     /// <summary>Anota los mensajes que avisan de la notificación, para leer su estado de la bandeja de salida (FR-306).</summary>
-    public void RegistrarAvisos(Guid? mensajeCorreoId, Guid? mensajeSmsId) => throw new NotImplementedException();
+    public void RegistrarAvisos(Guid? mensajeCorreoId, Guid? mensajeSmsId)
+    {
+        MensajeCorreoId = mensajeCorreoId;
+        MensajeSmsId = mensajeSmsId;
+    }
 
     /// <summary>
     /// Deposita la observación en la casilla (enmienda 20, FR-294). El título lleva solo el número del expediente, nunca el motivo.
