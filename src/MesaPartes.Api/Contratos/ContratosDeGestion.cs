@@ -17,3 +17,9 @@ public sealed record ConVersionSolicitud(int? VersionEsperada);
 
 /// <summary>Cuerpo de <c>devolver</c> y <c>archivar</c> (esquema <c>ConMotivo</c>).</summary>
 public sealed record ConMotivoSolicitud(int? VersionEsperada, string? Motivo);
+
+/// <summary>
+/// Cuerpo de <c>POST /gestion/expedientes/{id}/resolver</c> (esquema <c>Resolver</c>, T304): la decisión del director y el motivo,
+/// obligatorio al denegar. El caso de uso valida la decisión y el motivo; con aprobar, un motivo se rechaza y no se descarta.
+/// </summary>
+public sealed record ResolverSolicitud(int? VersionEsperada, string? Resultado, string? Motivo);

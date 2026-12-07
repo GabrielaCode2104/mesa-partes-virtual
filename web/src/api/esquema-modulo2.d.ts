@@ -484,7 +484,11 @@ export interface paths {
          *     o director (para aprobación y firma). Paginada y ordenada por vencimiento; los nombres se descifran solo
          *     para la página devuelta. Cada elemento trae `porVencer` y `vencido` derivados del plazo. Enmienda 19
          *     (FR-237): el director con área asignada también usa `derivados` y `en_atencion`, solo de su área; sin área,
-         *     esas vistas responden `403 sin_permiso`.
+         *     esas vistas responden `403 sin_permiso`. Enmienda 22 (FR-295): la vista `en_tramite`, solo para mesa de
+         *     partes y de solo lectura, lista los expedientes de la institución en estado `derivado`, `en_atencion` o
+         *     `para_aprobacion`, con `areaActual`; los demás roles responden `403 sin_permiso`. Enmienda 23 (FR-303): las
+         *     vistas `por_notificar` (estado `resuelto`) y `notificados` (estado `notificado`) son de mesa de partes, con
+         *     toda la institución, y del responsable de área, solo con su área; los demás roles responden `403 sin_permiso`.
          */
         get: operations["obtenerBandeja"];
         put?: never;
@@ -502,7 +506,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Conteo de expedientes por vencer y vencidos */
+        /**
+         * Conteo de expedientes por vencer y vencidos
+         * @description Enmienda 22 (FR-301): además de los totales devuelve la lista completa de los expedientes por vencer y vencidos
+         *     (`expedientesPorVencer` y `expedientesVencidos`), con el mismo alcance que los totales.
+         */
         get: operations["obtenerAlertas"];
         put?: never;
         post?: never;
@@ -714,7 +722,9 @@ export interface paths {
          * Notificar la respuesta en la casilla
          * @description FR-248 a FR-250. Deposita la respuesta en la casilla del solicitante, emite la constancia de notificación y
          *     publica los avisos de correo y SMS en la bandeja de salida. Fuera del horario, surte efecto a primera hora
-         *     del siguiente día hábil. Un aviso fallido no deshace el depósito.
+         *     del siguiente día hábil. Un aviso fallido no deshace el depósito. Enmienda 23 (FR-303, FR-304): solo mesa de
+         *     partes o el responsable del área actual (`403 sin_permiso`); si el SHA-256 recalculado del documento no
+         *     coincide con el de la firma, no notifica y responde `409 documento_alterado`.
          */
         post: operations["notificarExpediente"];
         delete?: never;
@@ -1090,6 +1100,18 @@ export interface components {
             grado?: string;
             anioEgreso?: number;
         };
+        /**
+         * @description Enmienda 22 (FR-298). Solo cuando `paraQuien = representacion`: el estudiante que el solicitante representa,
+         *     para mostrar «Para» en el paso 4. Se descifra solo para el solicitante dueño del borrador, nunca incluye el
+         *     DNI y no se escribe en los registros (RNF-20, RNF-28).
+         */
+        BeneficiarioDelBorrador: {
+            nombres: string;
+            /** @enum {string} */
+            situacion: "estudiante" | "exalumno";
+            grado?: string;
+            anioEgreso?: number;
+        };
         CrearBorrador: {
             /** Format: uuid */
             tramiteId: string;
@@ -1117,6 +1139,7 @@ export interface components {
             paraQuien: "propio" | "representacion";
             /** @enum {string} */
             relacion?: "propio" | "padre" | "madre" | "apoderado";
+            beneficiario?: components["schemas"]["BeneficiarioDelBorrador"];
             /** @description Solo los requisitos que corresponden según la relación (la carta poder, solo para apoderados) */
             requisitos: components["schemas"]["RequisitoPublico"][];
             adjuntos: components["schemas"]["Adjunto"][];
@@ -1152,6 +1175,12 @@ export interface components {
         /** @enum {string} */
         EstadoDeExpediente: "pendiente_pago" | "en_revision" | "observado" | "derivado" | "en_atencion" | "para_aprobacion" | "resuelto" | "notificado" | "archivado";
         ExpedientePresentado: {
+            /**
+             * Format: date-time
+             * @description Enmienda 22 (FR-299). Hora del servidor en que se presentó el trámite. Un reintento con la misma
+             *     `Idempotency-Key` devuelve la misma hora.
+             */
+            presentadoEn: string;
             /** Format: uuid */
             id: string;
             numero: string;
@@ -1345,7 +1374,8 @@ export interface components {
             plazoConfirmacionHasta?: string;
             diasHabilesRestantes?: number;
             /**
-             * @description Enmienda 20. Se omite hasta que T303 copie el estado de la bandeja de salida; lo mismo `avisoSms`.
+             * @description Enmienda 20. Se omite hasta que T444 lea el estado de la bandeja de salida; lo mismo `avisoSms`. Enmienda 23
+             *     (FR-306): `fallido` desde el primer intento fallido mientras no se envíe; `avisoSms` se omite sin celular.
              * @enum {string}
              */
             avisoCorreo?: "pendiente" | "enviado" | "fallido";
@@ -1369,6 +1399,11 @@ export interface components {
             vencido: boolean;
             indicacion?: string;
             beneficiario?: string;
+            /**
+             * @description Enmienda 22 (FR-295). Solo en la vista `en_tramite`: nombre del área que tiene el expediente. Nunca
+             *     su identificador interno.
+             */
+            areaActual?: string;
             version?: number;
         };
         BandejaPagina: {
@@ -1397,6 +1432,21 @@ export interface components {
         Alertas: {
             porVencer: number;
             vencidos: number;
+            /**
+             * @description Enmienda 22 (FR-301). Lista completa de los expedientes por vencer, con el mismo alcance que `porVencer` y
+             *     ordenada por vencimiento. Nunca sale de la página visible de la bandeja. **Planificado**: no está implementado.
+             */
+            expedientesPorVencer?: components["schemas"]["AlertaDeExpediente"][];
+            /**
+             * @description Enmienda 22 (FR-301). Lista completa de los expedientes vencidos, con el mismo alcance que `vencidos` y
+             *     ordenada por vencimiento, sin tope para que ningún vencido quede fuera. **Planificado**: no está implementado.
+             */
+            expedientesVencidos?: components["schemas"]["AlertaDeExpediente"][];
+        };
+        AlertaDeExpediente: {
+            /** Format: uuid */
+            id: string;
+            numero: string;
         };
         Movimiento: {
             secuencia: number;
@@ -1494,6 +1544,45 @@ export interface components {
                 sha256?: string;
                 /** @description Falso si el SHA-256 recalculado ya no coincide (posible alteración) */
                 documentoIntegro?: boolean;
+                /** @description Enmienda 23 (FR-305). SHA-256 recalculado ahora sobre el documento guardado. */
+                sha256Actual?: string;
+            };
+            /**
+             * @description Enmienda 23 (FR-305). Solo con el expediente `resuelto` y para quien puede notificarlo: a dónde irán los
+             *     avisos y cuándo surtiría efecto la notificación si se hiciera en este momento (FR-250).
+             */
+            notificacionPrevista?: {
+                /** @example m•••••@correo.com */
+                correoOculto: string;
+                /**
+                 * @description Se omite si el solicitante no tiene celular
+                 * @example 9•• ••• 123
+                 */
+                celularOculto?: string;
+                /** Format: date-time */
+                surteEfectoEn: string;
+                dentroDelHorario: boolean;
+            };
+            /** @description Enmienda 23 (FR-305, FR-306). Solo si la respuesta ya se notificó. */
+            notificacion?: {
+                /** Format: date-time */
+                depositadaEn: string;
+                /** Format: date-time */
+                surteEfectoEn: string;
+                /** Format: uuid */
+                constanciaId: string;
+                codigoConstancia: string;
+                /** Format: date-time */
+                primeraLecturaEn?: string;
+                /** Format: date-time */
+                plazoConfirmacionHasta?: string;
+                /** @enum {string} */
+                avisoCorreo: "pendiente" | "enviado" | "fallido";
+                /**
+                 * @description Se omite si el solicitante no tiene celular
+                 * @enum {string}
+                 */
+                avisoSms?: "pendiente" | "enviado" | "fallido";
             };
             accionesPermitidas?: string[];
         };
@@ -2380,7 +2469,7 @@ export interface operations {
     obtenerBandeja: {
         parameters: {
             query: {
-                vista: "en_revision" | "observados" | "derivados" | "en_atencion" | "para_aprobacion";
+                vista: "en_revision" | "observados" | "derivados" | "en_atencion" | "para_aprobacion" | "en_tramite" | "por_notificar" | "notificados";
                 pagina?: components["parameters"]["Pagina"];
             };
             header?: never;
@@ -2726,8 +2815,20 @@ export interface operations {
                     "application/json": components["schemas"]["ExpedienteDeGestion"];
                 };
             };
+            /** @description No es director (`sin_permiso`) o es su propio expediente (`expediente_propio`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
             409: components["responses"]["ConflictoDeEstado"];
-            /** @description Falta el documento (`documento_de_respuesta_requerido`) o el motivo de la denegación (`validacion`) */
+            /**
+             * @description Falta el documento (`documento_de_respuesta_requerido`) o el motivo de la denegación, o este pasa de 500
+             *     caracteres sobre el texto recortado (`validacion`, enmienda 16)
+             */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -2762,7 +2863,28 @@ export interface operations {
                     "application/json": components["schemas"]["ExpedienteDeGestion"];
                 };
             };
-            409: components["responses"]["ConflictoDeEstado"];
+            /** @description No es mesa de partes ni el responsable del área actual (`sin_permiso`), o es su propio expediente (`expediente_propio`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /**
+             * @description `transicion_no_permitida`, `conflicto_de_estado` o, enmienda 23 (FR-304), `documento_alterado` cuando el
+             *     documento guardado ya no coincide con la huella de la firma. Si dos solicitudes notifican a la vez, solo una
+             *     deposita y la otra recibe `conflicto_de_estado` (FR-307: una sola notificación de respuesta por expediente).
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
         };
     };
     archivarExpediente: {

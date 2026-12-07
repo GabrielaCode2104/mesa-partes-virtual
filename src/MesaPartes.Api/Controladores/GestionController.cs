@@ -104,6 +104,17 @@ public sealed class GestionController(IGestion gestion) : ControllerBase
             ? RespuestasDeError.De(SinVersion)
             : Responder(await gestion.DevolverAsync(UsuarioId, Rol, expedienteId, new EntradaConMotivo(version, solicitud.Motivo), cancelacion));
 
+    /// <summary>
+    /// Aprobar o denegar y firmar (T304; FR-246, FR-247): solo el director (<c>403 sin_permiso</c>), nunca sobre su propio expediente
+    /// (<c>403 expediente_propio</c>); sin documento de respuesta o sin motivo al denegar, <c>422</c>.
+    /// </summary>
+    [HttpPost("expedientes/{expedienteId:guid}/resolver")]
+    public async Task<IActionResult> Resolver(Guid expedienteId, [FromBody] ResolverSolicitud solicitud, CancellationToken cancelacion)
+        => solicitud?.VersionEsperada is not { } version
+            ? RespuestasDeError.De(SinVersion)
+            : Responder(await gestion.ResolverAsync(
+                UsuarioId, Rol, expedienteId, new EntradaResolver(version, solicitud.Resultado, solicitud.Motivo), cancelacion));
+
     [HttpPost("expedientes/{expedienteId:guid}/archivar")]
     public async Task<IActionResult> Archivar(Guid expedienteId, [FromBody] ConMotivoSolicitud solicitud, CancellationToken cancelacion)
         => solicitud?.VersionEsperada is not { } version

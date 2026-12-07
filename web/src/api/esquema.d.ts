@@ -585,6 +585,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/personal/{usuarioId}/reenviar-invitacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reenviar la invitación de un miembro del personal que sigue invitado
+         * @description Enmienda 22 del módulo 2 (FR-296). Solo para una persona en estado `invitado`. La invitación anterior sin usar
+         *     queda invalidada y se envía una nueva al mismo correo, con vigencia de 72 horas. El correo y el rol no cambian.
+         *     Entre dos reenvíos a la misma persona deben pasar al menos 60 segundos (`429 espera_requerida`).
+         *     Queda en la auditoría y ningún token se escribe en los registros (RNF-28). Una persona activa o de baja, o quien
+         *     hace la solicitud, no se puede reenviar. **Planificado**: no está implementado.
+         */
+        post: operations["reenviarInvitacionDePersonal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/personal/{usuarioId}/cancelar-invitacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancelar la invitación de un miembro del personal que sigue invitado
+         * @description Enmienda 22 del módulo 2 (FR-297). Solo para una persona en estado `invitado`. La invitación queda invalidada
+         *     (el enlace enviado responde `invitacion_invalida`). La invitación no se borra: queda marcada como `cancelada`,
+         *     y la persona deja de figurar como invitada en la lista de personal. La cuenta de administrado que ya tuviera
+         *     no cambia. La acción queda en la auditoría. **Planificado**: no está implementado.
+         */
+        post: operations["cancelarInvitacionDePersonal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/personal/{usuarioId}/restablecer-segundo-factor": {
         parameters: {
             query?: never;
@@ -1069,6 +1116,11 @@ export interface components {
             /** @description Rol de personal de la institución, o `superadministrador` en el acceso de plataforma (P052) */
             rol: components["schemas"]["Rol"];
             nombres: string;
+            /**
+             * @description Enmienda 22 del módulo 2 (FR-300). Nombre del área de la persona invitada, o nulo si el rol no tiene área.
+             *     Nunca el identificador interno. **Planificado**: no está implementado.
+             */
+            areaNombre?: string | null;
             correoEnmascarado: string;
             /** @description Verdadero si la persona aún no tiene cuenta y debe informar DNI y celular */
             requiereDatosPersonales: boolean;
@@ -2340,6 +2392,81 @@ export interface operations {
             /**
              * @description P077: no se aplica (`no_puede_actuar_sobre_si_mismo`, `ultimo_administrador`). No cambia nada, no
              *     cierra sesiones y el intento queda en la auditoría con resultado `fallo`.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    reenviarInvitacionDePersonal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                usuarioId: components["parameters"]["UsuarioId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invitación reenviada */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NoEncontrado"];
+            /**
+             * @description No se aplica (`invitacion_no_pendiente`: la persona no está invitada; `no_puede_actuar_sobre_si_mismo`).
+             *     No cambia nada y el intento queda en la auditoría con resultado `fallo`.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Pasaron menos de 60 segundos desde el reenvío anterior a la misma persona (`espera_requerida`). No cambia nada. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    cancelarInvitacionDePersonal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                usuarioId: components["parameters"]["UsuarioId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invitación cancelada */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NoEncontrado"];
+            /**
+             * @description No se aplica (`invitacion_no_pendiente`, `no_puede_actuar_sobre_si_mismo`). No cambia nada y el intento
+             *     queda en la auditoría con resultado `fallo`.
              */
             409: {
                 headers: {
