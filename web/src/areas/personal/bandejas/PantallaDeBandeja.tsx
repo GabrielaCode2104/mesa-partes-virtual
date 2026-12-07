@@ -167,6 +167,7 @@ function BandejaDelRol({ configuracion, cliente }: { configuracion: Configuracio
 
       {alertas.data === undefined ? null : <AlertasDePlazo porVencer={alertas.data.porVencer} vencidos={alertas.data.vencidos} />}
       {aviso === null ? null : <Aviso tono="exito">{aviso}</Aviso>}
+      {pestanas.some((candidata) => candidata.conteo !== undefined) ? <TarjetasDeResumen resumen={resumen} /> : null}
 
       {pestanas.length > 1 ? (
         <div role="tablist" aria-label="Vistas de la bandeja" className="flex flex-wrap gap-2">
@@ -236,6 +237,35 @@ function BandejaDelRol({ configuracion, cliente }: { configuracion: Configuracio
   )
 }
 
+/**
+ * Tarjetas de resumen de mesa de partes (T422, RNF-31 regla 10): la etiqueta arriba y el valor abajo. Salen del resumen que la API
+ * entrega con cada página; si falta alguno de los cuatro conteos no se muestran, para no inventar un cero.
+ */
+function TarjetasDeResumen({ resumen }: { resumen: ResumenDeLaBandeja }) {
+  const { enRevision, porVencer, vencidos, observados } = resumen
+  if (enRevision === undefined || porVencer === undefined || vencidos === undefined || observados === undefined) {
+    return null
+  }
+  const tarjetas: [string, number][] = [
+    ['En revisión', enRevision],
+    ['Por vencer', porVencer],
+    ['Vencidos', vencidos],
+    ['Observados', observados],
+  ]
+  return (
+    <section aria-label="Resumen de la bandeja">
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {tarjetas.map(([etiqueta, valor]) => (
+          <div key={etiqueta} className="flex flex-col gap-1 rounded-control bg-papel-viejo px-3.5 py-3.5">
+            <dt className="text-sm">{etiqueta}</dt>
+            <dd className="font-titulo text-2xl">{valor}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
+}
+
 function AlertasDePlazo({ porVencer, vencidos }: { porVencer: number; vencidos: number }) {
   return (
     <section aria-label="Alertas de plazo" className="flex flex-wrap gap-x-6 gap-y-1 rounded-tarjeta border border-filete bg-papel-viejo px-4 py-3 text-base">
@@ -263,7 +293,7 @@ function TablaDeExpedientes({ elementos, alArchivar }: { elementos: readonly Ele
           {elementos.map((elemento) => (
             <tr key={elemento.id} className="border-b border-filete align-top">
               <td className="px-2 py-2">
-                <Link to={rutaDelExpedienteDeGestion(elemento.id)} className="underline">
+                <Link to={rutaDelExpedienteDeGestion(elemento.id)} className="whitespace-nowrap underline">
                   {elemento.numero}
                 </Link>
               </td>
@@ -286,7 +316,10 @@ function TablaDeExpedientes({ elementos, alArchivar }: { elementos: readonly Ele
                   >
                     Archivar como no presentado
                   </Boton>
-                ) : null}
+                ) : (
+                  // RNF-31 (regla 13, T422): una fila sin acciones lo dice, no deja la celda vacía.
+                  <span className="text-tinta-suave">Sin acciones</span>
+                )}
               </td>
             </tr>
           ))}
@@ -308,10 +341,10 @@ function vencimientoDe(elemento: ElementoDeBandeja): string {
 /** El estado del plazo siempre lleva texto, el color solo acompaña (RNF-23). */
 function EstadoDelPlazo({ elemento }: { elemento: ElementoDeBandeja }) {
   if (elemento.vencido) {
-    return <Sello tono="aviso">Vencido</Sello>
+    return <Sello tono="aviso" className="whitespace-nowrap">Vencido</Sello>
   }
   if (elemento.porVencer) {
-    return <Sello tono="aviso">Por vencer</Sello>
+    return <Sello tono="aviso" className="whitespace-nowrap">Por vencer</Sello>
   }
-  return <Sello>A tiempo</Sello>
+  return <Sello className="whitespace-nowrap">A tiempo</Sello>
 }

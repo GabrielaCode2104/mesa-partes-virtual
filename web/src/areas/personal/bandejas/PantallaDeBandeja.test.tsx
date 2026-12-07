@@ -60,6 +60,80 @@ describe('PantallaDeBandeja (pantallas 52 a 54)', () => {
     expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true')
   })
 
+  describe('escritorio (T422, RNF-31 reglas 10, 11 y 13)', () => {
+    it('el número de expediente y los sellos del plazo no se parten en dos líneas', async () => {
+      mostrar('mesa_partes', {
+        [BANDEJA]: () =>
+          Response.json(pagina([elemento('2026-000001'), elemento('2026-000002', { porVencer: true }), elemento('2026-000003', { vencido: true })])),
+      })
+
+      const tabla = await screen.findByRole('table')
+      for (const numero of ['2026-000001', '2026-000002', '2026-000003']) {
+        expect(within(tabla).getByRole('link', { name: numero })).toHaveClass('whitespace-nowrap')
+      }
+      for (const texto of ['A tiempo', 'Por vencer', 'Vencido']) {
+        expect(within(tabla).getByText(texto)).toHaveClass('whitespace-nowrap')
+      }
+    })
+
+    it('una fila sin acciones dice «Sin acciones» y la que tiene «Archivar como no presentado» no lo dice', async () => {
+      mostrar('mesa_partes', {
+        [BANDEJA]: () => Response.json(pagina([elemento('2026-000007'), OBSERVADO_VENCIDO])),
+      })
+
+      await screen.findByRole('table')
+      const acciones = filas().map((celdas) => celdas.at(-1))
+      expect(acciones[0]).toBe('Sin acciones')
+      expect(acciones[1]).toBe('Archivar como no presentado')
+    })
+
+    it('en las bandejas que no archivan todas las filas dicen «Sin acciones»', async () => {
+      mostrar('responsable_area', {
+        [BANDEJA]: () => Response.json(pagina([elemento('2026-000007', { estado: 'derivado' }), elemento('2026-000008', { estado: 'derivado' })])),
+      })
+
+      await screen.findByRole('table')
+      expect(filas().map((celdas) => celdas.at(-1))).toEqual(['Sin acciones', 'Sin acciones'])
+    })
+
+    it('las tarjetas de resumen de mesa de partes llevan la etiqueta arriba y el valor abajo', async () => {
+      mostrar('mesa_partes', {
+        [BANDEJA]: () => Response.json(pagina([elemento('2026-000007')], { resumen: { enRevision: 12, porVencer: 3, vencidos: 1, observados: 4 } })),
+      })
+
+      const resumen = await screen.findByRole('region', { name: 'Resumen de la bandeja' })
+      const tarjetas = [...resumen.querySelectorAll('dl > div')]
+      expect(tarjetas.map((tarjeta) => [tarjeta.firstElementChild?.textContent, tarjeta.lastElementChild?.textContent])).toEqual([
+        ['En revisión', '12'],
+        ['Por vencer', '3'],
+        ['Vencidos', '1'],
+        ['Observados', '4'],
+      ])
+      for (const tarjeta of tarjetas) {
+        expect(tarjeta.firstElementChild?.tagName).toBe('DT')
+        expect(tarjeta.lastElementChild?.tagName).toBe('DD')
+      }
+    })
+
+    it('sin resumen o en las bandejas que no lo traen no hay tarjetas', async () => {
+      mostrar('mesa_partes', { [BANDEJA]: () => Response.json({ ...pagina([elemento('2026-000007')]), resumen: null }) })
+      await screen.findByRole('table')
+      expect(screen.queryByRole('region', { name: 'Resumen de la bandeja' })).not.toBeInTheDocument()
+    })
+
+    it('el responsable de área no ve tarjetas de resumen', async () => {
+      mostrar('responsable_area', { [BANDEJA]: () => Response.json(pagina([elemento('2026-000007', { estado: 'derivado' })])) })
+      await screen.findByRole('table')
+      expect(screen.queryByRole('region', { name: 'Resumen de la bandeja' })).not.toBeInTheDocument()
+    })
+
+    it('no ofrece la pestaña «En trámite» porque el contrato aún no tiene esa vista (enmienda 22)', async () => {
+      mostrar('mesa_partes')
+      await screen.findByRole('tab', { name: /^En revisión/ })
+      expect(screen.queryByRole('tab', { name: /En trámite/ })).not.toBeInTheDocument()
+    })
+  })
+
   it('mesa de partes empieza en «En revisión» y pide esa vista', async () => {
     const api = mostrar('mesa_partes')
 
