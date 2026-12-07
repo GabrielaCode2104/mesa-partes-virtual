@@ -942,6 +942,7 @@ paths:
       description: |
         Enmienda 22 del módulo 2 (FR-296). Solo para una persona en estado `invitado`. La invitación anterior sin usar
         queda invalidada y se envía una nueva al mismo correo, con vigencia de 72 horas. El correo y el rol no cambian.
+        Entre dos reenvíos a la misma persona deben pasar al menos 60 segundos (`429 espera_requerida`).
         Queda en la auditoría y ningún token se escribe en los registros (RNF-28). Una persona activa o de baja, o quien
         hace la solicitud, no se puede reenviar. **Planificado**: no está implementado.
       operationId: reenviarInvitacionDePersonal
@@ -960,14 +961,21 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problema'
+        '429':
+          description: Pasaron menos de 60 segundos desde el reenvío anterior a la misma persona (`espera_requerida`). No cambia nada.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
   /admin/personal/{usuarioId}/cancelar-invitacion:
     post:
       tags: [Administración de la institución]
       summary: Cancelar la invitación de un miembro del personal que sigue invitado
       description: |
         Enmienda 22 del módulo 2 (FR-297). Solo para una persona en estado `invitado`. La invitación queda invalidada
-        (el enlace enviado responde `invitacion_invalida`) y la persona deja de aparecer en la lista de personal. La
-        cuenta de administrado que ya tuviera no cambia. Queda en la auditoría. **Planificado**: no está implementado.
+        (el enlace enviado responde `invitacion_invalida`). La invitación no se borra: queda marcada como `cancelada`,
+        y la persona deja de figurar como invitada en la lista de personal. La cuenta de administrado que ya tuviera
+        no cambia. La acción queda en la auditoría. **Planificado**: no está implementado.
       operationId: cancelarInvitacionDePersonal
       parameters:
         - $ref: '#/components/parameters/UsuarioId'
