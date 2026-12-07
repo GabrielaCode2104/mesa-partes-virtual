@@ -11,6 +11,7 @@ using MesaPartes.Domain.Configuracion;
 using MesaPartes.Domain.Constancias;
 using MesaPartes.Domain.Documentos;
 using MesaPartes.Domain.Expedientes;
+using MesaPartes.Domain.Firmas;
 using MesaPartes.Domain.Notificaciones;
 using MesaPartes.Domain.Seguridad;
 
@@ -36,6 +37,11 @@ public sealed class ServicioDeGestion(
     private const string EntidadAdjunto = "adjunto";
     private const string EntidadNotificacion = "notificacion";
     private const string EntidadConstancia = "constancia";
+    private const string EntidadFirma = "firma";
+
+    /// <summary>Estados en que el expediente muestra su firma vigente (FR-305); al devolver para corregir deja de mostrarla.</summary>
+    private static readonly HashSet<string> EstadosFirmados =
+        [EstadoDeExpediente.Resuelto, EstadoDeExpediente.Notificado, EstadoDeExpediente.Archivado];
 
     private static readonly ErrorDeDominio NoExiste = ErrorDeDominio.NoEncontrado("no_encontrado", "El expediente no existe.");
 
@@ -271,9 +277,38 @@ public sealed class ServicioDeGestion(
         cancelacion: cancelacion);
     }
 
+    /// <summary>
+    /// El director aprueba o deniega y firma (FR-246, FR-302): la huella se recalcula sobre el documento de respuesta vigente tal
+    /// como está guardado en el almacén. Quien no es director recibe <c>sin_permiso</c>. Si el documento no está en el almacén,
+    /// se trata como si faltara.
+    /// </summary>
     public Task<Resultado<ExpedienteDeGestionVista>> ResolverAsync(
         Guid usuarioId, string rol, Guid expedienteId, EntradaResolver entrada, CancellationToken cancelacion)
-        => throw new NotImplementedException();
+    {
+        ArgumentNullException.ThrowIfNull(entrada);
+        return MoverAsync(usuarioId, rol, expedienteId, entrada.VersionEsperada, async (actor, datos, secuencia) =>
+        {
+            if (actor.Rol != Roles.Director)
+            {
+                return Resultado.Fallo<CambioDeGestion>(SinPermiso);
+            }
+
+            var expediente = datos.Expediente;
+            DocumentoAFirmar? documento = null;
+
+            // El documento solo se lee del almacén si el estado permite firmar; si no, lo rechaza el expediente.
+            if (TablaDeTransiciones.Permite(expediente.Estado, AccionDeTransicion.Resolver, actor.Rol)
+                && await repositorio.DocumentoDeRespuestaVigenteAsync(expediente.Id, cancelacion) is { } adjunto
+                && await almacen.LeerAsync(contexto.InstitucionId, adjunto.Id, adjunto.ClaveObjeto, cancelacion) is { } contenido)
+            {
+                documento = new DocumentoAFirmar(adjunto, contenido);
+            }
+
+            return expediente.Resolver(actor, entrada.Resultado, entrada.Motivo, documento, secuencia, reloj.AhoraUtc);
+        },
+        _ => [CatalogoDeAcciones.ExpedienteResuelto],
+        cancelacion: cancelacion);
+    }
 
     /// <summary>
     /// Pasos comunes de un movimiento: la persona y el expediente (con la regla del propio expediente), la versión vista, la
@@ -326,6 +361,13 @@ public sealed class ServicioDeGestion(
         foreach (var accion in accionesAuditadas(cambio.Valor))
         {
             Auditar(accion, ResultadoDeAuditoria.Exito, actor, expediente.Id);
+        }
+
+        // FR-246: la firma electrónica simple y su auditoría, en el mismo guardado que el movimiento.
+        if (cambio.Valor.Firma is { } firma)
+        {
+            repositorio.Agregar(firma);
+            Auditar(CatalogoDeAcciones.FirmaRegistrada, actor, EntidadFirma, firma.Id);
         }
 
         // Enmienda 20 (FR-244, FR-294): la notificación de la observación y su constancia, en el mismo guardado.
@@ -405,7 +447,40 @@ public sealed class ServicioDeGestion(
                     await repositorio.SurteEfectoDeLaObservacionAsync(pendiente.Id, cancelacion))
                     with { RequisitosObservados = null }, // el contrato del personal no la declara
             PlazoSubsanacionDias = await repositorio.PlazoSubsanacionDiasAsync(cancelacion),
+            Firma = EstadosFirmados.Contains(expediente.Estado) ? await FirmaVerificadaAsync(actor, expediente.Id, cancelacion) : null,
         });
+    }
+
+    /// <summary>
+    /// La firma vigente comprobada contra el documento guardado (FR-246, escenario 9; R-211): si la huella ya no coincide, o el
+    /// documento falta en el almacén, la informa como posible alteración y lo registra en la auditoría.
+    /// </summary>
+    private async Task<FirmaDeGestionVista?> FirmaVerificadaAsync(ActorDeGestion actor, Guid expedienteId, CancellationToken cancelacion)
+    {
+        if (await repositorio.FirmaVigenteAsync(expedienteId, cancelacion) is not { } vigente)
+        {
+            return null;
+        }
+
+        var (firma, documento) = (vigente.Firma, vigente.Documento);
+        var contenido = await almacen.LeerAsync(contexto.InstitucionId, documento.Id, documento.ClaveObjeto, cancelacion);
+        var verificacion = contenido is null ? null : firma.Verificar(contenido);
+        var integro = verificacion?.DocumentoIntegro ?? false;
+        if (!integro)
+        {
+            auditoria.Registrar(new SolicitudDeAuditoria(CatalogoDeAcciones.FirmaAlteracionDetectada, ResultadoDeAuditoria.Fallo)
+            {
+                ActorUsuarioId = actor.Id,
+                ActorRol = actor.Rol,
+                EntidadTipo = EntidadFirma,
+                EntidadId = firma.Id,
+                Motivo = "documento_alterado",
+            });
+            await repositorio.GuardarCambiosAsync(cancelacion);
+        }
+
+        return new FirmaDeGestionVista(
+            vigente.Firmante, firma.FirmadoEn, firma.Resultado, firma.Sha256, integro, verificacion?.Sha256Actual);
     }
 
     /// <summary>
