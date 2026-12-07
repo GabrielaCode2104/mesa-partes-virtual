@@ -62,6 +62,15 @@ public sealed class NotificacionDeCasilla : IPerteneceAInstitucion
 
     public string AvisoSms { get; private set; } = EstadoDeAviso.Pendiente;
 
+    /// <summary>Mensaje de correo de la bandeja de salida que avisa de esta notificación (enmienda 23, FR-306); nulo si no hubo.</summary>
+    public Guid? MensajeCorreoId { get; private set; }
+
+    /// <summary>Mensaje SMS de la bandeja de salida que avisa de esta notificación; nulo si el solicitante no tiene celular.</summary>
+    public Guid? MensajeSmsId { get; private set; }
+
+    /// <summary>Anota los mensajes que avisan de la notificación, para leer su estado de la bandeja de salida (FR-306).</summary>
+    public void RegistrarAvisos(Guid? mensajeCorreoId, Guid? mensajeSmsId) => throw new NotImplementedException();
+
     /// <summary>
     /// Deposita la observación en la casilla (enmienda 20, FR-294). El título lleva solo el número del expediente, nunca el motivo.
     /// Sin horario de atención o sin días hábiles responde el error de la calculadora.

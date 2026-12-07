@@ -1,21 +1,34 @@
+using MesaPartes.Application.Presentacion;
 using MesaPartes.Domain.Compartido;
+using MesaPartes.Domain.Documentos;
 using MesaPartes.Domain.Notificaciones;
 
 namespace MesaPartes.Application.Notificaciones;
 
 /// <summary>
-/// Notificación de la casilla tal como la ve su titular (esquema <c>Notificacion</c>; enmienda 20, FR-294). No lleva el estado de
-/// los avisos por correo y SMS, que el contrato omite hasta T303.
+/// Notificación de la casilla tal como la ve su titular (esquema <c>Notificacion</c>; enmiendas 20 y 23, FR-294, FR-305, FR-306).
+/// La de la respuesta trae el resultado, el motivo solo si se denegó, el documento firmado, el plazo para confirmar y los días
+/// hábiles que quedan. El estado de cada aviso es nulo si la notificación no tiene ese mensaje.
 /// </summary>
 public sealed record NotificacionVista(
     Guid Id, string Tipo, string Titulo, string NumeroExpediente, Guid ExpedienteId, Guid? ConstanciaId, DateTimeOffset DepositadaEn,
-    DateTimeOffset SurteEfectoEn, DateTimeOffset? PrimeraLecturaEn, DateTimeOffset? PlazoConfirmacionHasta);
+    DateTimeOffset SurteEfectoEn, DateTimeOffset? PrimeraLecturaEn, DateTimeOffset? PlazoConfirmacionHasta,
+    string? Resultado = null, string? MotivoDenegacion = null, AdjuntoVista? Adjunto = null, int? DiasHabilesRestantes = null,
+    string? AvisoCorreo = null, string? AvisoSms = null);
 
 /// <summary>Una página de notificaciones del titular y cuántas tiene sin leer en total (<c>listarNotificaciones</c>).</summary>
 public sealed record NotificacionesDeLaCasilla(IReadOnlyList<NotificacionVista> Notificaciones, int SinLeer);
 
-/// <summary>Una notificación con el número visible de su expediente y su constancia de notificación, si tiene una.</summary>
-public sealed record NotificacionEnCasilla(NotificacionDeCasilla Notificacion, string NumeroExpediente, Guid? ConstanciaId);
+/// <summary>La decisión firmada que acompaña a la notificación de la respuesta: el resultado, el motivo descifrado y el documento.</summary>
+public sealed record RespuestaEnCasilla(string Resultado, string? Motivo, Adjunto Documento);
+
+/// <summary>
+/// Una notificación con el número visible de su expediente, su constancia de notificación si tiene una, la respuesta firmada si es
+/// de tipo <c>respuesta</c> y el estado de los mensajes de sus avisos (enmienda 23).
+/// </summary>
+public sealed record NotificacionEnCasilla(
+    NotificacionDeCasilla Notificacion, string NumeroExpediente, Guid? ConstanciaId, RespuestaEnCasilla? Respuesta = null,
+    EstadoDeMensaje? Correo = null, EstadoDeMensaje? Sms = null);
 
 /// <summary>
 /// Casos de uso del titular sobre las notificaciones de su casilla (FR-249, FR-294, PA-12). La notificación de otro titular o de

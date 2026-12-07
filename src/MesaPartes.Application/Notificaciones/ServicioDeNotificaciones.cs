@@ -13,12 +13,16 @@ namespace MesaPartes.Application.Notificaciones;
 public sealed class ServicioDeNotificaciones(
     IRepositorioDeNotificaciones repositorio,
     IRegistroDeAuditoria auditoria,
-    IReloj reloj) : INotificaciones
+    IReloj reloj,
+    Puertos.ICalendarioInstitucional calendario) : INotificaciones
 {
     /// <summary>Tamaño de página de la lista, igual que «Mis expedientes».</summary>
     public const int TamanoDePagina = 20;
 
     private static readonly ErrorDeDominio NoExiste = ErrorDeDominio.NoEncontrado("no_encontrado", "La notificación no existe.");
+
+    /// <summary>Calendario de la institución para los días hábiles que quedan para confirmar (esqueleto de T441).</summary>
+    private Puertos.ICalendarioInstitucional Calendario { get; } = calendario;
 
     public async Task<NotificacionesDeLaCasilla> ListarAsync(Guid titularId, string? tipo, int pagina, CancellationToken cancelacion)
     {

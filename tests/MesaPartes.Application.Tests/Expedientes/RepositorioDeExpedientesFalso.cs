@@ -59,7 +59,17 @@ internal sealed class RepositorioDeExpedientesFalso : IRepositorioDeExpedientes
     public Task<IReadOnlyDictionary<Guid, Pago>> PagosAsync(IReadOnlyCollection<Guid> pagoIds, CancellationToken cancelacion)
         => Task.FromResult<IReadOnlyDictionary<Guid, Pago>>(Pagos.Where(p => pagoIds.Contains(p.Id)).ToDictionary(p => p.Id));
 
-    public Task<Adjunto?> AdjuntoAsync(Guid expedienteId, Guid adjuntoId, CancellationToken cancelacion) => Task.FromResult<Adjunto?>(null);
+    /// <summary>Adjuntos de los expedientes (T441); antes no se descargaba nada en estas pruebas.</summary>
+    public List<Adjunto> Adjuntos { get; } = [];
+
+    /// <summary>El documento de respuesta notificado de cada expediente (T441).</summary>
+    public Dictionary<Guid, Guid> DocumentosNotificados { get; } = [];
+
+    public Task<Adjunto?> AdjuntoAsync(Guid expedienteId, Guid adjuntoId, CancellationToken cancelacion)
+        => Task.FromResult(Adjuntos.SingleOrDefault(a => a.ExpedienteId == expedienteId && a.Id == adjuntoId));
+
+    public Task<Guid?> DocumentoNotificadoAsync(Guid expedienteId, CancellationToken cancelacion)
+        => Task.FromResult(DocumentosNotificados.TryGetValue(expedienteId, out var adjunto) ? (Guid?)adjunto : null);
 
     /// <summary>Observaciones visibles; las pruebas de subsanación comparten la lista del repositorio de gestión (T288).</summary>
     public List<Observacion> Observaciones { get; set; } = [];

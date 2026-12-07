@@ -51,6 +51,11 @@ public sealed class NotificacionDeCasillaConfiguracion : IEntityTypeConfiguratio
         builder.Property(n => n.AvisoCorreo).HasColumnName("aviso_correo").HasMaxLength(20).IsRequired();
         builder.Property(n => n.AvisoSms).HasColumnName("aviso_sms").HasMaxLength(20).IsRequired();
 
+        // Enmienda 23: los mensajes de los avisos reemplazan a aviso_correo y aviso_sms con la migración de T444; hasta entonces
+        // no se guardan.
+        builder.Ignore(n => n.MensajeCorreoId);
+        builder.Ignore(n => n.MensajeSmsId);
+
         builder.HasOne<Institucion>().WithMany().HasForeignKey(n => n.InstitucionId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Expediente>().WithMany().HasForeignKey(n => n.ExpedienteId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Casilla>().WithMany().HasForeignKey(n => n.CasillaId).OnDelete(DeleteBehavior.Restrict);

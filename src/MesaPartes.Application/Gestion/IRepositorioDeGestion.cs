@@ -25,6 +25,13 @@ public sealed record FiltroDeBandeja(string Vista, IReadOnlyList<string> Estados
 /// <summary>La última firma del expediente, con el nombre y el rol de quien firmó y el documento firmado (FR-246, FR-305).</summary>
 public sealed record FirmaVigente(Firma Firma, string Firmante, Adjunto Documento);
 
+/// <summary>
+/// La notificación de la respuesta del expediente con su constancia de notificación y el estado de los mensajes de sus avisos
+/// (enmienda 23, FR-305, FR-306). El mensaje es nulo si la notificación no tiene ese aviso.
+/// </summary>
+public sealed record NotificacionDeRespuesta(
+    NotificacionDeCasilla Notificacion, Constancia Constancia, Notificaciones.EstadoDeMensaje? Correo, Notificaciones.EstadoDeMensaje? Sms);
+
 /// <summary>Archivos y bytes que ya tiene un expediente (FR-209).</summary>
 public sealed record CupoDeAdjuntos(int Archivos, long Bytes);
 
@@ -84,6 +91,9 @@ public interface IRepositorioDeGestion
 
     /// <summary>Cuándo surte efecto la notificación de la observación; nulo si no se notificó en la casilla (enmienda 20).</summary>
     Task<DateTimeOffset?> SurteEfectoDeLaObservacionAsync(Guid observacionId, CancellationToken cancelacion);
+
+    /// <summary>La notificación de la respuesta del expediente con su constancia y sus avisos; nula si no se notificó (enmienda 23).</summary>
+    Task<NotificacionDeRespuesta?> NotificacionDeRespuestaAsync(Guid expedienteId, CancellationToken cancelacion);
 
     /// <summary>Guarda la unidad de trabajo; falso si otra solicitud cambió el expediente antes (no se guarda nada).</summary>
     Task<bool> GuardarCambiosAsync(CancellationToken cancelacion);

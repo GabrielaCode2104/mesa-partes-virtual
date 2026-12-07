@@ -66,19 +66,40 @@ public sealed record MovimientoDeGestionVista(
     string EstadoNuevo, string? Comentario, bool EsDesvio, IReadOnlyList<string>? RequisitosObservados = null,
     IReadOnlyList<Guid>? Adjuntos = null);
 
+/// <summary>
+/// A dónde irán los avisos y cuándo surtiría efecto la notificación si se hiciera ahora (esquema
+/// <c>ExpedienteDeGestion.notificacionPrevista</c>, enmienda 23, FR-250, FR-305). El celular es nulo si el solicitante no lo tiene.
+/// </summary>
+public sealed record NotificacionPrevistaVista(string CorreoOculto, string? CelularOculto, DateTimeOffset SurteEfectoEn, bool DentroDelHorario);
+
+/// <summary>
+/// La respuesta ya notificada (esquema <c>ExpedienteDeGestion.notificacion</c>, enmienda 23, FR-305, FR-306): el depósito, la fecha
+/// de efecto, la constancia, la primera lectura, el plazo para confirmar y el estado de cada aviso. El SMS es nulo sin celular.
+/// </summary>
+public sealed record NotificacionDeGestionVista(
+    DateTimeOffset DepositadaEn, DateTimeOffset SurteEfectoEn, Guid ConstanciaId, string CodigoConstancia, DateTimeOffset? PrimeraLecturaEn,
+    DateTimeOffset? PlazoConfirmacionHasta, string AvisoCorreo, string? AvisoSms);
+
 /// <summary>Expediente con su hoja de ruta completa para el personal (esquema <c>ExpedienteDeGestion</c>, FR-230, FR-233, FR-235).</summary>
 public sealed record ExpedienteDeGestionVista(
     Guid Id, string Numero, string Tramite, string Estado, int Version, PersonaDeGestionVista Solicitante,
     BeneficiarioDeGestionVista Beneficiario, DateTimeOffset PresentadoEn, DateTimeOffset? VenceEn, bool PlazoSuspendido,
     int? DiasHabilesRestantes, IReadOnlyList<PasoDeRutaVista> Ruta, IReadOnlyList<RequisitoAVerificarVista> RequisitosAVerificar,
     IReadOnlyList<MovimientoDeGestionVista> Movimientos, IReadOnlyList<AdjuntoVista> Adjuntos, IReadOnlyList<string> AccionesPermitidas,
-    ObservacionDelAdministradoVista? Observacion = null, int PlazoSubsanacionDias = 0, FirmaDeGestionVista? Firma = null);
+    ObservacionDelAdministradoVista? Observacion = null, int PlazoSubsanacionDias = 0, FirmaDeGestionVista? Firma = null,
+    NotificacionPrevistaVista? NotificacionPrevista = null, NotificacionDeGestionVista? Notificacion = null);
 
 /// <summary>Plantillas de mensajes de la gestión de expedientes.</summary>
 public static class PlantillasDeGestion
 {
     /// <summary>Aviso al solicitante de que su expediente fue observado (FR-231), sin el motivo: lo ve en su casilla.</summary>
     public const string ExpedienteObservado = "expediente_observado";
+
+    /// <summary>
+    /// Aviso al solicitante de que la respuesta está en su casilla (enmienda 23, FR-249, FR-305): el número y cuándo surte efecto,
+    /// sin el resultado, el motivo ni nombres.
+    /// </summary>
+    public const string RespuestaNotificada = "respuesta_notificada";
 }
 
 /// <summary>
@@ -119,4 +140,11 @@ public interface IGestion
     /// <summary>El director aprueba o deniega y firma el documento de respuesta vigente (FR-246, FR-302).</summary>
     Task<Resultado<ExpedienteDeGestionVista>> ResolverAsync(
         Guid usuarioId, string rol, Guid expedienteId, EntradaResolver entrada, CancellationToken cancelacion);
+
+    /// <summary>
+    /// Notifica la respuesta firmada en la casilla del solicitante (enmienda 23, FR-248 a FR-250, FR-303, FR-304): mesa de partes o
+    /// el responsable del área actual, con la huella del documento comprobada antes de notificar.
+    /// </summary>
+    Task<Resultado<ExpedienteDeGestionVista>> NotificarAsync(
+        Guid usuarioId, string rol, Guid expedienteId, int versionEsperada, CancellationToken cancelacion);
 }

@@ -171,10 +171,15 @@ internal sealed class BandejaFalsa : IBandejaDeSalida
 
     public int Publicaciones { get; private set; }
 
+    /// <summary>Identificador de cada mensaje encolado, en el mismo orden que <see cref="Mensajes"/> (T441).</summary>
+    public List<Guid> Ids { get; } = [];
+
     public Guid Encolar(CanalDeMensaje canal, string plantilla, string destinatario, IReadOnlyDictionary<string, string> parametros)
     {
         Mensajes.Add((canal, plantilla, destinatario, parametros));
-        return Guid.CreateVersion7();
+        var id = Guid.CreateVersion7();
+        Ids.Add(id);
+        return id;
     }
 
     public Task PublicarPendientesAsync(CancellationToken cancelacion = default)

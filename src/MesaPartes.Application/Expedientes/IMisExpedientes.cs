@@ -101,6 +101,12 @@ public interface IRepositorioDeExpedientes
 
     Task<Adjunto?> AdjuntoAsync(Guid expedienteId, Guid adjuntoId, CancellationToken cancelacion);
 
+    /// <summary>
+    /// El documento de respuesta que se notificó en la casilla (el adjunto de la notificación de tipo <c>respuesta</c>); nulo si
+    /// la respuesta todavía no se notificó (enmienda 23).
+    /// </summary>
+    Task<Guid?> DocumentoNotificadoAsync(Guid expedienteId, CancellationToken cancelacion);
+
     /// <summary>La observación pendiente del expediente, con el motivo descifrado; nula si no hay (T288).</summary>
     Task<Observacion?> ObservacionPendienteAsync(Guid expedienteId, CancellationToken cancelacion);
 

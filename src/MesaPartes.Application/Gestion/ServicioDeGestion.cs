@@ -310,6 +310,10 @@ public sealed class ServicioDeGestion(
         cancelacion: cancelacion);
     }
 
+    public Task<Resultado<ExpedienteDeGestionVista>> NotificarAsync(
+        Guid usuarioId, string rol, Guid expedienteId, int versionEsperada, CancellationToken cancelacion)
+        => throw new NotImplementedException();
+
     /// <summary>
     /// Pasos comunes de un movimiento: la persona y el expediente (con la regla del propio expediente), la versión vista, la
     /// transición del dominio, la hoja de ruta, la auditoría y el guardado con control de versión. Devuelve la vista actualizada.

@@ -1,4 +1,5 @@
 using MesaPartes.Application.Gestion;
+using MesaPartes.Application.Notificaciones;
 using MesaPartes.Application.Presentacion;
 using MesaPartes.Domain.Constancias;
 using MesaPartes.Domain.Documentos;
@@ -132,6 +133,24 @@ internal sealed class RepositorioDeGestionFalso : IRepositorioDeGestion
 
     public Task<DateTimeOffset?> SurteEfectoDeLaObservacionAsync(Guid observacionId, CancellationToken cancelacion)
         => Task.FromResult(Notificaciones.FirstOrDefault(n => n.ObservacionId == observacionId)?.SurteEfectoEn);
+
+    /// <summary>Estado de los mensajes de la bandeja de salida por identificador (T441); sin entrada, pendiente y sin intentos.</summary>
+    public Dictionary<Guid, EstadoDeMensaje> EstadosDeMensajes { get; } = [];
+
+    /// <summary>Como Infrastructure: la notificación de respuesta, su constancia y el estado de sus mensajes (T441).</summary>
+    public Task<NotificacionDeRespuesta?> NotificacionDeRespuestaAsync(Guid expedienteId, CancellationToken cancelacion)
+    {
+        var notificacion = Notificaciones.SingleOrDefault(n => n.ExpedienteId == expedienteId && n.Tipo == TipoDeNotificacion.Respuesta);
+        if (notificacion is null)
+        {
+            return Task.FromResult<NotificacionDeRespuesta?>(null);
+        }
+
+        EstadoDeMensaje? Estado(Guid? id) => id is { } mensaje ? EstadosDeMensajes.GetValueOrDefault(mensaje, new EstadoDeMensaje("pendiente", 0)) : null;
+        return Task.FromResult<NotificacionDeRespuesta?>(new NotificacionDeRespuesta(
+            notificacion, Constancias.Single(c => c.ReferenciaId == notificacion.Id), Estado(notificacion.MensajeCorreoId),
+            Estado(notificacion.MensajeSmsId)));
+    }
 
     public Task<bool> GuardarCambiosAsync(CancellationToken cancelacion)
     {

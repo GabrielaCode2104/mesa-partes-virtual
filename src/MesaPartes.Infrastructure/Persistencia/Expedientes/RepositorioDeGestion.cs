@@ -151,6 +151,10 @@ public sealed class RepositorioDeGestion(MesaPartesDbContext db) : IRepositorioD
             .Select(n => (DateTimeOffset?)n.SurteEfectoEn)
             .SingleOrDefaultAsync(cancelacion);
 
+    /// <summary>Esqueleto de T441: la consulta llega con T444; mientras tanto ningún expediente figura notificado.</summary>
+    public Task<NotificacionDeRespuesta?> NotificacionDeRespuestaAsync(Guid expedienteId, CancellationToken cancelacion)
+        => Task.FromResult<NotificacionDeRespuesta?>(null);
+
     /// <summary>
     /// Otra solicitud ganó si la versión del expediente ya no es la leída (concurrencia de EF) o si ya escribió la misma secuencia
     /// de la hoja de ruta o la observación pendiente (índices únicos): la transacción de <c>SaveChanges</c> se revierte entera.
