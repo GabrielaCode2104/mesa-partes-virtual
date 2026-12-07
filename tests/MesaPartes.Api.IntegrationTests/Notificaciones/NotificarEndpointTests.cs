@@ -155,7 +155,10 @@ public sealed class NotificarEndpointTests(AccesorioPostgres postgres) : IAsyncL
 
         // El texto que sale por cada canal, con la plantilla de la respuesta.
         await _escenario.EnviarMensajesPendientesAsync();
-        var enviados = _escenario.Buzon.Mensajes.Where(m => m.Texto.Contains(numero, StringComparison.Ordinal)).ToList();
+        // El aviso de la presentación también lleva el número; los de la respuesta dicen que la respuesta está en la casilla.
+        var enviados = _escenario.Buzon.Mensajes
+            .Where(m => m.Texto.Contains(numero, StringComparison.Ordinal) && m.Texto.Contains("respuesta de su expediente", StringComparison.OrdinalIgnoreCase))
+            .ToList();
         Assert.Equal([CanalDeMensaje.Correo, CanalDeMensaje.Sms], enviados.Select(m => m.Canal).Order());
         Assert.All(enviados, m =>
         {

@@ -62,9 +62,11 @@ public static class ErroresDelModuloDos
             "No pudimos comunicarnos con Mercado Pago. No se realizó ningún cobro. Intente de nuevo en unos minutos."),
         ErrorDeDominio.Conflicto("borrador_ya_enviado", // T371 (enmienda 9, FR-285); la API agrega expedienteId y numero
             "Este trámite ya fue presentado. Revise su seguimiento con el número de expediente."),
+        ErrorDeDominio.Conflicto("documento_alterado", // T445 (enmienda 23, FR-304): la huella recalculada no coincide con la firma
+            "El documento firmado cambió después de la firma y no se puede notificar. Devuelva el expediente para que se vuelva a firmar."),
     ];
 
-    /// <summary>Los 22 errores del módulo 2.</summary>
+    /// <summary>Los 24 errores del módulo 2.</summary>
     public static IReadOnlyList<ErrorDeDominio> Todos { get; } = Lista;
 
     /// <summary>Error del catálogo por su código; <see cref="ArgumentException"/> si el código no existe.</summary>

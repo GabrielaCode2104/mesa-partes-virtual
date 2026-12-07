@@ -115,6 +115,22 @@ public sealed class GestionController(IGestion gestion) : ControllerBase
             : Responder(await gestion.ResolverAsync(
                 UsuarioId, Rol, expedienteId, new EntradaResolver(version, solicitud.Resultado, solicitud.Motivo), cancelacion));
 
+    /// <summary>
+    /// Notificar la respuesta firmada en la casilla del solicitante (T445; enmienda 23, FR-248 a FR-250, FR-303, FR-304): mesa de
+    /// partes o el responsable del área actual (<c>403 sin_permiso</c>), nunca sobre su propio expediente (<c>403
+    /// expediente_propio</c>); si el documento cambió después de la firma, <c>409 documento_alterado</c>; si otra solicitud notificó
+    /// antes, <c>409 conflicto_de_estado</c>.
+    /// </summary>
+    [HttpPost("expedientes/{expedienteId:guid}/notificar")]
+    public async Task<IActionResult> Notificar(Guid expedienteId, [FromBody] ConVersionSolicitud solicitud, CancellationToken cancelacion)
+        => solicitud?.VersionEsperada is not { } version
+            ? RespuestasDeError.De(SinVersion)
+            : Responder(await gestion.NotificarAsync(UsuarioId, Rol, expedienteId, version, cancelacion));
+
+    /// <summary>
+    /// Archivar un observado con la subsanación vencida o, desde la enmienda 23 (FR-303), un notificado: mesa de partes, o el
+    /// responsable de área o el director del área actual. Motivo obligatorio.
+    /// </summary>
     [HttpPost("expedientes/{expedienteId:guid}/archivar")]
     public async Task<IActionResult> Archivar(Guid expedienteId, [FromBody] ConMotivoSolicitud solicitud, CancellationToken cancelacion)
         => solicitud?.VersionEsperada is not { } version

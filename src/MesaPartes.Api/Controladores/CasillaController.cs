@@ -25,7 +25,8 @@ public sealed class CasillaController(
 
     /// <summary>
     /// Pestaña Avisos (<c>listarNotificaciones</c>): las notificaciones del titular, de la más reciente a la más antigua, de 20 en
-    /// 20, con cuántas tiene sin leer. Sin el estado de los avisos por correo y SMS, que el contrato omite hasta T303.
+    /// 20, con cuántas tiene sin leer. Desde la enmienda 23 (T445) cada una trae el estado de sus avisos por correo y SMS, y la de la
+    /// respuesta, la decisión, el motivo si se denegó, el documento firmado y los días hábiles para confirmar.
     /// </summary>
     [HttpGet("notificaciones")]
     [Authorize(Policy = Politicas.AdministradoConCasilla)]

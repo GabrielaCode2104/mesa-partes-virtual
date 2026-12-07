@@ -68,9 +68,7 @@ public sealed class ServicioDeGestion(
 
     private static readonly ErrorDeDominio EnOtraArea = ErrorDeDominio.Prohibido("sin_permiso", "Este expediente está en otra área.");
 
-    private static readonly ErrorDeDominio DocumentoAlterado = ErrorDeDominio.Conflicto(
-        "documento_alterado",
-        "El documento firmado cambió después de la firma y no se puede notificar. Devuelva el expediente para que se vuelva a firmar.");
+    private static readonly ErrorDeDominio DocumentoAlterado = ErroresDelModuloDos.Obtener("documento_alterado");
 
     public async Task<Resultado<BandejaVista>> BandejaAsync(Guid usuarioId, string rol, string? vista, int pagina, CancellationToken cancelacion)
     {
