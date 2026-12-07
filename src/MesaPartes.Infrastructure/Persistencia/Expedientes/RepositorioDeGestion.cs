@@ -6,6 +6,7 @@ using MesaPartes.Domain.Configuracion;
 using MesaPartes.Domain.Documentos;
 using MesaPartes.Domain.Expedientes;
 using MesaPartes.Domain.Identidad;
+using MesaPartes.Domain.Notificaciones;
 using MesaPartes.Domain.Seguridad;
 using MesaPartes.Domain.Tramites;
 using MesaPartes.Infrastructure.Identidad;
@@ -58,9 +59,15 @@ public sealed class RepositorioDeGestion(MesaPartesDbContext db) : IRepositorioD
 
         var beneficiario = await db.Set<BeneficiarioDeExpediente>().AsNoTracking().SingleOrDefaultAsync(b => b.ExpedienteId == expedienteId, cancelacion);
         var solicitante = await db.Set<Usuario>().AsNoTracking().SingleOrDefaultAsync(u => u.Id == expediente.SolicitanteId, cancelacion);
+
+        // Enmienda 20 (FR-294): la casilla activa del solicitante en la institución, donde se deposita la observación.
+        var casilla = await db.Set<Casilla>().AsNoTracking()
+            .Where(c => c.UsuarioId == expediente.SolicitanteId && c.Estado == Casilla.EstadoActiva)
+            .Select(c => (Guid?)c.Id)
+            .SingleOrDefaultAsync(cancelacion);
         return new ExpedienteParaGestion(
             expediente, solicitante?.NormalizedUserName, beneficiario?.DniIdx, beneficiario?.Relacion ?? RelacionConElBeneficiario.Propio,
-            solicitante?.Correo);
+            solicitante?.Correo, casilla, solicitante?.Celular);
     }
 
     public async Task<IReadOnlyList<Movimiento>> HojaDeRutaAsync(Guid expedienteId, CancellationToken cancelacion)
@@ -103,14 +110,16 @@ public sealed class RepositorioDeGestion(MesaPartesDbContext db) : IRepositorioD
 
     public void Agregar(Adjunto adjunto) => db.Add(adjunto);
 
-    // Enmienda 20: la tabla notificaciones_casilla, su mapeo y la casilla del solicitante llegan con T407. Hasta entonces
-    // ExpedienteAsync no trae la casilla, así que observar no deposita notificación y la observación no tiene fecha de efecto.
-    public void Agregar(Domain.Notificaciones.NotificacionDeCasilla notificacion) => db.Add(notificacion);
+    /// <summary>La notificación de la observación (enmienda 20); se guarda con la observación, en el mismo guardado.</summary>
+    public void Agregar(NotificacionDeCasilla notificacion) => db.Add(notificacion);
 
     public void Agregar(Domain.Constancias.Constancia constancia) => db.Add(constancia);
 
     public Task<DateTimeOffset?> SurteEfectoDeLaObservacionAsync(Guid observacionId, CancellationToken cancelacion)
-        => Task.FromResult<DateTimeOffset?>(null);
+        => db.Set<NotificacionDeCasilla>().AsNoTracking()
+            .Where(n => n.ObservacionId == observacionId)
+            .Select(n => (DateTimeOffset?)n.SurteEfectoEn)
+            .SingleOrDefaultAsync(cancelacion);
 
     /// <summary>
     /// Otra solicitud ganó si la versión del expediente ya no es la leída (concurrencia de EF) o si ya escribió la misma secuencia

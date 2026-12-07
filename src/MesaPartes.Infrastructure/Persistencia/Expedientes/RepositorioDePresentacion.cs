@@ -222,14 +222,19 @@ public sealed class RepositorioDeExpedientes(MesaPartesDbContext db) : Applicati
             .OrderByDescending(o => o.ObservadaEn)
             .FirstOrDefaultAsync(cancelacion);
 
-    // Enmienda 20: la tabla notificaciones_casilla y su mapeo llegan con T407; hasta entonces no hay notificaciones que leer.
+    /// <summary>Cuándo surte efecto la notificación de la observación (enmienda 20); nulo si no se notificó en la casilla.</summary>
     public Task<DateTimeOffset?> SurteEfectoDeLaObservacionAsync(Guid observacionId, CancellationToken cancelacion)
-        => Task.FromResult<DateTimeOffset?>(null);
+        => db.Set<Domain.Notificaciones.NotificacionDeCasilla>().AsNoTracking()
+            .Where(n => n.ObservacionId == observacionId)
+            .Select(n => (DateTimeOffset?)n.SurteEfectoEn)
+            .SingleOrDefaultAsync(cancelacion);
 
-    public Task<IReadOnlyDictionary<Guid, Domain.Notificaciones.NotificacionDeCasilla>> NotificacionesAsync(
+    /// <summary>Notificaciones de la institución activa por identificador, para las constancias de notificación (enmienda 20).</summary>
+    public async Task<IReadOnlyDictionary<Guid, Domain.Notificaciones.NotificacionDeCasilla>> NotificacionesAsync(
         IReadOnlyCollection<Guid> notificacionIds, CancellationToken cancelacion)
-        => Task.FromResult<IReadOnlyDictionary<Guid, Domain.Notificaciones.NotificacionDeCasilla>>(
-            new Dictionary<Guid, Domain.Notificaciones.NotificacionDeCasilla>());
+        => await db.Set<Domain.Notificaciones.NotificacionDeCasilla>().AsNoTracking()
+            .Where(n => notificacionIds.Contains(n.Id))
+            .ToDictionaryAsync(n => n.Id, cancelacion);
 
     public async Task<string> NombreDeInstitucionAsync(CancellationToken cancelacion)
     {

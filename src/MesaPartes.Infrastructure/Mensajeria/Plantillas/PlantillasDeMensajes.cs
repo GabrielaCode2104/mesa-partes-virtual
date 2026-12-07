@@ -36,7 +36,7 @@ public static class PlantillasDeMensajes
         [RestablecerContrasena] = ["enlace", "minutos"],
         [PlantillasDeLaPresentacion.ExpedientePresentado] = ["numero", "tramite", "institucion"],
         [Application.Pagos.PlantillasDePagos.PagoAprobado] = ["numero", "tramite", "monto", "institucion"], // T271
-        [Application.Gestion.PlantillasDeGestion.ExpedienteObservado] = ["numero"], // T290, sin el motivo
+        [Application.Gestion.PlantillasDeGestion.ExpedienteObservado] = ["numero"], // T290, sin el motivo; surte_efecto es opcional (T407)
     };
 
     /// <summary>Indica si la plantilla existe.</summary>
@@ -119,13 +119,20 @@ public static class PlantillasDeMensajes
                     : $"{parametros["institucion"]} recibió su pago de S/ {parametros["monto"]} por el trámite «{parametros["tramite"]}» " +
                       $"(expediente {parametros["numero"]}). Su expediente pasó a revisión y el plazo empezó a correr. Puede ver " +
                       "la constancia de pago en su casilla."),
+            // Enmienda 20 (FR-294): con la notificación en la casilla, dice cuándo surte efecto; nunca lleva el motivo.
             Application.Gestion.PlantillasDeGestion.ExpedienteObservado => new MensajeRenderizado(
                 $"Su expediente {parametros["numero"]} tiene una observación",
-                esSms
-                    ? $"Mesa de Partes Virtual: su expediente {parametros["numero"]} tiene una observación. Revísela en su casilla."
-                    : $"Mesa de partes revisó su expediente {parametros["numero"]} y encontró algo por corregir. Ingrese a su casilla " +
-                      "para ver la observación y subsanarla dentro del plazo indicado. Mientras tanto, el plazo de atención de su trámite " +
-                      "queda suspendido."),
+                (esSms, parametros.TryGetValue("surte_efecto", out var efecto)) switch
+                {
+                    (true, true) => $"Mesa de Partes Virtual: su expediente {parametros["numero"]} tiene una observación. Revísela en su " +
+                                    $"casilla. La notificación surte efecto el {efecto}.",
+                    (true, false) => $"Mesa de Partes Virtual: su expediente {parametros["numero"]} tiene una observación. Revísela en su casilla.",
+                    (false, var conEfecto) =>
+                        $"Mesa de partes revisó su expediente {parametros["numero"]} y encontró algo por corregir. Ingrese a su casilla " +
+                        "para ver la observación y subsanarla dentro del plazo indicado. " +
+                        (conEfecto ? $"La notificación surte efecto el {efecto}. El plazo para subsanar corre desde esa fecha. " : string.Empty) +
+                        "Mientras tanto, el plazo de atención de su trámite queda suspendido.",
+                }),
             _ => throw new ArgumentException($"La plantilla '{plantilla}' no existe.", nameof(plantilla)),
         };
     }

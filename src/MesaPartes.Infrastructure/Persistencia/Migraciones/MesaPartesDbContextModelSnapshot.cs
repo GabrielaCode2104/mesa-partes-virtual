@@ -1311,6 +1311,107 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                         });
                 });
 
+            modelBuilder.Entity("MesaPartes.Domain.Notificaciones.NotificacionDeCasilla", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AdjuntoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("adjunto_id");
+
+                    b.Property<string>("AvisoCorreo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("aviso_correo");
+
+                    b.Property<string>("AvisoSms")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("aviso_sms");
+
+                    b.Property<Guid>("CasillaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("casilla_id");
+
+                    b.Property<DateTimeOffset>("DepositadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("depositada_en");
+
+                    b.Property<Guid>("ExpedienteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("expediente_id");
+
+                    b.Property<Guid>("InstitucionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("institucion_id");
+
+                    b.Property<Guid?>("ObservacionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("observacion_id");
+
+                    b.Property<DateTimeOffset?>("PlazoConfirmacionHasta")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("plazo_confirmacion_hasta");
+
+                    b.Property<DateTimeOffset?>("PrimeraLecturaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("primera_lectura_en");
+
+                    b.Property<DateTimeOffset>("SurteEfectoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("surte_efecto_en");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("tipo");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("titulo");
+
+                    b.HasKey("Id")
+                        .HasName("pk_notificaciones_casilla");
+
+                    b.HasIndex("AdjuntoId")
+                        .HasDatabaseName("ix_notificaciones_casilla_adjunto_id");
+
+                    b.HasIndex("CasillaId")
+                        .HasDatabaseName("ix_notificaciones_casilla_casilla_id");
+
+                    b.HasIndex("ExpedienteId")
+                        .HasDatabaseName("ix_notificaciones_casilla_expediente");
+
+                    b.HasIndex("ObservacionId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_notificaciones_casilla_observacion")
+                        .HasFilter("observacion_id IS NOT NULL");
+
+                    b.HasIndex("InstitucionId", "CasillaId", "DepositadaEn")
+                        .IsDescending(false, false, true)
+                        .HasDatabaseName("ix_notificaciones_casilla_casilla_depositada");
+
+                    b.ToTable("notificaciones_casilla", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_notificaciones_casilla_aviso_correo", "aviso_correo IN ('pendiente', 'enviado', 'fallido')");
+
+                            t.HasCheckConstraint("ck_notificaciones_casilla_aviso_sms", "aviso_sms IN ('pendiente', 'enviado', 'fallido')");
+
+                            t.HasCheckConstraint("ck_notificaciones_casilla_efecto", "surte_efecto_en >= depositada_en");
+
+                            t.HasCheckConstraint("ck_notificaciones_casilla_observacion", "(tipo = 'observacion') = (observacion_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_notificaciones_casilla_tipo", "tipo IN ('respuesta', 'aviso', 'observacion')");
+                        });
+                });
+
             modelBuilder.Entity("MesaPartes.Domain.Pagos.CredencialesDePago", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2604,6 +2705,42 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                         .HasForeignKey("UsuarioId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_invitaciones_plataforma_usuarios_usuario_id");
+                });
+
+            modelBuilder.Entity("MesaPartes.Domain.Notificaciones.NotificacionDeCasilla", b =>
+                {
+                    b.HasOne("MesaPartes.Domain.Documentos.Adjunto", null)
+                        .WithMany()
+                        .HasForeignKey("AdjuntoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_notificaciones_casilla_adjuntos_adjunto_id");
+
+                    b.HasOne("MesaPartes.Domain.Identidad.Casilla", null)
+                        .WithMany()
+                        .HasForeignKey("CasillaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_notificaciones_casilla_casillas_casilla_id");
+
+                    b.HasOne("MesaPartes.Domain.Expedientes.Expediente", null)
+                        .WithMany()
+                        .HasForeignKey("ExpedienteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_notificaciones_casilla_expedientes_expediente_id");
+
+                    b.HasOne("MesaPartes.Domain.Instituciones.Institucion", null)
+                        .WithMany()
+                        .HasForeignKey("InstitucionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_notificaciones_casilla_instituciones_institucion_id");
+
+                    b.HasOne("MesaPartes.Domain.Expedientes.Observacion", null)
+                        .WithMany()
+                        .HasForeignKey("ObservacionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_notificaciones_casilla_observaciones_observacion_id");
                 });
 
             modelBuilder.Entity("MesaPartes.Domain.Pagos.CredencialesDePago", b =>

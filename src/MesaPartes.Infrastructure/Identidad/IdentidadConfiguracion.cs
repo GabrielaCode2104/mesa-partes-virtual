@@ -90,6 +90,10 @@ public static class IdentidadConfiguracion
         servicios.TryAddScoped<Application.Gestion.IGestion, Application.Gestion.ServicioDeGestion>();
         servicios.TryAddScoped<Application.Expedientes.ISubsanacion, Application.Expedientes.ServicioDeSubsanacion>(); // T288
 
+        // Módulo 2: notificaciones de la casilla (T407, enmienda 20).
+        servicios.TryAddScoped<Application.Notificaciones.IRepositorioDeNotificaciones, Persistencia.Expedientes.RepositorioDeNotificaciones>();
+        servicios.TryAddScoped<Application.Notificaciones.INotificaciones, Application.Notificaciones.ServicioDeNotificaciones>();
+
         // Módulo 2: persistencia de los pagos (T272).
         servicios.TryAddScoped<Application.Pagos.IRepositorioDePagos, Persistencia.Pagos.RepositorioDePagos>();
         return servicios;
