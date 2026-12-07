@@ -442,6 +442,90 @@ describe('PantallaDeBandeja (pantallas 52 a 54)', () => {
     expect(vistaPedida(api)).toBe('para_aprobacion')
   })
 
+  describe('T446: «Por notificar» y «Notificados» (enmienda 23, FR-303)', () => {
+    const RESUELTO = elemento('2026-000007', { estado: 'resuelto', version: 6 })
+    const NOTIFICADO = elemento('2026-000008', { estado: 'notificado', version: 7 })
+
+    function pestanasDeLaBandeja() {
+      return within(screen.getByRole('tablist', { name: 'Vistas de la bandeja' }))
+        .getAllByRole('tab')
+        .map((pestana) => pestana.textContent)
+    }
+
+    it('mesa de partes ve las dos pestañas nuevas después de las suyas', async () => {
+      mostrar('mesa_partes')
+
+      await screen.findByRole('tab', { name: 'En revisión (1)' })
+      expect(pestanasDeLaBandeja()).toEqual(['En revisión (1)', 'Observados (0)', 'Por notificar', 'Notificados'])
+    })
+
+    it('el responsable de área ve las dos pestañas nuevas después de las suyas', async () => {
+      mostrar('responsable_area')
+
+      await screen.findByRole('tab', { name: 'Derivados' })
+      expect(pestanasDeLaBandeja()).toEqual(['Derivados', 'En atención', 'Por notificar', 'Notificados'])
+    })
+
+    it('el director no ve las pestañas nuevas, que la API le niega con sin_permiso', async () => {
+      mostrar('director')
+
+      await screen.findByRole('tab', { name: 'Para aprobación y firma' })
+      expect(screen.queryByRole('tab', { name: 'Por notificar' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('tab', { name: 'Notificados' })).not.toBeInTheDocument()
+    })
+
+    it('«Por notificar» pide la vista por_notificar y cada fila lleva «Notificar», que abre la pantalla 59', async () => {
+      const usuario = userEvent.setup()
+      let vez = 0
+      const api = mostrar('mesa_partes', {
+        [BANDEJA]: () => Response.json(++vez === 1 ? pagina([elemento('2026-000001')]) : pagina([RESUELTO])),
+      })
+      await screen.findByRole('link', { name: '2026-000001' })
+
+      await usuario.click(screen.getByRole('tab', { name: 'Por notificar' }))
+
+      const notificar = await screen.findByRole('link', { name: 'Notificar el expediente 2026-000007' })
+      expect(notificar).toHaveAttribute('href', '/institucion/expedientes/id-2026-000007/notificar')
+      expect(notificar).not.toHaveAttribute('target')
+      expect(vistaPedida(api, 1)).toBe('por_notificar')
+      expect(filas().map((celdas) => celdas.at(-1))).toEqual(['Notificar'])
+      expect(screen.getByRole('link', { name: '2026-000007' })).toHaveAttribute('href', '/institucion/expedientes/id-2026-000007')
+    })
+
+    it('«Notificados» pide la vista notificados y cada fila lleva «Abrir»', async () => {
+      const usuario = userEvent.setup()
+      let vez = 0
+      const api = mostrar('responsable_area', {
+        [BANDEJA]: () => Response.json(++vez === 1 ? pagina([elemento('2026-000001', { estado: 'derivado' })]) : pagina([NOTIFICADO])),
+      })
+      await screen.findByRole('link', { name: '2026-000001' })
+
+      await usuario.click(screen.getByRole('tab', { name: 'Notificados' }))
+
+      expect(await screen.findByRole('link', { name: 'Abrir el expediente 2026-000008' })).toHaveAttribute(
+        'href',
+        '/institucion/expedientes/id-2026-000008',
+      )
+      expect(vistaPedida(api, 1)).toBe('notificados')
+      expect(filas().map((celdas) => celdas.at(-1))).toEqual(['Abrir'])
+    })
+
+    it('sin expedientes cada pestaña nueva lo dice', async () => {
+      const usuario = userEvent.setup()
+      let vez = 0
+      mostrar('mesa_partes', {
+        [BANDEJA]: () => Response.json(++vez === 1 ? pagina([elemento('2026-000001')]) : pagina([])),
+      })
+      await screen.findByRole('link', { name: '2026-000001' })
+
+      await usuario.click(screen.getByRole('tab', { name: 'Por notificar' }))
+      expect(await screen.findByText('No hay expedientes por notificar.')).toBeInTheDocument()
+
+      await usuario.click(screen.getByRole('tab', { name: 'Notificados' }))
+      expect(await screen.findByText('No hay expedientes notificados.')).toBeInTheDocument()
+    })
+  })
+
   it('la bandeja y las alertas no piden nada hasta saber el rol de la persona', async () => {
     const api = mostrar('mesa_partes', { [CUENTA]: () => new Promise<Response>(() => undefined) })
 

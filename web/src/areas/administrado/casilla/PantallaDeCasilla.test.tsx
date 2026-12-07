@@ -302,6 +302,27 @@ describe('PantallaDeCasilla (pantalla 4)', () => {
     expect(screen.getByTestId('ruta')).toHaveTextContent('/casilla')
   })
 
+  it('T446: «Abrir» de la respuesta lleva a la pantalla 47, que es la que registra la lectura', async () => {
+    const usuario = userEvent.setup()
+    const respuesta = {
+      ...OBSERVACION_SIN_LEER,
+      tipo: 'respuesta',
+      titulo: 'Respuesta del expediente 2026-000001',
+      resultado: 'aprobado',
+      plazoConfirmacionHasta: '2026-12-08T13:00:00Z',
+      diasHabilesRestantes: 5,
+    }
+    const api = mostrar({ [NOTIFICACIONES]: () => Response.json({ notificaciones: [respuesta], sinLeer: 1 }) })
+
+    await usuario.click(await screen.findByRole('tab', { name: /Avisos/ }))
+    await usuario.click(await screen.findByRole('button', { name: 'Abrir la respuesta del expediente 2026-000001' }))
+
+    await waitFor(() => expect(screen.getByTestId('ruta')).toHaveTextContent('/casilla/notificaciones/n1'))
+    expect(api.veces(ABRIR)).toBe(0)
+    // La lista de la casilla no adelanta el resultado: se lee al abrir la notificación.
+    expect(document.body).not.toHaveTextContent(/aprobad|denegad/i)
+  })
+
   // ---------- T366 (enmienda 9, FR-280): pestaña Documentos ----------
 
   it('Documentos lista cada constancia con su tipo, número de expediente, fecha y enlaces', async () => {

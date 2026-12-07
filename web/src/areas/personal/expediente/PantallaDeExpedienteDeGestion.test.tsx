@@ -3,7 +3,17 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ErrorDeApi } from '../../../api/errores'
 import { problema, renderizar, simularApi } from '../../../pruebas/ayudas'
-import { ADJUNTO_CARTA, ADJUNTO_RESPUESTA, ADJUNTO_SOLICITUD, expedienteDeGestion, expedienteDerivado, expedienteObservado } from '../datosDePrueba'
+import {
+  ADJUNTO_CARTA,
+  ADJUNTO_RESPUESTA,
+  ADJUNTO_SOLICITUD,
+  expedienteDeGestion,
+  expedienteDerivado,
+  expedienteNotificado,
+  expedienteObservado,
+  expedienteParaNotificar,
+  expedienteResuelto,
+} from '../datosDePrueba'
 import { PantallaDeExpedienteDeGestion, type SubirRespuesta } from './PantallaDeExpedienteDeGestion'
 
 const OBTENER = 'GET /gestion/expedientes/e1'
@@ -335,6 +345,84 @@ describe('PantallaDeExpedienteDeGestion (pantalla 55)', () => {
 
     expect(await screen.findByText('No tiene acciones disponibles para este expediente.')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Revisar y firmar' })).not.toBeInTheDocument()
+  })
+
+  // T446 (bloque B de la enmienda 23; FR-248, FR-302, FR-303): acciones del resuelto y del notificado
+
+  it('resuelto, quien puede notificar ve «Notificar al administrado», que abre la pantalla 59 en la misma pestaña', async () => {
+    mostrar(() => expedienteParaNotificar())
+
+    const enlace = await screen.findByRole('link', { name: 'Notificar al administrado' })
+    expect(enlace).toHaveAttribute('href', '/institucion/expedientes/e1/notificar')
+    expect(enlace).not.toHaveAttribute('target')
+    expect(screen.getByRole('button', { name: 'Devolver para corregir la respuesta' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Devolver al área anterior' })).not.toBeInTheDocument()
+  })
+
+  it('resuelto, quien no puede notificar no ve el enlace pero sí puede devolver para corregir la respuesta', async () => {
+    mostrar(() => expedienteResuelto({ accionesPermitidas: ['devolver'] }))
+
+    expect(await screen.findByRole('button', { name: 'Devolver para corregir la respuesta' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Notificar al administrado' })).not.toBeInTheDocument()
+  })
+
+  it('devolver un resuelto pide el motivo, lo envía con la versión y avisa que vuelve para corregir la respuesta (FR-302)', async () => {
+    const usuario = userEvent.setup()
+    const api = mostrar(() => expedienteParaNotificar(), {
+      [DEVOLVER]: () => Response.json(EN_ATENCION({ version: 7, accionesPermitidas: [] })),
+    })
+
+    await usuario.click(await screen.findByRole('button', { name: 'Devolver para corregir la respuesta' }))
+    const dialogo = screen.getByRole('dialog', { name: 'Devolver para corregir la respuesta' })
+    await usuario.type(within(dialogo).getByLabelText('Motivo'), 'Falta el sello de la institución.')
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Devolver' }))
+
+    expect(await screen.findByText('Devolvió el expediente 2026-000007 para corregir la respuesta.')).toBeInTheDocument()
+    expect(await api.cuerpoDe(DEVOLVER)).toEqual({ versionEsperada: 6, motivo: 'Falta el sello de la institución.' })
+  })
+
+  it('notificado, ve «Ver la notificación» y «Archivar el expediente»', async () => {
+    mostrar(() => expedienteNotificado())
+
+    expect(await screen.findByRole('link', { name: 'Ver la notificación' })).toHaveAttribute('href', '/institucion/expedientes/e1/notificar')
+    expect(screen.getByRole('button', { name: 'Archivar el expediente' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Archivar como no presentado' })).not.toBeInTheDocument()
+    expect(screen.queryByText('No tiene acciones disponibles para este expediente.')).not.toBeInTheDocument()
+  })
+
+  it('archivar el notificado pide el motivo, lo envía con la versión y avisa del resultado (FR-303)', async () => {
+    const usuario = userEvent.setup()
+    const api = mostrar(() => expedienteNotificado(), {
+      [ARCHIVAR]: () => Response.json(expedienteNotificado({ estado: 'archivado', version: 8, accionesPermitidas: [] })),
+    })
+
+    await usuario.click(await screen.findByRole('button', { name: 'Archivar el expediente' }))
+    const dialogo = screen.getByRole('dialog', { name: 'Archivar el expediente' })
+    expect(within(dialogo).getByLabelText('Motivo')).toHaveAttribute('maxlength', '500')
+    await usuario.type(within(dialogo).getByLabelText('Motivo'), 'Trámite concluido.')
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Archivar' }))
+
+    expect(await screen.findByText('Archivó el expediente 2026-000007.')).toBeInTheDocument()
+    expect(await api.cuerpoDe(ARCHIVAR)).toEqual({ versionEsperada: 7, motivo: 'Trámite concluido.' })
+    expect(screen.queryByRole('button', { name: 'Archivar el expediente' })).not.toBeInTheDocument()
+  })
+
+  it('archivar el notificado sin motivo no envía nada', async () => {
+    const usuario = userEvent.setup()
+    const api = mostrar(() => expedienteNotificado())
+    await usuario.click(await screen.findByRole('button', { name: 'Archivar el expediente' }))
+
+    await usuario.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Archivar' }))
+
+    expect(within(screen.getByRole('dialog')).getByLabelText('Motivo')).toHaveFocus()
+    expect(api.veces(ARCHIVAR)).toBe(0)
+  })
+
+  it('notificado, quien no puede archivar solo ve «Ver la notificación»', async () => {
+    mostrar(() => expedienteNotificado({ accionesPermitidas: [] }))
+
+    expect(await screen.findByRole('link', { name: 'Ver la notificación' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Archivar el expediente' })).not.toBeInTheDocument()
   })
 
   it('una persona sin acciones sobre el expediente lo dice y no ofrece botones', async () => {

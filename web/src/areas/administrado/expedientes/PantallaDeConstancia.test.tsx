@@ -243,6 +243,22 @@ describe('PantallaDeConstancia (pantalla 48)', () => {
     expect(constancia).not.toHaveTextContent(/horario de atención/)
   })
 
+  it('T446: la constancia de notificación de la respuesta no lleva la decisión ni datos personales y vuelve al expediente', async () => {
+    const instante = '2026-12-04T16:42:00Z'
+    mostrar({
+      [OBTENER]: () =>
+        Response.json({ ...CONSTANCIA, tipo: 'notificacion', expedienteId: 'e102', numeroExpediente: '2026-000102', emitidaEn: instante, surteEfectoEn: instante }),
+    })
+
+    const constancia = await screen.findByRole('article', { name: 'Constancia de notificación' })
+    expect(constancia).toHaveTextContent('2026-000102')
+    expect(constancia).toHaveTextContent('04/12/2026, 11:42 a. m.')
+    expect(constancia).toHaveTextContent('ABCD-1234-EFGH')
+    expect(constancia).not.toHaveTextContent(/aprobad|denegad|motivo/i)
+    expect(constancia).not.toHaveTextContent(/DNI|@/)
+    expect(screen.getByRole('link', { name: 'Volver al expediente' })).toHaveAttribute('href', '/expedientes/e102')
+  })
+
   it('una constancia que no es de notificación no dice cuándo surte efecto', async () => {
     mostrar()
 

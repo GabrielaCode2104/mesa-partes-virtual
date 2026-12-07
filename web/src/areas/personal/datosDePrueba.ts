@@ -233,6 +233,54 @@ export function expedienteResuelto(cambios: Record<string, unknown> = {}) {
   })
 }
 
+/**
+ * A dónde irán los avisos y cuándo surtiría efecto la notificación si se hiciera ahora (enmienda 23, FR-305). Dentro del horario surte
+ * efecto el jueves 04/12/2026 a las 11:40 a. m.; fuera del horario, el lunes 07/12/2026 a las 8:00 a. m.
+ */
+export const NOTIFICACION_PREVISTA = {
+  correoOculto: 'r•••••@correo.com',
+  celularOculto: '9•• ••• 123',
+  surteEfectoEn: '2026-12-04T16:40:00Z',
+  dentroDelHorario: true,
+}
+
+export const NOTIFICACION_PREVISTA_FUERA_DEL_HORARIO = {
+  ...NOTIFICACION_PREVISTA,
+  surteEfectoEn: '2026-12-07T13:00:00Z',
+  dentroDelHorario: false,
+}
+
+/** El expediente resuelto visto por quien puede notificarlo (pantalla 59, T446). */
+export function expedienteParaNotificar(cambios: Record<string, unknown> = {}) {
+  return expedienteResuelto({
+    accionesPermitidas: ['notificar', 'devolver'],
+    notificacionPrevista: NOTIFICACION_PREVISTA,
+    ...cambios,
+  })
+}
+
+/** La notificación de la respuesta ya depositada, con su constancia y el estado de cada aviso (FR-305, FR-306). */
+export const NOTIFICACION = {
+  depositadaEn: '2026-12-04T16:42:00Z',
+  surteEfectoEn: '2026-12-04T16:42:00Z',
+  constanciaId: 'c-notificacion',
+  codigoConstancia: 'W9ZD-4HTE-M6QA',
+  plazoConfirmacionHasta: '2026-12-11T16:42:00Z',
+  avisoCorreo: 'pendiente',
+  avisoSms: 'pendiente',
+}
+
+/** El expediente notificado: la respuesta está en la casilla del solicitante. */
+export function expedienteNotificado(cambios: Record<string, unknown> = {}) {
+  return expedienteResuelto({
+    estado: 'notificado',
+    version: 7,
+    accionesPermitidas: ['archivar'],
+    notificacion: NOTIFICACION,
+    ...cambios,
+  })
+}
+
 /** El expediente observado con la subsanación vigente o vencida. */
 export function expedienteObservado(vencida: boolean, cambios: Record<string, unknown> = {}) {
   return expedienteDeGestion({

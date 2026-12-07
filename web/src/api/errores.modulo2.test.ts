@@ -10,6 +10,7 @@ const CODIGOS_DEL_MODULO_2 = [
   'pasarela_no_disponible', 'area_invalida', 'nombre_invalido', 'descripcion_invalida', 'plazo_invalido', 'sin_requisitos', 'requisito_invalido',
   'sin_ruta', 'paso_invalido', 'monto_negativo', 'monto_con_mas_de_dos_decimales', 'monto_demasiado_grande',
   'area_sin_personal', // enmienda 19 (FR-293)
+  'documento_alterado', // enmienda 23 (FR-304)
 ]
 
 describe('errores del módulo 2 (T233)', () => {
@@ -24,6 +25,11 @@ describe('errores del módulo 2 (T233)', () => {
   it('el mensaje de pasarela no disponible aclara que no hubo cobro y que puede reintentar (P120)', () => {
     expect(mensajeParaCodigo('pasarela_no_disponible')).toBe(
       'No pudimos comunicarnos con Mercado Pago. No se realizó ningún cobro. Intente de nuevo en unos minutos.')
+  })
+
+  it('T446: documento_alterado tiene el mismo mensaje que entrega la API (enmienda 23, FR-304)', () => {
+    expect(mensajeParaCodigo('documento_alterado')).toBe(
+      'El documento firmado cambió después de la firma y no se puede notificar. Devuelva el expediente para que se vuelva a firmar.')
   })
 
   it('el mensaje de horario requerido dice cómo corregirlo', () => {
