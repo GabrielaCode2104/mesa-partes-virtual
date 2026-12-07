@@ -6,7 +6,7 @@
  * mensaje y sin perder lo marcado. Al terminar se muestran el número y los enlaces a la constancia y al seguimiento.
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { clienteDeApi, resolver } from '../../../api/cliente'
 import { ErrorDeApi, mensajeParaCodigo } from '../../../api/errores'
@@ -14,19 +14,30 @@ import { CLAVE_DE_MIS_EXPEDIENTES, useBorrador, type ExpedientePresentado } from
 import { Aviso, Boton, NombreDeArchivo, Sello, Tarjeta } from '../../../componentes'
 import { RUTAS, rutaDeDocumentos, rutaDeLaConstancia, rutaDelExpediente, rutaDelPago } from '../../../rutas/areas'
 import { ErrorDeCarga } from '../../institucion/comunes'
-import { formatearCosto } from '../tramites/formatos'
-import { AsistenteDePresentacion, avisoDeBorrador, CabeceraDelPaso, Cargando, PieDelPaso } from './comunes'
+import { formatearCosto, formatearPlazo } from '../tramites/formatos'
+import { AsistenteDePresentacion, avisoDeBorrador, CabeceraDelPaso, Cargando, PieDelPaso, useNombreDelSolicitante } from './comunes'
 
 export interface PropiedadesDeDeclarar {
   cliente?: typeof clienteDeApi
   borradorId: string
 }
 
-const RELACIONES: Record<string, string> = { padre: 'Padre', madre: 'Madre', apoderado: 'Apoderado' }
+const TEXTO_DE_LA_RELACION: Record<string, string> = { padre: 'Padre', madre: 'Madre', apoderado: 'Apoderado, con carta poder simple' }
+
+/** Una fila de la lista del resumen: la etiqueta a la izquierda y el valor a la derecha desde 1024 px. */
+function FilaDelResumen({ etiqueta, fuerte = false, children }: { etiqueta: string; fuerte?: boolean; children: ReactNode }) {
+  return (
+    <div className="lg:grid lg:grid-cols-[12.5rem_minmax(0,1fr)] lg:gap-5">
+      <dt className="text-sm text-tinta-tenue lg:text-base lg:text-tinta-suave">{etiqueta}</dt>
+      <dd className={fuerte ? 'font-semibold' : 'lg:font-semibold'}>{children}</dd>
+    </div>
+  )
+}
 
 export function PantallaDeDeclarar({ cliente = clienteDeApi, borradorId }: PropiedadesDeDeclarar) {
   const consultas = useQueryClient()
   const consulta = useBorrador(borradorId, cliente)
+  const solicitante = useNombreDelSolicitante(cliente)
   const clave = useRef<string>(crypto.randomUUID())
   const [declara, setDeclara] = useState(false)
   const [error, setError] = useState<{ mensaje: string; vez: number } | undefined>()
@@ -116,9 +127,14 @@ export function PantallaDeDeclarar({ cliente = clienteDeApi, borradorId }: Propi
   const esPropio = borrador.paraQuien === 'propio'
   const conCosto = Number(borrador.tramite.costo) !== 0
   return (
-    <AsistenteDePresentacion paso={4} tramiteId={borrador.tramite.id} tramite={{ nombre: borrador.tramite.nombre, costo: borrador.tramite.costo }}>
+    <AsistenteDePresentacion paso={4} tramiteId={borrador.tramite.id} tramite={{ nombre: borrador.tramite.nombre }}>
     <div className="flex flex-col gap-4 lg:gap-5">
-      <CabeceraDelPaso paso={4} titulo="Revise y envíe su trámite" />
+      <CabeceraDelPaso
+        paso={4}
+        titulo="Revise y envíe su trámite"
+        descripcion="Confirme los datos antes de presentar el trámite."
+        tramite={{ nombre: borrador.tramite.nombre, costo: borrador.tramite.costo }}
+      />
       {error === undefined ? null : (
         <Aviso key={error.vez} tono="error">
           {error.mensaje}
@@ -129,42 +145,32 @@ export function PantallaDeDeclarar({ cliente = clienteDeApi, borradorId }: Propi
         <h2 id="resumen" className="font-titulo text-lg">
           Resumen
         </h2>
-        <Tarjeta>
-          <dl className="flex flex-col gap-2 text-base">
-            <div>
-              <dt className="text-sm text-tinta-tenue">Trámite</dt>
-              <dd className="font-semibold">{borrador.tramite.nombre}</dd>
-            </div>
-            <div>
-              <dt className="text-sm text-tinta-tenue">Para quién es</dt>
-              <dd>{esPropio ? 'Para usted' : 'Un estudiante que usted representa'}</dd>
-            </div>
-            {esPropio ? null : (
-              <div>
-                <dt className="text-sm text-tinta-tenue">Su relación con el estudiante</dt>
-                <dd>{RELACIONES[borrador.relacion ?? ''] ?? '—'}</dd>
-              </div>
+        <Tarjeta className="lg:border-0 lg:bg-transparent lg:p-0">
+          {/* T424: lista de etiqueta y valor como en el prototipo (RNF-31); en el celular cada fila apila la etiqueta sobre el valor. */}
+          <dl className="flex flex-col gap-2 text-base lg:gap-3">
+            {solicitante === undefined ? null : (
+              <FilaDelResumen etiqueta="Solicitante">{`${solicitante} (usted)`}</FilaDelResumen>
             )}
-            <div>
-              <dt className="text-sm text-tinta-tenue">Costo</dt>
-              <dd>{Number(borrador.tramite.costo) === 0 ? 'Gratuito' : formatearCosto(borrador.tramite.costo)}</dd>
-            </div>
-            <div>
-              <dt className="text-sm text-tinta-tenue">Documentos</dt>
-              <dd>
-                {borrador.adjuntos.length === 0 ? (
-                  'Sin documentos adjuntos'
-                ) : (
-                  <ul className="flex flex-col gap-1">
-                    {borrador.adjuntos.map((adjunto) => (
-                      <li key={adjunto.id}>
-                        <NombreDeArchivo nombre={adjunto.nombre} />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </dd>
-            </div>
+            <FilaDelResumen etiqueta="Para">{esPropio ? 'Usted' : 'Un estudiante que usted representa'}</FilaDelResumen>
+            {esPropio ? null : <FilaDelResumen etiqueta="Su relación">{TEXTO_DE_LA_RELACION[borrador.relacion ?? ''] ?? '—'}</FilaDelResumen>}
+            <FilaDelResumen etiqueta="Trámite" fuerte>
+              {borrador.tramite.nombre}
+            </FilaDelResumen>
+            <FilaDelResumen etiqueta="Documentos">
+              {borrador.adjuntos.length === 0 ? (
+                'Sin documentos adjuntos'
+              ) : (
+                <ul className="flex flex-col gap-1">
+                  {borrador.adjuntos.map((adjunto) => (
+                    <li key={adjunto.id}>
+                      <NombreDeArchivo nombre={adjunto.nombre} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </FilaDelResumen>
+            <FilaDelResumen etiqueta="Costo">{conCosto ? formatearCosto(borrador.tramite.costo) : 'Gratuito'}</FilaDelResumen>
+            <FilaDelResumen etiqueta="Plazo">{`${formatearPlazo(borrador.tramite.plazoDiasHabiles)} ${conCosto ? 'desde el pago' : 'desde la presentación'}`}</FilaDelResumen>
           </dl>
           {borrador.requisitos.some((r) => r.modalidad === 'declarar') ? (
             <div className="mt-3">

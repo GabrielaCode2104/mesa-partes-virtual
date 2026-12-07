@@ -15,7 +15,7 @@ import type { CrearBorrador } from '../../../api/presentacion'
 import { Aviso, Boton, CampoDeFormulario, cn } from '../../../componentes'
 import { useTramitePublico } from '../../../api/tramites'
 import { RUTAS, rutaDeDocumentos, rutaDelTramite } from '../../../rutas/areas'
-import { AsistenteDePresentacion, CabeceraDelPaso, PieDelPaso } from './comunes'
+import { AsistenteDePresentacion, CabeceraDelPaso, PieDelPaso, useNombreDelSolicitante } from './comunes'
 
 type ParaQuien = 'propio' | 'representacion'
 type Situacion = 'estudiante' | 'exalumno'
@@ -62,6 +62,8 @@ export interface PropiedadesParaQuien {
 }
 
 // T415 (RNF-31): desde 1024 px las opciones se ven como botones segmentados en fila (el radio queda para los lectores de pantalla).
+const RELACIONES: Readonly<Record<Relacion, string>> = { padre: 'Padre', madre: 'Madre', apoderado: 'Apoderado' }
+
 const ESTILO_DE_OPCION =
   'flex min-h-11 items-center gap-3 rounded-control border-2 border-borde-campo bg-papel-claro px-3 py-2 text-base has-[:checked]:border-tinta-sepia ' +
   'lg:min-h-[2.875rem] lg:justify-center lg:border lg:border-borde-campo lg:bg-transparent lg:px-[1.125rem] lg:font-semibold lg:cursor-pointer ' +
@@ -193,14 +195,21 @@ export function PantallaParaQuien({ cliente = clienteDeApi, tramiteId }: Propied
 
   const esPropio = paraQuien === 'propio'
   const tramite = useTramitePublico(tramiteId, cliente).data
+  const solicitante = useNombreDelSolicitante(cliente)
   return (
-    <AsistenteDePresentacion paso={2} tramiteId={tramiteId} tramite={tramite === undefined ? undefined : { nombre: tramite.nombre, costo: tramite.costo }}>
+    <AsistenteDePresentacion paso={2} tramiteId={tramiteId} tramite={tramite === undefined ? undefined : { nombre: tramite.nombre }}>
     <form noValidate onSubmit={alEnviar} className="flex flex-col gap-4 lg:gap-5">
       <CabeceraDelPaso
         paso={2}
         titulo="¿Para quién es el trámite?"
         descripcion="Usted presenta el trámite desde su casilla. Puede ser para usted o para un estudiante que representa."
+        tramite={tramite === undefined ? undefined : { nombre: tramite.nombre, costo: tramite.costo }}
       />
+      {solicitante === undefined ? null : (
+        <p className="text-[0.9375rem] leading-normal text-tinta-suave">
+          Solicitante <strong className="text-tinta-sepia">{solicitante}</strong>, dueña o dueño de esta casilla. No le pedimos copia de su DNI.
+        </p>
+      )}
       {error === undefined ? null : (
         <Aviso key={error.vez} tono="error">
           {error.mensaje}
@@ -250,31 +259,36 @@ export function PantallaParaQuien({ cliente = clienteDeApi, tramiteId }: Propied
             }}
           />
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="relacion" className="text-base font-semibold text-tinta-sepia">
+            <p id="relacion-etiqueta" className="text-base font-semibold text-tinta-sepia">
               Su relación con el estudiante
-            </label>
-            <select
-              id="relacion"
-              value={relacion}
+            </p>
+            {/* T424: tres opciones segmentadas que siguen siendo radios; el grupo recibe el foco y el error, como cualquier campo (T374). */}
+            <div
+              role="radiogroup"
+              aria-labelledby="relacion-etiqueta"
+              tabIndex={-1}
               ref={(elemento) => {
                 campos.current.relacion = elemento
               }}
               aria-invalid={mensajeDe('relacion') === undefined ? undefined : true}
               aria-describedby={mensajeDe('relacion') === undefined ? undefined : 'relacion-error'}
-              onChange={(e) => {
-                setRelacion(e.target.value as Relacion | '')
-                corregir('relacion')
-              }}
-              className={cn(
-                'min-h-11 rounded-control border-2 bg-papel-claro px-3 py-2 text-campo focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta-sepia',
-                mensajeDe('relacion') === undefined ? 'border-borde-campo' : 'border-lacre',
-              )}
+              className={cn('flex flex-col gap-2 rounded-control outline-offset-4 lg:flex-row lg:gap-2.5', mensajeDe('relacion') !== undefined && 'outline-2 outline-lacre')}
             >
-              <option value="">Elija una opción</option>
-              <option value="padre">Padre</option>
-              <option value="madre">Madre</option>
-              <option value="apoderado">Apoderado</option>
-            </select>
+              {(['padre', 'madre', 'apoderado'] as const).map((valor) => (
+                <Opcion
+                  key={valor}
+                  nombre="relacion"
+                  valor={valor}
+                  elegido={relacion === valor}
+                  alElegir={() => {
+                    setRelacion(valor)
+                    corregir('relacion')
+                  }}
+                >
+                  {RELACIONES[valor]}
+                </Opcion>
+              ))}
+            </div>
             {mensajeDe('relacion') === undefined ? null : (
               <p id="relacion-error" role="alert" className="text-sm font-semibold text-lacre">
                 {mensajeDe('relacion')}

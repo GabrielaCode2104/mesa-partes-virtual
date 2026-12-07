@@ -96,12 +96,13 @@ export function PantallaDeAdjuntar({ cliente = clienteDeApi, borradorId, subir =
   const faltan = requisitos.filter((r) => r.obligatorio && !borrador.adjuntos.some((a) => a.requisitoId === r.id))
 
   return (
-    <AsistenteDePresentacion paso={3} tramiteId={borrador.tramite.id} tramite={{ nombre: borrador.tramite.nombre, costo: borrador.tramite.costo }}>
+    <AsistenteDePresentacion paso={3} tramiteId={borrador.tramite.id} tramite={{ nombre: borrador.tramite.nombre }}>
     <div className="flex flex-col gap-4 lg:gap-5">
       <CabeceraDelPaso
         paso={3}
         titulo="Adjunte sus documentos"
-        descripcion={`${borrador.tramite.nombre}. Se aceptan archivos PDF, JPG o PNG de hasta 5 MB.`}
+        descripcion="Se aceptan archivos PDF, JPG o PNG de hasta 5 MB."
+        tramite={{ nombre: borrador.tramite.nombre, costo: borrador.tramite.costo }}
       />
       {error === undefined ? null : (
         <Aviso key={error.vez} tono="error">

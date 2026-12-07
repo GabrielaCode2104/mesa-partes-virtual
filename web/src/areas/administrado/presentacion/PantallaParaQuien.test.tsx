@@ -49,9 +49,56 @@ describe('PantallaParaQuien (pantalla 60)', () => {
     mostrar()
 
     await usuario.click(screen.getByRole('radio', { name: 'Para un estudiante que represento' }))
-    await usuario.selectOptions(screen.getByLabelText('Su relación con el estudiante'), 'apoderado')
+    await usuario.click(screen.getByRole('radio', { name: 'Apoderado' }))
 
     expect(screen.getByText('Como apoderado deberá adjuntar una carta poder simple en el siguiente paso.')).toBeInTheDocument()
+  })
+
+  it('T424: la relación son tres opciones segmentadas, como radios de un grupo con nombre, y no un desplegable', async () => {
+    const usuario = userEvent.setup()
+    mostrar()
+
+    await usuario.click(screen.getByRole('radio', { name: 'Para un estudiante que represento' }))
+
+    const grupo = screen.getByRole('radiogroup', { name: 'Su relación con el estudiante' })
+    expect(within(grupo).getAllByRole('radio').map((radio) => radio.getAttribute('value'))).toEqual(['padre', 'madre', 'apoderado'])
+    expect(within(grupo).getAllByRole('radio').map((radio) => (radio as HTMLInputElement).checked)).toEqual([false, false, false])
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+
+    await usuario.click(within(grupo).getByRole('radio', { name: 'Madre' }))
+    expect(within(grupo).getByRole('radio', { name: 'Madre' })).toBeChecked()
+    expect(within(grupo).getByRole('radio', { name: 'Apoderado' })).not.toBeChecked()
+  })
+
+  it('T424: la línea del solicitante usa el nombre de la sesión y dice que no se pide copia del DNI', async () => {
+    mostrar({ 'GET /auth/sesion': () => Response.json({ estado: 'activa', roles: ['administrado'], nombres: 'María Elena Quispe Huamán' }) })
+
+    expect(await screen.findByText('María Elena Quispe Huamán', { selector: 'strong' })).toBeInTheDocument()
+    expect(screen.getByText(/, dueña o dueño de esta casilla\. No le pedimos copia de su DNI\./)).toBeInTheDocument()
+  })
+
+  it('T424: sin el nombre de la sesión no muestra la línea del solicitante', async () => {
+    mostrar()
+    await screen.findByRole('heading', { level: 1, name: '¿Para quién es el trámite?' })
+
+    expect(screen.queryByText(/dueña o dueño de esta casilla/)).not.toBeInTheDocument()
+  })
+
+  it('T424: «Continuar» sin elegir la relación señala el grupo, con el foco y el error enlazado', async () => {
+    const usuario = userEvent.setup()
+    mostrar()
+
+    await usuario.click(screen.getByRole('radio', { name: 'Para un estudiante que represento' }))
+    await usuario.type(screen.getByLabelText('Nombres y apellidos del estudiante'), 'Luis Quispe Ramos')
+    await usuario.type(screen.getByLabelText('DNI del estudiante'), '71234567')
+    await usuario.click(screen.getByRole('button', { name: 'Continuar' }))
+
+    const alerta = await screen.findByRole('alert')
+    const grupo = screen.getByRole('radiogroup', { name: 'Su relación con el estudiante' })
+    expect(alerta).toHaveTextContent('Elija su relación con el estudiante.')
+    expect(grupo).toHaveAttribute('aria-invalid', 'true')
+    expect(grupo).toHaveFocus()
+    expect(grupo.getAttribute('aria-describedby')).toContain(alerta.id)
   })
 
   it('para mí como exalumno crea el borrador con el año de egreso y lleva a adjuntar', async () => {
@@ -80,7 +127,7 @@ describe('PantallaParaQuien (pantalla 60)', () => {
     await usuario.type(screen.getByLabelText('DNI del estudiante'), '71234567')
     await usuario.click(screen.getByRole('radio', { name: 'Estudiante' }))
     await usuario.type(screen.getByLabelText('Grado'), '3.º de secundaria')
-    await usuario.selectOptions(screen.getByLabelText('Su relación con el estudiante'), 'apoderado')
+    await usuario.click(screen.getByRole('radio', { name: 'Apoderado' }))
     await usuario.click(screen.getByRole('button', { name: 'Continuar' }))
 
     await waitFor(() => expect(api.veces(CREAR)).toBe(1))
@@ -111,7 +158,7 @@ describe('PantallaParaQuien (pantalla 60)', () => {
     await usuario.type(screen.getByLabelText('DNI del estudiante'), dni)
     await usuario.click(screen.getByRole('radio', { name: 'Exalumno' }))
     await usuario.type(screen.getByLabelText('Año de egreso'), '2020')
-    await usuario.selectOptions(screen.getByLabelText('Su relación con el estudiante'), 'madre')
+    await usuario.click(screen.getByRole('radio', { name: 'Madre' }))
   }
 
   /** Respuesta 422 `validacion` de la API con los errores por campo (`campo` y `codigo`). */

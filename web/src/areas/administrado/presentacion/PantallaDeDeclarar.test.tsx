@@ -41,6 +41,55 @@ describe('PantallaDeDeclarar (pantalla 40)', () => {
     expect(resumen).toHaveTextContent('Gratuito')
   })
 
+  /** Pares etiqueta y valor de la lista del resumen, en el orden en que se ven. */
+  function filasDelResumen(): [string, string][] {
+    const resumen = screen.getByRole('region', { name: 'Resumen' })
+    return [...resumen.querySelectorAll('dt')].map((etiqueta) => [etiqueta.textContent ?? '', etiqueta.nextElementSibling?.textContent ?? ''])
+  }
+
+  it('T424: el resumen es una lista de etiqueta y valor con Solicitante, Para, Su relación, Trámite, Documentos, Costo y Plazo', async () => {
+    mostrar({ 'GET /auth/sesion': () => Response.json({ estado: 'activa', roles: ['administrado'], nombres: 'María Elena Quispe Huamán' }) })
+    await screen.findByText('María Elena Quispe Huamán (usted)')
+
+    expect(filasDelResumen()).toEqual([
+      ['Solicitante', 'María Elena Quispe Huamán (usted)'],
+      ['Para', 'Un estudiante que usted representa'],
+      ['Su relación', 'Apoderado, con carta poder simple'],
+      ['Trámite', 'Constancia de estudios'],
+      ['Documentos', 'solicitud.pdf'],
+      ['Costo', 'Gratuito'],
+      ['Plazo', '3 días hábiles desde la presentación'],
+    ])
+  })
+
+  it('T424: con costo el plazo se cuenta desde el pago', async () => {
+    mostrar({}, borrador('madre', [ADJUNTO], '30.00'))
+    await screen.findByRole('region', { name: 'Resumen' })
+
+    const filas = new Map(filasDelResumen())
+    expect(filas.get('Costo')).toBe('S/ 30.00')
+    expect(filas.get('Plazo')).toBe('3 días hábiles desde el pago')
+    expect(filas.get('Su relación')).toBe('Madre')
+  })
+
+  it('T424: para uno mismo no hay fila de relación ni se habla de representar', async () => {
+    mostrar({}, borrador('propio', [ADJUNTO]))
+    await screen.findByRole('region', { name: 'Resumen' })
+
+    const filas = new Map(filasDelResumen())
+    expect(filas.has('Su relación')).toBe(false)
+    expect(filas.get('Para')).toBe('Usted')
+  })
+
+  it('T424: la línea «Trámite X · costo» va debajo del título', async () => {
+    mostrar()
+    const titulo = await screen.findByRole('heading', { level: 1, name: 'Revise y envíe su trámite' })
+
+    const linea = screen.getByText(/Gratuito/, { selector: 'p' })
+    expect(within(linea).getByText('Constancia de estudios', { selector: 'strong' })).toBeInTheDocument()
+    expect(titulo.compareDocumentPosition(linea) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('T415: en escritorio es el paso 4 de la columna de 45 rem, con «Volver» y «Enviar trámite» al ancho de su texto (RNF-31)', async () => {
     mostrar()
     await screen.findByRole('heading', { level: 1, name: 'Revise y envíe su trámite' })

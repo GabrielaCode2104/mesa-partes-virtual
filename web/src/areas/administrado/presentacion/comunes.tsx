@@ -2,23 +2,48 @@
  * Piezas comunes de los pasos de la presentación (T255): cabecera con el paso, aviso de solicitud que ya no está disponible y
  * aviso de trámite ya presentado al volver atrás después de enviar (T371, FR-285).
  */
+import { useQuery } from '@tanstack/react-query'
 import { Check } from 'lucide-react'
 import type { ReactElement, ReactNode } from 'react'
 import { Link } from 'react-router'
+import { clienteDeApi, resolver } from '../../../api/cliente'
 import { ErrorDeApi } from '../../../api/errores'
 import { AnchoDePantalla, Boton, cn, MigasDePan } from '../../../componentes'
 import { RUTAS, rutaDelExpediente, rutaDelTramite } from '../../../rutas/areas'
 import { formatearCosto } from '../tramites/formatos'
 
-export function CabeceraDelPaso({ paso, titulo, descripcion }: { paso: number; titulo: string; descripcion?: string }) {
+export function CabeceraDelPaso({
+  paso,
+  titulo,
+  descripcion,
+  tramite,
+}: {
+  paso: number
+  titulo: string
+  descripcion?: string
+  /** Trámite que se presenta; se desconoce mientras carga. Con él se muestra la línea «Trámite X · costo» debajo del título (T424). */
+  tramite?: { nombre: string; costo: string } | undefined
+}) {
   return (
     <div>
       {/* En escritorio el indicador numerado de pasos (T415) reemplaza a este rótulo. */}
       <p className="text-xs tracking-[0.2em] text-tinta-tenue lg:hidden">{`Paso ${paso} de 4`}</p>
       <h1 className="font-titulo text-2xl leading-snug lg:font-normal">{titulo}</h1>
       {descripcion === undefined ? null : <p className="mt-1.5 max-w-prose text-base text-tinta-suave">{descripcion}</p>}
+      {tramite === undefined ? null : (
+        <p className="mt-3 text-[0.9375rem]">
+          Trámite <strong>{tramite.nombre}</strong> · {formatearCosto(tramite.costo)}
+        </p>
+      )}
     </div>
   )
+}
+
+/** Nombre de quien presenta, de la sesión que ya existe (`GET /auth/sesion`); nulo mientras carga o si no se pudo leer (T424). */
+export function useNombreDelSolicitante(cliente: typeof clienteDeApi): string | undefined {
+  const sesion = useQuery({ queryKey: ['sesion'], queryFn: () => resolver(cliente.GET('/auth/sesion')), retry: false })
+  const nombres = sesion.data?.nombres
+  return nombres === undefined || nombres === '' ? undefined : nombres
 }
 
 const PASOS = ['Trámite', 'Para quién', 'Documentos', 'Enviar'] as const
@@ -69,8 +94,8 @@ export function AsistenteDePresentacion({
 }: {
   paso: 2 | 3 | 4
   tramiteId: string
-  /** Se desconoce mientras carga o si la consulta falla; entonces las migas dicen «Trámite» y no hay resumen. */
-  tramite: { nombre: string; costo: string } | undefined
+  /** Se desconoce mientras carga o si la consulta falla; entonces las migas dicen «Trámite». */
+  tramite: { nombre: string } | undefined
   children: ReactNode
 }) {
   return (
@@ -85,11 +110,6 @@ export function AsistenteDePresentacion({
       />
       <div className="flex flex-col gap-4 lg:gap-5 lg:rounded-tarjeta lg:border lg:border-filete lg:bg-pergamino lg:px-9 lg:py-8">
         <PasosDeLaPresentacion actual={paso} />
-        {tramite === undefined ? null : (
-          <p className="text-[0.9375rem]">
-            Trámite <strong>{tramite.nombre}</strong> · {formatearCosto(tramite.costo)}
-          </p>
-        )}
         {children}
       </div>
     </AnchoDePantalla>
