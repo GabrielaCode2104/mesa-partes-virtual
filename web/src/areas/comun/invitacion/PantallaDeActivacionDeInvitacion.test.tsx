@@ -89,6 +89,47 @@ describe('PantallaDeActivacionDeInvitacion: la invitación', () => {
     expect(datos).toHaveTextContent('l••••@losandes.edu.pe')
   })
 
+  describe('escritorio (T420, RNF-31 reglas 1 y 2)', () => {
+    it('es una tarjeta angosta y centrada de 35 rem', async () => {
+      mostrar()
+
+      await screen.findByRole('region', { name: 'Datos de la invitación' })
+      expect(document.querySelector('[data-ancho="formulario"]')).toHaveClass('lg:max-w-[35rem]', 'lg:bg-pergamino')
+    })
+
+    it('los datos de la invitación son una lista de etiqueta y valor con institución, rol, para y correo', async () => {
+      mostrar()
+
+      const datos = await screen.findByRole('region', { name: 'Datos de la invitación' })
+      const pares = [...datos.querySelectorAll('dt')].map((etiqueta) => [etiqueta.textContent, etiqueta.nextElementSibling?.textContent])
+      expect(pares).toEqual([
+        ['Institución', 'I.E. Demo Los Andes'],
+        ['Rol', 'Mesa de partes'],
+        ['Para', 'Lucía Ayala Pariona'],
+        ['Correo', 'l••••@losandes.edu.pe'],
+      ])
+    })
+
+    it('el DNI y el celular van en dos columnas alineadas por abajo', async () => {
+      mostrar()
+
+      const dni = await screen.findByLabelText('DNI')
+      const celular = screen.getByLabelText('Celular')
+      const fila = dni.closest('[data-fila="datos"]')
+      expect(fila).not.toBeNull()
+      expect(fila).toContainElement(celular)
+      expect(fila).toHaveClass('lg:grid-cols-2', 'lg:items-end')
+    })
+
+    it('«Enviar códigos de verificación» mide su texto en escritorio y va a la derecha', async () => {
+      mostrar()
+
+      const boton = await screen.findByRole('button', { name: 'Enviar códigos de verificación' })
+      expect(boton).toHaveClass('lg:w-auto')
+      expect(boton.parentElement).toHaveClass('lg:justify-end')
+    })
+  })
+
   it('sin token en la dirección es una invitación no válida y no llama a la API', async () => {
     window.history.replaceState(null, '', '/invitacion')
     const api = mostrar()

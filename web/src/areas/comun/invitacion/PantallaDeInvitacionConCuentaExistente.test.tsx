@@ -51,7 +51,7 @@ describe('PantallaDeActivacionDeInvitacion: persona con cuenta existente', () =>
 
     expect(await screen.findByText('INVITACIÓN PARA UNA CUENTA EXISTENTE')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Agregue el perfil de personal a su cuenta' })).toBeInTheDocument()
-    expect(screen.getByText('Rol: Responsable de área')).toBeInTheDocument()
+    expect(screen.getByText('Rol').nextElementSibling).toHaveTextContent('Responsable de área')
     expect(await screen.findByText(/Este correo ya tiene una cuenta en la institución\. Para activar el perfil de personal, inicie sesión/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Iniciar sesión' })).toHaveAttribute('href', '/ingresar')
     expect(screen.queryByLabelText('DNI')).not.toBeInTheDocument()

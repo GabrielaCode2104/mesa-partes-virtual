@@ -19,7 +19,7 @@ import type { components } from '../../../api/esquema'
 import { borrarInvitacionPendiente, guardarInvitacionPendiente, leerInvitacionPendiente } from '../../../api/invitacionPendiente'
 import { destinoTrasSesion } from '../../../api/sesion'
 import { useTokenDelFragmento } from '../../../api/tokenEnFragmento'
-import { Aviso, Boton, CampoDeContrasena, CampoDeFormulario } from '../../../componentes'
+import { AnchoDePantalla, Aviso, Boton, CampoDeContrasena, CampoDeFormulario } from '../../../componentes'
 import { enlaceDisponible, RUTAS } from '../../../rutas/areas'
 import { BotonDeCerrarSesion } from '../acceso/BotonDeCerrarSesion'
 
@@ -126,7 +126,8 @@ export function PantallaDeActivacionDeInvitacion({ cliente = clienteDeApi }: Pro
   const dePlataforma = invitacion.institucion === null
   const conCuentaExistente = invitacion.requiereSesion === true
   return (
-    <div className="flex flex-col gap-4">
+    // RNF-31 (reglas 1 y 2, T420): desde 1024 px es una tarjeta angosta y centrada de 35 rem.
+    <AnchoDePantalla ancho="formulario" className="flex flex-col gap-4 lg:gap-5 lg:rounded-tarjeta lg:border lg:border-filete lg:bg-pergamino lg:px-9 lg:py-8">
       <p className="text-xs font-semibold tracking-[0.15em] text-tinta-tenue">
         {conCuentaExistente
           ? 'INVITACIÓN PARA UNA CUENTA EXISTENTE'
@@ -174,7 +175,7 @@ export function PantallaDeActivacionDeInvitacion({ cliente = clienteDeApi }: Pro
           />
         )
       )}
-    </div>
+    </AnchoDePantalla>
   )
 }
 
@@ -194,13 +195,17 @@ function InvitacionNoValida({ mensaje }: { mensaje: string }) {
 
 function ResumenDeLaInvitacion({ invitacion }: { invitacion: Invitacion }) {
   return (
-    <section aria-label="Datos de la invitación" className="flex flex-col gap-0.5 rounded-tarjeta bg-papel-viejo px-4 py-3 text-base">
-      <p className="font-titulo text-base font-bold">
-        {invitacion.institucion === null ? 'Plataforma Mesa de Partes Virtual' : invitacion.institucion.nombre}
-      </p>
-      <p>Rol: {ROLES[invitacion.rol]}</p>
-      <p>Para: {invitacion.nombres}</p>
-      <p className="text-tinta-suave">Correo: {invitacion.correoEnmascarado}</p>
+    <section aria-label="Datos de la invitación" className="rounded-tarjeta bg-papel-viejo px-4 py-3 text-base lg:rounded-none lg:bg-transparent lg:p-0">
+      <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-5 gap-y-1.5 lg:grid-cols-[6.875rem_minmax(0,1fr)] lg:gap-y-3">
+        <dt className="text-tinta-suave">Institución</dt>
+        <dd className="font-semibold">{invitacion.institucion === null ? 'Plataforma Mesa de Partes Virtual' : invitacion.institucion.nombre}</dd>
+        <dt className="text-tinta-suave">Rol</dt>
+        <dd className="font-semibold">{ROLES[invitacion.rol]}</dd>
+        <dt className="text-tinta-suave">Para</dt>
+        <dd className="font-semibold">{invitacion.nombres}</dd>
+        <dt className="text-tinta-suave">Correo</dt>
+        <dd className="font-semibold">{invitacion.correoEnmascarado}</dd>
+      </dl>
     </section>
   )
 }
@@ -435,30 +440,34 @@ function PasoDeDatos({
           ) : null}
         </Aviso>
       ) : null}
-      <CampoDeFormulario
-        etiqueta="DNI"
-        ayuda="8 dígitos."
-        inputMode="numeric"
-        autoComplete="off"
-        maxLength={8}
-        error={formState.errors.dni?.message}
-        {...register('dni')}
-      />
-      <CampoDeFormulario
-        etiqueta="Celular"
-        ayuda="9 dígitos, empieza con 9."
-        inputMode="numeric"
-        autoComplete="tel-national"
-        maxLength={9}
-        error={formState.errors.celular?.message}
-        {...register('celular')}
-      />
+      <div data-fila="datos" className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-end lg:gap-4">
+        <CampoDeFormulario
+          etiqueta="DNI"
+          ayuda="8 dígitos."
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={8}
+          error={formState.errors.dni?.message}
+          {...register('dni')}
+        />
+        <CampoDeFormulario
+          etiqueta="Celular"
+          ayuda="9 dígitos, empieza con 9."
+          inputMode="numeric"
+          autoComplete="tel-national"
+          maxLength={9}
+          error={formState.errors.celular?.message}
+          {...register('celular')}
+        />
+      </div>
       <p className="text-base leading-relaxed text-tinta-suave">
         Enviaremos un código a su correo y otro por SMS a su celular. Su DNI y su celular solo los conoce la institución.
       </p>
-      <Boton type="submit" anchoCompleto cargando={enviar.isPending}>
-        Enviar códigos de verificación
-      </Boton>
+      <div className="flex flex-col lg:flex-row lg:justify-end lg:border-t lg:border-filete lg:pt-5">
+        <Boton type="submit" anchoCompleto cargando={enviar.isPending}>
+          Enviar códigos de verificación
+        </Boton>
+      </div>
     </form>
   )
 }
