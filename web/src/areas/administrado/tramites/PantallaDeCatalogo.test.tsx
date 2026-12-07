@@ -61,11 +61,21 @@ describe('PantallaDeCatalogo', () => {
     const tarjetas = await screen.findAllByRole('article')
     expect(tarjetas).toHaveLength(2)
     expect(within(tarjetas[0]!).getByRole('heading', { name: 'Constancia de estudios' })).toBeInTheDocument()
-    expect(within(tarjetas[0]!).getByText('S/ 15.00')).toBeInTheDocument()
-    expect(within(tarjetas[0]!).getByText('3 días hábiles')).toBeInTheDocument()
-    expect(within(tarjetas[0]!).getByText('Secretaría académica')).toBeInTheDocument()
-    expect(within(tarjetas[1]!).getByText('Gratuito')).toBeInTheDocument()
-    expect(within(tarjetas[1]!).getByText('1 día hábil')).toBeInTheDocument()
+    // T413 (lienzo versión 41): «costo · plazo» en una línea y «Área …» debajo.
+    expect(within(tarjetas[0]!).getByText('S/ 15.00 · 3 días hábiles')).toBeInTheDocument()
+    expect(within(tarjetas[0]!).getByText('Área Secretaría académica')).toBeInTheDocument()
+    expect(within(tarjetas[1]!).getByText('Gratuito · 1 día hábil')).toBeInTheDocument()
+  })
+
+  it('T413: en escritorio el catálogo es una cuadrícula de 3 columnas de 65 rem con migas «Inicio / Trámites» (RNF-31)', async () => {
+    mostrar()
+
+    const lista = await screen.findByRole('list')
+    expect(lista).toHaveClass('grid', 'lg:grid-cols-3')
+    expect(document.querySelector('[data-ancho="catalogo"]')).toHaveClass('lg:max-w-[65rem]')
+    const migas = screen.getByRole('navigation', { name: 'Ruta de navegación' })
+    expect(within(migas).getByRole('link', { name: 'Inicio' })).toHaveAttribute('href', '/')
+    expect(within(migas).getByText('Trámites')).toHaveAttribute('aria-current', 'page')
   })
 
   it('cada trámite enlaza a su detalle con «Ver detalle y requisitos» (enmienda 6)', async () => {
