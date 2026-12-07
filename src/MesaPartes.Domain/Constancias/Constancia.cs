@@ -23,7 +23,8 @@ public static class TipoDeConstancia
 /// <c>InstitucionId</c> porque este valor no es una entidad: no se guarda ni se filtra por institución (reglas de arquitectura).
 /// </summary>
 public sealed record ContenidoDeConstancia(
-    string Tipo, NumeroDeExpediente Numero, DateTimeOffset EmitidaEn, Guid Institucion, string Tramite, Dinero? Monto, string Codigo)
+    string Tipo, NumeroDeExpediente Numero, DateTimeOffset EmitidaEn, Guid Institucion, string Tramite, Dinero? Monto, string Codigo,
+    DateTimeOffset? SurteEfectoEn = null)
 {
     private static readonly JsonWriterOptions Opciones = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
@@ -43,6 +44,12 @@ public sealed record ContenidoDeConstancia(
             {
                 escritor.WriteString("monto", monto.ToString());
                 escritor.WriteString("moneda", Dinero.Moneda);
+            }
+
+            // Enmienda 20 (FR-250, FR-294): la constancia de notificación dice cuándo surte efecto.
+            if (SurteEfectoEn is { } efecto)
+            {
+                escritor.WriteString("surteEfectoEn", efecto.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture));
             }
 
             escritor.WriteString("codigo", Codigo);

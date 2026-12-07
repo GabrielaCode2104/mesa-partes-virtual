@@ -68,6 +68,56 @@ public class ObservacionYSubsanacionTests
         Assert.All(cambio.Valor.Movimientos, m => Assert.Equal(mesa.Id, m.ActorId));
     }
 
+    // ---------- enmienda 20 (T405, FR-250, FR-294): la observación se notifica en la casilla ----------
+
+    /// <summary>Instante en UTC de una hora de pared de Lima (UTC-5) de diciembre de 2026.</summary>
+    private static DateTimeOffset Diciembre(int dia, int hora) => new(2026, 12, dia, hora + 5, 0, 0, TimeSpan.Zero);
+
+    private static CambioDeGestion ObservarConCasilla(Expediente expediente, DateTimeOffset cuando, Guid casilla)
+        => expediente.Observar(Mesa(), "La solicitud no está firmada.", [Clave(expediente, 0)], RelacionConElBeneficiario.Propio,
+            DiasParaSubsanar, Horario, SinInhabiles, 2, cuando, casilla).Valor;
+
+    [Fact]
+    public void Observar_despues_del_cierre_deposita_la_notificacion_que_surte_efecto_el_lunes_y_el_plazo_corre_desde_entonces()
+    {
+        var expediente = Presentar();
+        var casilla = Guid.NewGuid();
+
+        // Viernes 11/12/2026 a las 18:00: surte efecto el lunes 14 a las 8:00 (día cero) y los 2 días son el 15 y el 16.
+        var cambio = ObservarConCasilla(expediente, Diciembre(11, 18), casilla);
+
+        var observacion = cambio.Observacion!;
+        var notificacion = cambio.Notificacion!;
+        Assert.Equal(observacion.Id, notificacion.ObservacionId);
+        Assert.Equal(casilla, notificacion.CasillaId);
+        Assert.Equal(expediente.Id, notificacion.ExpedienteId);
+        Assert.Equal(Institucion, notificacion.InstitucionId);
+        Assert.Equal(Diciembre(11, 18), notificacion.DepositadaEn);
+        Assert.Equal(Diciembre(14, 8), notificacion.SurteEfectoEn);
+        Assert.Equal(Diciembre(16, 17), observacion.PlazoSubsanacionHasta);
+        Assert.Equal(Diciembre(11, 18), observacion.ObservadaEn);
+    }
+
+    [Fact]
+    public void Observar_dentro_del_horario_surte_efecto_en_el_instante()
+    {
+        var expediente = Presentar();
+
+        var cambio = ObservarConCasilla(expediente, Diciembre(14, 10), Guid.NewGuid());
+
+        Assert.Equal(Diciembre(14, 10), cambio.Notificacion!.SurteEfectoEn);
+        Assert.Equal(Diciembre(16, 17), cambio.Observacion!.PlazoSubsanacionHasta);
+    }
+
+    [Fact]
+    public void Observar_sin_la_casilla_del_solicitante_no_deposita_notificacion()
+    {
+        var cambio = Observar(Presentar(), Lima(3, 10));
+
+        Assert.Null(cambio.Notificacion);
+        Assert.Equal(Lima(7, 17), cambio.Observacion!.PlazoSubsanacionHasta);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("no")]

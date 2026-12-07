@@ -1,5 +1,6 @@
 using MesaPartes.Domain.Compartido;
 using MesaPartes.Domain.Configuracion;
+using MesaPartes.Domain.Notificaciones;
 using MesaPartes.Domain.Plazos;
 using MesaPartes.Domain.Seguridad;
 
@@ -410,11 +411,12 @@ public sealed class Expediente : IPerteneceAInstitucion
     /// <summary>
     /// Mesa de partes observa (FR-231, FR-243, FR-263): abre una observación con su plazo de subsanación, suspende el plazo de
     /// atención con los días hábiles completos que quedan y escribe <c>observado</c> y <c>plazo_suspendido</c>. Mientras está
-    /// suspendido, el expediente no tiene vencimiento.
+    /// suspendido, el expediente no tiene vencimiento. Con la casilla del solicitante deposita además la notificación de la
+    /// observación, y el plazo de subsanación corre desde que surte efecto (enmienda 20, FR-294).
     /// </summary>
     public Resultado<CambioDeGestion> Observar(
         ActorDeGestion actor, string? motivo, IReadOnlyList<string> requisitosObservados, string relacion, int plazoSubsanacionDias,
-        HorarioDeAtencion horario, IReadOnlySet<DateOnly> diasInhabiles, int secuencia, DateTimeOffset ahora)
+        HorarioDeAtencion horario, IReadOnlySet<DateOnly> diasInhabiles, int secuencia, DateTimeOffset ahora, Guid? casillaDelSolicitante = null)
     {
         ArgumentNullException.ThrowIfNull(actor);
         ArgumentNullException.ThrowIfNull(requisitosObservados);
@@ -441,7 +443,14 @@ public sealed class Expediente : IPerteneceAInstitucion
             return Invalido("Marque al menos uno de los requisitos de este expediente que deben corregirse.");
         }
 
-        var subsanacion = CalculadoraDePlazos.Calcular(ahora, plazoSubsanacionDias, horario, diasInhabiles);
+        // Enmienda 20 (FR-250, FR-294, Ley 31736): el plazo de subsanación corre desde que la notificación surte efecto, el día cero.
+        var efecto = NotificacionDeCasilla.SurteEfecto(ahora, horario, diasInhabiles);
+        if (efecto.EsFallo)
+        {
+            return Resultado.Fallo<CambioDeGestion>(efecto.Error!);
+        }
+
+        var subsanacion = CalculadoraDePlazos.Calcular(efecto.Valor, plazoSubsanacionDias, horario, diasInhabiles);
         if (subsanacion.EsFallo)
         {
             return Resultado.Fallo<CambioDeGestion>(subsanacion.Error!);
@@ -460,7 +469,13 @@ public sealed class Expediente : IPerteneceAInstitucion
         var observacion = Observacion.Abrir(
             InstitucionId, Id, observado.Id, motivo.Trim(), requisitosObservados, subsanacion.Valor.VenceEn, ahora);
 
-        return Resultado.Exito(new CambioDeGestion([observado, suspendido]) { Observacion = observacion });
+        // Enmienda 20 (FR-294): la observación se deposita en la casilla del solicitante. El horario ya se validó arriba.
+        var notificacion = casillaDelSolicitante is { } casilla
+            ? NotificacionDeCasilla.DeObservacion(
+                InstitucionId, Id, casilla, observacion.Id, NumeroDeExpediente.Crear(Anio, Numero), ahora, horario, diasInhabiles).Valor
+            : null;
+
+        return Resultado.Exito(new CambioDeGestion([observado, suspendido]) { Observacion = observacion, Notificacion = notificacion });
     }
 
     /// <summary>

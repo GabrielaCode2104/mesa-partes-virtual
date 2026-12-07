@@ -92,4 +92,6 @@ public sealed record CambioDeGestion(IReadOnlyList<Movimiento> Movimientos)
     public IReadOnlyList<VerificacionDeRequisito> Verificaciones { get; init; } = [];
 
     public Observacion? Observacion { get; init; }
+
+    public Notificaciones.NotificacionDeCasilla? Notificacion { get; init; }
 }

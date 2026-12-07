@@ -104,6 +104,26 @@ public sealed class ConstanciasTests
     }
 
     [Fact]
+    public void La_constancia_de_notificacion_agrega_cuando_surte_efecto_antes_del_codigo_y_su_huella_cambia_con_ella()
+    {
+        // T405 (enmienda 20, FR-250, FR-294): la constancia dice cuándo surte efecto la notificación y esa fecha es parte del contenido.
+        var notificacion = DePresentacion() with
+        {
+            Tipo = TipoDeConstancia.Notificacion,
+            SurteEfectoEn = new DateTimeOffset(2026, 12, 14, 8, 0, 0, TimeSpan.FromHours(-5)),
+        };
+
+        Assert.Equal(
+            "{\"tipo\":\"notificacion\",\"numero\":\"2026-000123\",\"emitidaEn\":\"2026-12-01T15:04:05Z\","
+            + "\"institucionId\":\"0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b70\",\"tramite\":\"Certificado de matrícula\","
+            + "\"surteEfectoEn\":\"2026-12-14T13:00:00Z\",\"codigo\":\"K7QM2XPAH5TD\"}",
+            notificacion.Canonico());
+        Assert.NotEqual(
+            notificacion.Huella(),
+            (notificacion with { SurteEfectoEn = new DateTimeOffset(2026, 12, 15, 8, 0, 0, TimeSpan.FromHours(-5)) }).Huella());
+    }
+
+    [Fact]
     public void La_huella_es_el_sha256_del_contenido_canonico_es_estable_y_cambia_si_cambia_cualquier_dato()
     {
         var contenido = DePresentacion();
