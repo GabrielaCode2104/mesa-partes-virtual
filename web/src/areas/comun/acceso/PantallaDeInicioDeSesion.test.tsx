@@ -27,15 +27,27 @@ describe('PantallaDeInicioDeSesion', () => {
   it('tiene un encabezado y campos con etiqueta', () => {
     mostrar({})
 
-    expect(screen.getByRole('heading', { name: 'Ingrese a su casilla' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Ingresar a Mesa de Partes Virtual' })).toBeInTheDocument()
+    expect(screen.getByText('Use su DNI y su contraseña.')).toBeInTheDocument()
     expect(screen.getByLabelText('DNI')).toHaveAttribute('inputmode', 'numeric')
     expect(screen.getByLabelText('Contraseña')).toHaveAttribute('type', 'password')
+  })
+
+  it('T411: en escritorio es una tarjeta angosta y centrada de 28 rem con el botón al ancho de su texto (RNF-31)', () => {
+    mostrar({})
+
+    const tarjeta = document.querySelector('[data-ancho="tarjeta"]')
+    expect(tarjeta).not.toBeNull()
+    expect(tarjeta).toHaveClass('lg:max-w-[28rem]', 'lg:border', 'lg:bg-pergamino')
+    const boton = screen.getByRole('button', { name: 'Ingresar' })
+    expect(boton).toHaveClass('lg:w-auto')
+    expect(boton.parentElement).toHaveClass('lg:justify-center')
   })
 
   it('ofrece crear la casilla y recuperar la contraseña (T115)', () => {
     mostrar({})
 
-    expect(screen.getByRole('link', { name: '¿Olvidó su contraseña?' })).toHaveAttribute('href', '/olvide-contrasena')
+    expect(screen.getByRole('link', { name: 'Olvidé mi contraseña' })).toHaveAttribute('href', '/olvide-contrasena')
     expect(screen.getByRole('link', { name: 'Crear mi casilla' })).toHaveAttribute('href', '/registro')
   })
 

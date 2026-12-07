@@ -182,7 +182,7 @@ describe('rutas de una institución', () => {
     it('sin sesión, Mi cuenta lleva a iniciar sesión', async () => {
       mostrar('institucion', '/cuenta', clienteDelPanel(() => problema(401, 'no_autenticado')))
 
-      expect(await screen.findByRole('heading', { name: 'Ingrese a su casilla' })).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { name: 'Ingresar a Mesa de Partes Virtual' })).toBeInTheDocument()
     })
   })
 
@@ -316,14 +316,14 @@ describe('rutas de una institución', () => {
         })
       mostrar('institucion', '/institucion/horario', clienteDelPanel(sinSesion))
 
-      expect(await screen.findByRole('heading', { name: 'Ingrese a su casilla' })).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { name: 'Ingresar a Mesa de Partes Virtual' })).toBeInTheDocument()
     })
   })
 
   it('sin sesión, abrir la bandeja lleva a iniciar sesión (T291)', async () => {
     mostrar('institucion', '/institucion/bandeja', clienteDelPanel(() => problema(401, 'no_autenticado')))
 
-    expect(await screen.findByRole('heading', { name: 'Ingrese a su casilla' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Ingresar a Mesa de Partes Virtual' })).toBeInTheDocument()
   })
 
   it('el catálogo público de trámites se ve sin sesión, con el rótulo de la institución (T232, T235)', async () => {

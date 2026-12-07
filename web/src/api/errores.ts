@@ -59,7 +59,7 @@ export const MENSAJES_POR_CODIGO: Readonly<Record<string, string>> = {
   intentos_agotados: 'Superó el número de intentos. Solicite un código nuevo.',
 
   // Inicio de sesión y segundo factor (FR-018 a FR-023). No revelan si el DNI existe.
-  credenciales_invalidas: 'El DNI o la contraseña no son correctos. Revíselos e inténtelo de nuevo, o use «¿Olvidó su contraseña?».',
+  credenciales_invalidas: 'El DNI o la contraseña no son correctos. Revíselos e inténtelo de nuevo, o use «Olvidé mi contraseña».',
   cuenta_bloqueada:
     'Su cuenta está bloqueada por unos minutos tras varios intentos fallidos. Espere 15 minutos e inténtelo de nuevo, o recupere su contraseña.',
   segundo_factor_obligatorio: 'Su cuenta requiere la verificación en dos pasos. Actívela para continuar.',

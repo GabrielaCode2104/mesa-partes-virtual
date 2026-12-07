@@ -10,7 +10,7 @@ import { z } from 'zod'
 import { clienteDeApi, resolver } from '../../../api/cliente'
 import { ErrorDeApi } from '../../../api/errores'
 import { destinoTrasSesion } from '../../../api/sesion'
-import { Aviso, Boton, CampoDeContrasena, CampoDeFormulario, Filete } from '../../../componentes'
+import { AnchoDePantalla, Aviso, Boton, CampoDeContrasena, CampoDeFormulario } from '../../../componentes'
 import { enlaceDisponible, RUTAS } from '../../../rutas/areas'
 
 const esquema = z.object({
@@ -29,7 +29,7 @@ export interface PropiedadesDeInicioDeSesion {
 
 export function PantallaDeInicioDeSesion({
   cliente = clienteDeApi,
-  titulo = 'Ingrese a su casilla',
+  titulo = 'Ingresar a Mesa de Partes Virtual',
   conRegistro = true,
 }: PropiedadesDeInicioDeSesion) {
   const navegar = useNavigate()
@@ -42,10 +42,16 @@ export function PantallaDeInicioDeSesion({
   })
 
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-center font-titulo text-2xl">{titulo}</h1>
-      <Filete />
-      <form noValidate onSubmit={handleSubmit((datos) => iniciar.mutate(datos))} className="flex flex-col gap-4">
+    // RNF-31 (reglas 1 y 2, T411): desde 1024 px es una tarjeta angosta y centrada de 28 rem y el botón mide su texto.
+    <AnchoDePantalla
+      ancho="tarjeta"
+      className="flex flex-col gap-4 lg:gap-5 lg:rounded-tarjeta lg:border lg:border-filete lg:bg-pergamino lg:px-10 lg:pb-8 lg:pt-9"
+    >
+      <div className="flex flex-col gap-1.5">
+        <h1 className="text-center font-titulo text-2xl lg:text-left lg:text-[1.375rem] lg:font-normal">{titulo}</h1>
+        <p className="text-center text-base text-tinta-suave lg:text-left">Use su DNI y su contraseña.</p>
+      </div>
+      <form noValidate onSubmit={handleSubmit((datos) => iniciar.mutate(datos))} className="flex flex-col gap-4 lg:gap-5">
         {iniciar.error instanceof ErrorDeApi ? <Aviso tono="error">{iniciar.error.message}</Aviso> : null}
         <CampoDeFormulario
           etiqueta="DNI"
@@ -64,13 +70,15 @@ export function PantallaDeInicioDeSesion({
           />
           {enlaceDisponible(RUTAS.administrado.olvideContrasena) ? (
             <Link to={RUTAS.administrado.olvideContrasena} className="self-end text-base text-lacre underline">
-              ¿Olvidó su contraseña?
+              Olvidé mi contraseña
             </Link>
           ) : null}
         </div>
-        <Boton type="submit" anchoCompleto cargando={iniciar.isPending}>
-          Ingresar
-        </Boton>
+        <div className="flex lg:justify-center">
+          <Boton type="submit" anchoCompleto cargando={iniciar.isPending}>
+            Ingresar
+          </Boton>
+        </div>
       </form>
       {conRegistro && enlaceDisponible(RUTAS.administrado.registro) ? (
         <p className="text-center text-base text-tinta-suave">
@@ -83,6 +91,6 @@ export function PantallaDeInicioDeSesion({
       <p className="border-t border-filete pt-3 text-center text-sm text-tinta-tenue">
         Por su seguridad, la cuenta se bloquea temporalmente tras varios intentos fallidos.
       </p>
-    </div>
+    </AnchoDePantalla>
   )
 }
