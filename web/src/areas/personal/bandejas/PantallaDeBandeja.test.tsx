@@ -201,40 +201,54 @@ describe('PantallaDeBandeja (pantallas 52 a 54)', () => {
     expect(filas().map((celdas) => celdas[5])).toEqual(['A tiempo', 'Por vencer', 'Vencido'])
   })
 
-  it('T425: las alertas solo listan, con su número enlazado, los expedientes por vencer y vencidos, sin repetir los conteos', async () => {
-    mostrar('mesa_partes', {
-      [BANDEJA]: () =>
-        Response.json(
-          pagina([elemento('2026-000001'), elemento('2026-000002', { porVencer: true }), elemento('2026-000003', { vencido: true })], {
-            resumen: { enRevision: 3, porVencer: 1, vencidos: 1, observados: 0 },
-          }),
-        ),
+  it('T436: el responsable de área ve en la región de alertas los totales de /gestion/alertas', async () => {
+    const api = mostrar('responsable_area', {
+      [BANDEJA]: () => Response.json(pagina([elemento('2026-000007', { estado: 'derivado' })])),
+      [ALERTAS]: () => Response.json({ porVencer: 3, vencidos: 1 }),
     })
 
     const alertas = await screen.findByRole('region', { name: 'Alertas de plazo' })
-    const porVencer = within(alertas).getByRole('link', { name: '2026-000002' })
-    const vencido = within(alertas).getByRole('link', { name: '2026-000003' })
-    expect(porVencer).toHaveAttribute('href', '/institucion/expedientes/id-2026-000002')
-    expect(vencido).toHaveAttribute('href', '/institucion/expedientes/id-2026-000003')
-    expect(within(alertas).queryByRole('link', { name: '2026-000001' })).not.toBeInTheDocument()
-    expect(within(alertas).getByText('Por vencer').compareDocumentPosition(porVencer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(within(alertas).getByText('Vencidos').compareDocumentPosition(vencido) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    // Los números ya salen en las tarjetas de resumen: la región no los repite.
-    expect(alertas.textContent).not.toMatch(/\d+ (por vencer|vencid)/)
+    expect(within(alertas).getByText('3 por vencer')).toBeInTheDocument()
+    expect(within(alertas).getByText('1 vencido')).toBeInTheDocument()
+    expect(api.veces(ALERTAS)).toBe(1)
   })
 
-  it('T425: sin expedientes por vencer ni vencidos la región lo dice', async () => {
-    mostrar('mesa_partes')
+  it('T436: la dirección también ve los totales, y en plural cuando hay varios vencidos', async () => {
+    mostrar('director', { [ALERTAS]: () => Response.json({ porVencer: 0, vencidos: 4 }) })
+
+    const alertas = await screen.findByRole('region', { name: 'Alertas de plazo' })
+    expect(within(alertas).getByText('4 vencidos')).toBeInTheDocument()
+    expect(within(alertas).queryByText(/por vencer/)).not.toBeInTheDocument()
+  })
+
+  it('T436: sin alertas lo dice en lugar de mostrar ceros', async () => {
+    mostrar('responsable_area', { [BANDEJA]: () => Response.json(pagina([elemento('2026-000007', { estado: 'derivado' })])) })
 
     const alertas = await screen.findByRole('region', { name: 'Alertas de plazo' })
     expect(within(alertas).getByText('No hay expedientes por vencer ni vencidos.')).toBeInTheDocument()
-    expect(within(alertas).queryByRole('link')).not.toBeInTheDocument()
   })
 
-  it('T425: la región de alertas ya no consulta los conteos de la institución', async () => {
-    const api = mostrar('mesa_partes')
+  it('T436: los totales no dependen de la página visible: un vencido fuera de ella sigue contando', async () => {
+    mostrar('responsable_area', {
+      // La página visible no trae ningún expediente vencido ni por vencer.
+      [BANDEJA]: () => Response.json(pagina([elemento('2026-000007', { estado: 'derivado' })])),
+      [ALERTAS]: () => Response.json({ porVencer: 2, vencidos: 5 }),
+    })
 
-    await screen.findByRole('region', { name: 'Alertas de plazo' })
+    const alertas = await screen.findByRole('region', { name: 'Alertas de plazo' })
+    expect(within(alertas).getByText('2 por vencer')).toBeInTheDocument()
+    expect(within(alertas).getByText('5 vencidos')).toBeInTheDocument()
+  })
+
+  it('T436: mesa de partes ya tiene las tarjetas con los conteos, así que no muestra la región ni consulta /gestion/alertas', async () => {
+    const api = mostrar('mesa_partes', {
+      [BANDEJA]: () => Response.json(pagina([elemento('2026-000007', { vencido: true })], { resumen: { enRevision: 1, porVencer: 0, vencidos: 1, observados: 0 } })),
+      [ALERTAS]: () => Response.json({ porVencer: 3, vencidos: 1 }),
+    })
+
+    expect(await screen.findByRole('region', { name: 'Resumen de la bandeja' })).toBeInTheDocument()
+    await screen.findByRole('table')
+    expect(screen.queryByRole('region', { name: 'Alertas de plazo' })).not.toBeInTheDocument()
     expect(api.veces(ALERTAS)).toBe(0)
   })
 

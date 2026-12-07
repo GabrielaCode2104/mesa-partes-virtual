@@ -46,10 +46,11 @@ export function useBandeja(vista: VistaDeBandeja, cliente: ClienteDeLaApi = clie
 }
 
 /** Cuántos expedientes de la institución están por vencer o vencidos (FR-256). */
-export function useAlertasDeGestion(cliente: ClienteDeLaApi = clienteDeApi) {
+export function useAlertasDeGestion(cliente: ClienteDeLaApi = clienteDeApi, habilitado = true) {
   return useQuery({
     queryKey: CLAVE_DE_LAS_ALERTAS,
     queryFn: () => resolver(cliente.GET('/gestion/alertas')),
+    enabled: habilitado,
     retry: false,
   })
 }

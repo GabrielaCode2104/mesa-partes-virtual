@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import {
+  useAlertasDeGestion,
   useArchivarExpediente,
   useBandeja,
   type ElementoDeBandeja,
@@ -121,6 +122,10 @@ function BandejaDelRol({ configuracion, cliente }: { configuracion: Configuracio
   const pestana = pestanas.find((candidata) => candidata.vista === elegida) ?? pestanas[0]!
   const bandeja = useBandeja(pestana.vista, cliente)
   const archivar = useArchivarExpediente(cliente)
+  // T436: mesa de partes ya tiene las tarjetas de resumen con esos números, así que no muestra la región ni consulta las alertas.
+  // Los demás roles las leen siempre de `/gestion/alertas`, nunca de la página visible, para que ningún vencido quede fuera.
+  const conTarjetas = pestanas.some((candidata) => candidata.conteo !== undefined)
+  const alertas = useAlertasDeGestion(cliente, !conTarjetas)
   const [porArchivar, setPorArchivar] = useState<ElementoDeBandeja | null>(null)
   // El aviso de derivar u observar (T292) viaja en el estado de la navegación; se limpia del historial para que no reaparezca al recargar.
   const ubicacion = useLocation()
@@ -163,9 +168,9 @@ function BandejaDelRol({ configuracion, cliente }: { configuracion: Configuracio
     <div className="flex flex-col gap-5">
       <h1 className="font-titulo text-2xl leading-snug">{titulo}</h1>
 
-      {bandeja.data === undefined ? null : <AlertasDePlazo elementos={elementos} />}
+      {alertas.data === undefined || conTarjetas ? null : <AlertasDePlazo porVencer={alertas.data.porVencer} vencidos={alertas.data.vencidos} />}
       {aviso === null ? null : <Aviso tono="exito">{aviso}</Aviso>}
-      {pestanas.some((candidata) => candidata.conteo !== undefined) ? <TarjetasDeResumen resumen={resumen} /> : null}
+      {conTarjetas ? <TarjetasDeResumen resumen={resumen} /> : null}
 
       {pestanas.length > 1 ? (
         <div role="tablist" aria-label="Vistas de la bandeja" className="flex flex-wrap gap-2">
@@ -265,35 +270,16 @@ function TarjetasDeResumen({ resumen }: { resumen: ResumenDeLaBandeja }) {
 }
 
 /**
- * Alertas de plazo (T425): solo lista, con su número enlazado, los expedientes por vencer y vencidos de la lista que se ve. No
- * repite los conteos, que ya están en las tarjetas de resumen. Un expediente vencido no se repite como por vencer.
+ * Alertas de plazo (T436, FR-256): los totales de `/gestion/alertas` para los roles que no tienen tarjetas de resumen. Nunca se
+ * arman con la página visible de la bandeja, porque dejarían vencidos fuera. La lista de expedientes llega con la enmienda 22
+ * (T437 y T438).
  */
-function AlertasDePlazo({ elementos }: { elementos: readonly ElementoDeBandeja[] }) {
-  const vencidos = elementos.filter((elemento) => elemento.vencido)
-  const porVencer = elementos.filter((elemento) => !elemento.vencido && elemento.porVencer)
-  const grupos: [string, readonly ElementoDeBandeja[], string][] = [
-    ['Por vencer', porVencer, ''],
-    ['Vencidos', vencidos, 'text-lacre'],
-  ]
+function AlertasDePlazo({ porVencer, vencidos }: { porVencer: number; vencidos: number }) {
   return (
-    <section aria-label="Alertas de plazo" className="flex flex-wrap gap-x-8 gap-y-2 rounded-tarjeta border border-filete bg-papel-viejo px-4 py-3 text-base">
-      {porVencer.length === 0 && vencidos.length === 0 ? <p>No hay expedientes por vencer ni vencidos.</p> : null}
-      {grupos.map(([titulo, lista, tono]) =>
-        lista.length === 0 ? null : (
-          <div key={titulo} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <p className={`font-semibold ${tono}`}>{titulo}</p>
-            <ul className="flex flex-wrap gap-x-3">
-              {lista.map((elemento) => (
-                <li key={elemento.id}>
-                  <Link to={rutaDelExpedienteDeGestion(elemento.id)} className="inline-flex min-h-11 items-center whitespace-nowrap underline">
-                    {elemento.numero}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ),
-      )}
+    <section aria-label="Alertas de plazo" className="flex flex-wrap gap-x-6 gap-y-1 rounded-tarjeta border border-filete bg-papel-viejo px-4 py-3 text-base">
+      {porVencer === 0 && vencidos === 0 ? <p>No hay expedientes por vencer ni vencidos.</p> : null}
+      {porVencer > 0 ? <p className="font-semibold">{`${porVencer} por vencer`}</p> : null}
+      {vencidos > 0 ? <p className="font-semibold text-lacre">{vencidos === 1 ? '1 vencido' : `${vencidos} vencidos`}</p> : null}
     </section>
   )
 }
