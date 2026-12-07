@@ -78,12 +78,61 @@ describe('PantallaDeConfiguracionDelSegundoFactor: escanear y confirmar', () => 
     const grupos = within(clave).getAllByText(/^[A-Z2-7]{4}$/)
 
     expect(grupos.map((grupo) => grupo.textContent)).toEqual(esperados)
-    expect(clave).toHaveClass('grid', 'grid-cols-4', 'font-mono')
+    // T419 (RNF-31, regla 9): una sola caja; en celular los grupos bajan de línea enteros, nunca partidos.
+    expect(clave).toHaveClass('flex', 'flex-wrap', 'font-mono')
+    expect(clave).not.toHaveClass('grid')
     for (const grupo of grupos) {
-      expect(grupo).toHaveClass('whitespace-nowrap', 'text-center')
+      expect(grupo).toHaveClass('whitespace-nowrap')
     }
     expect(clave).toHaveTextContent(esperados.join(' '))
     expect(clave).not.toHaveClass('break-words')
+  })
+
+  describe('escritorio (T419, RNF-31 reglas 1, 2 y 9)', () => {
+    it('es una tarjeta angosta y centrada de 35 rem', async () => {
+      mostrar({})
+
+      await screen.findByRole('group', { name: 'Clave manual' })
+      expect(document.querySelector('[data-ancho="formulario"]')).toHaveClass('lg:max-w-[35rem]', 'lg:bg-pergamino')
+    })
+
+    it('lleva tres pasos numerados: abrir la aplicación, escanear el código QR y escribir el código', async () => {
+      mostrar({})
+
+      await screen.findByRole('img', { name: 'Código QR para la aplicación autenticadora' })
+      const lista = screen.getByRole('list', { name: 'Pasos para configurar la verificación en dos pasos' })
+      const pasos = within(lista).getAllByRole('listitem')
+      expect(pasos).toHaveLength(3)
+      expect(pasos.map((paso) => paso.querySelector('[data-numero]')?.textContent)).toEqual(['1', '2', '3'])
+      expect(within(lista).getAllByRole('heading', { level: 2 }).map((titulo) => titulo.textContent)).toEqual([
+        'Abra una aplicación autenticadora',
+        'Escanee el código QR',
+        'Escriba el código de 6 dígitos',
+      ])
+      expect(within(pasos[1] as HTMLElement).getByRole('img', { name: 'Código QR para la aplicación autenticadora' })).toBeInTheDocument()
+      expect(within(pasos[2] as HTMLElement).getByLabelText('Código de 6 dígitos de la aplicación')).toBeInTheDocument()
+    })
+
+    it('el QR va centrado y la clave en una sola caja con «Copiar la clave» debajo, al ancho de su texto', async () => {
+      mostrar({})
+
+      const qr = await screen.findByRole('img', { name: 'Código QR para la aplicación autenticadora' })
+      expect(qr.parentElement).toHaveClass('flex', 'justify-center')
+      const clave = screen.getByRole('group', { name: 'Clave manual' })
+      expect(clave).toHaveClass('w-full', 'border')
+      const copiar = screen.getByRole('button', { name: 'Copiar la clave' })
+      expect(clave.compareDocumentPosition(copiar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(copiar.parentElement).toBe(clave.parentElement)
+      expect(copiar.className).not.toContain('w-full')
+    })
+
+    it('«Confirmar y activar» mide su texto en escritorio y va a la derecha', async () => {
+      mostrar({})
+
+      const boton = await screen.findByRole('button', { name: 'Confirmar y activar' })
+      expect(boton).toHaveClass('lg:w-auto')
+      expect(boton.parentElement).toHaveClass('lg:justify-end')
+    })
   })
 
   it('informa cómo se identificará la cuenta en la aplicación: emisor de la institución y correo, sin DNI (T148, FR-023)', async () => {

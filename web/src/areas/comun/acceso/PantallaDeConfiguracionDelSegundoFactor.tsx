@@ -9,14 +9,14 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { QRCodeSVG } from 'qrcode.react'
-import { Fragment, useState } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { useNavigate } from 'react-router'
 import { z } from 'zod'
 import { clienteDeApi, resolver } from '../../../api/cliente'
 import { ErrorDeApi } from '../../../api/errores'
 import { destinoTrasSesion } from '../../../api/sesion'
-import { Aviso, Boton, CampoDeFormulario } from '../../../componentes'
+import { AnchoDePantalla, Aviso, Boton, CampoDeFormulario } from '../../../componentes'
 import { agruparCodigo, copiarAlPortapapeles, normalizarCodigoDeAplicacion } from './codigos'
 
 const esquema = z.object({
@@ -70,6 +70,25 @@ function claveEnGrupos(clave: string): string[] {
   return compacta.match(/.{1,4}/g) ?? [compacta]
 }
 
+/** Un paso numerado de la configuración (RNF-31, regla 9): el número en un círculo y su título como encabezado de nivel 2. */
+function Paso({ numero, titulo, children }: { numero: number; titulo: string; children: ReactNode }) {
+  return (
+    <li className="flex items-start gap-3.5">
+      <span
+        data-numero
+        aria-hidden="true"
+        className="flex size-[1.875rem] shrink-0 items-center justify-center rounded-full border-[1.5px] border-tinta-sepia text-[0.9375rem] font-semibold"
+      >
+        {numero}
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <h2 className="font-titulo text-lg leading-snug">{titulo}</h2>
+        {children}
+      </div>
+    </li>
+  )
+}
+
 function PasoDeEscanear({ cliente, alConfirmar }: { cliente: typeof clienteDeApi; alConfirmar: (codigos: readonly string[]) => void }) {
   const configuracion = useQuery({
     queryKey: CLAVE_DE_LA_CONFIGURACION,
@@ -88,80 +107,100 @@ function PasoDeEscanear({ cliente, alConfirmar }: { cliente: typeof clienteDeApi
   const cuentaEnLaAplicacion = datos === undefined ? null : identificacionDeLaCuenta(datos.uriOtpauth)
 
   return (
-    <form noValidate onSubmit={handleSubmit((valores) => confirmar.mutate(valores))} className="flex flex-col gap-4">
-      <p className="text-xs font-semibold tracking-[0.15em] text-tinta-tenue">PASO 1 DE 2 · APLICACIÓN AUTENTICADORA</p>
-      <h1 className="font-titulo text-2xl leading-snug">Configure su verificación en dos pasos</h1>
-      <p className="text-base leading-relaxed text-tinta-suave">
-        Abra una aplicación autenticadora en su celular y escanee el código QR. Este paso es obligatorio para el personal de
-        la institución y opcional para los administrados.
-      </p>
-
-      {configuracion.isPending ? (
-        <p role="status" aria-busy="true" className="flex min-h-40 items-center justify-center rounded-tarjeta bg-papel-viejo text-base">
-          Generando su clave…
-        </p>
-      ) : null}
-      {configuracion.isError ? (
-        <Aviso tono="error">
-          <p>{configuracion.error instanceof ErrorDeApi ? configuracion.error.message : 'No pudimos generar su clave. Revise su conexión y pulse «Reintentar».'}</p>
-          <Boton type="button" variante="secundario" className="mt-2" onClick={() => void configuracion.refetch()}>
-            Reintentar
-          </Boton>
-        </Aviso>
-      ) : null}
-      {datos !== undefined ? (
-        <div className="flex flex-col gap-3">
-          <div className="flex items-center gap-4">
-            <div
-              role="img"
-              aria-label="Código QR para la aplicación autenticadora"
-              className="shrink-0 rounded-tarjeta border border-borde-campo bg-papel-claro p-2"
-            >
-              <QRCodeSVG value={datos.uriOtpauth} size={150} marginSize={0} aria-hidden="true" bgColor="#fbf6ec" fgColor="#3b2a1a" />
-            </div>
-            <p className="min-w-0 text-sm">¿No puede escanearlo? Escriba esta clave en la aplicación, grupo por grupo:</p>
-          </div>
-          {/* Cuadrícula de 4 columnas con fuente de ancho fijo: todos los grupos de 4 miden lo mismo (pantalla 15, versión 23). */}
-          <div role="group" aria-label="Clave manual" className="grid grid-cols-4 gap-1.5 font-mono text-base font-semibold">
-            {claveEnGrupos(datos.claveManual).map((grupo, indice) => (
-              <Fragment key={indice}>
-                {indice > 0 ? ' ' : null}
-                <span className="whitespace-nowrap rounded-control border border-filete bg-papel-claro py-2 text-center">{grupo}</span>
-              </Fragment>
-            ))}
-          </div>
-          <Boton
-            type="button"
-            variante="secundario"
-            className="self-start"
-            onClick={() => void copiarAlPortapapeles(claveSinEspacios(datos.claveManual)).then(setClaveCopiada)}
-          >
-            Copiar la clave
-          </Boton>
-          {claveCopiada === false ? <p className="text-sm text-lacre">No se pudo copiar. Escríbala a mano.</p> : null}
-          {cuentaEnLaAplicacion !== null ? (
-            <p className="text-sm leading-relaxed text-tinta-suave">
-              En su aplicación la cuenta aparecerá como «{cuentaEnLaAplicacion.emisor}» y con su correo ({cuentaEnLaAplicacion.cuenta}).
-              Así la distingue de otras cuentas. El DNI no se registra en la aplicación.
-            </p>
-          ) : null}
+    // RNF-31 (reglas 1, 2 y 9, T419): desde 1024 px es una tarjeta de 35 rem con tres pasos numerados, el QR centrado y la clave en
+    // una sola caja con «Copiar la clave» debajo; el botón mide su texto y va a la derecha.
+    <AnchoDePantalla ancho="formulario" className="lg:rounded-tarjeta lg:border lg:border-filete lg:bg-pergamino lg:px-10 lg:py-9">
+      <form noValidate onSubmit={handleSubmit((valores) => confirmar.mutate(valores))} className="flex flex-col gap-4 lg:gap-6">
+        <p className="text-xs font-semibold tracking-[0.15em] text-tinta-tenue lg:hidden">PASO 1 DE 2 · APLICACIÓN AUTENTICADORA</p>
+        <div className="flex flex-col gap-4 lg:gap-2">
+          <h1 className="font-titulo text-2xl leading-snug lg:text-[1.375rem] lg:font-normal">Configure su verificación en dos pasos</h1>
+          <p className="text-base leading-relaxed text-tinta-suave">
+            Abra una aplicación autenticadora en su celular y escanee el código QR. Este paso es obligatorio para el personal de
+            la institución y opcional para los administrados.
+          </p>
         </div>
-      ) : null}
 
-      {confirmar.error instanceof ErrorDeApi ? <Aviso tono="error">{confirmar.error.message}</Aviso> : null}
-      <CampoDeFormulario
-        etiqueta="Código de 6 dígitos de la aplicación"
-        ayuda="Escriba el código que muestra la aplicación para confirmar que quedó vinculada."
-        inputMode="numeric"
-        autoComplete="one-time-code"
-        maxLength={7}
-        error={formState.errors.codigo?.message}
-        {...register('codigo')}
-      />
-      <Boton type="submit" anchoCompleto cargando={confirmar.isPending} disabled={datos === undefined}>
-        Confirmar y activar
-      </Boton>
-    </form>
+        <ol aria-label="Pasos para configurar la verificación en dos pasos" className="flex flex-col gap-5 lg:gap-6">
+          <Paso numero={1} titulo="Abra una aplicación autenticadora">
+            <p className="text-base text-tinta-suave">Use la que ya tenga en su celular o instale una desde su tienda de aplicaciones.</p>
+          </Paso>
+          <Paso numero={2} titulo="Escanee el código QR">
+            {configuracion.isPending ? (
+              <p role="status" aria-busy="true" className="flex min-h-40 items-center justify-center rounded-tarjeta bg-papel-viejo text-base">
+                Generando su clave…
+              </p>
+            ) : null}
+            {configuracion.isError ? (
+              <Aviso tono="error">
+                <p>{configuracion.error instanceof ErrorDeApi ? configuracion.error.message : 'No pudimos generar su clave. Revise su conexión y pulse «Reintentar».'}</p>
+                <Boton type="button" variante="secundario" className="mt-2" onClick={() => void configuracion.refetch()}>
+                  Reintentar
+                </Boton>
+              </Aviso>
+            ) : null}
+            {datos !== undefined ? (
+              <div className="flex flex-col gap-3">
+                <div className="flex justify-center">
+                  <div
+                    role="img"
+                    aria-label="Código QR para la aplicación autenticadora"
+                    className="shrink-0 rounded-tarjeta border border-borde-campo bg-papel-claro p-2"
+                  >
+                    <QRCodeSVG value={datos.uriOtpauth} size={150} marginSize={0} aria-hidden="true" bgColor="#fbf6ec" fgColor="#3b2a1a" />
+                  </div>
+                </div>
+                <p className="text-base">¿No puede escanearlo? Escriba esta clave en la aplicación.</p>
+                {/* Una sola caja con la clave en grupos de 4 (regla 9). En celular los grupos bajan de línea enteros. */}
+                <div
+                  role="group"
+                  aria-label="Clave manual"
+                  className="flex w-full flex-wrap justify-center gap-x-3 gap-y-1 rounded-control border border-filete bg-papel-claro px-3.5 py-3 font-mono text-base font-semibold"
+                >
+                  {claveEnGrupos(datos.claveManual).map((grupo, indice) => (
+                    <Fragment key={indice}>
+                      {indice > 0 ? ' ' : null}
+                      <span className="whitespace-nowrap">{grupo}</span>
+                    </Fragment>
+                  ))}
+                </div>
+                <Boton
+                  type="button"
+                  variante="secundario"
+                  className="self-start"
+                  onClick={() => void copiarAlPortapapeles(claveSinEspacios(datos.claveManual)).then(setClaveCopiada)}
+                >
+                  Copiar la clave
+                </Boton>
+                {claveCopiada === false ? <p className="text-sm text-lacre">No se pudo copiar. Escríbala a mano.</p> : null}
+                {cuentaEnLaAplicacion !== null ? (
+                  <p className="text-sm leading-relaxed text-tinta-suave">
+                    En su aplicación la cuenta aparecerá como «{cuentaEnLaAplicacion.emisor}» y con su correo ({cuentaEnLaAplicacion.cuenta}).
+                    Así la distingue de otras cuentas. El DNI no se registra en la aplicación.
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </Paso>
+          <Paso numero={3} titulo="Escriba el código de 6 dígitos">
+            {confirmar.error instanceof ErrorDeApi ? <Aviso tono="error">{confirmar.error.message}</Aviso> : null}
+            <CampoDeFormulario
+              etiqueta="Código de 6 dígitos de la aplicación"
+              ayuda="Escriba el código que muestra la aplicación para confirmar que quedó vinculada."
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={7}
+              error={formState.errors.codigo?.message}
+              {...register('codigo')}
+            />
+          </Paso>
+        </ol>
+        <div className="flex flex-col lg:flex-row lg:justify-end lg:border-t lg:border-filete lg:pt-6">
+          <Boton type="submit" anchoCompleto cargando={confirmar.isPending} disabled={datos === undefined}>
+            Confirmar y activar
+          </Boton>
+        </div>
+      </form>
+    </AnchoDePantalla>
   )
 }
 
