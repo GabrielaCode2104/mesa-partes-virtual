@@ -124,6 +124,16 @@ export function rutaDeResolver(expedienteId: string): string {
   return `${rutaDelExpedienteDeGestion(expedienteId)}/resolver`
 }
 
+/** Notificar la respuesta en la casilla (pantalla 59, T447); también muestra la notificación ya depositada. */
+export function rutaDeNotificar(expedienteId: string): string {
+  return `${rutaDelExpedienteDeGestion(expedienteId)}/notificar`
+}
+
+/** La respuesta notificada en la casilla del administrado (pantalla 47, T447); abrirla registra la lectura. */
+export function rutaDeLaNotificacion(notificacionId: string): string {
+  return `${RUTAS.administrado.casilla}/notificaciones/${notificacionId}`
+}
+
 /** Observar el expediente (pantalla 56, T292), con los requisitos no conformes ya marcados (`?requisito=clave`, FR-266). */
 export function rutaDeObservar(expedienteId: string, requisitos: readonly string[] = []): string {
   const consulta = new URLSearchParams(requisitos.map((requisito) => ['requisito', requisito])).toString()

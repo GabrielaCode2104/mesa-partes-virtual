@@ -3,7 +3,8 @@
  * de área con «Derivados» y «En atención», y dirección con «Para aprobación y firma» (si tiene área, también «Derivados» y «En
  * atención» de su área, enmienda 19) o sin área con esa sola lista. El rol sale de la cuenta de la
  * sesión y la API entrega solo lo que corresponde a la institución activa y al rol. La mesa de partes puede archivar como no
- * presentado un expediente cuya subsanación venció (FR-231), con su motivo.
+ * presentado un expediente cuya subsanación venció (FR-231), con su motivo. Desde T447 mesa de partes y el responsable de área tienen
+ * además «Por notificar» y «Notificados» (enmienda 23, FR-303).
  */
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
@@ -18,7 +19,7 @@ import {
 import { fechaDeLima, fechaYHoraDeLima } from '../../../api/formatoDeFechas'
 import { clienteDeApi } from '../../../api/cliente'
 import { Aviso, Boton, EstadoVacio, Sello } from '../../../componentes'
-import { rutaDeResolver, rutaDelExpedienteDeGestion } from '../../../rutas/areas'
+import { rutaDeNotificar, rutaDeResolver, rutaDelExpedienteDeGestion } from '../../../rutas/areas'
 import { ErrorDeCarga, mensajeDe, SinSesion } from '../../institucion/comunes'
 import { useCuentaDelPersonal } from '../../institucion/GuardiaDelPanel'
 import { leerAvisoDeGestion } from '../avisoDeGestion'
@@ -43,6 +44,18 @@ interface ConfiguracionDeLaBandeja {
   puedeArchivar: boolean
 }
 
+/** T447 (enmienda 23, FR-303): lo resuelto por notificar y lo notificado, para mesa de partes y el responsable de área, no el director. */
+const PESTANAS_DE_LA_RESPUESTA: readonly PestanaDeBandeja[] = [
+  { vista: 'por_notificar', etiqueta: 'Por notificar', vacio: 'No hay expedientes por notificar.' },
+  { vista: 'notificados', etiqueta: 'Notificados', vacio: 'No hay expedientes notificados.' },
+]
+
+/** Lo que atiende el área: lo derivado y lo que está en atención (también el director con área, enmienda 19). */
+const PESTANAS_DEL_AREA: readonly PestanaDeBandeja[] = [
+  { vista: 'derivados', etiqueta: 'Derivados', vacio: 'No hay expedientes derivados.' },
+  { vista: 'en_atencion', etiqueta: 'En atención', vacio: 'No hay expedientes en atención.' },
+]
+
 const BANDEJAS: Record<'mesa_partes' | 'responsable_area' | 'director', ConfiguracionDeLaBandeja> = {
   mesa_partes: {
     titulo: 'Bandeja de mesa de partes',
@@ -50,15 +63,13 @@ const BANDEJAS: Record<'mesa_partes' | 'responsable_area' | 'director', Configur
     pestanas: [
       { vista: 'en_revision', etiqueta: 'En revisión', conteo: 'enRevision', vacio: 'No hay expedientes en revisión.' },
       { vista: 'observados', etiqueta: 'Observados', conteo: 'observados', vacio: 'No hay expedientes observados.' },
+      ...PESTANAS_DE_LA_RESPUESTA,
     ],
   },
   responsable_area: {
     titulo: 'Bandeja de su área',
     puedeArchivar: false,
-    pestanas: [
-      { vista: 'derivados', etiqueta: 'Derivados', vacio: 'No hay expedientes derivados.' },
-      { vista: 'en_atencion', etiqueta: 'En atención', vacio: 'No hay expedientes en atención.' },
-    ],
+    pestanas: [...PESTANAS_DEL_AREA, ...PESTANAS_DE_LA_RESPUESTA],
   },
   director: {
     titulo: 'Para aprobación y firma',
@@ -71,7 +82,7 @@ const BANDEJAS: Record<'mesa_partes' | 'responsable_area' | 'director', Configur
 const DIRECTOR_CON_AREA: ConfiguracionDeLaBandeja = {
   titulo: 'Bandeja de dirección',
   puedeArchivar: false,
-  pestanas: [...BANDEJAS.director.pestanas, ...BANDEJAS.responsable_area.pestanas],
+  pestanas: [...BANDEJAS.director.pestanas, ...PESTANAS_DEL_AREA],
 }
 
 /** La bandeja que corresponde a los roles de la cuenta; si la persona tiene varios, gana el de mesa de partes. */
@@ -210,7 +221,7 @@ function BandejaDelRol({ configuracion, cliente }: { configuracion: Configuracio
           <EstadoVacio titulo={pestana.vacio} />
         ) : (
           <>
-            <TablaDeExpedientes elementos={elementos} paraFirmar={pestana.vista === 'para_aprobacion'} alArchivar={puedeArchivar ? (elemento) => {
+            <TablaDeExpedientes elementos={elementos} vista={pestana.vista} alArchivar={puedeArchivar ? (elemento) => {
               archivar.reset()
               setPorArchivar(elemento)
             } : undefined} />
@@ -284,17 +295,28 @@ function AlertasDePlazo({ porVencer, vencidos }: { porVencer: number; vencidos: 
   )
 }
 
+/** La acción de cada fila según la vista: la pantalla que abre y su texto. */
+function accionDeLaFila(vista: VistaDeBandeja, expedienteId: string): { ruta: string; texto: string } {
+  if (vista === 'para_aprobacion') {
+    return { ruta: rutaDeResolver(expedienteId), texto: 'Revisar y firmar' }
+  }
+  if (vista === 'por_notificar') {
+    return { ruta: rutaDeNotificar(expedienteId), texto: 'Notificar' }
+  }
+  return { ruta: rutaDelExpedienteDeGestion(expedienteId), texto: 'Abrir' }
+}
+
 /**
- * Tabla de la bandeja. En «Para aprobación y firma» (T305) cada fila lleva «Revisar y firmar», que abre la pantalla 58, en lugar de
- * «Abrir»; el número sigue llevando al expediente.
+ * Tabla de la bandeja. En «Para aprobación y firma» (T305) cada fila lleva «Revisar y firmar», que abre la pantalla 58, y en «Por
+ * notificar» (T447) lleva «Notificar», que abre la 59, en lugar de «Abrir»; el número sigue llevando al expediente.
  */
 function TablaDeExpedientes({
   elementos,
-  paraFirmar,
+  vista,
   alArchivar,
 }: {
   elementos: readonly ElementoDeBandeja[]
-  paraFirmar: boolean
+  vista: VistaDeBandeja
   alArchivar: ((elemento: ElementoDeBandeja) => void) | undefined
 }) {
   return (
@@ -310,7 +332,9 @@ function TablaDeExpedientes({
           </tr>
         </thead>
         <tbody>
-          {elementos.map((elemento) => (
+          {elementos.map((elemento) => {
+            const accion = accionDeLaFila(vista, elemento.id)
+            return (
             <tr key={elemento.id} className="border-b border-filete align-top">
               <td className="px-2 py-2">
                 <Link to={rutaDelExpedienteDeGestion(elemento.id)} className="whitespace-nowrap underline">
@@ -331,11 +355,11 @@ function TablaDeExpedientes({
                 {/* T425: cada fila lleva «Abrir» como en el prototipo, solo o junto a «Archivar como no presentado». */}
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                   <Link
-                    to={paraFirmar ? rutaDeResolver(elemento.id) : rutaDelExpedienteDeGestion(elemento.id)}
-                    aria-label={`${paraFirmar ? 'Revisar y firmar' : 'Abrir'} el expediente ${elemento.numero}`}
+                    to={accion.ruta}
+                    aria-label={`${accion.texto} el expediente ${elemento.numero}`}
                     className="inline-flex min-h-11 items-center text-lacre underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta-sepia lg:whitespace-nowrap"
                   >
-                    {paraFirmar ? 'Revisar y firmar' : 'Abrir'}
+                    {accion.texto}
                   </Link>
                   {alArchivar !== undefined && elemento.subsanacionVencida === true && elemento.version !== undefined ? (
                     <Boton
@@ -349,7 +373,8 @@ function TablaDeExpedientes({
                 </div>
               </td>
             </tr>
-          ))}
+            )
+          })}
         </tbody>
       </table>
     </div>

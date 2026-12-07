@@ -108,6 +108,9 @@ export const MENSAJES_POR_CODIGO: Readonly<Record<string, string>> = {
   area_sin_personal: 'Nadie atiende esa área en este momento. Elija otra área o pida al administrador que asigne a alguien.',
   expediente_propio: 'No puede gestionar un expediente propio ni uno presentado para usted. Pida a otra persona del personal que lo atienda.',
   documento_de_respuesta_requerido: 'Falta el documento de respuesta. Adjunte el documento antes de continuar.',
+  // T447 (enmienda 23, FR-304): la huella recalculada del documento no coincide con la de la firma.
+  documento_alterado:
+    'El documento firmado cambió después de la firma y no se puede notificar. Devuelva el expediente para que se vuelva a firmar.',
   reembolso_no_permitido: 'No se puede solicitar este reembolso porque ya se solicitó o ya se realizó. Revise el estado del pago.',
   tramite_duplicado: 'Ya existe un trámite con ese nombre en la institución. Elija otro nombre.',
   // P120: Mercado Pago no respondió al iniciar el pago o al verificar las credenciales (503).

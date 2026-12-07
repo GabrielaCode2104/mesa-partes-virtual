@@ -2,7 +2,9 @@
  * Expediente y hoja de ruta para el personal (pantalla 55, T292, FR-228 a FR-240, FR-243, FR-266). Muestra a quien presentó y al
  * estudiante, el plazo, la ruta sugerida, la hoja de ruta, los documentos y la observación vigente, y ofrece solo las acciones que
  * la API permite al rol según el estado. Verificar y observar se hacen en sus propias pantallas, a las que lleva «Verificar los
- * requisitos». Cada acción envía la versión que vio la persona y, si otra persona cambió el expediente, lo explica (FR-238).
+ * requisitos». Cada acción envía la versión que vio la persona y, si otra persona cambió el expediente, lo explica (FR-238). Desde
+ * T448 y T447 lleva a la pantalla 58 («Revisar y firmar») y a la 59 («Notificar al administrado» o «Ver la notificación»), devuelve
+ * un resuelto para corregir la respuesta y archiva un notificado con su motivo (enmienda 23).
  */
 import { useQueryClient } from '@tanstack/react-query'
 import { useState, type ChangeEvent } from 'react'
@@ -23,7 +25,7 @@ import {
 } from '../../../api/gestion'
 import { megabytes } from '../../../api/presentacion'
 import { Aviso, Boton, Sello } from '../../../componentes'
-import { rutaDeResolver, rutaDeVerificarYDerivar } from '../../../rutas/areas'
+import { rutaDeNotificar, rutaDeResolver, rutaDeVerificarYDerivar } from '../../../rutas/areas'
 import { mensajeDe } from '../../institucion/comunes'
 import { DialogoDeMotivo } from '../DialogoDeMotivo'
 import {
@@ -75,7 +77,7 @@ export function PantallaDeExpedienteDeGestion({
   )
 }
 
-type Dialogo = 'devolver' | 'archivar' | null
+type Dialogo = 'devolver' | 'archivar' | 'archivar_notificado' | null
 
 function Contenido({
   expediente,
@@ -105,12 +107,19 @@ function Contenido({
   const ofrece = {
     verificar: acciones.includes('verificar_y_derivar'),
     resolver: acciones.includes('resolver'),
+    // T447 (enmienda 23, FR-303): notificar el resuelto, ver la notificación y archivar el notificado con su motivo.
+    notificar: acciones.includes('notificar') && expediente.estado === 'resuelto',
+    verNotificacion: expediente.notificacion !== undefined,
     tomar: acciones.includes('tomar'),
     devolver: acciones.includes('devolver'),
     enviar: acciones.includes('enviar_a_aprobacion'),
     archivar: archivable,
+    archivarNotificado: acciones.includes('archivar') && expediente.estado === 'notificado',
   }
   const hayAcciones = Object.values(ofrece).some(Boolean)
+  // Un resuelto vuelve al área que preparó la respuesta para corregirla y volver a firmarla (FR-302).
+  const corregirRespuesta = expediente.estado === 'resuelto'
+  const textoDeDevolver = corregirRespuesta ? 'Devolver para corregir la respuesta' : 'Devolver al área anterior'
 
   /** Con la respuesta de la acción el expediente queda al día sin volver a pedirlo, y las bandejas ya se invalidaron. */
   function alTerminar(mensaje: string) {
@@ -290,6 +299,21 @@ function Contenido({
           </div>
         ) : null}
 
+        {/* La pantalla 59 se abre en la misma pestaña (FR-289), para notificar o para ver la notificación y sus avisos (FR-306). */}
+        {ofrece.notificar ? (
+          <div>
+            <Boton asChild>
+              <Link to={rutaDeNotificar(expediente.id)}>Notificar al administrado</Link>
+            </Boton>
+          </div>
+        ) : ofrece.verNotificacion ? (
+          <div>
+            <Boton asChild variante="secundario">
+              <Link to={rutaDeNotificar(expediente.id)}>Ver la notificación</Link>
+            </Boton>
+          </div>
+        ) : null}
+
         {ofrece.enviar ? (
           <div className="flex flex-col gap-2">
             <label htmlFor="respuesta-pdf" className="text-base font-semibold">
@@ -327,7 +351,18 @@ function Contenido({
                 setDialogo('devolver')
               }}
             >
-              Devolver al área anterior
+              {textoDeDevolver}
+            </Boton>
+          ) : null}
+          {ofrece.archivarNotificado ? (
+            <Boton
+              variante="secundario"
+              onClick={() => {
+                archivar.reset()
+                setDialogo('archivar_notificado')
+              }}
+            >
+              Archivar el expediente
             </Boton>
           ) : null}
           {ofrece.archivar ? (
@@ -346,14 +381,33 @@ function Contenido({
 
       {dialogo === 'devolver' ? (
         <DialogoDeMotivo
-          titulo="Devolver al área anterior"
+          titulo={textoDeDevolver}
           accion="Devolver"
           enviando={devolver.isPending}
           error={devolver.isError ? mensajeDe(devolver.error) : null}
           alConfirmar={(motivo) =>
             devolver.mutate(
               { expedienteId: expediente.id, versionEsperada: expediente.version, motivo },
-              { onSuccess: alTerminar(`Devolvió el expediente ${expediente.numero} al área anterior.`) },
+              {
+                onSuccess: alTerminar(
+                  `Devolvió el expediente ${expediente.numero} ${corregirRespuesta ? 'para corregir la respuesta' : 'al área anterior'}.`,
+                ),
+              },
+            )
+          }
+          alCerrar={() => setDialogo(null)}
+        />
+      ) : null}
+      {dialogo === 'archivar_notificado' ? (
+        <DialogoDeMotivo
+          titulo="Archivar el expediente"
+          accion="Archivar"
+          enviando={archivar.isPending}
+          error={archivar.isError ? mensajeDe(archivar.error) : null}
+          alConfirmar={(motivo) =>
+            archivar.mutate(
+              { expedienteId: expediente.id, versionEsperada: expediente.version, motivo },
+              { onSuccess: alTerminar(`Archivó el expediente ${expediente.numero}.`) },
             )
           }
           alCerrar={() => setDialogo(null)}

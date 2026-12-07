@@ -12,7 +12,7 @@ export type ElementoDeBandeja = components['schemas']['BandejaElemento']
 export type PaginaDeBandeja = components['schemas']['BandejaPagina']
 export type ExpedienteDeGestion = components['schemas']['ExpedienteDeGestion']
 export type AdjuntoDeGestion = components['schemas']['Adjunto']
-export type VistaDeBandeja = 'en_revision' | 'observados' | 'derivados' | 'en_atencion' | 'para_aprobacion'
+export type VistaDeBandeja = 'en_revision' | 'observados' | 'derivados' | 'en_atencion' | 'para_aprobacion' | 'por_notificar' | 'notificados'
 
 type ClienteDeLaApi = typeof clienteDeApi
 
@@ -148,6 +148,24 @@ export function useResolverExpediente(cliente: ClienteDeLaApi = clienteDeApi) {
             entrada.resultado === 'denegado'
               ? { versionEsperada: entrada.versionEsperada, resultado: 'denegado', motivo: entrada.motivo ?? '' }
               : { versionEsperada: entrada.versionEsperada, resultado: 'aprobado' },
+        }),
+      ),
+    onSuccess: () => invalidarLasListas(consultas),
+  })
+}
+
+/**
+ * Notifica la respuesta firmada en la casilla del solicitante (T447, enmienda 23, FR-248 a FR-250, FR-303, FR-304): deposita, emite la
+ * constancia y deja los avisos de correo y SMS en la bandeja de salida.
+ */
+export function useNotificarExpediente(cliente: ClienteDeLaApi = clienteDeApi) {
+  const consultas = useQueryClient()
+  return useMutation({
+    mutationFn: (entrada: { expedienteId: string; versionEsperada: number }) =>
+      resolver(
+        cliente.POST('/gestion/expedientes/{expedienteId}/notificar', {
+          params: { path: { expedienteId: entrada.expedienteId } },
+          body: { versionEsperada: entrada.versionEsperada },
         }),
       ),
     onSuccess: () => invalidarLasListas(consultas),

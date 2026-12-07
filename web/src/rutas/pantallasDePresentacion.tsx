@@ -5,6 +5,7 @@
 import { Navigate, useParams, useSearchParams } from 'react-router'
 import type { crearClienteDeApi } from '../api/cliente'
 import { PantallaDeConstancia } from '../areas/administrado/expedientes/PantallaDeConstancia'
+import { PantallaDeNotificacionRecibida } from '../areas/administrado/expedientes/PantallaDeNotificacionRecibida'
 import { PantallaDeSeguimiento } from '../areas/administrado/expedientes/PantallaDeSeguimiento'
 import { PantallaDeSubsanar } from '../areas/administrado/expedientes/PantallaDeSubsanar'
 import { PantallaDePago } from '../areas/administrado/pago/PantallaDePago'
@@ -74,6 +75,16 @@ export function RetornoDelPagoDeLaRuta({ cliente }: Propiedades) {
     <Navigate to={RUTAS.administrado.casilla} replace />
   ) : (
     <PantallaDeRetornoDelPago {...conCliente(cliente)} expedienteId={expedienteId} />
+  )
+}
+
+/** La respuesta notificada en la casilla (pantalla 47, T447). */
+export function NotificacionRecibidaDeLaRuta({ cliente }: Propiedades) {
+  const { notificacionId } = useParams()
+  return notificacionId === undefined ? (
+    <Navigate to={RUTAS.administrado.casilla} replace />
+  ) : (
+    <PantallaDeNotificacionRecibida {...conCliente(cliente)} notificacionId={notificacionId} />
   )
 }
 

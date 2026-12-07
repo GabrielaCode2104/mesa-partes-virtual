@@ -40,6 +40,7 @@ import { ErrorInesperado } from './ErrorInesperado'
 import {
   AdjuntarDeLaRuta,
   ConstanciaDeLaRuta,
+  NotificacionRecibidaDeLaRuta,
   DeclararDeLaRuta,
   PagoDeLaRuta,
   ParaQuienDeLaRuta,
@@ -47,7 +48,7 @@ import {
   SeguimientoDeLaRuta,
   SubsanarDeLaRuta,
 } from './pantallasDePresentacion'
-import { ExpedienteDeGestionDeLaRuta, ObservarDeLaRuta, ResolverDeLaRuta, VerificarYDerivarDeLaRuta } from './pantallasDeGestion'
+import { ExpedienteDeGestionDeLaRuta, NotificarDeLaRuta, ObservarDeLaRuta, ResolverDeLaRuta, VerificarYDerivarDeLaRuta } from './pantallasDeGestion'
 import {
   CatalogoDeLaInstitucion,
   DetalleDelTramiteDeLaRuta,
@@ -118,6 +119,11 @@ function rutasDeInstitucion(cliente?: ClienteDeApi): RouteObject[] {
             // Pantalla 46 (T293): subsanar la observación.
             { path: '/expedientes/:expedienteId/subsanar', element: <SubsanarDeLaRuta {...(cliente === undefined ? {} : { cliente })} /> },
             { path: '/constancias/:constanciaId', element: <ConstanciaDeLaRuta {...(cliente === undefined ? {} : { cliente })} /> },
+            // Pantalla 47 (T447): la respuesta notificada en la casilla; abrirla registra la lectura.
+            {
+              path: `${RUTAS.administrado.casilla}/notificaciones/:notificacionId`,
+              element: <NotificacionRecibidaDeLaRuta {...(cliente === undefined ? {} : { cliente })} />,
+            },
             // Pago (pantallas 41 a 43, T274): con sesión; el retorno de Mercado Pago solo consulta el estado guardado.
             { path: '/expedientes/:expedienteId/pagar', element: <PagoDeLaRuta {...(cliente === undefined ? {} : { cliente })} /> },
             { path: RUTAS.administrado.retornoDelPago, element: <RetornoDelPagoDeLaRuta {...(cliente === undefined ? {} : { cliente })} /> },
@@ -150,6 +156,8 @@ function rutasDeInstitucion(cliente?: ClienteDeApi): RouteObject[] {
                     { path: `${RUTAS.institucion.expedientes}/:expedienteId/observar`, element: <ObservarDeLaRuta {...(cliente === undefined ? {} : { cliente })} /> },
                     // Pantalla 58 (T305): aprobar o denegar y firmar.
                     { path: `${RUTAS.institucion.expedientes}/:expedienteId/resolver`, element: <ResolverDeLaRuta {...(cliente === undefined ? {} : { cliente })} /> },
+                    // Pantalla 59 (T447): notificar la respuesta o ver la notificación ya depositada.
+                    { path: `${RUTAS.institucion.expedientes}/:expedienteId/notificar`, element: <NotificarDeLaRuta {...(cliente === undefined ? {} : { cliente })} /> },
                   ],
                 },
               ],

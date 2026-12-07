@@ -15,7 +15,7 @@ import { ErrorDeApi } from '../../../api/errores'
 import { fechaDeLima, fechaYHoraDeLima } from '../../../api/formatoDeFechas'
 import { textoDelEstado, useMisConstancias, useMisExpedientes } from '../../../api/presentacion'
 import { AnchoDePantalla, Aviso, Boton, Filete, Sello } from '../../../componentes'
-import { RUTAS, rutaDeLaConstancia, rutaDelExpediente, rutaDelPago } from '../../../rutas/areas'
+import { RUTAS, rutaDeLaConstancia, rutaDeLaNotificacion, rutaDelExpediente, rutaDelPago } from '../../../rutas/areas'
 import { useAvisosPorSms } from '../../comun/ContextoDeInstitucion'
 import { porCorreoYSms } from '../../comun/avisosPorSms'
 import { TITULOS_DE_CONSTANCIA } from '../expedientes/PantallaDeSeguimiento'
@@ -188,7 +188,12 @@ function Avisos({ cliente }: { cliente: typeof clienteDeApi }) {
     return <p className="py-2 text-base text-tinta-suave">No tiene avisos. Aquí verá los avisos de la institución sobre sus trámites, como un plazo por vencer.</p>
   }
 
-  const abrirNotificacion = (notificacion: NotificacionDeCasilla) =>
+  const abrirNotificacion = (notificacion: NotificacionDeCasilla) => {
+    // T447: la respuesta se lee en su propia pantalla (47), que es la que registra la lectura al abrirse.
+    if (notificacion.tipo === 'respuesta') {
+      void navegar(rutaDeLaNotificacion(notificacion.id))
+      return
+    }
     abrir.mutate(notificacion.id, {
       onSuccess: () => {
         if (notificacion.expedienteId !== undefined) {
@@ -196,6 +201,7 @@ function Avisos({ cliente }: { cliente: typeof clienteDeApi }) {
         }
       },
     })
+  }
 
   return (
     <div className="flex flex-col gap-2">
