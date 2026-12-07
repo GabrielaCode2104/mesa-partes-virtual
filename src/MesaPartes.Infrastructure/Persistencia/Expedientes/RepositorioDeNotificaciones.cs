@@ -1,6 +1,8 @@
 using MesaPartes.Application.Notificaciones;
 using MesaPartes.Domain.Constancias;
+using MesaPartes.Domain.Documentos;
 using MesaPartes.Domain.Expedientes;
+using MesaPartes.Domain.Firmas;
 using MesaPartes.Domain.Identidad;
 using MesaPartes.Domain.Notificaciones;
 using Microsoft.EntityFrameworkCore;
@@ -53,7 +55,10 @@ public sealed class RepositorioDeNotificaciones(MesaPartesDbContext db) : IRepos
         return notificaciones.Where(n => casillas.Contains(n.CasillaId));
     }
 
-    /// <summary>Agrega a cada notificación el número de su expediente y su constancia de notificación, conservando el orden.</summary>
+    /// <summary>
+    /// Agrega a cada notificación el número de su expediente, su constancia de notificación, el estado de los mensajes de sus avisos
+    /// (enmienda 23, FR-306) y, si es la respuesta, la decisión firmada con el motivo descifrado y el documento, conservando el orden.
+    /// </summary>
     private async Task<List<NotificacionEnCasilla>> ArmarAsync(IQueryable<NotificacionDeCasilla> notificaciones, CancellationToken cancelacion)
     {
         var filas = await notificaciones
@@ -67,7 +72,45 @@ public sealed class RepositorioDeNotificaciones(MesaPartesDbContext db) : IRepos
                     .FirstOrDefault(),
             })
             .ToListAsync(cancelacion);
+
+        var estados = await EstadoDeLosAvisos.LeerAsync(
+            db, filas.SelectMany(f => new[] { f.Notificacion.MensajeCorreoId, f.Notificacion.MensajeSmsId }), cancelacion);
+        var respuestas = await RespuestasAsync([.. filas.Select(f => f.Notificacion)], cancelacion);
         return [.. filas.Select(f => new NotificacionEnCasilla(
-            f.Notificacion, NumeroDeExpediente.Crear(f.Numero.Anio, f.Numero.Numero).ToString(), f.ConstanciaId))];
+            f.Notificacion, NumeroDeExpediente.Crear(f.Numero.Anio, f.Numero.Numero).ToString(), f.ConstanciaId,
+            respuestas.GetValueOrDefault(f.Notificacion.Id),
+            EstadoDeLosAvisos.De(estados, f.Notificacion.MensajeCorreoId), EstadoDeLosAvisos.De(estados, f.Notificacion.MensajeSmsId)))];
+    }
+
+    /// <summary>
+    /// La decisión firmada de cada notificación de respuesta: la última firma de su documento, con el motivo descifrado al
+    /// materializarla, y el documento con su nombre descifrado.
+    /// </summary>
+    private async Task<Dictionary<Guid, RespuestaEnCasilla>> RespuestasAsync(
+        IReadOnlyList<NotificacionDeCasilla> notificaciones, CancellationToken cancelacion)
+    {
+        var deRespuesta = notificaciones.Where(n => n.Tipo == TipoDeNotificacion.Respuesta && n.AdjuntoId is not null).ToList();
+        if (deRespuesta.Count == 0)
+        {
+            return [];
+        }
+
+        var documentoIds = deRespuesta.Select(n => n.AdjuntoId!.Value).Distinct().ToList();
+        var documentos = await db.Set<Adjunto>().AsNoTracking().Where(a => documentoIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, cancelacion);
+        var firmas = (await db.Set<Firma>().AsNoTracking().Where(f => documentoIds.Contains(f.AdjuntoId)).ToListAsync(cancelacion))
+            .GroupBy(f => f.AdjuntoId)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(f => f.FirmadoEn).ThenByDescending(f => f.Id).First());
+
+        var respuestas = new Dictionary<Guid, RespuestaEnCasilla>();
+        foreach (var notificacion in deRespuesta)
+        {
+            var documentoId = notificacion.AdjuntoId!.Value;
+            if (firmas.TryGetValue(documentoId, out var firma) && documentos.TryGetValue(documentoId, out var documento))
+            {
+                respuestas[notificacion.Id] = new RespuestaEnCasilla(firma.Resultado, firma.Motivo, documento);
+            }
+        }
+
+        return respuestas;
     }
 }

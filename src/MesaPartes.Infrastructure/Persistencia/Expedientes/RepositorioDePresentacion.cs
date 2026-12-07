@@ -229,8 +229,12 @@ public sealed class RepositorioDeExpedientes(MesaPartesDbContext db) : Applicati
             .Select(n => (DateTimeOffset?)n.SurteEfectoEn)
             .SingleOrDefaultAsync(cancelacion);
 
-    /// <summary>Esqueleto de T441: la consulta llega con T444; mientras tanto ninguna respuesta figura como notificada.</summary>
-    public Task<Guid?> DocumentoNotificadoAsync(Guid expedienteId, CancellationToken cancelacion) => Task.FromResult<Guid?>(null);
+    /// <summary>El documento firmado que se notificó en la casilla (enmienda 23, T444); nulo si la respuesta no se notificó.</summary>
+    public Task<Guid?> DocumentoNotificadoAsync(Guid expedienteId, CancellationToken cancelacion)
+        => db.Set<Domain.Notificaciones.NotificacionDeCasilla>().AsNoTracking()
+            .Where(n => n.ExpedienteId == expedienteId && n.Tipo == Domain.Notificaciones.TipoDeNotificacion.Respuesta)
+            .Select(n => n.AdjuntoId)
+            .SingleOrDefaultAsync(cancelacion);
 
     /// <summary>Notificaciones de la institución activa por identificador, para las constancias de notificación (enmienda 20).</summary>
     public async Task<IReadOnlyDictionary<Guid, Domain.Notificaciones.NotificacionDeCasilla>> NotificacionesAsync(

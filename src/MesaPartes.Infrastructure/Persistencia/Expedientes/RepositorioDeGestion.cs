@@ -151,13 +151,30 @@ public sealed class RepositorioDeGestion(MesaPartesDbContext db) : IRepositorioD
             .Select(n => (DateTimeOffset?)n.SurteEfectoEn)
             .SingleOrDefaultAsync(cancelacion);
 
-    /// <summary>Esqueleto de T441: la consulta llega con T444; mientras tanto ningún expediente figura notificado.</summary>
-    public Task<NotificacionDeRespuesta?> NotificacionDeRespuestaAsync(Guid expedienteId, CancellationToken cancelacion)
-        => Task.FromResult<NotificacionDeRespuesta?>(null);
+    /// <summary>
+    /// La notificación de la respuesta del expediente (enmienda 23, T444) con su constancia de notificación y el estado de los
+    /// mensajes de sus avisos; nula si la respuesta no se notificó. Hay una sola por expediente (FR-307).
+    /// </summary>
+    public async Task<NotificacionDeRespuesta?> NotificacionDeRespuestaAsync(Guid expedienteId, CancellationToken cancelacion)
+    {
+        var notificacion = await db.Set<NotificacionDeCasilla>().AsNoTracking()
+            .SingleOrDefaultAsync(n => n.ExpedienteId == expedienteId && n.Tipo == TipoDeNotificacion.Respuesta, cancelacion);
+        if (notificacion is null)
+        {
+            return null;
+        }
+
+        var constancia = await db.Set<Domain.Constancias.Constancia>().AsNoTracking()
+            .SingleAsync(c => c.Tipo == Domain.Constancias.TipoDeConstancia.Notificacion && c.ReferenciaId == notificacion.Id, cancelacion);
+        var estados = await EstadoDeLosAvisos.LeerAsync(db, [notificacion.MensajeCorreoId, notificacion.MensajeSmsId], cancelacion);
+        return new NotificacionDeRespuesta(
+            notificacion, constancia, EstadoDeLosAvisos.De(estados, notificacion.MensajeCorreoId), EstadoDeLosAvisos.De(estados, notificacion.MensajeSmsId));
+    }
 
     /// <summary>
     /// Otra solicitud ganó si la versión del expediente ya no es la leída (concurrencia de EF) o si ya escribió la misma secuencia
-    /// de la hoja de ruta o la observación pendiente (índices únicos): la transacción de <c>SaveChanges</c> se revierte entera.
+    /// de la hoja de ruta, la observación pendiente o la notificación de la respuesta (índices únicos; FR-307): la transacción de
+    /// <c>SaveChanges</c> se revierte entera.
     /// </summary>
     public async Task<bool> GuardarCambiosAsync(CancellationToken cancelacion)
     {
@@ -174,7 +191,8 @@ public sealed class RepositorioDeGestion(MesaPartesDbContext db) : IRepositorioD
         catch (DbUpdateException excepcion) when (excepcion.InnerException is PostgresException
         {
             SqlState: PostgresErrorCodes.UniqueViolation,
-            ConstraintName: IndicesDeGestion.SecuenciaDeMovimiento or IndicesDeGestion.ObservacionPendienteUnica,
+            ConstraintName: IndicesDeGestion.SecuenciaDeMovimiento or IndicesDeGestion.ObservacionPendienteUnica
+                or NotificacionDeCasillaConfiguracion.RespuestaUnica,
         })
         {
             db.ChangeTracker.Clear();

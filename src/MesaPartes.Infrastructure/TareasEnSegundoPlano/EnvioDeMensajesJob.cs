@@ -2,7 +2,9 @@ using System.Text.Json;
 using Hangfire;
 using MesaPartes.Application.Mensajeria;
 using MesaPartes.Application.Puertos;
+using MesaPartes.Domain.Auditoria;
 using MesaPartes.Domain.Compartido;
+using MesaPartes.Domain.Notificaciones;
 using MesaPartes.Infrastructure.Mensajeria;
 using MesaPartes.Infrastructure.Persistencia;
 using MesaPartes.Infrastructure.Persistencia.Entidades;
@@ -28,6 +30,8 @@ public sealed partial class EnvioDeMensajesJob(
 {
     /// <summary>Intentos totales de envío, el primero incluido.</summary>
     public const int MaximoDeIntentos = 5;
+
+    private const string EntidadNotificacion = "notificacion";
 
     /// <summary>Segundos de espera antes de cada reintento: crece al cuádruple.</summary>
     public static IReadOnlyList<int> RetrasosEnSegundos { get; } = [30, 120, 480, 1920];
@@ -77,6 +81,7 @@ public sealed partial class EnvioDeMensajesJob(
             {
                 mensaje.Estado = MensajeSaliente.EstadoFallido;
                 BorrarParametros(mensaje);
+                await AuditarAvisoFallidoAsync(mensaje);
                 await db.SaveChangesAsync(CancellationToken.None);
                 await transaccion.CommitAsync(CancellationToken.None);
                 return;
@@ -87,6 +92,35 @@ public sealed partial class EnvioDeMensajesJob(
             throw new InvalidOperationException(
                 $"Falló el envío del mensaje {mensajeId} (intento {mensaje.Intentos}, {ex.GetType().Name}).");
         }
+    }
+
+    /// <summary>
+    /// Si el mensaje que agotó sus intentos es el aviso de una notificación de la casilla, lo registra en la auditoría como
+    /// <c>notificacion.aviso_fallido</c> sobre la notificación, en la misma transacción que deja el mensaje fallido (enmienda 23,
+    /// FR-249, FR-306). Lo registra el sistema, sin actor, y el motivo es solo el canal: nunca el destinatario. El evento se agrega
+    /// con los mismos campos que <c>RegistroDeAuditoria</c>, sin la huella de origen porque no hay solicitud.
+    /// </summary>
+    private async Task AuditarAvisoFallidoAsync(MensajeSaliente mensaje)
+    {
+        var notificacionId = await db.Set<NotificacionDeCasilla>().AsNoTracking()
+            .Where(n => n.MensajeCorreoId == mensaje.Id || n.MensajeSmsId == mensaje.Id)
+            .Select(n => (Guid?)n.Id)
+            .FirstOrDefaultAsync(CancellationToken.None);
+        if (notificacionId is null)
+        {
+            return;
+        }
+
+        db.Add(new EventoDeAuditoria
+        {
+            InstitucionId = mensaje.InstitucionId,
+            OcurrioEn = reloj.AhoraUtc,
+            Accion = CatalogoDeAcciones.NotificacionAvisoFallido,
+            EntidadTipo = EntidadNotificacion,
+            EntidadId = notificacionId,
+            Resultado = ResultadoDeAuditoria.Fallo,
+            Motivo = mensaje.Canal,
+        });
     }
 
     /// <summary>

@@ -1398,18 +1398,6 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("adjunto_id");
 
-                    b.Property<string>("AvisoCorreo")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("aviso_correo");
-
-                    b.Property<string>("AvisoSms")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("aviso_sms");
-
                     b.Property<Guid>("CasillaId")
                         .HasColumnType("uuid")
                         .HasColumnName("casilla_id");
@@ -1425,6 +1413,14 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                     b.Property<Guid>("InstitucionId")
                         .HasColumnType("uuid")
                         .HasColumnName("institucion_id");
+
+                    b.Property<Guid?>("MensajeCorreoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("mensaje_correo_id");
+
+                    b.Property<Guid?>("MensajeSmsId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("mensaje_sms_id");
 
                     b.Property<Guid?>("ObservacionId")
                         .HasColumnType("uuid")
@@ -1466,10 +1462,21 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                     b.HasIndex("ExpedienteId")
                         .HasDatabaseName("ix_notificaciones_casilla_expediente");
 
+                    b.HasIndex("MensajeCorreoId")
+                        .HasDatabaseName("ix_notificaciones_casilla_mensaje_correo_id");
+
+                    b.HasIndex("MensajeSmsId")
+                        .HasDatabaseName("ix_notificaciones_casilla_mensaje_sms_id");
+
                     b.HasIndex("ObservacionId")
                         .IsUnique()
                         .HasDatabaseName("ux_notificaciones_casilla_observacion")
                         .HasFilter("observacion_id IS NOT NULL");
+
+                    b.HasIndex("InstitucionId", "ExpedienteId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_notificaciones_casilla_respuesta")
+                        .HasFilter("tipo = 'respuesta'");
 
                     b.HasIndex("InstitucionId", "CasillaId", "DepositadaEn")
                         .IsDescending(false, false, true)
@@ -1477,9 +1484,7 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
 
                     b.ToTable("notificaciones_casilla", null, t =>
                         {
-                            t.HasCheckConstraint("ck_notificaciones_casilla_aviso_correo", "aviso_correo IN ('pendiente', 'enviado', 'fallido')");
-
-                            t.HasCheckConstraint("ck_notificaciones_casilla_aviso_sms", "aviso_sms IN ('pendiente', 'enviado', 'fallido')");
+                            t.HasCheckConstraint("ck_notificaciones_casilla_adjunto", "(tipo = 'respuesta') = (adjunto_id IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_notificaciones_casilla_efecto", "surte_efecto_en >= depositada_en");
 
@@ -2843,6 +2848,18 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_notificaciones_casilla_instituciones_institucion_id");
+
+                    b.HasOne("MesaPartes.Infrastructure.Persistencia.Entidades.MensajeSaliente", null)
+                        .WithMany()
+                        .HasForeignKey("MensajeCorreoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_notificaciones_casilla_mensajes_salientes_mensaje_correo_id");
+
+                    b.HasOne("MesaPartes.Infrastructure.Persistencia.Entidades.MensajeSaliente", null)
+                        .WithMany()
+                        .HasForeignKey("MensajeSmsId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_notificaciones_casilla_mensajes_salientes_mensaje_sms_id");
 
                     b.HasOne("MesaPartes.Domain.Expedientes.Observacion", null)
                         .WithMany()

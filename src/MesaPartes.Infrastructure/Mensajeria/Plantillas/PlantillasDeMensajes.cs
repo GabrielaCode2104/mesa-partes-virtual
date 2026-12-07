@@ -37,6 +37,7 @@ public static class PlantillasDeMensajes
         [PlantillasDeLaPresentacion.ExpedientePresentado] = ["numero", "tramite", "institucion"],
         [Application.Pagos.PlantillasDePagos.PagoAprobado] = ["numero", "tramite", "monto", "institucion"], // T271
         [Application.Gestion.PlantillasDeGestion.ExpedienteObservado] = ["numero"], // T290, sin el motivo; surte_efecto es opcional (T407)
+        [Application.Gestion.PlantillasDeGestion.RespuestaNotificada] = ["numero", "surte_efecto"], // T444, sin el resultado ni el motivo
     };
 
     /// <summary>Indica si la plantilla existe.</summary>
@@ -133,6 +134,15 @@ public static class PlantillasDeMensajes
                         (conEfecto ? $"La notificación surte efecto el {efecto}. El plazo para subsanar corre desde esa fecha. " : string.Empty) +
                         "Mientras tanto, el plazo de atención de su trámite queda suspendido.",
                 }),
+            // Enmienda 23 (FR-249, FR-251, FR-305): la respuesta está en la casilla; nunca dice si se aprobó o se denegó.
+            Application.Gestion.PlantillasDeGestion.RespuestaNotificada => new MensajeRenderizado(
+                $"Respuesta de su expediente {parametros["numero"]}",
+                esSms
+                    ? $"Mesa de Partes Virtual: la respuesta de su expediente {parametros["numero"]} está en su casilla. La notificación " +
+                      $"surte efecto el {parametros["surte_efecto"]}."
+                    : $"La respuesta de su expediente {parametros["numero"]} está en su casilla. La notificación surte efecto el " +
+                      $"{parametros["surte_efecto"]}. Desde esa fecha tiene cinco días hábiles para confirmar que la recibió. Basta con " +
+                      "abrirla en su casilla."),
             _ => throw new ArgumentException($"La plantilla '{plantilla}' no existe.", nameof(plantilla)),
         };
     }

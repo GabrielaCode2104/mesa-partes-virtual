@@ -62,4 +62,40 @@ public sealed class PlantillasDeGestionTests
 
         Assert.DoesNotContain("surte efecto", mensaje.Texto, StringComparison.Ordinal);
     }
+
+    // T444 (enmienda 23, FR-249, FR-251, FR-305): el aviso de la respuesta dice el número y cuándo surte efecto, sin el resultado.
+
+    [Fact]
+    public void La_plantilla_de_la_respuesta_exige_el_numero_y_la_fecha_de_efecto()
+    {
+        Assert.True(PlantillasDeMensajes.Existe(PlantillasDeGestion.RespuestaNotificada));
+        PlantillasDeMensajes.Validar(PlantillasDeGestion.RespuestaNotificada, ConFechaDeEfecto);
+        Assert.Throws<ArgumentException>(() => PlantillasDeMensajes.Validar(PlantillasDeGestion.RespuestaNotificada, Parametros));
+    }
+
+    [Theory]
+    [InlineData(CanalDeMensaje.Correo)]
+    [InlineData(CanalDeMensaje.Sms)]
+    public void El_aviso_de_la_respuesta_dice_el_numero_y_cuando_surte_efecto_sin_el_resultado(CanalDeMensaje canal)
+    {
+        var mensaje = PlantillasDeMensajes.Renderizar(PlantillasDeGestion.RespuestaNotificada, canal, ConFechaDeEfecto);
+
+        Assert.Contains("2026-000007", mensaje.Texto, StringComparison.Ordinal);
+        Assert.Contains("surte efecto el 07/09/2026 8:00", mensaje.Texto, StringComparison.Ordinal);
+        Assert.Contains("casilla", mensaje.Texto, StringComparison.Ordinal);
+        foreach (var texto in new[] { mensaje.Asunto, mensaje.Texto })
+        {
+            Assert.DoesNotContain("aprob", texto, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("deneg", texto, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public void El_correo_de_la_respuesta_explica_los_cinco_dias_habiles_para_confirmar()
+    {
+        var mensaje = PlantillasDeMensajes.Renderizar(PlantillasDeGestion.RespuestaNotificada, CanalDeMensaje.Correo, ConFechaDeEfecto);
+
+        Assert.Contains("2026-000007", mensaje.Asunto, StringComparison.Ordinal);
+        Assert.Contains("cinco días hábiles", mensaje.Texto, StringComparison.Ordinal);
+    }
 }
