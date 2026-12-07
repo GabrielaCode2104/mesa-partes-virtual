@@ -119,6 +119,11 @@ export function rutaDeVerificarYDerivar(expedienteId: string): string {
   return `${rutaDelExpedienteDeGestion(expedienteId)}/verificar`
 }
 
+/** Aprobar o denegar y firmar (pantalla 58, T305); la bandeja de dirección la abre con «Revisar y firmar». */
+export function rutaDeResolver(expedienteId: string): string {
+  return `${rutaDelExpedienteDeGestion(expedienteId)}/resolver`
+}
+
 /** Observar el expediente (pantalla 56, T292), con los requisitos no conformes ya marcados (`?requisito=clave`, FR-266). */
 export function rutaDeObservar(expedienteId: string, requisitos: readonly string[] = []): string {
   const consulta = new URLSearchParams(requisitos.map((requisito) => ['requisito', requisito])).toString()

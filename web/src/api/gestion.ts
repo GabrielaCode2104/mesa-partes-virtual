@@ -133,6 +133,27 @@ export function useEnviarAAprobacion(cliente: ClienteDeLaApi = clienteDeApi) {
   })
 }
 
+/**
+ * Aprueba o deniega y firma con firma electrónica simple (T305, FR-246, FR-247). El motivo solo viaja al denegar: con aprobar la API
+ * lo rechaza, así que no se envía.
+ */
+export function useResolverExpediente(cliente: ClienteDeLaApi = clienteDeApi) {
+  const consultas = useQueryClient()
+  return useMutation({
+    mutationFn: (entrada: { expedienteId: string; versionEsperada: number; resultado: 'aprobado' | 'denegado'; motivo?: string }) =>
+      resolver(
+        cliente.POST('/gestion/expedientes/{expedienteId}/resolver', {
+          params: { path: { expedienteId: entrada.expedienteId } },
+          body:
+            entrada.resultado === 'denegado'
+              ? { versionEsperada: entrada.versionEsperada, resultado: 'denegado', motivo: entrada.motivo ?? '' }
+              : { versionEsperada: entrada.versionEsperada, resultado: 'aprobado' },
+        }),
+      ),
+    onSuccess: () => invalidarLasListas(consultas),
+  })
+}
+
 export type Verificacion = { clave: string; conforme: boolean }
 
 /** Verifica los requisitos y deriva el expediente al área elegida, con el motivo si se aparta de la ruta sugerida (FR-229, FR-236). */

@@ -18,7 +18,7 @@ import {
 import { fechaDeLima, fechaYHoraDeLima } from '../../../api/formatoDeFechas'
 import { clienteDeApi } from '../../../api/cliente'
 import { Aviso, Boton, EstadoVacio, Sello } from '../../../componentes'
-import { rutaDelExpedienteDeGestion } from '../../../rutas/areas'
+import { rutaDeResolver, rutaDelExpedienteDeGestion } from '../../../rutas/areas'
 import { ErrorDeCarga, mensajeDe, SinSesion } from '../../institucion/comunes'
 import { useCuentaDelPersonal } from '../../institucion/GuardiaDelPanel'
 import { leerAvisoDeGestion } from '../avisoDeGestion'
@@ -210,7 +210,7 @@ function BandejaDelRol({ configuracion, cliente }: { configuracion: Configuracio
           <EstadoVacio titulo={pestana.vacio} />
         ) : (
           <>
-            <TablaDeExpedientes elementos={elementos} alArchivar={puedeArchivar ? (elemento) => {
+            <TablaDeExpedientes elementos={elementos} paraFirmar={pestana.vista === 'para_aprobacion'} alArchivar={puedeArchivar ? (elemento) => {
               archivar.reset()
               setPorArchivar(elemento)
             } : undefined} />
@@ -284,7 +284,19 @@ function AlertasDePlazo({ porVencer, vencidos }: { porVencer: number; vencidos: 
   )
 }
 
-function TablaDeExpedientes({ elementos, alArchivar }: { elementos: readonly ElementoDeBandeja[]; alArchivar: ((elemento: ElementoDeBandeja) => void) | undefined }) {
+/**
+ * Tabla de la bandeja. En «Para aprobación y firma» (T305) cada fila lleva «Revisar y firmar», que abre la pantalla 58, en lugar de
+ * «Abrir»; el número sigue llevando al expediente.
+ */
+function TablaDeExpedientes({
+  elementos,
+  paraFirmar,
+  alArchivar,
+}: {
+  elementos: readonly ElementoDeBandeja[]
+  paraFirmar: boolean
+  alArchivar: ((elemento: ElementoDeBandeja) => void) | undefined
+}) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full border-collapse text-left text-base">
@@ -319,11 +331,11 @@ function TablaDeExpedientes({ elementos, alArchivar }: { elementos: readonly Ele
                 {/* T425: cada fila lleva «Abrir» como en el prototipo, solo o junto a «Archivar como no presentado». */}
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                   <Link
-                    to={rutaDelExpedienteDeGestion(elemento.id)}
-                    aria-label={`Abrir el expediente ${elemento.numero}`}
-                    className="inline-flex min-h-11 items-center text-lacre underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta-sepia"
+                    to={paraFirmar ? rutaDeResolver(elemento.id) : rutaDelExpedienteDeGestion(elemento.id)}
+                    aria-label={`${paraFirmar ? 'Revisar y firmar' : 'Abrir'} el expediente ${elemento.numero}`}
+                    className="inline-flex min-h-11 items-center text-lacre underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta-sepia lg:whitespace-nowrap"
                   >
-                    Abrir
+                    {paraFirmar ? 'Revisar y firmar' : 'Abrir'}
                   </Link>
                   {alArchivar !== undefined && elemento.subsanacionVencida === true && elemento.version !== undefined ? (
                     <Boton

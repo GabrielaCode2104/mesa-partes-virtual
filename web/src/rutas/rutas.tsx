@@ -47,7 +47,7 @@ import {
   SeguimientoDeLaRuta,
   SubsanarDeLaRuta,
 } from './pantallasDePresentacion'
-import { ExpedienteDeGestionDeLaRuta, ObservarDeLaRuta, VerificarYDerivarDeLaRuta } from './pantallasDeGestion'
+import { ExpedienteDeGestionDeLaRuta, ObservarDeLaRuta, ResolverDeLaRuta, VerificarYDerivarDeLaRuta } from './pantallasDeGestion'
 import {
   CatalogoDeLaInstitucion,
   DetalleDelTramiteDeLaRuta,
@@ -148,6 +148,8 @@ function rutasDeInstitucion(cliente?: ClienteDeApi): RouteObject[] {
                     { path: `${RUTAS.institucion.expedientes}/:expedienteId`, element: <ExpedienteDeGestionDeLaRuta {...(cliente === undefined ? {} : { cliente })} /> },
                     { path: `${RUTAS.institucion.expedientes}/:expedienteId/verificar`, element: <VerificarYDerivarDeLaRuta {...(cliente === undefined ? {} : { cliente })} /> },
                     { path: `${RUTAS.institucion.expedientes}/:expedienteId/observar`, element: <ObservarDeLaRuta {...(cliente === undefined ? {} : { cliente })} /> },
+                    // Pantalla 58 (T305): aprobar o denegar y firmar.
+                    { path: `${RUTAS.institucion.expedientes}/:expedienteId/resolver`, element: <ResolverDeLaRuta {...(cliente === undefined ? {} : { cliente })} /> },
                   ],
                 },
               ],
