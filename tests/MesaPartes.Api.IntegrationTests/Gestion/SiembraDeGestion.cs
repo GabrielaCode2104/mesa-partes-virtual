@@ -108,12 +108,15 @@ internal sealed class SiembraDeGestion
         return (Guid)(await comando.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
     }
 
-    /// <summary>La administrada presenta el trámite para sí con la solicitud adjunta; devuelve el expediente.</summary>
-    public async Task<Guid> PresentarAsync(string? cookie = null)
+    /// <summary>
+    /// La administrada presenta el trámite con la solicitud adjunta; devuelve el expediente. Sin <paramref name="cuerpo"/> lo
+    /// presenta para sí; con él, el borrador lleva ese cuerpo (por ejemplo, una representación).
+    /// </summary>
+    public async Task<Guid> PresentarAsync(string? cookie = null, object? cuerpo = null)
     {
         cookie ??= CookieDeAdministrada;
         var borrador = await _escenario.PedirAsync(HttpMethod.Post, "/presentaciones/borradores", Subdominio,
-            new { tramiteId = Tramite, paraQuien = "propio", condicionPropia = new { situacion = "exalumno", anioEgreso = 2019 } }, cookie);
+            cuerpo ?? new { tramiteId = Tramite, paraQuien = "propio", condicionPropia = new { situacion = "exalumno", anioEgreso = 2019 } }, cookie);
         Assert.Equal(HttpStatusCode.Created, borrador.StatusCode);
         var json = await EscenarioDeInvitaciones.JsonAsync(borrador);
         var id = json.GetProperty("id").GetGuid();
