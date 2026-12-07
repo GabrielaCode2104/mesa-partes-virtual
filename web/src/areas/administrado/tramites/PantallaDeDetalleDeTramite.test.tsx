@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { columnaDe, problema, renderizar, simularApi } from '../../../pruebas/ayudas'
+import { problema, renderizar, simularApi } from '../../../pruebas/ayudas'
 import { PantallaDeDetalleDeTramite } from './PantallaDeDetalleDeTramite'
 
 const ID = '0197a4e0-7c1d-7a35-9d2b-3f6a1c8e5b61'
@@ -43,19 +43,34 @@ describe('PantallaDeDetalleDeTramite', () => {
     expect(screen.getByText('Dirección')).toBeInTheDocument()
   })
 
-  it('en el escritorio el detalle va a la izquierda y los requisitos con el botón a la derecha (T382, RNF-30)', async () => {
+  it('T414: en escritorio es un ancho de 65 rem con migas, los requisitos a la izquierda y la tarjeta lateral con el botón al ancho de su texto (RNF-31)', async () => {
     mostrar()
     await screen.findByRole('heading', { level: 1, name: 'Traslado' })
 
-    const izquierda = within(columnaDe('izquierda'))
-    expect(izquierda.getByRole('heading', { level: 1, name: 'Traslado' })).toBeInTheDocument()
-    expect(izquierda.getByText('S/ 20.00')).toBeInTheDocument()
-    expect(izquierda.getByText('7 días hábiles')).toBeInTheDocument()
-    expect(izquierda.queryByRole('list', { name: 'Requisitos' })).not.toBeInTheDocument()
+    expect(document.querySelector('[data-ancho="catalogo"]')).toHaveClass('lg:max-w-[65rem]')
+    const migas = screen.getByRole('navigation', { name: 'Ruta de navegación' })
+    expect(within(migas).getByRole('link', { name: 'Inicio' })).toHaveAttribute('href', '/')
+    expect(within(migas).getByRole('link', { name: 'Trámites' })).toHaveAttribute('href', '/tramites')
+    expect(within(migas).getByText('Traslado')).toHaveAttribute('aria-current', 'page')
 
-    const derecha = within(columnaDe('derecha'))
-    expect(derecha.getByRole('list', { name: 'Requisitos' })).toBeInTheDocument()
-    expect(derecha.getByRole('link', { name: 'Presentar este trámite' })).toBeInTheDocument()
+    const lateral = within(screen.getByRole('complementary', { name: 'Resumen del trámite' }))
+    expect(lateral.getByText('Costo')).toBeInTheDocument()
+    expect(lateral.getByText('S/ 20.00')).toBeInTheDocument()
+    expect(lateral.getByText('Plazo')).toBeInTheDocument()
+    expect(lateral.getByText('7 días hábiles')).toBeInTheDocument()
+    expect(lateral.getByText('Área')).toBeInTheDocument()
+    expect(lateral.getByText('Dirección')).toBeInTheDocument()
+    expect(lateral.getByRole('link', { name: 'Presentar este trámite' })).toHaveClass('lg:w-auto')
+    expect(lateral.getByText('Si el trámite se deniega, el pago no se devuelve automáticamente.')).toBeInTheDocument()
+    expect(lateral.queryByRole('list', { name: 'Requisitos' })).not.toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Requisitos' })).toBeInTheDocument()
+  })
+
+  it('T414: un trámite gratuito no avisa que el pago no se devuelve', async () => {
+    mostrar({ [OBTENER]: () => Response.json({ ...TRAMITE, costo: '0.00' }) })
+
+    expect(await screen.findByText('Gratuito')).toBeInTheDocument()
+    expect(screen.queryByText(/el pago no se devuelve/)).not.toBeInTheDocument()
   })
 
   it('lista los requisitos y marca el condicional como «solo si presenta un apoderado»', async () => {
