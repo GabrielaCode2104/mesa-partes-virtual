@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Configurar segundo factor en laptop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400;700&amp;family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#EFE6D2}
+a{color:#7A2E22}a:hover{color:#5A1F16}
+:focus-visible{outline:3px solid #1F4E79;outline-offset:2px}
+input{font-family:'Source Serif 4',serif;font-size:17px;color:#3B2A1A;background:#FBF6EC;border:1px solid #7A5B36;border-radius:6px;padding:12px;box-sizing:border-box;min-height:48px;width:200px;letter-spacing:4px;text-align:center}
+.dbtn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 28px;box-sizing:border-box;background:#7A2E22;color:#FBF6EC;border:none;border-radius:6px;font-family:'Source Serif 4',serif;font-size:17px;font-weight:600;text-decoration:none;cursor:pointer}
+.dbtn:hover{color:#FBF6EC}
+.dbtn2{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;box-sizing:border-box;background:none;color:#3B2A1A;border:1px solid #7A5B36;border-radius:6px;font-family:'Source Serif 4',serif;font-size:15px;cursor:pointer}
+.num{flex:none;width:30px;height:30px;border-radius:50%;background:#7A2E22;color:#FBF6EC;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600}
+.paso{display:flex;gap:14px;align-items:flex-start}
+.paso h2{margin:3px 0 0;font-size:17px;font-weight:600}
+.paso p{margin:4px 0 0;font-size:15px;line-height:1.5;color:#5C4630}
+</style>
+</helmet>
+<div style="min-height: 860px; background: #EFE6D2; color: #3B2A1A; font-family: 'Source Serif 4', serif; display: flex; flex-direction: column">
+<header style="display: flex; align-items: center; gap: 12px; padding: 16px 40px; background: #F3EBDD; border-bottom: 1px solid #C9B793">
+<div aria-hidden="true" style="width: 40px; height: 40px; flex: none; border-radius: 50%; border: 2px solid {{accent}}; color: {{accent}}; display: flex; align-items: center; justify-content: center; font-family: 'Libre Baskerville', serif; font-size: 14px">LA</div>
+<p style="margin: 0; font-family: 'Libre Baskerville', serif; font-size: 16px">I.E. Demo Los Andes</p>
+<p style="margin: 0 0 0 auto; font-size: 14px; color: #5C4630">Seguridad de la cuenta</p>
+</header>
+<main style="flex: 1; display: flex; justify-content: center; padding: 48px 24px">
+<div style="width: 100%; max-width: 560px; box-sizing: border-box; background: #F3EBDD; border: 1px solid #C9B793; border-radius: 10px; padding: 36px 40px; display: flex; flex-direction: column; gap: 26px; align-self: flex-start">
+<div>
+<h1 style="margin: 0; font-family: 'Libre Baskerville', serif; font-size: 22px; font-weight: 400; line-height: 1.3">Configure su verificación en dos pasos</h1>
+<p style="margin: 8px 0 0; font-size: 15px; line-height: 1.5; color: #5C4630">Es obligatoria para el personal de la institución y opcional para los administrados.</p>
+</div>
+<div class="paso"><div class="num">1</div><div><h2>Abra una aplicación autenticadora</h2><p>Use la que ya tenga en su celular o instale una desde su tienda de aplicaciones.</p></div></div>
+<div class="paso"><div class="num">2</div><div style="flex: 1; min-width: 0"><h2>Escanee el código QR</h2>
+<div style="display: flex; justify-content: center; margin-top: 14px"><svg role="img" aria-label="Código QR para la aplicación autenticadora" width="168" height="168" viewBox="-2 -2 29 29" style="background: #FBF6EC; border: 1px solid #7A5B36; border-radius: 6px"><path d="{{ qrPath }}" fill="#3B2A1A" fill-rule="evenodd"></path></svg></div>
+<p style="margin-top: 14px">¿No puede escanearlo? Escriba esta clave en la aplicación.</p>
+<div style="display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin-top: 8px"><code style="display: block; width: 100%; box-sizing: border-box; padding: 12px 14px; background: #FBF6EC; border: 1px solid #C9B793; border-radius: 6px; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 15px; font-weight: 600; text-align: center; word-spacing: 6px; white-space: nowrap">VNGO RMLP C4QX RLMN CDB7 GQGP SA5Z O6Y6</code><button type="button" class="dbtn2">Copiar la clave</button></div>
+<p>En la aplicación la cuenta aparecerá como «Mesa de Partes Virtual · losandes», con su correo. El DNI no se registra en la aplicación.</p></div></div>
+<div class="paso"><div class="num">3</div><div style="flex: 1"><h2>Escriba el código de 6 dígitos</h2>
+<p>Confirma que la aplicación quedó vinculada.</p>
+<div style="margin-top: 10px"><label for="codigo" style="position: absolute; left: -9999px">Código de 6 dígitos</label><input id="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" value="731204"></div></div></div>
+<div style="display: flex; justify-content: flex-end; padding-top: 6px; border-top: 1px solid #D8C8A6"><a class="dbtn" href="CodigosRecuperacion.dc.html" style="margin-top: 20px">Confirmar y activar</a></div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#1F4E79","options":["#1F4E79","#2F4A3A","#7A2E22","#5B3A6E"]},"$preview":{"width":1280,"height":960}}'>
+class Component extends DCLogic {
+renderVals() {
+const n = 25;
+let s = 7;
+const rnd = () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
+const cerca = (x, y) => (x < 8 && y < 8) || (x > n - 9 && y < 8) || (x < 8 && y > n - 9);
+let d = '';
+for (let y = 0; y < n; y++) {
+for (let x = 0; x < n; x++) {
+if (cerca(x, y)) continue;
+if (rnd() > 0.52) d += 'M' + x + ' ' + y + 'h1v1h-1z';
+}
+}
+[[0, 0], [n - 7, 0], [0, n - 7]].forEach((p) => {
+d += 'M' + p[0] + ' ' + p[1] + 'h7v7h-7z M' + (p[0] + 1) + ' ' + (p[1] + 1) + 'h5v5h-5z M' + (p[0] + 2) + ' ' + (p[1] + 2) + 'h3v3h-3z ';
+});
+return { accent: this.props.accent ?? '#1F4E79', qrPath: d };
+}
+}
+</script>
+</body>
+</html>

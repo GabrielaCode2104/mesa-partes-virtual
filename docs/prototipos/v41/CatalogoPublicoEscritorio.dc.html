@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Catálogo de trámites en laptop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400;700&amp;family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#EFE6D2}
+a{color:#7A2E22}a:hover{color:#5A1F16}
+:focus-visible{outline:3px solid #1F4E79;outline-offset:2px}
+.card{display:flex;flex-direction:column;background:#F3EBDD;border:1px solid #C9B793;border-radius:8px;padding:20px;color:#3B2A1A;text-decoration:none}
+.card:hover{border-color:#7A5B36}
+</style>
+</helmet>
+<div style="min-height: 760px; background: #EFE6D2; color: #3B2A1A; font-family: 'Source Serif 4', serif; display: flex; flex-direction: column">
+<header style="display: flex; align-items: center; gap: 12px; padding: 16px 40px; background: #F3EBDD; border-bottom: 1px solid #C9B793">
+<div aria-hidden="true" style="width: 40px; height: 40px; flex: none; border-radius: 50%; border: 2px solid {{accent}}; color: {{accent}}; display: flex; align-items: center; justify-content: center; font-family: 'Libre Baskerville', serif; font-size: 14px">LA</div>
+<p style="margin: 0; font-family: 'Libre Baskerville', serif; font-size: 16px">I.E. Demo Los Andes</p>
+<a href="LoginEscritorio.dc.html" style="margin-left: auto; display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border: 1px solid #7A5B36; border-radius: 6px; color: #3B2A1A; font-size: 15px; text-decoration: none">Ingresar</a>
+</header>
+<main style="flex: 1; display: flex; justify-content: center; padding: 36px 24px">
+<div style="width: 100%; max-width: 1040px; display: flex; flex-direction: column; gap: 22px">
+<nav aria-label="Ruta de navegación" style="font-size: 14px; color: #5C4630"><a href="Portada.dc.html">Inicio</a> <span aria-hidden="true">/</span> <span aria-current="page">Trámites</span></nav>
+<div>
+<h1 style="margin: 0; font-family: 'Libre Baskerville', serif; font-size: 26px; font-weight: 400">Trámites · TUPA</h1>
+<p style="margin: 8px 0 0; font-size: 16px; line-height: 1.5; color: #5C4630">Consulte los requisitos, el costo y el plazo de cada trámite. No necesita iniciar sesión.</p>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+<sc-for list="{{ tramites }}" as="t" hint-placeholder-count="5">
+<a class="card" href="TramiteDetalle.dc.html">
+<p style="margin: 0; font-family: 'Libre Baskerville', serif; font-size: 17px; line-height: 1.3">{{ t.nombre }}</p>
+<p style="margin: 12px 0 0; font-size: 16px; line-height: 1.5">{{ t.costo }} · {{ t.plazo }}</p>
+<p style="margin: 2px 0 0; font-size: 14px; color: #5C4630">Área {{ t.area }}</p>
+<span style="margin-top: 14px; font-size: 15px; color: #7A2E22; text-decoration: underline">Ver detalle y requisitos</span>
+</a>
+</sc-for>
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#1F4E79","options":["#1F4E79","#2F4A3A","#7A2E22","#5B3A6E"]},"$preview":{"width":1280,"height":760}}'>
+class Component extends DCLogic {
+renderVals() {
+return { accent: this.props.accent ?? '#1F4E79', tramites: [
+ { id: 1, nombre: 'Constancia de estudios', costo: 'S/ 15.00', plazo: '3 días hábiles', area: 'Secretaría' },
+ { id: 2, nombre: 'Certificado de estudios', costo: 'S/ 30.00', plazo: '5 días hábiles', area: 'Secretaría' },
+ { id: 3, nombre: 'Constancia de matrícula', costo: 'Gratuito', plazo: '2 días hábiles', area: 'Secretaría' },
+ { id: 4, nombre: 'Traslado', costo: 'S/ 20.00', plazo: '7 días hábiles', area: 'Dirección' },
+ { id: 5, nombre: 'Duplicado de libreta de notas', costo: 'S/ 20.00', plazo: '5 días hábiles', area: 'Secretaría' }
+] };
+}
+}
+</script>
+</body>
+</html>

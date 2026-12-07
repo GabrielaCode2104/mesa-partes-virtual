@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Casilla electrónica en laptop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400;700&amp;family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#EFE6D2}
+a{color:#7A2E22}a:hover{color:#5A1F16}
+:focus-visible{outline:3px solid #1F4E79;outline-offset:2px}
+.nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;color:#5C4630;text-decoration:none;font-size:16px;border-bottom:3px solid transparent}
+.nav a[aria-current=page]{color:#7A2E22;font-weight:600;border-bottom-color:#7A2E22}
+.dbtn2{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;box-sizing:border-box;background:none;color:#3B2A1A;border:1px solid #7A5B36;border-radius:6px;font-family:'Source Serif 4',serif;font-size:15px;cursor:pointer}
+</style>
+</helmet>
+<div style="min-height: 860px; background: #EFE6D2; color: #3B2A1A; font-family: 'Source Serif 4', serif; display: flex; flex-direction: column">
+<header style="display: flex; align-items: center; gap: 16px; padding: 12px 40px 0; background: #F3EBDD; border-bottom: 1px solid #C9B793">
+<div aria-hidden="true" style="width: 40px; height: 40px; flex: none; border-radius: 50%; border: 2px solid {{accent}}; color: {{accent}}; display: flex; align-items: center; justify-content: center; font-family: 'Libre Baskerville', serif; font-size: 14px; margin-bottom: 12px">LA</div>
+<p style="margin: 0 0 12px; font-family: 'Libre Baskerville', serif; font-size: 16px; white-space: nowrap">I.E. Demo Los Andes</p>
+<nav class="nav" aria-label="Navegación principal" style="display: flex; gap: 28px; margin-left: 32px">
+<a href="#" aria-current="page">Casilla</a>
+<a href="CatalogoPublico.dc.html">Trámites</a>
+<a href="MiCuenta.dc.html">Mi cuenta</a>
+</nav>
+<div style="flex: 1"></div>
+<div style="margin-bottom: 10px; display: flex; align-items: center; gap: 14px">
+<span style="font-size: 15px; color: #5C4630">María Elena Quispe</span>
+<button type="button" class="dbtn2">Cerrar sesión</button>
+</div>
+</header>
+<main style="flex: 1; display: flex; justify-content: center; padding: 36px 24px">
+<div style="width: 100%; max-width: 800px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 16px">
+<div>
+<h1 style="margin: 0; font-family: 'Libre Baskerville', serif; font-size: 26px; font-weight: 400">Su casilla electrónica</h1>
+<p style="margin: 6px 0 0; font-size: 16px; color: #5C4630">Domicilio digital ante la institución. Activa desde el 22/11/2026.</p>
+</div>
+<a href="CatalogoPublico.dc.html" style="display: inline-flex; align-items: center; min-height: 46px; padding: 0 24px; background: #7A2E22; color: #FBF6EC; border-radius: 6px; font-size: 16px; font-weight: 600; text-decoration: none; white-space: nowrap">Presentar un trámite</a>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+<a href="#" style="background: #F3EBDD; border: 1px solid #C9B793; border-radius: 8px; padding: 18px 20px; text-decoration: none; color: #3B2A1A"><p style="margin: 0; font-size: 14px; color: #5C4630">Notificaciones</p><p style="margin: 6px 0 0; font-family: 'Libre Baskerville', serif; font-size: 28px">0</p></a>
+<a href="#" style="background: #F3EBDD; border: 1px solid #C9B793; border-radius: 8px; padding: 18px 20px; text-decoration: none; color: #3B2A1A"><p style="margin: 0; font-size: 14px; color: #5C4630">Solicitudes</p><p style="margin: 6px 0 0; font-family: 'Libre Baskerville', serif; font-size: 28px">0</p></a>
+<a href="#" style="background: #F3EBDD; border: 1px solid #C9B793; border-radius: 8px; padding: 18px 20px; text-decoration: none; color: #3B2A1A"><p style="margin: 0; font-size: 14px; color: #5C4630">Documentos</p><p style="margin: 6px 0 0; font-family: 'Libre Baskerville', serif; font-size: 28px">0</p></a>
+</div>
+<div style="background: #F3EBDD; border: 1px solid #C9B793; border-radius: 8px; padding: 40px 24px; text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center">
+<svg aria-hidden="true" width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#7A5B36" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="1.5"></rect><path d="M3 8l9 6l9-6"></path><circle cx="17.5" cy="16" r="2.2" fill="#7A2E22" stroke="#7A2E22"></circle></svg>
+<h2 style="margin: 0; font-family: 'Libre Baskerville', serif; font-size: 18px; font-weight: 400">Su casilla está lista</h2>
+<p style="margin: 0; font-size: 16px; line-height: 1.5; color: #5C4630; max-width: 460px">Aquí recibirá las respuestas de la institución. Cada notificación llegará con su constancia, y le avisaremos por correo y SMS.</p>
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#1F4E79","options":["#1F4E79","#2F4A3A","#7A2E22","#5B3A6E"]},"$preview":{"width":1280,"height":860}}'>
+class Component extends DCLogic {
+renderVals() {
+return { accent: this.props.accent ?? '#1F4E79' };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Presentar, paso 4 en laptop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400;700&amp;family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#EFE6D2}
+a{color:#7A2E22}a:hover{color:#5A1F16}
+:focus-visible{outline:3px solid #1F4E79;outline-offset:2px}
+.dbtn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 28px;box-sizing:border-box;background:#7A2E22;color:#FBF6EC;border:none;border-radius:6px;font-family:'Source Serif 4',serif;font-size:17px;font-weight:600;text-decoration:none;cursor:pointer;white-space:nowrap}
+.dbtn:hover{color:#FBF6EC}
+.dbtn2{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 20px;box-sizing:border-box;background:none;color:#3B2A1A;border:1px solid #7A5B36;border-radius:6px;font-family:'Source Serif 4',serif;font-size:16px;text-decoration:none;cursor:pointer;white-space:nowrap}
+.dbtn2:hover{color:#3B2A1A}
+.lk{display:inline-flex;align-items:center;min-height:44px;font-size:16px;color:#7A2E22}
+.in{width:100%;box-sizing:border-box;min-height:48px;padding:0 12px;border:1px solid #7A5B36;border-radius:6px;background:#FBF6EC;color:#3B2A1A;font-family:'Source Serif 4',serif;font-size:17px}
+.lb{display:block;margin:0 0 6px;font-size:15px;font-weight:600}
+.hint{margin:6px 0 0;font-size:14px;line-height:1.45;color:#5C4630}
+.card{background:#F3EBDD;border:1px solid #C9B793;border-radius:10px}
+.seg{min-height:46px;padding:0 18px;border:1px solid #7A5B36;border-radius:6px;font-family:'Source Serif 4',serif;font-size:16px;font-weight:600;cursor:pointer;background:transparent;color:#3B2A1A}
+.seg[aria-pressed=true]{background:#7A2E22;color:#FBF6EC}
+.nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;color:#5C4630;text-decoration:none;font-size:16px;border-bottom:3px solid transparent}
+.nav a[aria-current=page]{color:#7A2E22;font-weight:600;border-bottom-color:#7A2E22}
+.num{flex:none;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600;box-sizing:border-box}
+.dl{display:grid;grid-template-columns:200px 1fr;gap:12px 20px;margin:0;font-size:16px;line-height:1.4}
+.dl dt{color:#5C4630}.dl dd{margin:0;font-weight:600}
+.dl dd.n,.nowrap{white-space:nowrap}
+th{text-align:left;font-weight:600;font-size:13px;letter-spacing:1px;color:#6E5232;padding:10px 14px;border-bottom:1px solid #A8823F}
+td{padding:14px;border-bottom:1px solid #D8C8A6;font-size:15px;vertical-align:middle}
+</style>
+</helmet>
+<div style="min-height: 860px; background: #EFE6D2; color: #3B2A1A; font-family: 'Source Serif 4', serif; display: flex; flex-direction: column"><header style="display: flex; align-items: center; gap: 16px; padding: 12px 40px 0; background: #F3EBDD; border-bottom: 1px solid #C9B793"><div style="display:flex;align-items:center;gap:12px;margin-bottom:12px"><div aria-hidden="true" style="width: 40px; height: 40px; flex: none; border-radius: 50%; border: 2px solid {{accent}}; color: {{accent}}; display: flex; align-items: center; justify-content: center; font-family: 'Libre Baskerville', serif; font-size: 14px">LA</div><p style="margin: 0; font-family: 'Libre Baskerville', serif; font-size: 16px; white-space: nowrap">I.E. Demo Los Andes</p></div><nav class="nav" aria-label="Navegación principal" style="display: flex; gap: 28px; margin-left: 32px"><a href="CasillaEscritorio.dc.html">Casilla</a><a href="CatalogoPublicoEscritorio.dc.html" aria-current="page">Trámites</a><a href="MiCuenta.dc.html">Mi cuenta</a></nav><div style="flex: 1"></div><div style="margin-bottom: 10px; display: flex; align-items: center; gap: 14px"><span style="font-size: 15px; color: #5C4630">María Elena Quispe</span><button type="button" class="dbtn2" style="min-height: 40px">Cerrar sesión</button></div></header><main style="flex: 1; display: flex; justify-content: center; padding: 36px 24px"><div style="width: 100%; max-width: 720px; display: flex; flex-direction: column; gap: 22px"><nav aria-label="Ruta de navegación" style="font-size: 14px; color: #5C4630"><a href="Portada.dc.html">Inicio</a> <span aria-hidden="true">/</span> <a href="CatalogoPublicoEscritorio.dc.html">Trámites</a> <span aria-hidden="true">/</span> <a href="TramiteDetalleEscritorio.dc.html">Certificado de estudios</a> <span aria-hidden="true">/</span> <span aria-current="page">Presentar</span></nav><div class="card" style="padding: 32px 36px; display: flex; flex-direction: column; gap: 22px"><ol aria-label="Pasos para presentar el trámite" style="list-style: none; margin: 0; padding: 0; display: flex; align-items: center; gap: 0"><li style="display: flex; align-items: center; gap: 10px"><span class="num" style="background: #7A2E22; color: #FBF6EC; border: 1.5px solid #7A2E22"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5l9-10"></path></svg></span><span style="font-size: 15px; color: #5C4630">Trámite</span></li><li aria-hidden="true" style="flex: 1; min-width: 24px; height: 2px; margin: 0 12px; background: #7A2E22"></li><li style="display: flex; align-items: center; gap: 10px"><span class="num" style="background: #7A2E22; color: #FBF6EC; border: 1.5px solid #7A2E22"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5l9-10"></path></svg></span><span style="font-size: 15px; color: #5C4630">Para quién</span></li><li aria-hidden="true" style="flex: 1; min-width: 24px; height: 2px; margin: 0 12px; background: #7A2E22"></li><li style="display: flex; align-items: center; gap: 10px"><span class="num" style="background: #7A2E22; color: #FBF6EC; border: 1.5px solid #7A2E22"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5l9-10"></path></svg></span><span style="font-size: 15px; color: #5C4630">Documentos</span></li><li aria-hidden="true" style="flex: 1; min-width: 24px; height: 2px; margin: 0 12px; background: #7A2E22"></li><li aria-current="step" style="display: flex; align-items: center; gap: 10px"><span class="num" style="background: #7A2E22; color: #FBF6EC; border: 1.5px solid #7A2E22">4</span><span style="font-size: 15px; font-weight: 600">Enviar</span></li></ol><div><h1 style="margin: 0; font-family: 'Libre Baskerville', serif; font-size: 24px; font-weight: 400; line-height: 1.3">Revise y envíe</h1><p style="margin: 8px 0 0; font-size: 16px; line-height: 1.5; color: #5C4630">Confirme los datos antes de presentar el trámite.</p></div><dl class="dl"><dt>Solicitante</dt><dd>María Elena Quispe (usted)</dd><dt>Para</dt><dd>Luis Quispe Ramos · 3.º de primaria</dd><dt>Su relación</dt><dd>Apoderada, con carta poder simple</dd><dt>Trámite</dt><dd>Certificado de estudios</dd><dt>Documentos</dt><dd>1 archivo, carta poder simple</dd><dt>Costo</dt><dd>S/ 30.00</dd><dt>Plazo</dt><dd>5 días hábiles desde el pago</dd></dl><p style="margin: 0; font-size: 15px; line-height: 1.5; color: #5C4630">Después de enviar podrá pagar. Su expediente no pasará a revisión hasta que el pago se confirme.</p><label style="display: flex; gap: 12px; align-items: flex-start; font-size: 16px; line-height: 1.45; cursor: pointer"><input type="checkbox" style="width: 22px; height: 22px; margin-top: 2px; flex: none" checked> Declaro bajo mi responsabilidad que los datos del estudiante, mi relación con él y los documentos que presento son verdaderos.</label><div style="display: flex; justify-content: space-between; align-items: center; padding-top: 20px; border-top: 1px solid #D8C8A6"><a class="dbtn2" href="PresentarAdjuntosEscritorio.dc.html">Volver</a><a class="dbtn" href="TramitePresentadoEscritorio.dc.html">Enviar trámite</a></div></div></div></main></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#1F4E79","options":["#1F4E79","#2F4A3A","#7A2E22","#5B3A6E"]},"$preview":{"width":1280,"height":860}}'>
+class Component extends DCLogic {
+renderVals() {
+return { accent: this.props.accent ?? '#1F4E79' };
+}
+}
+</script>
+</body>
+</html>
