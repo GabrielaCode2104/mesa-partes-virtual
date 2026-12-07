@@ -316,7 +316,7 @@ Una fila por expediente (FR-269, FR-273). `nombres` **[C]**, `dni` **[C]** con `
 
 ### adjuntos *(Institución)*
 
-Documentos del expediente (FR-209, FR-214, FR-239). Pertenece a un `borrador_id` **o** a un `expediente_id` (restricción `CHECK`: exactamente uno). `rol`: `requisito`, `subsanacion` o `respuesta`; `requisito_id` apunta al requisito del trámite congelado al que responde. `nombre_original` **[C]**, `tipo_contenido` (`pdf`, `jpeg` o `png`, **por firma de bytes**), `tamano_bytes` (hasta 5 242 880), `sha256` del contenido en claro, `clave_objeto` en R2. Límites por expediente: 10 archivos y 20 MB (FR-209). El contenido, cifrado, vive en R2 (R-205). Los adjuntos del solicitante y los de respuesta son de solo inserción; un reemplazo crea un adjunto nuevo.
+Documentos del expediente (FR-209, FR-214, FR-239). Pertenece a un `borrador_id` **o** a un `expediente_id` (restricción `CHECK`: exactamente uno). `rol`: `requisito`, `subsanacion` o `respuesta`; `requisito_id` apunta al requisito del trámite congelado al que responde. `nombre_original` **[C]**, `tipo_contenido` (`pdf`, `jpeg` o `png`, **por firma de bytes**), `tamano_bytes` (hasta 5 242 880), `sha256` del contenido en claro, `clave_objeto` en R2. Límites por expediente: 10 archivos y 20 MB (FR-209). El contenido, cifrado, vive en R2 (R-205). Los adjuntos del solicitante y los de respuesta son de solo inserción; un reemplazo crea un adjunto nuevo. Restricción `UNIQUE uq_adjuntos_institucion_expediente_id_rol` `(institucion_id, expediente_id, id, rol)` (T303), destino de la clave foránea compuesta de `firmas` (ver `firmas`).
 
 ### movimientos *(Institución, solo inserción)*
 
@@ -361,6 +361,8 @@ Una fila por institución (R-203): `modo`, `access_token` **[C]**, `webhook_secr
 ### firmas *(Institución, solo inserción)*
 
 Firma electrónica simple (FR-246, R-211): `expediente_id`, `adjunto_id` (el documento de respuesta vigente), `firmante_id`, `resultado` (`aprobado` o `denegado`), `motivo` **[C]** (obligatorio si deniega), `sha256` recalculado al firmar y `firmado_en`. Un expediente puede tener varias firmas si se devolvió para corregir (FR-234); la vigente es la última. Una restricción impide firmar un adjunto cuyo `rol` no sea `respuesta`.
+
+Implementación (T303): el motivo se guarda en la columna `motivo_cifrado` (`bytea`, nula), con `CHECK ck_firmas_motivo` `(resultado = 'denegado') = (motivo_cifrado IS NOT NULL)`. La restricción del rol es la columna `adjunto_rol` (siempre `respuesta`, con `CHECK ck_firmas_adjunto_rol`) y la clave foránea compuesta `fk_firmas_documento_de_respuesta` `(institucion_id, expediente_id, adjunto_id, adjunto_rol)` hacia `adjuntos`, que apunta a la restricción `UNIQUE uq_adjuntos_institucion_expediente_id_rol` `(institucion_id, expediente_id, id, rol)` agregada a `adjuntos` en la misma migración. Así la firma solo apunta a un adjunto de respuesta de su propio expediente y de su institución, aunque se escriba SQL directo. La clave foránea `fk_firmas_expediente_institucion` `(institucion_id, expediente_id)` va hacia `expedientes`.
 
 ### constancias *(Institución, solo inserción)*
 
