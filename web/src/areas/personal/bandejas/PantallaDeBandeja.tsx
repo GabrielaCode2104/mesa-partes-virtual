@@ -8,7 +8,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import {
-  useAlertasDeGestion,
   useArchivarExpediente,
   useBandeja,
   type ElementoDeBandeja,
@@ -121,7 +120,6 @@ function BandejaDelRol({ configuracion, cliente }: { configuracion: Configuracio
   const [elegida, setElegida] = useState<VistaDeBandeja | null>(null)
   const pestana = pestanas.find((candidata) => candidata.vista === elegida) ?? pestanas[0]!
   const bandeja = useBandeja(pestana.vista, cliente)
-  const alertas = useAlertasDeGestion(cliente)
   const archivar = useArchivarExpediente(cliente)
   const [porArchivar, setPorArchivar] = useState<ElementoDeBandeja | null>(null)
   // El aviso de derivar u observar (T292) viaja en el estado de la navegación; se limpia del historial para que no reaparezca al recargar.
@@ -165,7 +163,7 @@ function BandejaDelRol({ configuracion, cliente }: { configuracion: Configuracio
     <div className="flex flex-col gap-5">
       <h1 className="font-titulo text-2xl leading-snug">{titulo}</h1>
 
-      {alertas.data === undefined ? null : <AlertasDePlazo porVencer={alertas.data.porVencer} vencidos={alertas.data.vencidos} />}
+      {bandeja.data === undefined ? null : <AlertasDePlazo elementos={elementos} />}
       {aviso === null ? null : <Aviso tono="exito">{aviso}</Aviso>}
       {pestanas.some((candidata) => candidata.conteo !== undefined) ? <TarjetasDeResumen resumen={resumen} /> : null}
 
@@ -266,12 +264,36 @@ function TarjetasDeResumen({ resumen }: { resumen: ResumenDeLaBandeja }) {
   )
 }
 
-function AlertasDePlazo({ porVencer, vencidos }: { porVencer: number; vencidos: number }) {
+/**
+ * Alertas de plazo (T425): solo lista, con su número enlazado, los expedientes por vencer y vencidos de la lista que se ve. No
+ * repite los conteos, que ya están en las tarjetas de resumen. Un expediente vencido no se repite como por vencer.
+ */
+function AlertasDePlazo({ elementos }: { elementos: readonly ElementoDeBandeja[] }) {
+  const vencidos = elementos.filter((elemento) => elemento.vencido)
+  const porVencer = elementos.filter((elemento) => !elemento.vencido && elemento.porVencer)
+  const grupos: [string, readonly ElementoDeBandeja[], string][] = [
+    ['Por vencer', porVencer, ''],
+    ['Vencidos', vencidos, 'text-lacre'],
+  ]
   return (
-    <section aria-label="Alertas de plazo" className="flex flex-wrap gap-x-6 gap-y-1 rounded-tarjeta border border-filete bg-papel-viejo px-4 py-3 text-base">
-      {porVencer === 0 && vencidos === 0 ? <p>No hay expedientes por vencer ni vencidos.</p> : null}
-      {porVencer > 0 ? <p className="font-semibold">{`${porVencer} por vencer`}</p> : null}
-      {vencidos > 0 ? <p className="font-semibold text-lacre">{vencidos === 1 ? '1 vencido' : `${vencidos} vencidos`}</p> : null}
+    <section aria-label="Alertas de plazo" className="flex flex-wrap gap-x-8 gap-y-2 rounded-tarjeta border border-filete bg-papel-viejo px-4 py-3 text-base">
+      {porVencer.length === 0 && vencidos.length === 0 ? <p>No hay expedientes por vencer ni vencidos.</p> : null}
+      {grupos.map(([titulo, lista, tono]) =>
+        lista.length === 0 ? null : (
+          <div key={titulo} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p className={`font-semibold ${tono}`}>{titulo}</p>
+            <ul className="flex flex-wrap gap-x-3">
+              {lista.map((elemento) => (
+                <li key={elemento.id}>
+                  <Link to={rutaDelExpedienteDeGestion(elemento.id)} className="inline-flex min-h-11 items-center whitespace-nowrap underline">
+                    {elemento.numero}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ),
+      )}
     </section>
   )
 }
@@ -308,18 +330,25 @@ function TablaDeExpedientes({ elementos, alArchivar }: { elementos: readonly Ele
                 <EstadoDelPlazo elemento={elemento} />
               </td>
               <td className="px-2 py-2">
-                {alArchivar !== undefined && elemento.subsanacionVencida === true && elemento.version !== undefined ? (
-                  <Boton
-                    variante="secundario"
-                    aria-label={`Archivar como no presentado el expediente ${elemento.numero}`}
-                    onClick={() => alArchivar(elemento)}
+                {/* T425: cada fila lleva «Abrir» como en el prototipo, solo o junto a «Archivar como no presentado». */}
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <Link
+                    to={rutaDelExpedienteDeGestion(elemento.id)}
+                    aria-label={`Abrir el expediente ${elemento.numero}`}
+                    className="inline-flex min-h-11 items-center text-lacre underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta-sepia"
                   >
-                    Archivar como no presentado
-                  </Boton>
-                ) : (
-                  // RNF-31 (regla 13, T422): una fila sin acciones lo dice, no deja la celda vacía.
-                  <span className="text-tinta-suave">Sin acciones</span>
-                )}
+                    Abrir
+                  </Link>
+                  {alArchivar !== undefined && elemento.subsanacionVencida === true && elemento.version !== undefined ? (
+                    <Boton
+                      variante="secundario"
+                      aria-label={`Archivar como no presentado el expediente ${elemento.numero}`}
+                      onClick={() => alArchivar(elemento)}
+                    >
+                      Archivar como no presentado
+                    </Boton>
+                  ) : null}
+                </div>
               </td>
             </tr>
           ))}
@@ -341,10 +370,10 @@ function vencimientoDe(elemento: ElementoDeBandeja): string {
 /** El estado del plazo siempre lleva texto, el color solo acompaña (RNF-23). */
 function EstadoDelPlazo({ elemento }: { elemento: ElementoDeBandeja }) {
   if (elemento.vencido) {
-    return <Sello tono="aviso" className="whitespace-nowrap">Vencido</Sello>
+    return <Sello tono="aviso">Vencido</Sello>
   }
   if (elemento.porVencer) {
-    return <Sello tono="aviso" className="whitespace-nowrap">Por vencer</Sello>
+    return <Sello tono="aviso">Por vencer</Sello>
   }
-  return <Sello className="whitespace-nowrap">A tiempo</Sello>
+  return <Sello>A tiempo</Sello>
 }

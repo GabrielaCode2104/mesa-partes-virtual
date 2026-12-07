@@ -162,10 +162,10 @@ function AvisoDeRegistro({ error }: { error: ErrorDeApi }) {
           </Link>
           {enlaceDisponible(RUTAS.administrado.olvideContrasena) ? (
             <Link to={RUTAS.administrado.olvideContrasena} className="min-h-11 py-2 underline">
-              ¿Olvidó su contraseña?
+              Olvidé mi contraseña
             </Link>
           ) : (
-            <span className="min-h-11 py-2">¿Olvidó su contraseña? Esta opción estará disponible pronto.</span>
+            <span className="min-h-11 py-2">Olvidé mi contraseña. Esta opción estará disponible pronto.</span>
           )}
         </p>
       ) : null}

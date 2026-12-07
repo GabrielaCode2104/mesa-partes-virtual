@@ -8,7 +8,7 @@ import { Printer } from 'lucide-react'
 import { Link } from 'react-router'
 import { clienteDeApi } from '../../../api/cliente'
 import { ErrorDeApi } from '../../../api/errores'
-import { fechaYHoraDeLima } from '../../../api/formatoDeFechas'
+import { fechaDeLima, horaDeLima } from '../../../api/formatoDeFechas'
 import { useConstancia } from '../../../api/presentacion'
 import { AnchoDePantalla, Boton } from '../../../componentes'
 import { RUTAS, rutaDelExpediente } from '../../../rutas/areas'
@@ -19,6 +19,11 @@ import { MEDIOS_DE_PAGO, NO_REEMPLAZA_LA_BOLETA } from '../pago/DatosDelPago'
 import { Cargando } from '../presentacion/comunes'
 import { formatearCosto } from '../tramites/formatos'
 import { TITULOS_DE_CONSTANCIA } from './PantallaDeSeguimiento'
+
+/** «03/12/2026, 3:27 p. m.», en la hora de Lima, como en el prototipo (T425, RNF-29). */
+function fechaYHoraConComa(instante: string): string {
+  return `${fechaDeLima(instante)}, ${horaDeLima(instante)}`
+}
 
 /** Enlace de la barra de acciones de la hoja. */
 const ENLACE_DE_LA_BARRA =
@@ -99,13 +104,13 @@ export function PantallaDeConstancia({ cliente = clienteDeApi, constanciaId }: P
           ) : null}
           <div>
             <dt className="text-sm text-tinta-tenue">Emitida el</dt>
-            <dd>{fechaYHoraDeLima(constancia.emitidaEn)}</dd>
+            <dd>{fechaYHoraConComa(constancia.emitidaEn)}</dd>
           </div>
           {/* T409 (enmienda 20, FR-250, FR-294): la constancia de notificación dice cuándo surte efecto. */}
           {constancia.tipo === 'notificacion' && constancia.surteEfectoEn !== undefined ? (
             <div>
               <dt className="text-sm text-tinta-tenue">Surte efecto el</dt>
-              <dd>{fechaYHoraDeLima(constancia.surteEfectoEn)}</dd>
+              <dd>{fechaYHoraConComa(constancia.surteEfectoEn)}</dd>
             </div>
           ) : null}
           {constancia.tipo === 'pago' && constancia.pago !== undefined ? (
@@ -116,7 +121,7 @@ export function PantallaDeConstancia({ cliente = clienteDeApi, constanciaId }: P
               </div>
               <div>
                 <dt className="text-sm text-tinta-tenue">Fecha y hora del pago</dt>
-                <dd>{fechaYHoraDeLima(constancia.pago.aprobadoEn)}</dd>
+                <dd>{fechaYHoraConComa(constancia.pago.aprobadoEn)}</dd>
               </div>
               <div>
                 <dt className="text-sm text-tinta-tenue">Medio de pago</dt>

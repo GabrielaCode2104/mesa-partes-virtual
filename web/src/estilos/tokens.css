@@ -28,6 +28,7 @@
 @theme {
   /* Paleta base (RNF-14) */
   --color-pergamino: #f3ebdd; /* fondo */
+  --color-fondo-escritorio: #efe6d2; /* fondo de la página en escritorio, detrás de encabezado y tarjetas (T425, RNF-31) */
   --color-papel-viejo: #e6d7b8; /* tarjetas */
   --color-tinta-sepia: #3b2a1a; /* texto */
   --color-lacre: #7a2e22; /* acciones principales */

@@ -13,5 +13,6 @@ export interface PropiedadesDelSello {
  * texto: nunca se usa el color como única señal (WCAG 2.1 AA).
  */
 export function Sello({ tono = 'positivo', className, children }: PropiedadesDelSello) {
-  return <span className={cn('sello', tono === 'positivo' ? 'sello-positivo' : 'sello-aviso', className)}>{children}</span>
+  // RNF-31 (regla 11, T425): un sello nunca parte su texto en dos líneas, en ninguna pantalla.
+  return <span className={cn('sello whitespace-nowrap', tono === 'positivo' ? 'sello-positivo' : 'sello-aviso', className)}>{children}</span>
 }

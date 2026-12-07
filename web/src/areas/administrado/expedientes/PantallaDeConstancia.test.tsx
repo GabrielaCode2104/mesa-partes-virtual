@@ -46,7 +46,7 @@ describe('PantallaDeConstancia (pantalla 48)', () => {
     expect(screen.getByText('Colegio Los Andes')).toBeInTheDocument()
     expect(screen.getByText('2026-000001')).toBeInTheDocument()
     expect(screen.getByText('Constancia de estudios')).toBeInTheDocument()
-    expect(screen.getByText('01/12/2026 a las 10:00 a. m.')).toBeInTheDocument()
+    expect(screen.getByText('01/12/2026, 10:00 a. m.')).toBeInTheDocument()
     expect(screen.getByText('ABCD-1234-EFGH')).toBeInTheDocument()
     expect(screen.getByText('ab'.repeat(32))).toBeInTheDocument()
   })
@@ -201,7 +201,8 @@ describe('PantallaDeConstancia (pantalla 48)', () => {
 
     const constancia = await screen.findByRole('article', { name: 'Constancia de pago' })
     expect(constancia).toHaveTextContent('S/ 15.00')
-    expect(constancia).toHaveTextContent('03/12/2026 a las 3:27 p. m.')
+    expect(constancia).toHaveTextContent('03/12/2026, 3:27 p. m.')
+    expect(constancia).not.toHaveTextContent(' a las ')
     expect(constancia).toHaveTextContent('Dinero en cuenta de Mercado Pago')
     expect(constancia).toHaveTextContent('987654321')
     expect(constancia).toHaveTextContent('Esta constancia no reemplaza la boleta o el recibo de la institución.')
@@ -226,7 +227,8 @@ describe('PantallaDeConstancia (pantalla 48)', () => {
 
     const constancia = await screen.findByRole('article', { name: 'Constancia de notificación' })
     expect(constancia).toHaveTextContent('Surte efecto el')
-    expect(constancia).toHaveTextContent('01/12/2026 a las 8:00 a. m.')
+    expect(constancia).toHaveTextContent('01/12/2026, 8:00 a. m.')
+    expect(constancia).not.toHaveTextContent(' a las ')
     expect(constancia).toHaveTextContent(
       'Se depositó fuera del horario de atención y surte efecto a primera hora del siguiente día hábil.',
     )

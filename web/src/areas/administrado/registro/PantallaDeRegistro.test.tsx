@@ -167,7 +167,7 @@ describe('PantallaDeRegistro: paso 1, sus datos (pantalla 1)', () => {
     )
     expect(within(aviso).getByRole('link', { name: 'Iniciar sesión' })).toHaveAttribute('href', '/ingresar')
     // T115 implementó la pantalla de recuperar la contraseña: la segunda salida ya es un enlace.
-    expect(within(aviso).getByRole('link', { name: '¿Olvidó su contraseña?' })).toHaveAttribute('href', '/olvide-contrasena')
+    expect(within(aviso).getByRole('link', { name: 'Olvidé mi contraseña' })).toHaveAttribute('href', '/olvide-contrasena')
     expect(screen.getByText('PASO 1 DE 3 · SUS DATOS')).toBeInTheDocument()
     expect(screen.getByLabelText('DNI')).toHaveValue('45879123')
   })

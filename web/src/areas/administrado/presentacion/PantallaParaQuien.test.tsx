@@ -74,14 +74,15 @@ describe('PantallaParaQuien (pantalla 60)', () => {
     mostrar({ 'GET /auth/sesion': () => Response.json({ estado: 'activa', roles: ['administrado'], nombres: 'María Elena Quispe Huamán' }) })
 
     expect(await screen.findByText('María Elena Quispe Huamán', { selector: 'strong' })).toBeInTheDocument()
-    expect(screen.getByText(/, dueña o dueño de esta casilla\. No le pedimos copia de su DNI\./)).toBeInTheDocument()
+    expect(screen.getByText(/, titular de esta casilla\. No le pedimos copia de su DNI\./)).toBeInTheDocument()
+    expect(screen.queryByText(/dueña o dueño/)).not.toBeInTheDocument()
   })
 
   it('T424: sin el nombre de la sesión no muestra la línea del solicitante', async () => {
     mostrar()
     await screen.findByRole('heading', { level: 1, name: '¿Para quién es el trámite?' })
 
-    expect(screen.queryByText(/dueña o dueño de esta casilla/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/titular de esta casilla/)).not.toBeInTheDocument()
   })
 
   it('T424: «Continuar» sin elegir la relación señala el grupo, con el foco y el error enlazado', async () => {

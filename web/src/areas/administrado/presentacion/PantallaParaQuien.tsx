@@ -207,7 +207,7 @@ export function PantallaParaQuien({ cliente = clienteDeApi, tramiteId }: Propied
       />
       {solicitante === undefined ? null : (
         <p className="text-[0.9375rem] leading-normal text-tinta-suave">
-          Solicitante <strong className="text-tinta-sepia">{solicitante}</strong>, dueña o dueño de esta casilla. No le pedimos copia de su DNI.
+          Solicitante <strong className="text-tinta-sepia">{solicitante}</strong>, titular de esta casilla. No le pedimos copia de su DNI.
         </p>
       )}
       {error === undefined ? null : (

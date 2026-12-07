@@ -72,8 +72,8 @@ function ColumnaDelAdministrado({
   // RNF-30: desde 1024 px el encabezado ocupa todo el ancho y lleva la navegación (no hay barra inferior), y el contenido va
   // centrado dentro de un ancho máximo de 72 rem (max-w-6xl).
   return (
-    <div className="min-h-dvh bg-papel-viejo lg:bg-pergamino">
-      <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col bg-pergamino md:border-x md:border-filete lg:max-w-none lg:border-x-0">
+    <div className="min-h-dvh bg-papel-viejo lg:bg-fondo-escritorio">
+      <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col bg-pergamino md:border-x md:border-filete lg:max-w-none lg:border-x-0 lg:bg-transparent">
         {institucion.estado === 'lista' ? (
           <EncabezadoInstitucional
             nombre={institucion.institucion.nombre}

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactElement } from 'react'
@@ -31,6 +33,25 @@ describe('DisenoDeCelular', () => {
     expect(fondo).toHaveClass('bg-papel-viejo', 'min-h-dvh')
     const columna = fondo?.firstElementChild
     expect(columna).toHaveClass('mx-auto', 'w-full', 'max-w-lg', 'bg-pergamino')
+  })
+
+  it('T425: en escritorio el fondo es el del prototipo (token fondo-escritorio) y la columna no lo tapa', async () => {
+    const api = simularApi({ 'GET /institucion/actual': () => Response.json(INSTITUCION) })
+    const enrutador = createMemoryRouter([{ element: <DisenoDeAcceso />, children: [{ path: '/', element: <p>Contenido</p> }] }])
+    const { container } = render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ProveedorDeInstitucion cliente={api.cliente}>
+          <RouterProvider router={enrutador} />
+        </ProveedorDeInstitucion>
+      </QueryClientProvider>,
+    )
+    await screen.findByText('Contenido')
+
+    const fondo = container.firstElementChild
+    expect(fondo).toHaveClass('lg:bg-fondo-escritorio')
+    expect(fondo).not.toHaveClass('lg:bg-pergamino')
+    expect(fondo?.firstElementChild).toHaveClass('lg:bg-transparent')
+    expect(readFileSync(resolve(process.cwd(), 'src/estilos/tokens.css'), 'utf8')).toMatch(/--color-fondo-escritorio:\s*#efe6d2/i)
   })
 
   function mostrarCelular(tieneCasilla: boolean, ruta = '/') {

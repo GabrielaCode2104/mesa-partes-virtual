@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
@@ -23,6 +25,28 @@ describe('Sello', () => {
   it('por defecto es positivo', () => {
     render(<Sello>Activa</Sello>)
     expect(screen.getByText('Activa')).toHaveClass('sello-positivo')
+  })
+
+  it('T425: no parte su texto en dos líneas en ningún tono (RNF-31, regla 11)', () => {
+    render(
+      <>
+        <Sello>Pendiente de configurar</Sello>
+        <Sello tono="aviso">De baja</Sello>
+      </>,
+    )
+    expect(screen.getByText('Pendiente de configurar')).toHaveClass('whitespace-nowrap')
+    expect(screen.getByText('De baja')).toHaveClass('whitespace-nowrap')
+  })
+
+  it('T425: ninguna pantalla le pasa whitespace-nowrap, porque ya lo trae el componente', () => {
+    const pantallas = resolve(process.cwd(), 'src/areas')
+    const archivos = (carpeta: string): string[] =>
+      readdirSync(carpeta, { withFileTypes: true }).flatMap((entrada) => {
+        const ruta = resolve(carpeta, entrada.name)
+        return entrada.isDirectory() ? archivos(ruta) : /\.tsx$/.test(entrada.name) && !/\.test\.tsx$/.test(entrada.name) ? [ruta] : []
+      })
+    const conclase = archivos(pantallas).filter((ruta) => /<Sello[^>]*whitespace-nowrap/.test(readFileSync(ruta, 'utf8')))
+    expect(conclase).toEqual([])
   })
 })
 

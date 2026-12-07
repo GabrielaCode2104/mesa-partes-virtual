@@ -173,7 +173,7 @@ export function PantallaDeRetornoDelPago({
               <CircleCheck aria-hidden="true" className="size-10 shrink-0 text-cuero-verde" strokeWidth={1.8} />
               <h1 className="font-titulo text-2xl leading-snug lg:font-normal">Recibimos su pago</h1>
             </div>
-            <Sello className="whitespace-nowrap">Pagado</Sello>
+            <Sello>Pagado</Sello>
           </div>
           {numero === undefined && pago.pagoAprobado === undefined ? null : (
             <dl className="flex flex-col gap-2 text-base lg:grid lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-x-5 lg:gap-y-3">
