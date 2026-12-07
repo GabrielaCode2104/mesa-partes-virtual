@@ -1374,8 +1374,10 @@ export interface components {
             plazoConfirmacionHasta?: string;
             diasHabilesRestantes?: number;
             /**
-             * @description Enmienda 20. Se omite hasta que T444 lea el estado de la bandeja de salida; lo mismo `avisoSms`. Enmienda 23
-             *     (FR-306): `fallido` desde el primer intento fallido mientras no se envíe; `avisoSms` se omite sin celular.
+             * @description Enmienda 20 y enmienda 23 (FR-306). Estado del aviso leído de la bandeja de salida (`mensajes_salientes`), igual
+             *     que `avisoSms`. `fallido` desde el primer intento fallido mientras no se envíe. `avisoSms` se omite sin celular.
+             *     Los dos se omiten en las notificaciones de observación depositadas antes de la migración de T444, que no
+             *     tienen mensajes asociados.
              * @enum {string}
              */
             avisoCorreo?: "pendiente" | "enviado" | "fallido";
