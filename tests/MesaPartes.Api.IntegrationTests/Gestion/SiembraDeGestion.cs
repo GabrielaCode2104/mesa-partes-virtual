@@ -192,6 +192,28 @@ internal sealed class SiembraDeGestion
         return await EscenarioDeInvitaciones.JsonAsync(subsanado);
     }
 
+    /// <summary>
+    /// Lleva un expediente presentado hasta «para aprobación» (corte 5, T298): mesa de partes deriva al área de la responsable, ella
+    /// lo toma, adjunta <paramref name="respuesta"/> como documento de respuesta y lo envía a aprobación. Devuelve la versión.
+    /// </summary>
+    public async Task<int> ParaAprobacionAsync(Guid expediente, byte[]? respuesta = null)
+    {
+        await VerificarYDerivarAsync(expediente);
+        var tomado = await AccionAsync(expediente, "tomar", new { versionEsperada = 2 }, CookieDeResponsable);
+        Assert.Equal(HttpStatusCode.OK, tomado.StatusCode);
+
+        var archivo = new ByteArrayContent(respuesta ?? Pdf);
+        archivo.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
+        var formulario = new MultipartFormDataContent { { archivo, "archivo", "respuesta.pdf" }, { new StringContent("3"), "versionEsperada" } };
+        var adjunto = await SiembraDePresentacion.PedirConContenidoAsync(
+            _escenario, HttpMethod.Post, $"/gestion/expedientes/{expediente}/respuesta", Subdominio, formulario, CookieDeResponsable);
+        Assert.Equal(HttpStatusCode.Created, adjunto.StatusCode);
+
+        var enviado = await AccionAsync(expediente, "enviar-a-aprobacion", new { versionEsperada = 3 }, CookieDeResponsable);
+        Assert.Equal(HttpStatusCode.OK, enviado.StatusCode);
+        return (await EscenarioDeInvitaciones.JsonAsync(enviado)).GetProperty("version").GetInt32();
+    }
+
     /// <summary>Ids de una vista de bandeja con la cookie indicada (mesa de partes por defecto); exige 200.</summary>
     public async Task<List<Guid>> BandejaAsync(string vista, string? cookie = null)
     {
