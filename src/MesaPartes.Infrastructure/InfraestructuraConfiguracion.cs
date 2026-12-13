@@ -124,9 +124,13 @@ public static class InfraestructuraConfiguracion
         servicios.AgregarAlmacenDeDocumentos(configuracion, esDesarrollo); // T250: documentos adjuntos cifrados
         servicios.AgregarPagos(configuracion, entorno); // T271: Mercado Pago real o simulado según MercadoPago:Modo y el entorno
         servicios.AgregarRecalculoDePlazos(entorno); // T361: recálculo de los plazos guardados al arrancar (FR-276)
-        servicios.AgregarMensajeria(
-            usarAdaptadoresFalsos: esDesarrollo || configuracion.GetValue<bool>("Mensajeria:UsarAdaptadoresFalsos"),
-            registrarPublicadorDeHangfire: hayServidorDeTrabajos);
+        // T102 (enmienda 25, R-228): falsos solo en Development y Testing; en otro entorno, Resend y Twilio con falla cerrada.
+        var usarAdaptadoresFalsos = EnviadoresReales.UsaAdaptadoresFalsos(configuracion, entorno);
+        servicios.AgregarMensajeria(usarAdaptadoresFalsos, registrarPublicadorDeHangfire: hayServidorDeTrabajos);
+        if (!usarAdaptadoresFalsos)
+        {
+            servicios.AgregarEnviadoresReales(configuracion);
+        }
         if (hayServidorDeTrabajos)
         {
             servicios.AgregarTareasEnSegundoPlano(cadenaDeHangfire!, iniciarServidor: true);

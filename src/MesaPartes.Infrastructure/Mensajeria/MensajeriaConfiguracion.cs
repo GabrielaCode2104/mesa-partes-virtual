@@ -11,8 +11,8 @@ public static class MensajeriaConfiguracion
 {
     /// <summary>
     /// Registra la bandeja de salida y el trabajo. Con <paramref name="usarAdaptadoresFalsos"/> (desarrollo y pruebas) los
-    /// envíos se guardan en memoria; los adaptadores reales de correo y SMS se registran cuando se contrate el proveedor
-    /// (R-08). Un adaptador registrado después reemplaza al falso.
+    /// envíos se guardan en memoria; sin ellos, los adaptadores reales de correo y SMS los registra
+    /// <see cref="EnviadoresReales.AgregarEnviadoresReales"/> (T102, R-228). Un adaptador registrado después reemplaza al falso.
     /// </summary>
     public static IServiceCollection AgregarMensajeria(
         this IServiceCollection servicios, bool usarAdaptadoresFalsos, bool registrarPublicadorDeHangfire = true)
