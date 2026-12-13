@@ -22,6 +22,13 @@ if (args.Contains(PreparadorDeBaseDeDatos.Argumento))
     return await PreparadorDeBaseDeDatos.EjecutarAsync(builder.Configuration, Console.Out, Console.Error, CancellationToken.None);
 }
 
+// Modo de un solo uso (T452, enmienda 24): aplica las migraciones en producción con mpv_migrador desde el equipo de la persona
+// responsable, antes de desplegar. La API no migra al arrancar; este modo no necesita claves, secretos ni las demás cadenas.
+if (args.Contains(MigradorDeProduccion.Argumento))
+{
+    return await MigradorDeProduccion.EjecutarAsync(builder.Configuration, Console.Out, Console.Error, CancellationToken.None);
+}
+
 builder.UsarPuertoDelHospedaje(); // T451: el puerto que indica Render en PORT
 builder.AddServiceDefaults();
 builder.AgregarServiciosDeLaAplicacion();
