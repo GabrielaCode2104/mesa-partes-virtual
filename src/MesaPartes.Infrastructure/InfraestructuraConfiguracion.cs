@@ -50,6 +50,19 @@ public static class InfraestructuraConfiguracion
         ArgumentNullException.ThrowIfNull(servicios);
         ArgumentNullException.ThrowIfNull(configuracion);
 
+        // T450 (enmienda 24, R-227): fuera de desarrollo, ninguna conexión a un PostgreSQL remoto sin TLS obligatorio. Va antes
+        // que todo lo demás, como la clave maestra: las dos fallan cerradas al arrancar.
+        if (!esDesarrollo)
+        {
+            foreach (var nombre in new[] { "Aplicacion", "Cifrado", "Hangfire" })
+            {
+                if (configuracion.GetConnectionString(nombre) is { } cadena && !string.IsNullOrWhiteSpace(cadena))
+                {
+                    ExigenciaDeTls.Verificar(cadena, $"ConnectionStrings:{nombre}");
+                }
+            }
+        }
+
         // T047: primero la clave maestra, para que fuera de desarrollo la falta de Key Vault detenga el arranque (falla cerrada)
         // antes de cualquier otra cosa; nunca se recurre a la clave local.
         var envoltura = SeleccionDeProveedorDeClaves.Crear(configuracion, esDesarrollo);
