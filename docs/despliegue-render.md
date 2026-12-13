@@ -34,12 +34,13 @@ Ningún valor va en el repositorio ni en la imagen. En Render, cada variable mar
 | `Documentos__R2__ClaveDeAcceso` | Sí | *Access Key ID* del token de R2 de documentos. |
 | `Documentos__R2__ClaveSecreta` | Sí | *Secret Access Key* del token de R2 de documentos. |
 | `MercadoPago__Modo` | No | `Prueba` para la entrega, con credenciales de prueba de cada institución. `Produccion` para cobrar de verdad. `Simulado` no arranca fuera de Development y Testing. |
-| `Mensajeria__Correo__Remitente` | No | Remitente de los correos, del dominio de la plataforma: `Mesa de Partes Virtual <no-responder@mesadepartesvirtual.win>` (T101 del módulo 1, R-228). Otro dominio detiene el arranque. |
+| `Mensajeria__Correo__Remitente` | No | Remitente de los correos, en el subdominio de envío verificado en Resend: `Mesa de Partes Virtual <no-responder@correo.mesadepartesvirtual.win>` (T101 del módulo 1, R-228, R-229). La API acepta el dominio de la plataforma o un subdominio suyo; otro dominio detiene el arranque. |
 | `Mensajeria__Correo__Resend__ClaveDeApi` | Sí | Clave de API de Resend (`re_…`) con permiso solo de envío. |
 | `Mensajeria__Sms__Twilio__CuentaSid` | Sí | *Account SID* de Twilio, empieza con `AC` (T100 del módulo 1, R-228). |
 | `Mensajeria__Sms__Twilio__ClaveDeApiSid` | Sí | SID de la clave de API de Twilio, empieza con `SK`. Es el usuario de la autenticación. |
 | `Mensajeria__Sms__Twilio__SecretoDeApi` | Sí | Secreto de esa clave de API. Twilio lo muestra una sola vez. |
-| `Mensajeria__Sms__Twilio__ServicioDeMensajeriaSid` | No | SID del *Messaging Service*, empieza con `MG`. Elige el remitente de los SMS. |
+| `Mensajeria__Sms__Twilio__ServicioDeMensajeriaSid` | No | SID del *Messaging Service*, empieza con `MG`. Elige el remitente de los SMS. Solo con una cuenta de pago: **déjela sin cargar** si usa `Mensajeria__Sms__Twilio__NumeroRemitente`. |
+| `Mensajeria__Sms__Twilio__NumeroRemitente` | No | Número de Twilio que envía los SMS (parámetro `From`), en E.164: `+`, el código del país y el número, sin espacios (T460, R-229). Es la opción de la cuenta de prueba, que no permite crear *Messaging Services*. **Cargue exactamente una** de esta variable o `Mensajeria__Sms__Twilio__ServicioDeMensajeriaSid`. |
 | `Mensajeria__AvisosPorSms` | No | `true`: los textos para el administrado mencionan el SMS porque ya se entrega (FR-287). |
 
 No se cargan en Render:
@@ -49,7 +50,7 @@ No se cargan en Render:
 - `Cifrado__ClaveMaestraLocal`: es la de desarrollo y fuera de desarrollo se rechaza.
 - `Mensajeria__UsarAdaptadoresFalsos`: los adaptadores falsos solo existen en Development y Testing. Con `true` en Render la API no arranca (enmienda 25, R-228). Si el servicio ya la tiene, bórrela.
 
-Si falta una variable de Resend o de Twilio, o un SID no empieza con el prefijo que le corresponde, la API no arranca y el registro del despliegue nombra la variable, nunca su valor.
+Si falta una variable de Resend o de Twilio, o un SID no empieza con el prefijo que le corresponde, la API no arranca y el registro del despliegue nombra la variable, nunca su valor. Lo mismo pasa si el remitente de Twilio no está en exactamente una de sus dos variables (ninguna o las dos cargadas) o si el número no está en E.164 (enmienda 26, R-229).
 
 Secretos del Worker de Cloudflare:
 
@@ -121,21 +122,23 @@ Así la cadena apunta a la base de la entrega (sección 4, Neon) y valida el cer
 
 La API envía los correos con la API de Resend, desde el remitente de `Mensajeria__Correo__Remitente`. Un fallo de Resend deja el aviso como fallido y la bandeja de salida lo reintenta (R-08).
 
-1. Cree la cuenta en resend.com (plan gratuito) y, en *Domains* → *Add Domain*, agregue `mesadepartesvirtual.win`.
-2. En Cloudflare, *DNS* de `mesadepartesvirtual.win`, cree los registros que indica Resend (el TXT de DKIM, y el MX y el TXT de SPF del subdominio de envío), **sin proxy** (nube gris). Vuelva a Resend y espere a que el dominio quede *Verified*. Hasta entonces Resend rechaza los envíos con `403`.
-3. Fije `Mensajeria__Correo__Remitente = Mesa de Partes Virtual <no-responder@mesadepartesvirtual.win>`.
-4. *API Keys* → *Create API Key*, con permiso *Sending access* y limitada al dominio `mesadepartesvirtual.win`. Pegue la clave directo en `Mensajeria__Correo__Resend__ClaveDeApi`, como secreta. Se muestra una sola vez: no la copie a otro lugar.
+1. Cree la cuenta en resend.com (plan gratuito) y, en *Domains* → *Add Domain*, agregue el subdominio de envío `correo.mesadepartesvirtual.win` (enmienda 26, R-229). Es el dominio verificado; el dominio base no se agrega.
+2. En Cloudflare, *DNS* de `mesadepartesvirtual.win`, cree los registros que indica Resend para `correo.mesadepartesvirtual.win` (el TXT de DKIM, y el MX y el TXT de SPF), **sin proxy** (nube gris). Vuelva a Resend y espere a que el dominio quede *Verified*. Hasta entonces Resend rechaza los envíos con `403`.
+3. Fije `Mensajeria__Correo__Remitente = Mesa de Partes Virtual <no-responder@correo.mesadepartesvirtual.win>`. Un remitente del dominio base (`no-responder@mesadepartesvirtual.win`) pasa la validación de la API, pero Resend lo rechaza con `403` porque ese dominio no está verificado.
+4. *API Keys* → *Create API Key*, con permiso *Sending access* y limitada al dominio `correo.mesadepartesvirtual.win`. Pegue la clave directo en `Mensajeria__Correo__Resend__ClaveDeApi`, como secreta. Se muestra una sola vez: no la copie a otro lugar.
 5. Revise los topes diario y mensual del plan gratuito. Un envío por encima del tope recibe `429` y se reintenta.
 
 ### Twilio (SMS)
 
-La API envía cada SMS a `+51` seguido de los 9 dígitos del celular, por medio de un *Messaging Service*. Un fallo de Twilio deja el aviso como fallido y la bandeja de salida lo reintenta (R-08).
+La API envía cada SMS a `+51` seguido de los 9 dígitos del celular, desde el número de Twilio (`From`) o por medio de un *Messaging Service*, según cuál de las dos variables esté cargada (enmienda 26, R-229). Un fallo de Twilio deja el aviso como fallido y la bandeja de salida lo reintenta (R-08).
 
 1. Cree la cuenta en twilio.com y verifique su correo y su celular. En la consola, anote el *Account SID* (`AC…`) en `Mensajeria__Sms__Twilio__CuentaSid` de Render.
 2. **Revise las restricciones de la cuenta de prueba antes de la demostración.** La guía de Twilio dice que una cuenta de prueba solo envía a números verificados (hasta 5), solo al país del registro, y que puede no permitir textos libres. Si el panel lo confirma, los códigos de verificación no llegan: use *Upgrade* para pasar a una cuenta de pago (R-228). Con la cuenta de prueba, verifique en *Phone Numbers* → *Verified Caller IDs* los celulares de la demostración.
 3. *Messaging* → *Settings* → *Geo permissions*: habilite Perú.
 4. Consiga un remitente para Perú: un número de Twilio que envíe SMS a Perú o, si la guía de Perú lo permite para su cuenta, un remitente alfanumérico. Revise la tarifa por SMS a Perú.
-5. *Messaging* → *Services* → *Create Messaging Service* (por ejemplo «Mesa de Partes Virtual»), agregue el remitente del paso 4 a su *Sender Pool* y anote el SID (`MG…`) en `Mensajeria__Sms__Twilio__ServicioDeMensajeriaSid`.
+5. Cargue el remitente en **una sola** de estas variables:
+   - **Cuenta de prueba (la de la entrega).** La cuenta de prueba no permite crear *Messaging Services* (pide *Upgrade*). Copie el número de Twilio de *Phone Numbers* → *Manage* → *Active numbers* en `Mensajeria__Sms__Twilio__NumeroRemitente`, en E.164 y sin espacios (por ejemplo `+1` y los 10 dígitos de un número de Estados Unidos). Ya se comprobó que un SMS de prueba desde ese número llega a un celular de Perú. No cargue `Mensajeria__Sms__Twilio__ServicioDeMensajeriaSid`.
+   - **Cuenta de pago.** *Messaging* → *Services* → *Create Messaging Service* (por ejemplo «Mesa de Partes Virtual»), agregue el remitente del paso 4 a su *Sender Pool* y anote el SID (`MG…`) en `Mensajeria__Sms__Twilio__ServicioDeMensajeriaSid`. Después borre `Mensajeria__Sms__Twilio__NumeroRemitente`: con las dos cargadas la API no arranca.
 6. *Account* → *API keys & tokens* → *Create API key*, de tipo *Standard*. Pegue el SID (`SK…`) en `Mensajeria__Sms__Twilio__ClaveDeApiSid` y el *Secret* directo en `Mensajeria__Sms__Twilio__SecretoDeApi`, las dos como secretas. El secreto se muestra una sola vez: no lo copie a otro lugar. La API no usa el *Auth Token* de la cuenta.
 7. Fije `Mensajeria__AvisosPorSms = true`.
 
