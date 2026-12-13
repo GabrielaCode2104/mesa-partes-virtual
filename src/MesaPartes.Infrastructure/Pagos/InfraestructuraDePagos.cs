@@ -4,13 +4,14 @@ using MesaPartes.Infrastructure.Pagos.Simulacion;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Http.Resilience;
 
 namespace MesaPartes.Infrastructure.Pagos;
 
 /// <summary>
 /// Registro de los pagos (T271, FR-224, FR-262, R-210). <c>MercadoPago:Modo</c> elige el adaptador: <c>Simulado</c> (pasarela en
 /// memoria, firmador y simulador; <b>solo</b> en <c>Development</c> y <c>Testing</c>: en cualquier otro entorno la aplicación no
-/// arranca), <c>Prueba</c> o <c>Produccion</c> (Mercado Pago real). Sin valor, es <c>Simulado</c> en desarrollo y pruebas y
+/// arranca), <c>Prueba</c> o <c>Produccion</c> (Mercado Pago real con <see cref="ClienteMercadoPago"/>, T270). Sin valor, es <c>Simulado</c> en desarrollo y pruebas y
 /// <c>Produccion</c> en los demás entornos. Es el único tipo fuera de <c>Pagos.Simulacion</c> que alcanza el simulador.
 /// </summary>
 public static class InfraestructuraDePagos
@@ -40,9 +41,9 @@ public static class InfraestructuraDePagos
                 servicios.TryAddScoped<ISimuladorDeMercadoPago, SimuladorDeMercadoPago>();
                 break;
             case ModoPrueba or ModoProduccion:
-                // Hasta T270 (cliente de la API de Orders) no hay adaptador real: toda llamada responde «no disponible» (502 al
-                // iniciar y 503 al webhook, que Mercado Pago reintenta) y nunca se aprueba nada.
-                servicios.TryAddSingleton<IPasarelaDePagos, PasarelaNoDisponible>();
+                // T270: cliente real de la API de Orders. Prueba y Produccion usan la misma dirección; el modo lo decide el
+                // token de la institución (cuenta de prueba o real), que viaja en cada llamada.
+                AgregarClienteMercadoPago(servicios);
                 break;
             default:
                 throw new InvalidOperationException($"MercadoPago:Modo debe ser Simulado, Prueba o Produccion (es «{modo}»); la API no arranca.");
@@ -56,6 +57,24 @@ public static class InfraestructuraDePagos
         servicios.TryAddScoped<IProcesadorDeNotificacionesDePago, ProcesadorDeNotificacionesDePago>();
         servicios.TryAddScoped<ICredencialesDePago, ServicioDeCredencialesDePago>();
         return servicios;
+    }
+
+    /// <summary>
+    /// <see cref="ClienteMercadoPago"/> con la política de R-201 sobre el manejador estándar de resiliencia que ServiceDefaults
+    /// agrega a todo cliente HTTP (se configura ese, sin apilar otro): tiempo total de 8 s, reintentos con <i>jitter</i> y
+    /// cortacircuitos solo en las llamadas idempotentes (<c>GET</c>); la creación de la orden (<c>POST</c>) no se reintenta aquí
+    /// aunque lleve <c>X-Idempotency-Key</c>.
+    /// </summary>
+    private static void AgregarClienteMercadoPago(IServiceCollection servicios)
+    {
+        servicios.AddHttpClient<IPasarelaDePagos, ClienteMercadoPago>(
+            ClienteMercadoPago.NombreDelCliente, http => http.BaseAddress = new Uri(ClienteMercadoPago.DireccionBase));
+        servicios.Configure<HttpStandardResilienceOptions>($"{ClienteMercadoPago.NombreDelCliente}-standard", opciones =>
+        {
+            opciones.TotalRequestTimeout.Timeout = ClienteMercadoPago.TiempoDeEspera;
+            opciones.AttemptTimeout.Timeout = ClienteMercadoPago.TiempoDeEspera;
+            opciones.Retry.DisableForUnsafeHttpMethods();
+        });
     }
 }
 
@@ -73,19 +92,4 @@ public sealed class EnlacesDePago(string dominioBase, string esquema, int? puert
         var conPuerto = puerto is { } p and not 80 and not 443 ? $":{p.ToString(CultureInfo.InvariantCulture)}" : string.Empty;
         return $"{esquema}://{subdominio.ToLowerInvariant()}.{dominioBase.ToLowerInvariant()}{conPuerto}";
     }
-}
-
-/// <summary>Adaptador de los modos reales mientras no exista el cliente de Mercado Pago (T270): nunca cobra ni aprueba.</summary>
-public sealed class PasarelaNoDisponible : IPasarelaDePagos
-{
-    public bool EsSimulada => false;
-
-    public Task<OrdenCreada> CrearOrdenAsync(string accessToken, SolicitudDeOrden solicitud, CancellationToken cancelacion)
-        => throw new PasarelaNoDisponibleException("El cliente de Mercado Pago aún no está disponible.");
-
-    public Task<OrdenConsultada?> ConsultarOrdenAsync(string accessToken, string ordenId, CancellationToken cancelacion)
-        => throw new PasarelaNoDisponibleException("El cliente de Mercado Pago aún no está disponible.");
-
-    public Task<CuentaDeMercadoPago?> VerificarCuentaAsync(string accessToken, CancellationToken cancelacion)
-        => throw new PasarelaNoDisponibleException("El cliente de Mercado Pago aún no está disponible.");
 }
