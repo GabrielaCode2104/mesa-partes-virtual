@@ -27,7 +27,7 @@ public sealed class AdaptadoresRealesTests
 {
     // Valores de prueba con la forma de los reales; ninguno es una credencial verdadera.
     private const string ClaveResend = "re_clave_de_prueba_123456";
-    private const string Remitente = "Mesa de Partes Virtual <no-responder@mesadepartesvirtual.win>";
+    private const string Remitente = "Mesa de Partes Virtual <no-responder@correo.mesadepartesvirtual.win>";
     private const string CuentaSid = "AC00000000000000000000000000000001";
     private const string ClaveDeApiSid = "SK00000000000000000000000000000002";
     private const string SecretoDeApi = "secreto-de-la-clave-de-api-de-prueba";
@@ -322,6 +322,8 @@ public sealed class AdaptadoresRealesTests
     [Theory]
     [InlineData("Mesa de Partes <no-responder@otro-dominio.com>")]
     [InlineData("no-responder@mesadepartesvirtual.win.otro.com")]
+    [InlineData("no-responder@otromesadepartesvirtual.win")]
+    [InlineData("no-responder@correo.otromesadepartesvirtual.win")]
     [InlineData("no es una dirección")]
     public void Un_remitente_fuera_del_dominio_de_la_plataforma_detiene_el_arranque(string remitente)
     {
@@ -337,6 +339,8 @@ public sealed class AdaptadoresRealesTests
     [Theory]
     [InlineData("no-responder@mesadepartesvirtual.win")]
     [InlineData("Mesa de Partes Virtual <No-Responder@MesaDePartesVirtual.win>")]
+    [InlineData("no-responder@correo.mesadepartesvirtual.win")] // T459: subdominio de envío verificado en Resend (R-229)
+    [InlineData("Mesa de Partes Virtual <no-responder@Correo.MesaDePartesVirtual.win>")]
     public void Un_remitente_del_dominio_de_la_plataforma_se_acepta(string remitente)
     {
         var valores = ConfiguracionCompleta();

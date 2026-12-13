@@ -118,14 +118,19 @@ public static class EnviadoresReales
                 $"La configuración {clave} debe empezar con {prefijo} (revise que no se cruzó con otro identificador de Twilio). La API no arranca.");
     }
 
-    /// <summary>El remitente debe ser una dirección del dominio de la plataforma; con nombre visible o sin él.</summary>
+    /// <summary>
+    /// El remitente debe ser una dirección del dominio de la plataforma o de un subdominio suyo, como el subdominio de envío
+    /// verificado en Resend (<c>correo.</c>, T459, R-229); con nombre visible o sin él. Un dominio que solo contiene el de la
+    /// plataforma (<c>…win.otro.com</c> u <c>otro…win</c>) no es de la plataforma.
+    /// </summary>
     private static string RemitenteDelDominio(string remitente, string dominioBase)
     {
         var deLaPlataforma = MailAddress.TryCreate(remitente, out var direccion)
-            && string.Equals(direccion.Host, dominioBase, StringComparison.OrdinalIgnoreCase);
+            && (string.Equals(direccion.Host, dominioBase, StringComparison.OrdinalIgnoreCase)
+                || direccion.Host.EndsWith("." + dominioBase, StringComparison.OrdinalIgnoreCase));
         return deLaPlataforma
             ? remitente
             : throw new InvalidOperationException(
-                $"La configuración {ClaveRemitente} debe ser una dirección del dominio {dominioBase}, por ejemplo «Mesa de Partes Virtual <no-responder@{dominioBase}>». La API no arranca.");
+                $"La configuración {ClaveRemitente} debe ser una dirección del dominio {dominioBase} o de un subdominio suyo, por ejemplo «Mesa de Partes Virtual <no-responder@correo.{dominioBase}>». La API no arranca.");
     }
 }
