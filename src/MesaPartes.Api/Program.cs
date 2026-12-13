@@ -22,6 +22,7 @@ if (args.Contains(PreparadorDeBaseDeDatos.Argumento))
     return await PreparadorDeBaseDeDatos.EjecutarAsync(builder.Configuration, Console.Out, Console.Error, CancellationToken.None);
 }
 
+builder.UsarPuertoDelHospedaje(); // T451: el puerto que indica Render en PORT
 builder.AddServiceDefaults();
 builder.AgregarServiciosDeLaAplicacion();
 

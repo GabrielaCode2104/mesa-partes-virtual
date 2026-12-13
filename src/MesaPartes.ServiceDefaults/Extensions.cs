@@ -100,15 +100,17 @@ public static class Extensions
 
     public static WebApplication MapDefaultEndpoints(this WebApplication app)
     {
-        // Solo en desarrollo: exponer las rutas de salud sin autenticación en producción
-        // requiere una decisión de despliegue (T138).
+        // T451 (enmienda 24, R-227): /alive responde en todos los entornos porque Render la usa como comprobación de salud.
+        // Solo evalúa las comprobaciones con la etiqueta "live" (la del propio proceso): no consulta la base ni Redis y su
+        // respuesta no lleva datos. /health, que evaluaría todas, sigue solo en desarrollo.
+        app.MapHealthChecks(RutaDeVida, new HealthCheckOptions
+        {
+            Predicate = registro => registro.Tags.Contains("live")
+        });
+
         if (app.Environment.IsDevelopment())
         {
             app.MapHealthChecks(RutaDeSalud);
-            app.MapHealthChecks(RutaDeVida, new HealthCheckOptions
-            {
-                Predicate = registro => registro.Tags.Contains("live")
-            });
         }
 
         return app;
