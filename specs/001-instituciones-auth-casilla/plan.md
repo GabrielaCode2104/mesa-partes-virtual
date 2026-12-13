@@ -74,7 +74,7 @@ Sin MediatR ni AutoMapper (principio VI). La lista de paquetes concretos y sus v
 
 **Validación del contrato OpenAPI**: la validación de `contracts/openapi.yaml` (sintaxis y reglas de estilo) se hará en el flujo de integración continua (CI) con un linter de OpenAPI, como parte de las tareas. La herramienta concreta se propone y se aprueba en esa tarea; no se instala nada antes. Además de la sintaxis, la tarea incluye una regla del linter o una prueba que impide datos personales (DNI, correo, celular, nombres) **y tokens** de un solo uso en rutas y parámetros de consulta (RNF-12, FR-035).
 
-**Plataforma de destino**: backend en Azure Container Apps (contenedor Linux); frontend en Cloudflare Workers con activos estáticos y ruta comodín `*.mesadepartesvirtual.win`; navegadores modernos en celular y escritorio.
+**Plataforma de destino**: backend en Azure Container Apps (contenedor Linux) [**enmienda 24 del módulo 2, P156, 2026-12-13**: por el bloqueo de la cuenta de Azure, el contenedor corre en Render y la clave maestra está en una variable de entorno secreta de Render en lugar de Key Vault, sin cambios de arquitectura; ver `specs/002-tramites-pagos-derivacion/research.md`, R-227]; frontend en Cloudflare Workers con activos estáticos y ruta comodín `*.mesadepartesvirtual.win`; navegadores modernos en celular y escritorio.
 
 **Tipo de proyecto**: aplicación web (API más aplicación de una sola página) con orquestación.
 
