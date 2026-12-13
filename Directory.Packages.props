@@ -36,11 +36,13 @@
   </ItemGroup>
   <!-- T025: paquetes base del backend (EF Core 10 con Npgsql, Identity, FluentValidation, HybridCache y Redis). Línea 10.x; no pasar a la línea 11. -->
   <ItemGroup>
-    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.15" />
+    <!-- 10.0.16: la exige Microsoft.AspNetCore.Identity.EntityFrameworkCore 10.0.16 (vía EntityFrameworkCore.Relational); sin ella, NU1109. Design va a la par. -->
+    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />
     <!-- T038 (aprobado): solo en tiempo de desarrollo, para generar las migraciones con dotnet ef. -->
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
-    <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.15" />
+    <!-- 10.0.16 corrige GHSA-47j5-f64q-w7xc (NU1902, moderada). -->
+    <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
     <PackageVersion Include="FluentValidation" Version="12.2.0" />
     <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="12.2.0" />
     <PackageVersion Include="Microsoft.Extensions.Caching.Hybrid" Version="10.11.1" />
@@ -62,6 +64,10 @@
   <!-- Fijación transitiva: Hangfire.Core pide Newtonsoft.Json >= 11.0.1 (NU1903, vulnerabilidad alta); se fija la versión corregida. -->
   <ItemGroup>
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
+  </ItemGroup>
+  <!-- Fijación transitiva: Microsoft.AspNetCore.Identity.EntityFrameworkCore 10.0.15 trae Microsoft.Extensions.Identity.Core 10.0.15 (NU1903, GHSA-fq9x-gv3c-8fxr, vulnerabilidad alta); se fija la versión corregida 10.0.16. -->
+  <ItemGroup>
+    <PackageVersion Include="Microsoft.Extensions.Identity.Core" Version="10.0.16" />
   </ItemGroup>
 
   <!-- T387 (enmienda 11, research R-224): constancias en PDF, solo en Infrastructure. Community License v3.0 con condiciones en docs/licencias.md. -->
