@@ -1,4 +1,5 @@
 using System.Net.Mail;
+using System.Text.RegularExpressions;
 using MesaPartes.Application.Puertos;
 using MesaPartes.Infrastructure.Mensajeria.Resend;
 using MesaPartes.Infrastructure.Mensajeria.Twilio;
@@ -16,9 +17,10 @@ namespace MesaPartes.Infrastructure.Mensajeria;
 /// <remarks>
 /// Nombres de configuración (en Render, variables de entorno con <c>__</c>): <c>Mensajeria:Correo:Remitente</c>,
 /// <c>Mensajeria:Correo:Resend:ClaveDeApi</c>, <c>Mensajeria:Sms:Twilio:CuentaSid</c>, <c>Mensajeria:Sms:Twilio:ClaveDeApiSid</c>,
-/// <c>Mensajeria:Sms:Twilio:SecretoDeApi</c> y <c>Mensajeria:Sms:Twilio:ServicioDeMensajeriaSid</c>.
+/// <c>Mensajeria:Sms:Twilio:SecretoDeApi</c> y, exactamente una de las dos, <c>Mensajeria:Sms:Twilio:ServicioDeMensajeriaSid</c> o
+/// <c>Mensajeria:Sms:Twilio:NumeroRemitente</c> (T460, R-229).
 /// </remarks>
-public static class EnviadoresReales
+public static partial class EnviadoresReales
 {
     public const string ClaveUsarAdaptadoresFalsos = "Mensajeria:UsarAdaptadoresFalsos";
     public const string ClaveRemitente = "Mensajeria:Correo:Remitente";
@@ -27,6 +29,7 @@ public static class EnviadoresReales
     public const string ClaveClaveDeApiSid = "Mensajeria:Sms:Twilio:ClaveDeApiSid";
     public const string ClaveSecretoDeApi = "Mensajeria:Sms:Twilio:SecretoDeApi";
     public const string ClaveServicioDeMensajeriaSid = "Mensajeria:Sms:Twilio:ServicioDeMensajeriaSid";
+    public const string ClaveNumeroRemitente = "Mensajeria:Sms:Twilio:NumeroRemitente";
 
     /// <summary>Tiempo de espera de cada envío (R-228). Un tiempo agotado es un fallo más y lo reintenta la bandeja de salida.</summary>
     public static readonly TimeSpan TiempoDeEspera = TimeSpan.FromSeconds(10);
@@ -69,11 +72,13 @@ public static class EnviadoresReales
         var resend = new OpcionesDeResend(
             Requerida(configuracion, ClaveResend),
             RemitenteDelDominio(Requerida(configuracion, ClaveRemitente), dominioBase));
+        var (servicioDeMensajeriaSid, numeroRemitente) = RemitenteDeTwilio(configuracion);
         var twilio = new OpcionesDeTwilio(
             ConPrefijo(configuracion, ClaveCuentaSid, "AC"),
             ConPrefijo(configuracion, ClaveClaveDeApiSid, "SK"),
             Requerida(configuracion, ClaveSecretoDeApi),
-            ConPrefijo(configuracion, ClaveServicioDeMensajeriaSid, "MG"));
+            servicioDeMensajeriaSid,
+            numeroRemitente);
 
         servicios.AddSingleton(resend);
         servicios.AddSingleton(twilio);
@@ -117,6 +122,35 @@ public static class EnviadoresReales
             : throw new InvalidOperationException(
                 $"La configuración {clave} debe empezar con {prefijo} (revise que no se cruzó con otro identificador de Twilio). La API no arranca.");
     }
+
+    /// <summary>
+    /// El remitente del SMS (T460, R-229): el <i>Messaging Service</i> (<c>MG…</c>) o un número de Twilio en E.164, exactamente
+    /// uno de los dos. Si faltan ambos o están los dos, la API no arranca y el mensaje nombra las dos configuraciones sin valores.
+    /// </summary>
+    private static (string? ServicioDeMensajeriaSid, string? NumeroRemitente) RemitenteDeTwilio(IConfiguration configuracion)
+    {
+        var hayServicio = !string.IsNullOrWhiteSpace(configuracion[ClaveServicioDeMensajeriaSid]);
+        var hayNumero = !string.IsNullOrWhiteSpace(configuracion[ClaveNumeroRemitente]);
+        if (hayServicio == hayNumero)
+        {
+            throw new InvalidOperationException(
+                $"Configure exactamente uno de {ClaveServicioDeMensajeriaSid} o {ClaveNumeroRemitente} (el remitente de los SMS de Twilio; hay {(hayServicio ? "los dos" : "ninguno")}). La API no arranca.");
+        }
+
+        if (hayServicio)
+        {
+            return (ConPrefijo(configuracion, ClaveServicioDeMensajeriaSid, "MG"), null);
+        }
+
+        var numero = Requerida(configuracion, ClaveNumeroRemitente);
+        return NumeroE164().IsMatch(numero)
+            ? (null, numero)
+            : throw new InvalidOperationException(
+                $"La configuración {ClaveNumeroRemitente} debe ser un número de Twilio en E.164: «+», el código del país y el número, sin espacios (de 8 a 15 dígitos). La API no arranca.");
+    }
+
+    [GeneratedRegex(@"^\+[1-9][0-9]{7,14}$", RegexOptions.CultureInvariant)]
+    private static partial Regex NumeroE164();
 
     /// <summary>
     /// El remitente debe ser una dirección del dominio de la plataforma o de un subdominio suyo, como el subdominio de envío

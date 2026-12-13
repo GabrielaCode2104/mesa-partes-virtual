@@ -32,6 +32,7 @@ public sealed class AdaptadoresRealesTests
     private const string ClaveDeApiSid = "SK00000000000000000000000000000002";
     private const string SecretoDeApi = "secreto-de-la-clave-de-api-de-prueba";
     private const string ServicioSid = "MG00000000000000000000000000000003";
+    private const string NumeroRemitente = "+15005550006"; // Número mágico de pruebas de Twilio, no es una línea real.
 
     private const string Correo = "persona.prueba@ejemplo.pe";
     private const string Celular = "987654321";
@@ -137,6 +138,21 @@ public sealed class AdaptadoresRealesTests
         Assert.Equal("+51987654321", formulario["To"]);
         Assert.Equal(ServicioSid, formulario["MessagingServiceSid"]);
         Assert.Equal($"Mesa de Partes: su código es {Codigo}.", formulario["Body"]);
+        Assert.Equal(3, formulario.Count);
+    }
+
+    [Fact]
+    public async Task Con_numero_remitente_el_SMS_sale_con_From_y_sin_servicio_de_mensajeria()
+    {
+        // T460 (R-229): la cuenta de prueba de Twilio no permite Messaging Services; el SMS sale del número de Twilio.
+        var servidor = new ServidorFalso(_ => ServidorFalso.Json(HttpStatusCode.Created, """{"sid":"SM0000","status":"queued"}"""));
+
+        await servidor.Twilio(new OpcionesDeTwilio(CuentaSid, ClaveDeApiSid, SecretoDeApi, null, NumeroRemitente)).EnviarAsync(UnSms(), Cancelacion);
+
+        var formulario = Formulario(Assert.Single(servidor.Peticiones).Cuerpo!);
+        Assert.Equal("+51987654321", formulario["To"]);
+        Assert.Equal(NumeroRemitente, formulario["From"]);
+        Assert.False(formulario.ContainsKey("MessagingServiceSid"));
         Assert.Equal(3, formulario.Count);
     }
 
@@ -319,6 +335,70 @@ public sealed class AdaptadoresRealesTests
         Assert.DoesNotContain(valor, error.Message, StringComparison.Ordinal);
     }
 
+    // ---------- T460 (R-229): número remitente o Messaging Service, exactamente uno ----------
+
+    [Fact]
+    public async Task Con_el_numero_remitente_configurado_en_lugar_del_servicio_el_cliente_registrado_envia_From()
+    {
+        var valores = ConfiguracionCompleta();
+        valores.Remove(EnviadoresReales.ClaveServicioDeMensajeriaSid);
+        valores[EnviadoresReales.ClaveNumeroRemitente] = NumeroRemitente;
+        var servidor = new ServidorFalso(_ => ServidorFalso.Json(HttpStatusCode.Created, "{}"));
+        await using var proveedor = RegistrarConServidor(servidor, new RegistroEnMemoria(), valores);
+
+        using var alcance = proveedor.CreateScope();
+        await alcance.ServiceProvider.GetRequiredService<IEnviadorDeSms>().EnviarAsync(UnSms(), Cancelacion);
+
+        var formulario = Formulario(Assert.Single(servidor.Peticiones).Cuerpo!);
+        Assert.Equal(NumeroRemitente, formulario["From"]);
+        Assert.False(formulario.ContainsKey("MessagingServiceSid"));
+    }
+
+    [Fact]
+    public void Sin_numero_remitente_ni_servicio_de_mensajeria_la_API_no_arranca_y_nombra_las_dos_configuraciones()
+    {
+        var valores = ConfiguracionCompleta();
+        valores.Remove(EnviadoresReales.ClaveServicioDeMensajeriaSid);
+
+        var error = Assert.Throws<InvalidOperationException>(() => new ServiceCollection().AgregarEnviadoresReales(Configuracion(valores)));
+
+        Assert.Contains(EnviadoresReales.ClaveServicioDeMensajeriaSid, error.Message, StringComparison.Ordinal);
+        Assert.Contains(EnviadoresReales.ClaveNumeroRemitente, error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Con_numero_remitente_y_servicio_de_mensajeria_a_la_vez_la_API_no_arranca_sin_mostrar_sus_valores()
+    {
+        var valores = ConfiguracionCompleta();
+        valores[EnviadoresReales.ClaveNumeroRemitente] = NumeroRemitente;
+
+        var error = Assert.Throws<InvalidOperationException>(() => new ServiceCollection().AgregarEnviadoresReales(Configuracion(valores)));
+
+        Assert.Contains(EnviadoresReales.ClaveServicioDeMensajeriaSid, error.Message, StringComparison.Ordinal);
+        Assert.Contains(EnviadoresReales.ClaveNumeroRemitente, error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(ServicioSid, error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(NumeroRemitente, error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("15005550006")]
+    [InlineData("+1 500 555 0006")]
+    [InlineData("+0123456789")]
+    [InlineData("+1234567")]
+    [InlineData("+1234567890123456")]
+    [InlineData("MG00000000000000000000000000000003")]
+    public void Un_numero_remitente_que_no_esta_en_E164_detiene_el_arranque_sin_mostrarlo(string numero)
+    {
+        var valores = ConfiguracionCompleta();
+        valores.Remove(EnviadoresReales.ClaveServicioDeMensajeriaSid);
+        valores[EnviadoresReales.ClaveNumeroRemitente] = numero;
+
+        var error = Assert.Throws<InvalidOperationException>(() => new ServiceCollection().AgregarEnviadoresReales(Configuracion(valores)));
+
+        Assert.Contains(EnviadoresReales.ClaveNumeroRemitente, error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(numero, error.Message, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("Mesa de Partes <no-responder@otro-dominio.com>")]
     [InlineData("no-responder@mesadepartesvirtual.win.otro.com")]
@@ -463,11 +543,12 @@ public sealed class AdaptadoresRealesTests
     }
 
     /// <summary>Los clientes registrados, con el manejador estándar de resiliencia, pero con el servidor falso al final de la cadena.</summary>
-    private static ServiceProvider RegistrarConServidor(ServidorFalso servidor, RegistroEnMemoria registro)
+    private static ServiceProvider RegistrarConServidor(
+        ServidorFalso servidor, RegistroEnMemoria registro, Dictionary<string, string?>? valores = null)
     {
         var servicios = new ServiceCollection().AddLogging(l => l.AddProvider(registro).SetMinimumLevel(LogLevel.Trace));
         servicios.ConfigureHttpClientDefaults(http => http.AddStandardResilienceHandler());
-        servicios.AgregarEnviadoresReales(Configuracion(ConfiguracionCompleta()));
+        servicios.AgregarEnviadoresReales(Configuracion(valores ?? ConfiguracionCompleta()));
         servicios.AddHttpClient(EnviadorDeCorreoResend.NombreDelCliente).ConfigurePrimaryHttpMessageHandler(() => servidor);
         servicios.AddHttpClient(EnviadorDeSmsTwilio.NombreDelCliente).ConfigurePrimaryHttpMessageHandler(() => servidor);
         return servicios.BuildServiceProvider();
@@ -489,9 +570,9 @@ public sealed class AdaptadoresRealesTests
             => new(new HttpClient(this, disposeHandler: false) { BaseAddress = new Uri(EnviadorDeCorreoResend.DireccionBase) },
                 new OpcionesDeResend(ClaveResend, Remitente));
 
-        public EnviadorDeSmsTwilio Twilio()
+        public EnviadorDeSmsTwilio Twilio(OpcionesDeTwilio? opciones = null)
             => new(new HttpClient(this, disposeHandler: false) { BaseAddress = new Uri(EnviadorDeSmsTwilio.DireccionBase) },
-                new OpcionesDeTwilio(CuentaSid, ClaveDeApiSid, SecretoDeApi, ServicioSid));
+                opciones ?? new OpcionesDeTwilio(CuentaSid, ClaveDeApiSid, SecretoDeApi, ServicioSid));
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {

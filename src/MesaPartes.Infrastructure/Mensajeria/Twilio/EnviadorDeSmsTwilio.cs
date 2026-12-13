@@ -7,10 +7,12 @@ using MesaPartes.Application.Puertos;
 namespace MesaPartes.Infrastructure.Mensajeria.Twilio;
 
 /// <summary>
-/// Credenciales de Twilio (R-228): la cuenta (<c>AC…</c>), una clave de API (<c>SK…</c>) con su secreto, y el <i>Messaging
-/// Service</i> (<c>MG…</c>) que elige el remitente. Los prefijos ya se validaron al arrancar.
+/// Credenciales de Twilio (R-228): la cuenta (<c>AC…</c>), una clave de API (<c>SK…</c>) con su secreto, y el remitente: el
+/// <i>Messaging Service</i> (<c>MG…</c>) o, como alternativa, un número de Twilio en E.164 (T460, R-229), porque la cuenta de
+/// prueba no permite crear servicios. Al arrancar ya se validaron los prefijos, el formato del número y que haya exactamente uno.
 /// </summary>
-public sealed record OpcionesDeTwilio(string CuentaSid, string ClaveDeApiSid, string SecretoDeApi, string ServicioDeMensajeriaSid)
+public sealed record OpcionesDeTwilio(
+    string CuentaSid, string ClaveDeApiSid, string SecretoDeApi, string? ServicioDeMensajeriaSid, string? NumeroRemitente = null)
 {
     /// <summary>Sin el secreto ni los identificadores: un registro nunca los muestra aunque alguien escriba las opciones.</summary>
     public override string ToString() => "OpcionesDeTwilio { }";
@@ -19,7 +21,8 @@ public sealed record OpcionesDeTwilio(string CuentaSid, string ClaveDeApiSid, st
 /// <summary>
 /// Adaptador real de SMS con la API de mensajes de Twilio (T102; enmienda 25, P157, R-228; FR-013, FR-035). Hace
 /// <c>POST /2010-04-01/Accounts/{CuentaSid}/Messages.json</c> con autenticación básica (SID de la clave de API y su secreto) y un
-/// formulario con <c>To</c> en E.164 de Perú, <c>MessagingServiceSid</c> y <c>Body</c>. Un solo intento: si Twilio no acepta el
+/// formulario con <c>To</c> en E.164 de Perú, el remitente (<c>MessagingServiceSid</c> o <c>From</c>, T460) y <c>Body</c>. Un solo
+/// intento: si Twilio no acepta el
 /// mensaje, lanza <see cref="EnvioNoAceptadoException"/> y el reintento es el de la bandeja de salida (R-08).
 /// </summary>
 public sealed partial class EnviadorDeSmsTwilio(HttpClient http, OpcionesDeTwilio opciones) : IEnviadorDeSms
@@ -59,7 +62,7 @@ public sealed partial class EnviadorDeSmsTwilio(HttpClient http, OpcionesDeTwili
             Content = new FormUrlEncodedContent(
             [
                 new("To", destino),
-                new("MessagingServiceSid", opciones.ServicioDeMensajeriaSid),
+                Remitente(),
                 new("Body", mensaje.Texto),
             ]),
         };
@@ -67,6 +70,13 @@ public sealed partial class EnviadorDeSmsTwilio(HttpClient http, OpcionesDeTwili
         peticion.Headers.Authorization = new AuthenticationHeaderValue("Basic", basica);
         await EnvioHttp.EnviarAsync(http, peticion, "Twilio", cancelacion);
     }
+
+    /// <summary>El número remitente (<c>From</c>) si está configurado; si no, el <i>Messaging Service</i>. Nunca los dos (R-229).</summary>
+    private KeyValuePair<string, string> Remitente()
+        => opciones.NumeroRemitente is { } numero
+            ? new("From", numero)
+            : new("MessagingServiceSid", opciones.ServicioDeMensajeriaSid
+                ?? throw new EnvioNoAceptadoException("Twilio no tiene remitente configurado; no se llamó a Twilio."));
 
     [GeneratedRegex("^9[0-9]{8}$", RegexOptions.CultureInvariant)]
     private static partial Regex CelularPeruano();
