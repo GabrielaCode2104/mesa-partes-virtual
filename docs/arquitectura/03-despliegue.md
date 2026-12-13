@@ -155,7 +155,7 @@ Fuentes: [research.md](../../specs/002-tramites-pagos-derivacion/research.md) de
 | Puerto de `PORT` y `/alive` en todos los entornos | Implementados (T451) |
 | TLS obligatorio hacia Neon y modo `--migrar` con `mpv_migrador` | Implementados (T450 y T452) |
 | IP del visitante en `X-Visitor-IP` y `Host` de Render en el Worker | Implementados (T453 y T454) |
-| Clave maestra en la variable `Cifrado__ClaveMaestra` (proveedor `VariableDeEntorno`) | Planificada (T449) |
+| Clave maestra en la variable `Cifrado__ClaveMaestra` (proveedor `VariableDeEntorno`) | Implementada (T449); desviación aprobada del principio III |
 | Servicio de Render, base `mesapartes_entrega` en Neon, buckets de R2 y Worker desplegado | Planificado (T457, manual) |
 | Réplica mínima de producción (T317) | En Render, la instancia de pago, que no se apaga; en el plan gratuito el servicio se apaga tras 15 minutos sin solicitudes |
 
