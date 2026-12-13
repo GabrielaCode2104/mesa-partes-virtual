@@ -60,16 +60,22 @@ public static class InfraestructuraDePagos
     }
 
     /// <summary>
-    /// <see cref="ClienteMercadoPago"/> con la política de R-201 sobre el manejador estándar de resiliencia que ServiceDefaults
-    /// agrega a todo cliente HTTP (se configura ese, sin apilar otro): tiempo total de 8 s, reintentos con <i>jitter</i> y
-    /// cortacircuitos solo en las llamadas idempotentes (<c>GET</c>); la creación de la orden (<c>POST</c>) no se reintenta aquí
-    /// aunque lleve <c>X-Idempotency-Key</c>.
+    /// <see cref="ClienteMercadoPago"/> con la política de R-201: tiempo total de 8 s, reintentos con <i>jitter</i> y cortacircuitos,
+    /// pero los reintentos solo en las llamadas idempotentes (<c>GET</c>). La creación de la orden (<c>POST</c>) nunca se reintenta
+    /// en el cliente HTTP; además lleva <c>X-Idempotency-Key</c> con el identificador del pago (R-229).
     /// </summary>
+    /// <remarks>
+    /// T458 (enmienda 26, P158): se quita el manejador que ServiceDefaults agrega a todo cliente y se pone uno propio, como en
+    /// T102. Configurar las opciones <c>MercadoPago-standard</c> no bastaba: una prueba mostró el <c>POST</c> enviado 4 veces.
+    /// </remarks>
     private static void AgregarClienteMercadoPago(IServiceCollection servicios)
     {
-        servicios.AddHttpClient<IPasarelaDePagos, ClienteMercadoPago>(
+        var cliente = servicios.AddHttpClient<IPasarelaDePagos, ClienteMercadoPago>(
             ClienteMercadoPago.NombreDelCliente, http => http.BaseAddress = new Uri(ClienteMercadoPago.DireccionBase));
-        servicios.Configure<HttpStandardResilienceOptions>($"{ClienteMercadoPago.NombreDelCliente}-standard", opciones =>
+#pragma warning disable EXTEXP0001 // Es la forma documentada de cambiar la política de un cliente cuando ServiceDefaults la fija para todos.
+        cliente.RemoveAllResilienceHandlers();
+#pragma warning restore EXTEXP0001
+        cliente.AddStandardResilienceHandler(opciones =>
         {
             opciones.TotalRequestTimeout.Timeout = ClienteMercadoPago.TiempoDeEspera;
             opciones.AttemptTimeout.Timeout = ClienteMercadoPago.TiempoDeEspera;

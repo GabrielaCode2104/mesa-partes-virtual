@@ -385,6 +385,60 @@ public sealed class ClienteMercadoPagoTests
         Assert.Equal("https", new Uri(ClienteMercadoPago.DireccionBase).Scheme);
     }
 
+    // ---- T458 (enmienda 26, P158, R-229): el cliente registrado no reintenta la creación de la orden ----
+
+    [Fact]
+    public async Task El_cliente_registrado_no_reintenta_crear_la_orden_y_envia_la_clave_del_pago_una_sola_vez()
+    {
+        // Un 503 es justo lo que el manejador estándar reintenta; si el POST se repitiera, Mercado Pago podría crear dos órdenes.
+        var servidor = new ServidorFalso(_ => ServidorFalso.Json(HttpStatusCode.ServiceUnavailable, "{}"));
+        await using var proveedor = RegistrarConServidor(servidor);
+
+        var pasarela = proveedor.GetRequiredService<IPasarelaDePagos>();
+        await Assert.ThrowsAsync<PasarelaNoDisponibleException>(() => pasarela.CrearOrdenAsync(TokenA, Solicitud(), Cancelacion));
+
+        var peticion = Assert.Single(servidor.Peticiones);
+        Assert.Equal(HttpMethod.Post, peticion.Metodo);
+        Assert.Equal(Clave.ToString("D"), peticion.ClaveDeIdempotencia);
+    }
+
+    [Fact]
+    public async Task El_cliente_registrado_si_reintenta_la_consulta_de_la_orden()
+    {
+        // El GET es idempotente: un 503 pasajero se reintenta y la consulta termina bien.
+        var llamadas = 0;
+        var servidor = new ServidorFalso(_ => Interlocked.Increment(ref llamadas) == 1
+            ? ServidorFalso.Json(HttpStatusCode.ServiceUnavailable, "{}")
+            : ServidorFalso.Json(HttpStatusCode.OK, OrdenProcesadaJson));
+        await using var proveedor = RegistrarConServidor(servidor);
+
+        var orden = await proveedor.GetRequiredService<IPasarelaDePagos>()
+            .ConsultarOrdenAsync(TokenA, "ORD01JQ4S4KY8HWQ6NA5PXB65B3D3", Cancelacion);
+
+        Assert.NotNull(orden);
+        Assert.Equal(2, servidor.Peticiones.Count);
+        Assert.All(servidor.Peticiones, p => Assert.Equal(HttpMethod.Get, p.Metodo));
+    }
+
+    /// <summary>
+    /// Igual que la API (ServiceDefaults agrega el manejador estándar a todo cliente HTTP), con el servidor falso al final de la
+    /// cadena. Solo se acorta la espera entre reintentos para que la prueba no tarde; si hay o no reintento lo decide el registro.
+    /// </summary>
+    private static ServiceProvider RegistrarConServidor(ServidorFalso servidor)
+    {
+        var configuracion = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["MercadoPago:Modo"] = "Prueba",
+            ["Plataforma:DominioBase"] = "mesadepartesvirtual.win",
+        }).Build();
+        var servicios = new ServiceCollection().AddLogging();
+        servicios.ConfigureHttpClientDefaults(http => http.AddStandardResilienceHandler());
+        servicios.AgregarPagos(configuracion, "Production");
+        servicios.AddHttpClient(ClienteMercadoPago.NombreDelCliente).ConfigurePrimaryHttpMessageHandler(() => servidor);
+        servicios.PostConfigureAll<HttpStandardResilienceOptions>(opciones => opciones.Retry.Delay = TimeSpan.Zero);
+        return servicios.BuildServiceProvider();
+    }
+
     private static ServiceProvider Registrar(string? modo, string entorno)
     {
         var configuracion = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
