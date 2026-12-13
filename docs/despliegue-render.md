@@ -1,6 +1,6 @@
 # Despliegue de la API en Render (enmienda 24)
 
-Fuentes: `specs/002-tramites-pagos-derivacion/spec.md` (sesión 2026-12-13, enmienda 24), `plan.md` («Plataforma de destino» y «Desviación aprobada»), `research.md` (R-227) y las tareas T449 a T457 de `tasks.md`.
+Fuentes: `specs/002-tramites-pagos-derivacion/spec.md` (sesión 2026-12-13, enmienda 24), `plan.md` («Plataforma de destino» y «Desviación aprobada»), `research.md` (R-227) y las tareas T449 a T457 de `tasks.md`. Correo y SMS: enmienda 25 (spec.md, sesión 2026-12-13; research.md, R-228) y T099 a T102 del módulo 1.
 
 La API .NET corre como contenedor Docker en Render (plan gratuito para la entrega). PostgreSQL está en Neon, Redis en Upstash, y el frontend, el Worker, el DNS, la CDN y R2 en Cloudflare con `mesadepartesvirtual.win`. La arquitectura no cambia: solo cambia dónde corre el contenedor y de dónde sale la clave maestra.
 
@@ -34,6 +34,8 @@ Ningún valor va en el repositorio ni en la imagen. En Render, cada variable mar
 | `Documentos__R2__ClaveDeAcceso` | Sí | *Access Key ID* del token de R2 de documentos. |
 | `Documentos__R2__ClaveSecreta` | Sí | *Secret Access Key* del token de R2 de documentos. |
 | `MercadoPago__Modo` | No | `Prueba` para la entrega, con credenciales de prueba de cada institución. `Produccion` para cobrar de verdad. `Simulado` no arranca fuera de Development y Testing. |
+| `Mensajeria__Correo__Remitente` | No | Remitente de los correos, del dominio de la plataforma: `Mesa de Partes Virtual <no-responder@mesadepartesvirtual.win>` (T101 del módulo 1, R-228). Otro dominio detiene el arranque. |
+| `Mensajeria__Correo__Resend__ClaveDeApi` | Sí | Clave de API de Resend (`re_…`) con permiso solo de envío. |
 | `Mensajeria__Sms__Twilio__CuentaSid` | Sí | *Account SID* de Twilio, empieza con `AC` (T100 del módulo 1, R-228). |
 | `Mensajeria__Sms__Twilio__ClaveDeApiSid` | Sí | SID de la clave de API de Twilio, empieza con `SK`. Es el usuario de la autenticación. |
 | `Mensajeria__Sms__Twilio__SecretoDeApi` | Sí | Secreto de esa clave de API. Twilio lo muestra una sola vez. |
@@ -47,7 +49,7 @@ No se cargan en Render:
 - `Cifrado__ClaveMaestraLocal`: es la de desarrollo y fuera de desarrollo se rechaza.
 - `Mensajeria__UsarAdaptadoresFalsos`: los adaptadores falsos solo existen en Development y Testing. Con `true` en Render la API no arranca (enmienda 25, R-228). Si el servicio ya la tiene, bórrela.
 
-Si falta una variable de Twilio, o un SID no empieza con el prefijo que le corresponde, la API no arranca y el registro del despliegue nombra la variable, nunca su valor.
+Si falta una variable de Resend o de Twilio, o un SID no empieza con el prefijo que le corresponde, la API no arranca y el registro del despliegue nombra la variable, nunca su valor.
 
 Secretos del Worker de Cloudflare:
 
@@ -114,6 +116,16 @@ Así la cadena apunta a la base de la entrega (sección 4, Neon) y valida el cer
 
 1. En R2, cree el bucket público `mpv-logotipos` con el dominio `static.mesadepartesvirtual.win` (T088) y el bucket **privado** `mpv-documentos`, sin dominio público (T253).
 2. Cree un token de API de R2 para cada bucket, con lectura y escritura solo sobre ese bucket, y anote el *Access Key ID*, el *Secret Access Key* y el punto de acceso S3.
+
+### Resend (correo)
+
+La API envía los correos con la API de Resend, desde el remitente de `Mensajeria__Correo__Remitente`. Un fallo de Resend deja el aviso como fallido y la bandeja de salida lo reintenta (R-08).
+
+1. Cree la cuenta en resend.com (plan gratuito) y, en *Domains* → *Add Domain*, agregue `mesadepartesvirtual.win`.
+2. En Cloudflare, *DNS* de `mesadepartesvirtual.win`, cree los registros que indica Resend (el TXT de DKIM, y el MX y el TXT de SPF del subdominio de envío), **sin proxy** (nube gris). Vuelva a Resend y espere a que el dominio quede *Verified*. Hasta entonces Resend rechaza los envíos con `403`.
+3. Fije `Mensajeria__Correo__Remitente = Mesa de Partes Virtual <no-responder@mesadepartesvirtual.win>`.
+4. *API Keys* → *Create API Key*, con permiso *Sending access* y limitada al dominio `mesadepartesvirtual.win`. Pegue la clave directo en `Mensajeria__Correo__Resend__ClaveDeApi`, como secreta. Se muestra una sola vez: no la copie a otro lugar.
+5. Revise los topes diario y mensual del plan gratuito. Un envío por encima del tope recibe `429` y se reintenta.
 
 ### Twilio (SMS)
 
