@@ -13,6 +13,7 @@ not_found_handling = "single-page-application"
 run_worker_first = true
 
 [vars]
-# Dirección del backend; se completa cuando exista (T138). En local: wrangler dev --var BACKEND_URL:<dirección>.
+# Dirección del backend: la del servicio de Render, https://<servicio>.onrender.com (enmienda 24, T457; antes T138).
+# No es un secreto. En local: wrangler dev --var BACKEND_URL:<dirección>.
 BACKEND_URL = ""
 # ORIGIN_SECRET no va aquí: se registra con `wrangler secret put ORIGIN_SECRET` (mismo valor que Worker:SecretoOrigen).

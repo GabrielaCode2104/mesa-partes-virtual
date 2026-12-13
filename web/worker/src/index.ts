@@ -2,7 +2,8 @@
  * Worker de Cloudflare (T084, research.md R-01). Atiende todos los subdominios de la plataforma:
  *  - sirve la aplicación y sus activos;
  *  - enruta /api/* al backend (sin el prefijo /api, que los controladores no llevan), inyectando el anfitrión original (X-Forwarded-Host), el secreto de origen
- *    (X-Origin-Secret, nombre fijado en T032) y la IP del visitante (CF-Connecting-IP);
+ *    (X-Origin-Secret, nombre fijado en T032) y la IP del visitante (X-Visitor-IP, tomada de CF-Connecting-IP; T454), con el Host
+ *    de BACKEND_URL (Render enruta por Host);
  *  - agrega Referrer-Policy y la política de seguridad de contenido a toda respuesta.
  *
  * No redirige: la corrección de subdominio con redirección está diferida (FR-042). La institución la determina el
@@ -21,7 +22,14 @@ export interface Env {
 /** Nombre fijado por el backend en `ResolucionDeInstitucionMiddleware.EncabezadoDelSecreto`. */
 const ENCABEZADO_DEL_SECRETO = 'X-Origin-Secret'
 const ENCABEZADO_DEL_ANFITRION = 'X-Forwarded-Host'
-const ENCABEZADO_DE_LA_IP = 'CF-Connecting-IP'
+/** IP del visitante según Cloudflare: se lee de aquí, pero no se reenvía con este nombre. */
+const ENCABEZADO_DE_LA_IP_DE_CLOUDFLARE = 'CF-Connecting-IP'
+/**
+ * IP del visitante hacia el backend (T454, enmienda 24, R-227). Cloudflare sobrescribe CF-Connecting-IP con la IP del Worker en
+ * las subsolicitudes hacia otra zona de Cloudflare (como la de Render), así que va en un encabezado propio, que el backend lee
+ * solo con el secreto válido (`ResolucionDeInstitucionMiddleware.EncabezadoDeLaIp`).
+ */
+const ENCABEZADO_DE_LA_IP = 'X-Visitor-IP'
 
 /** Imágenes solo del propio origen, de los logotipos (R-01, condición 5) y de blob:; sin scripts ni estilos en línea. */
 const POLITICA_DE_CONTENIDO = [
@@ -71,9 +79,13 @@ async function reenviarALaApi(solicitud: Request, url: URL, env: Env): Promise<R
   // Los encabezados de confianza los fija el Worker: lo que envíe el visitante se descarta.
   saliente.headers.delete(ENCABEZADO_DEL_ANFITRION)
   saliente.headers.delete(ENCABEZADO_DEL_SECRETO)
+  saliente.headers.delete(ENCABEZADO_DE_LA_IP)
+  saliente.headers.delete(ENCABEZADO_DE_LA_IP_DE_CLOUDFLARE)
+  // T454: Render enruta por Host, así que el de la solicitud saliente es el de BACKEND_URL; el subdominio va en X-Forwarded-Host.
+  saliente.headers.delete('Host')
   saliente.headers.set(ENCABEZADO_DEL_ANFITRION, url.host)
   saliente.headers.set(ENCABEZADO_DEL_SECRETO, env.ORIGIN_SECRET)
-  const ip = solicitud.headers.get(ENCABEZADO_DE_LA_IP)
+  const ip = solicitud.headers.get(ENCABEZADO_DE_LA_IP_DE_CLOUDFLARE)
   if (ip !== null) {
     saliente.headers.set(ENCABEZADO_DE_LA_IP, ip)
   }

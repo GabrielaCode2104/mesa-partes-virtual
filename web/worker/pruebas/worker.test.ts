@@ -92,7 +92,9 @@ describe('enrutamiento de /api hacia el backend', () => {
     const solicitud = enviada(red)
     expect(solicitud.headers.get('X-Forwarded-Host')).toBe('losandes.mesadepartesvirtual.win')
     expect(solicitud.headers.get('X-Origin-Secret')).toBe('secreto-de-prueba')
-    expect(solicitud.headers.get('CF-Connecting-IP')).toBe('190.12.34.56')
+    // T454 (enmienda 24, R-227): la IP viaja en X-Visitor-IP; Cloudflare sobrescribe CF-Connecting-IP entre zonas.
+    expect(solicitud.headers.get('X-Visitor-IP')).toBe('190.12.34.56')
+    expect(solicitud.headers.has('CF-Connecting-IP')).toBe(false)
   })
 
   it('descarta los encabezados de confianza que envíe el visitante: no puede falsificarlos', async () => {
@@ -101,7 +103,12 @@ describe('enrutamiento de /api hacia el backend', () => {
 
     await worker.fetch(
       new Request('https://losandes.mesadepartesvirtual.win/api/casilla', {
-        headers: { 'X-Forwarded-Host': 'otra.mesadepartesvirtual.win', 'X-Origin-Secret': 'adivinado' },
+        headers: {
+          'X-Forwarded-Host': 'otra.mesadepartesvirtual.win',
+          'X-Origin-Secret': 'adivinado',
+          'X-Visitor-IP': '1.2.3.4',
+          'CF-Connecting-IP': '190.12.34.56',
+        },
       }),
       env,
     )
@@ -109,15 +116,35 @@ describe('enrutamiento de /api hacia el backend', () => {
     const solicitud = enviada(red)
     expect(solicitud.headers.get('X-Forwarded-Host')).toBe('losandes.mesadepartesvirtual.win')
     expect(solicitud.headers.get('X-Origin-Secret')).toBe('secreto-de-prueba')
+    expect(solicitud.headers.get('X-Visitor-IP')).toBe('190.12.34.56')
   })
 
-  it('no inventa una IP si la solicitud no trae CF-Connecting-IP', async () => {
+  it('no inventa una IP si la solicitud no trae CF-Connecting-IP, aunque el visitante envíe X-Visitor-IP', async () => {
     const red = simularBackend()
     const { env } = entorno()
 
-    await worker.fetch(new Request('https://losandes.mesadepartesvirtual.win/api/casilla'), env)
+    await worker.fetch(
+      new Request('https://losandes.mesadepartesvirtual.win/api/casilla', { headers: { 'X-Visitor-IP': '1.2.3.4' } }),
+      env,
+    )
 
+    expect(enviada(red).headers.has('X-Visitor-IP')).toBe(false)
     expect(enviada(red).headers.has('CF-Connecting-IP')).toBe(false)
+  })
+
+  it('el Host de la solicitud al backend es el de BACKEND_URL y no el del visitante: Render enruta por Host (T454)', async () => {
+    const red = simularBackend()
+    const { env } = entorno({ BACKEND_URL: 'https://mpv-api.onrender.com' })
+
+    await worker.fetch(
+      new Request('https://losandes.mesadepartesvirtual.win/api/casilla', { headers: { Host: 'losandes.mesadepartesvirtual.win' } }),
+      env,
+    )
+
+    const solicitud = enviada(red)
+    expect(new URL(solicitud.url).host).toBe('mpv-api.onrender.com')
+    expect(solicitud.headers.has('Host')).toBe(false)
+    expect(solicitud.headers.get('X-Forwarded-Host')).toBe('losandes.mesadepartesvirtual.win')
   })
 
   it('no sigue redirecciones: la respuesta del backend pasa tal cual (FR-042 diferido)', async () => {
