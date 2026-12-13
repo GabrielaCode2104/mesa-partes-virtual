@@ -1,0 +1,22 @@
+# Contexto de la imagen de la API (T455, src/MesaPartes.Api/Dockerfile). Solo entra lo que compila la API; nada de
+# secretos, datos locales, resultados de compilación ni el frontend.
+**/bin/
+**/obj/
+**/.vs/
+**/node_modules/
+**/*.user
+**/secrets.json
+**/appsettings.*.local.json
+.env
+.git/
+.github/
+.dev-datos/
+artifacts/
+TestResults/
+coverage-report-*/
+docs/
+specs/
+tests/
+tools/
+web/
+src/MesaPartes.AppHost/
