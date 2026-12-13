@@ -1,0 +1,133 @@
+# Despliegue de la API en Render (enmienda 24)
+
+Fuentes: `specs/002-tramites-pagos-derivacion/spec.md` (sesión 2026-12-13, enmienda 24), `plan.md` («Plataforma de destino» y «Desviación aprobada»), `research.md` (R-227) y las tareas T449 a T457 de `tasks.md`.
+
+La API .NET corre como contenedor Docker en Render (plan gratuito para la entrega). PostgreSQL está en Neon, Redis en Upstash, y el frontend, el Worker, el DNS, la CDN y R2 en Cloudflare con `mesadepartesvirtual.win`. La arquitectura no cambia: solo cambia dónde corre el contenedor y de dónde sale la clave maestra.
+
+```
+navegador → Worker (*.mesadepartesvirtual.win) → https://<servicio>.onrender.com → Neon (TLS, conexión directa) y Upstash (TLS)
+                                                                                 → R2 (logotipos y documentos)
+```
+
+## 1. Variables de entorno del servicio de Render
+
+Ningún valor va en el repositorio ni en la imagen. En Render, cada variable marcada como **secreta** se carga en *Environment*. Las que no son secretas pueden ir en el mismo lugar. El doble guion bajo (`__`) es el separador de secciones de .NET: `Cifrado__ClaveMaestra` es `Cifrado:ClaveMaestra`.
+
+| Variable | ¿Secreta? | Para qué sirve |
+|----------|-----------|----------------|
+| `ASPNETCORE_ENVIRONMENT` | No | Entorno de la aplicación. Valor `Production` (la imagen ya lo trae). |
+| `ConnectionStrings__Aplicacion` | Sí | Cadena **directa** de Neon (sin `-pooler`) con el rol `mpv_app`, el de la API. Debe llevar `SSL Mode=VerifyFull` (T450). |
+| `ConnectionStrings__Cifrado` | Sí | Cadena directa de Neon con el rol `mpv_cifrado`, el único que lee `claves_institucion`. Con `SSL Mode=VerifyFull`. |
+| `ConnectionStrings__Hangfire` | Sí | Cadena directa de Neon con el rol `mpv_hangfire`, el de los trabajos en segundo plano. Con `SSL Mode=VerifyFull`. Sin ella no corren los trabajos. |
+| `ConnectionStrings__Redis` | Sí | Redis de Upstash en el formato de StackExchange.Redis: `<host>:6379,password=<contraseña>,ssl=True,abortConnect=False`. Es el nivel distribuido de la caché. |
+| `Cifrado__Proveedor` | No | Proveedor de la clave maestra. Valor `VariableDeEntorno` (T449). Sin este valor, la API exige Key Vault y no arranca. |
+| `Cifrado__ClaveMaestra` | Sí | Clave maestra (KEK) de 256 bits en base64. Envuelve las claves de cada institución y deriva las claves de plataforma. **Si se pierde, se pierden todos los datos cifrados.** Ver la sección 2. |
+| `Auditoria__ClaveHuella` | Sí | Clave HMAC de 256 bits en base64 con la que la auditoría guarda la huella del origen sin guardar la IP. Distinta de la clave maestra. |
+| `Worker__SecretoOrigen` | Sí | Secreto compartido con el Worker. Sin él en `X-Origin-Secret`, la API responde `403`. Debe ser **igual** a `ORIGIN_SECRET` del Worker. |
+| `Plataforma__DominioBase` | No | Dominio de la plataforma. Valor `mesadepartesvirtual.win`. La API rechaza los anfitriones que no son de este dominio. |
+| `Logotipos__R2__Endpoint` | No | Punto de acceso S3 de R2: `https://<id-de-cuenta>.r2.cloudflarestorage.com`. |
+| `Logotipos__R2__Bucket` | No | Bucket público de logotipos. Por defecto `mpv-logotipos`. |
+| `Logotipos__R2__ClaveDeAcceso` | Sí | *Access Key ID* del token de R2 de logotipos. |
+| `Logotipos__R2__ClaveSecreta` | Sí | *Secret Access Key* del token de R2 de logotipos. |
+| `Documentos__R2__Endpoint` | No | El mismo punto de acceso S3 de R2. |
+| `Documentos__R2__Bucket` | No | Bucket **privado** de documentos. Por defecto `mpv-documentos` (T253). |
+| `Documentos__R2__ClaveDeAcceso` | Sí | *Access Key ID* del token de R2 de documentos. |
+| `Documentos__R2__ClaveSecreta` | Sí | *Secret Access Key* del token de R2 de documentos. |
+| `MercadoPago__Modo` | No | `Prueba` para la entrega, con credenciales de prueba de cada institución. `Produccion` para cobrar de verdad. `Simulado` no arranca fuera de Development y Testing. |
+| `Mensajeria__UsarAdaptadoresFalsos` | No | `true` mientras no estén los adaptadores reales de correo y SMS (T099 a T102). **Con `true` no se entrega ningún correo ni SMS** (research.md, R-227). |
+
+No se cargan en Render:
+
+- `PORT`: la fija Render (10000) y la API la lee sola (T451).
+- `ConnectionStrings__Migrador`: solo se usa en el equipo de la persona responsable para `--migrar` (sección 3).
+- `Cifrado__ClaveMaestraLocal`: es la de desarrollo y fuera de desarrollo se rechaza.
+
+Secretos del Worker de Cloudflare:
+
+| Nombre | ¿Secreto? | Para qué sirve |
+|--------|-----------|----------------|
+| `ORIGIN_SECRET` | Sí, con `wrangler secret put ORIGIN_SECRET` | El mismo valor que `Worker__SecretoOrigen`. |
+| `BACKEND_URL` | No | `https://<servicio>.onrender.com`. Se pasa al desplegar con `--var`, porque `wrangler.toml` lo deja vacío. |
+
+## 2. Cómo generar la clave maestra en su equipo
+
+Use PowerShell en su propio equipo. El valor va directo al portapapeles, sin mostrarse en la pantalla ni quedar en el historial:
+
+```powershell
+$b = New-Object byte[] 32
+[System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
+[Convert]::ToBase64String($b) | Set-Clipboard
+[Array]::Clear($b, 0, $b.Length)
+```
+
+1. Pegue el valor en su gestor de contraseñas, en una entrada «Mesa de Partes – clave maestra de producción». Esa es la copia de respaldo: sin ella, los datos cifrados no se pueden recuperar.
+2. Pegue el valor en Render, en la variable secreta `Cifrado__ClaveMaestra`.
+3. Vacíe el portapapeles con `Set-Clipboard -Value ' '`.
+4. Repita los mismos pasos, con un valor nuevo cada vez, para `Auditoria__ClaveHuella` y para el secreto del Worker (`Worker__SecretoOrigen` en Render y `ORIGIN_SECRET` en Cloudflare, con el mismo valor en los dos).
+
+No reutilice ninguna clave de desarrollo, no la escriba en un archivo del repositorio y no la pegue en un chat. Active el segundo factor en su cuenta de Render, porque quien administra el servicio puede leer las variables.
+
+## 3. Migraciones: primero migrar, después desplegar
+
+La API no migra al arrancar. Antes de desplegar una versión con migraciones nuevas, aplíquelas desde su equipo con el rol `mpv_migrador`:
+
+```powershell
+$env:ConnectionStrings__Migrador = '<cadena directa de Neon con mpv_migrador y SSL Mode=VerifyFull>'
+dotnet run --project src/MesaPartes.Api --no-launch-profile -- --migrar
+Remove-Item Env:ConnectionStrings__Migrador
+```
+
+El comando responde «N migraciones aplicadas…» o «no hay migraciones pendientes» y termina con 0. Si falla, termina con 1 y no muestra la contraseña. Para no escribir la cadena en la terminal, puede tomarla de los secretos de las pruebas de la nube, donde la guardó T039:
+
+```powershell
+$linea = (dotnet user-secrets list --project tests/MesaPartes.Api.IntegrationTests | Select-String '^Neon:Directo:Migrador = ').Line
+$env:ConnectionStrings__Migrador = (($linea -split ' = ', 2)[1] -replace 'Database=[^;]+', 'Database=mesapartes_entrega') -replace 'SSL Mode=[^;]+', 'SSL Mode=VerifyFull'
+Remove-Variable linea
+```
+
+Así la cadena apunta a la base de la entrega (sección 4, Neon) y valida el certificado de Neon.
+
+## 4. Pasos en los paneles
+
+### Neon
+
+1. Abra el proyecto de T039 (`mesa-partes-pruebas`, AWS US East 1). En *Databases*, cree la base `mesapartes_entrega` con el propietario de siempre. Los roles `mpv_*` ya existen en la rama, así que no se crean de nuevo ni se cambian sus contraseñas.
+2. Aplique `roles.sql` sobre la base nueva con el propietario, desde la raíz del repositorio y sin usar el editor SQL de Neon (P032). Los permisos y privilegios por defecto son de cada base:
+   `docker run -it --rm -v "${PWD}/src/MesaPartes.Infrastructure/Persistencia/Scripts:/scripts:ro" postgres:18 psql "host=<host-directo> dbname=mesapartes_entrega user=<propietario> sslmode=verify-full sslrootcert=system"` y dentro `\i /scripts/roles.sql` y `\q`.
+3. Arme las cuatro cadenas **directas** (sin `-pooler`) con `Database=mesapartes_entrega` y `SSL Mode=VerifyFull`: `mpv_app`, `mpv_cifrado` y `mpv_hangfire` para Render, y `mpv_migrador` solo para su equipo.
+4. Migre con `--migrar` (sección 3).
+5. Opcional: vuelva a correr las pruebas de la categoría `Cloud` contra Neon para comprobar RLS con las tablas del módulo 2 (`tasks.md` del módulo 1, T040).
+
+### Upstash
+
+1. Use la base `mesa-partes-cache` de T057 (AWS US East 1, TLS activado).
+2. Arme `ConnectionStrings__Redis` en el formato de la sección 1. El script `tools/upstash/Configurar-RedisDeUpstash.ps1` ya la dejó en ese formato en los secretos de las pruebas.
+
+### Cloudflare (R2)
+
+1. En R2, cree el bucket público `mpv-logotipos` con el dominio `static.mesadepartesvirtual.win` (T088) y el bucket **privado** `mpv-documentos`, sin dominio público (T253).
+2. Cree un token de API de R2 para cada bucket, con lectura y escritura solo sobre ese bucket, y anote el *Access Key ID*, el *Secret Access Key* y el punto de acceso S3.
+
+### Render
+
+1. *New* → *Web Service* → conecte el repositorio de GitHub y elija la rama que se va a desplegar.
+2. *Language*: Docker. *Dockerfile Path*: `./src/MesaPartes.Api/Dockerfile`. *Docker Build Context Directory*: `.` (la raíz).
+3. *Region*: Virginia (US East), cerca de Neon y Upstash. *Instance Type*: Free para la entrega.
+4. *Health Check Path*: `/alive`.
+5. *Environment*: cargue las variables de la sección 1, con las secretas marcadas como tales.
+6. Cree el servicio y espere a que el despliegue termine con la comprobación de salud en verde. Anote la dirección `https://<servicio>.onrender.com`.
+7. Compruebe que `https://<servicio>.onrender.com/alive` responde `Healthy` y que cualquier otra ruta responde `403` sin el secreto.
+
+### Cloudflare (Worker y DNS)
+
+1. Compruebe que el DNS de `mesadepartesvirtual.win` tiene el comodín `*` y el certificado comodín activo (T088).
+2. Desde `web/`, construya la aplicación (`npm run build`). Desde `web/worker/`, registre el secreto con `npx wrangler secret put ORIGIN_SECRET` (pegue el mismo valor de `Worker__SecretoOrigen`) y despliegue con `npx wrangler deploy --var BACKEND_URL:https://<servicio>.onrender.com`.
+3. `wrangler.toml` no declara rutas. En el panel, *Workers & Pages* → `mesa-partes-virtual` → *Settings* → *Domains & Routes*, agregue la ruta `*.mesadepartesvirtual.win/*` de la zona `mesadepartesvirtual.win`.
+4. Compruebe `https://<subdominio-de-una-institucion>.mesadepartesvirtual.win/api/institucion/actual`: debe responder la institución, o `404 institucion_no_encontrada` si todavía no hay ninguna.
+
+## 5. Límites conocidos
+
+- El plan gratuito apaga el servicio tras 15 minutos sin solicitudes. La primera solicitud siguiente tarda mientras arranca. Los trabajos programados (barrido de expedientes, reintentos de envíos) corren al volver el tráfico. La instancia de pago no se apaga.
+- Render gratuito no limita el ingreso por IP. La única barrera de `onrender.com` es el secreto de origen.
+- Sin T099 a T102 no se entregan correos ni SMS. Los flujos que dependen de un código o de una invitación por correo, incluido el comando `--configuracion-inicial` de los superadministradores, no se completan en el entorno desplegado.
+- Volver a Azure exige reenvolver las claves de las instituciones con la KEK de Key Vault (research.md, R-227).
