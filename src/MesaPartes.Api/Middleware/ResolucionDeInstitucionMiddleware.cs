@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -36,6 +38,12 @@ public sealed class ResolucionDeInstitucionMiddleware
 
     /// <summary>Encabezado con el secreto de origen que agrega el Worker (T084 debe usar este nombre).</summary>
     public const string EncabezadoDelSecreto = "X-Origin-Secret";
+
+    /// <summary>
+    /// IP del visitante que fija el Worker (T453, enmienda 24). No se usa <c>CF-Connecting-IP</c> porque Cloudflare lo
+    /// sobrescribe con la IP del Worker en las subsolicitudes hacia otra zona de Cloudflare, como la de Render (R-227).
+    /// </summary>
+    public const string EncabezadoDeLaIp = "X-Visitor-IP";
 
     private static readonly string[] RutasExentas = ["/health", "/alive"];
 
@@ -80,6 +88,13 @@ public sealed class ResolucionDeInstitucionMiddleware
         {
             await Responder(contexto, StatusCodes.Status403Forbidden, "origen_no_autorizado", "Origen no autorizado.");
             return;
+        }
+
+        // R-01, condición 3 (T453): con el secreto válido, la IP la dice el Worker; detrás de Render la de la conexión es la del
+        // proxy y todos los visitantes compartirían la limitación y la auditoría. Sin una IP bien formada se conserva la otra.
+        if (IpDelVisitante(contexto.Request.Headers[EncabezadoDeLaIp].ToString()) is { } ip)
+        {
+            contexto.Connection.RemoteIpAddress = ip;
         }
 
         var anfitrion = _analizador.Analizar(contexto.Request.Headers[EncabezadoDelAnfitrion].ToString());
@@ -136,6 +151,28 @@ public sealed class ResolucionDeInstitucionMiddleware
     }
 
     private static byte[] Huella(string valor) => SHA256.HashData(Encoding.UTF8.GetBytes(valor));
+
+    /// <summary>
+    /// Una sola dirección IPv4 en cuatro octetos o una IPv6, sin puerto, corchetes ni listas; cualquier otra cosa es
+    /// <c>null</c>. <see cref="IPAddress.TryParse(string, out IPAddress)"/> sola acepta formas que no son una IP del visitante
+    /// (por ejemplo <c>[::1]:80</c> o <c>1</c>).
+    /// </summary>
+    private static IPAddress? IpDelVisitante(string texto)
+    {
+        var limpio = texto.Trim();
+        if (limpio.Length == 0 || limpio.IndexOfAny([',', '[', ']', ' ', '/']) >= 0
+            || !IPAddress.TryParse(limpio, out var ip))
+        {
+            return null;
+        }
+
+        return ip.AddressFamily switch
+        {
+            AddressFamily.InterNetwork when limpio.Count(c => c == '.') == 3 => ip,
+            AddressFamily.InterNetworkV6 when limpio.Contains(':', StringComparison.Ordinal) => ip,
+            _ => null,
+        };
+    }
 
     private static async Task Responder(HttpContext contexto, int estado, string codigo, string titulo)
     {

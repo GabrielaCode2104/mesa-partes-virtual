@@ -212,4 +212,85 @@ public class ResolucionDeInstitucionMiddlewareTests
         Assert.Equal(StatusCodes.Status403Forbidden, respuesta.Estado);
         Assert.False(respuesta.SeLlamoAlSiguiente);
     }
+
+    // ---------- IP del visitante (T453, enmienda 24, R-01 condición 3) ----------
+
+    private static readonly System.Net.IPAddress IpDelProxy = System.Net.IPAddress.Parse("10.214.0.7");
+
+    /// <returns>El estado y la IP que ve el resto de la canalización (o la de la conexión si no se llamó al siguiente).</returns>
+    private static async Task<(int Estado, System.Net.IPAddress? IpVista)> EjecutarConIpAsync(
+        string? ipDelVisitante, string? secreto = Secreto, string ruta = "/api/institucion/actual")
+    {
+        System.Net.IPAddress? vista = null;
+        var middleware = new ResolucionDeInstitucionMiddleware(
+            siguiente =>
+            {
+                vista = siguiente.Connection.RemoteIpAddress;
+                return Task.CompletedTask;
+            },
+            new AnalizadorDeAnfitrion(Dominio),
+            Options.Create(new OpcionesDeResolucion { DominioBase = Dominio, SecretoDeOrigen = Secreto }));
+
+        var http = new DefaultHttpContext();
+        http.Request.Path = ruta;
+        http.Response.Body = new MemoryStream();
+        http.Connection.RemoteIpAddress = IpDelProxy;
+        http.Request.Headers[ResolucionDeInstitucionMiddleware.EncabezadoDelAnfitrion] = "unmsm.mesadepartesvirtual.win";
+        if (secreto is not null)
+        {
+            http.Request.Headers[ResolucionDeInstitucionMiddleware.EncabezadoDelSecreto] = secreto;
+        }
+
+        if (ipDelVisitante is not null)
+        {
+            http.Request.Headers["X-Visitor-IP"] = ipDelVisitante;
+        }
+
+        await middleware.InvokeAsync(http, new ContextoDeInstitucion(), new ResolutorFalso());
+        return (http.Response.StatusCode, vista ?? http.Connection.RemoteIpAddress);
+    }
+
+    [Theory]
+    [InlineData("190.12.34.56")]
+    [InlineData(" 190.12.34.56 ")]
+    [InlineData("2800:200:e840:1234::1")]
+    public async Task Con_el_secreto_valido_la_IP_del_visitante_reemplaza_la_del_proxy(string ip)
+    {
+        var (estado, vista) = await EjecutarConIpAsync(ip);
+
+        Assert.Equal(StatusCodes.Status200OK, estado);
+        Assert.Equal(System.Net.IPAddress.Parse(ip.Trim()), vista);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("no-es-una-ip")]
+    [InlineData("190.12.34.56, 1.2.3.4")]
+    [InlineData("190.12.34.56:443")]
+    public async Task Sin_una_IP_bien_formada_se_conserva_la_de_la_conexion(string? ip)
+    {
+        var (estado, vista) = await EjecutarConIpAsync(ip);
+
+        Assert.Equal(StatusCodes.Status200OK, estado);
+        Assert.Equal(IpDelProxy, vista);
+    }
+
+    [Fact]
+    public async Task Sin_el_secreto_la_IP_enviada_no_se_toma()
+    {
+        var (estado, vista) = await EjecutarConIpAsync("190.12.34.56", secreto: "secreto-equivocado");
+
+        Assert.Equal(StatusCodes.Status403Forbidden, estado);
+        Assert.Equal(IpDelProxy, vista);
+    }
+
+    [Fact]
+    public async Task En_los_sondeos_de_salud_la_IP_enviada_no_se_toma()
+    {
+        // Las rutas de salud no exigen el secreto, así que tampoco confían en lo que diga el encabezado.
+        var (_, vista) = await EjecutarConIpAsync("190.12.34.56", secreto: null, ruta: "/alive");
+
+        Assert.Equal(IpDelProxy, vista);
+    }
 }
