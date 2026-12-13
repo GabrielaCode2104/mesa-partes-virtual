@@ -105,6 +105,79 @@ public class SeleccionDeProveedorDeClavesTests
         }
     }
 
+    // ---------- Clave maestra en variable de entorno (T449, enmienda 24, R-227) ----------
+
+    private static readonly byte[] ClaveDelEntorno = RandomNumberGenerator.GetBytes(32);
+    private static readonly string ClaveDelEntornoBase64 = Convert.ToBase64String(ClaveDelEntorno);
+
+    private static (string, string) ClaveMaestraDelEntorno(string valor) => ("Cifrado:ClaveMaestra", valor);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Con_VariableDeEntorno_elegida_se_usa_la_clave_de_Cifrado_ClaveMaestra_en_cualquier_entorno(bool esDesarrollo)
+    {
+        // La clave local de desarrollo también está presente: nunca se usa en su lugar.
+        var envoltura = SeleccionDeProveedorDeClaves.Crear(
+            Configuracion(Proveedor("VariableDeEntorno"), ClaveMaestraDelEntorno(ClaveDelEntornoBase64), Maestra), esDesarrollo);
+
+        Assert.IsType<EnvolturaLocalDeClaveMaestra>(envoltura);
+        Assert.Equal(
+            new EnvolturaLocalDeClaveMaestra(ClaveDelEntorno).ClaveDePlataforma("datos"),
+            envoltura.ClaveDePlataforma("datos"));
+        Assert.NotEqual(
+            new EnvolturaLocalDeClaveMaestra(ClaveLocal).ClaveDePlataforma("datos"),
+            envoltura.ClaveDePlataforma("datos"));
+    }
+
+    [Fact]
+    public void Con_VariableDeEntorno_las_claves_envueltas_llevan_los_datos_asociados()
+    {
+        var envoltura = SeleccionDeProveedorDeClaves.Crear(
+            Configuracion(Proveedor("variabledeentorno"), ClaveMaestraDelEntorno(ClaveDelEntornoBase64)), esDesarrollo: false);
+        var clave = RandomNumberGenerator.GetBytes(32);
+
+        Assert.Equal(clave, envoltura.Desenvolver(envoltura.Envolver(clave, [7]), [7]));
+        Assert.ThrowsAny<CryptographicException>(() => envoltura.Desenvolver(envoltura.Envolver(clave, [7]), [8]));
+    }
+
+    [Fact]
+    public void Con_VariableDeEntorno_sin_la_clave_no_arranca_aunque_exista_la_clave_local()
+    {
+        var excepcion = Assert.Throws<InvalidOperationException>(
+            () => SeleccionDeProveedorDeClaves.Crear(Configuracion(Proveedor("VariableDeEntorno"), Maestra), esDesarrollo: false));
+
+        Assert.Contains("Cifrado:ClaveMaestra", excepcion.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("ClaveMaestraLocal", excepcion.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(ClaveLocalBase64, excepcion.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("AAAAAAAAAAAAAAAAAAAAAA==")] // 128 bits
+    [InlineData("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")] // 264 bits: una de más tampoco vale
+    [InlineData("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")] // 384 bits
+    [InlineData("esto no es base64 ***")]
+    public void Con_VariableDeEntorno_una_clave_que_no_es_de_256_bits_se_rechaza_sin_mostrarla(string valor)
+    {
+        var excepcion = Assert.Throws<InvalidOperationException>(() => SeleccionDeProveedorDeClaves.Crear(
+            Configuracion(Proveedor("VariableDeEntorno"), ClaveMaestraDelEntorno(valor)), esDesarrollo: false));
+
+        Assert.Contains("Cifrado:ClaveMaestra", excepcion.Message, StringComparison.Ordinal);
+        Assert.Contains("256 bits", excepcion.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(valor, excepcion.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void En_produccion_la_clave_del_entorno_sin_elegir_el_proveedor_no_reemplaza_a_Key_Vault()
+    {
+        // Falla cerrada: la variable presente no basta; sin Cifrado:Proveedor = VariableDeEntorno se exige Key Vault.
+        var excepcion = Assert.Throws<InvalidOperationException>(() => SeleccionDeProveedorDeClaves.Crear(
+            Configuracion(ClaveMaestraDelEntorno(ClaveDelEntornoBase64)), esDesarrollo: false));
+
+        Assert.Contains(SeleccionDeProveedorDeClaves.ConfiguracionDeLaSemilla, excepcion.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(ClaveDelEntornoBase64, excepcion.Message, StringComparison.Ordinal);
+    }
+
     // ---------- Falla cerrada fuera de desarrollo ----------
 
     [Fact]
