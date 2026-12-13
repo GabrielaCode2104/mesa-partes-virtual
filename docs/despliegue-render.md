@@ -34,13 +34,20 @@ Ningún valor va en el repositorio ni en la imagen. En Render, cada variable mar
 | `Documentos__R2__ClaveDeAcceso` | Sí | *Access Key ID* del token de R2 de documentos. |
 | `Documentos__R2__ClaveSecreta` | Sí | *Secret Access Key* del token de R2 de documentos. |
 | `MercadoPago__Modo` | No | `Prueba` para la entrega, con credenciales de prueba de cada institución. `Produccion` para cobrar de verdad. `Simulado` no arranca fuera de Development y Testing. |
-| `Mensajeria__UsarAdaptadoresFalsos` | No | `true` mientras no estén los adaptadores reales de correo y SMS (T099 a T102). **Con `true` no se entrega ningún correo ni SMS** (research.md, R-227). |
+| `Mensajeria__Sms__Twilio__CuentaSid` | Sí | *Account SID* de Twilio, empieza con `AC` (T100 del módulo 1, R-228). |
+| `Mensajeria__Sms__Twilio__ClaveDeApiSid` | Sí | SID de la clave de API de Twilio, empieza con `SK`. Es el usuario de la autenticación. |
+| `Mensajeria__Sms__Twilio__SecretoDeApi` | Sí | Secreto de esa clave de API. Twilio lo muestra una sola vez. |
+| `Mensajeria__Sms__Twilio__ServicioDeMensajeriaSid` | No | SID del *Messaging Service*, empieza con `MG`. Elige el remitente de los SMS. |
+| `Mensajeria__AvisosPorSms` | No | `true`: los textos para el administrado mencionan el SMS porque ya se entrega (FR-287). |
 
 No se cargan en Render:
 
 - `PORT`: la fija Render (10000) y la API la lee sola (T451).
 - `ConnectionStrings__Migrador`: solo se usa en el equipo de la persona responsable para `--migrar` (sección 3).
 - `Cifrado__ClaveMaestraLocal`: es la de desarrollo y fuera de desarrollo se rechaza.
+- `Mensajeria__UsarAdaptadoresFalsos`: los adaptadores falsos solo existen en Development y Testing. Con `true` en Render la API no arranca (enmienda 25, R-228). Si el servicio ya la tiene, bórrela.
+
+Si falta una variable de Twilio, o un SID no empieza con el prefijo que le corresponde, la API no arranca y el registro del despliegue nombra la variable, nunca su valor.
 
 Secretos del Worker de Cloudflare:
 
@@ -108,6 +115,18 @@ Así la cadena apunta a la base de la entrega (sección 4, Neon) y valida el cer
 1. En R2, cree el bucket público `mpv-logotipos` con el dominio `static.mesadepartesvirtual.win` (T088) y el bucket **privado** `mpv-documentos`, sin dominio público (T253).
 2. Cree un token de API de R2 para cada bucket, con lectura y escritura solo sobre ese bucket, y anote el *Access Key ID*, el *Secret Access Key* y el punto de acceso S3.
 
+### Twilio (SMS)
+
+La API envía cada SMS a `+51` seguido de los 9 dígitos del celular, por medio de un *Messaging Service*. Un fallo de Twilio deja el aviso como fallido y la bandeja de salida lo reintenta (R-08).
+
+1. Cree la cuenta en twilio.com y verifique su correo y su celular. En la consola, anote el *Account SID* (`AC…`) en `Mensajeria__Sms__Twilio__CuentaSid` de Render.
+2. **Revise las restricciones de la cuenta de prueba antes de la demostración.** La guía de Twilio dice que una cuenta de prueba solo envía a números verificados (hasta 5), solo al país del registro, y que puede no permitir textos libres. Si el panel lo confirma, los códigos de verificación no llegan: use *Upgrade* para pasar a una cuenta de pago (R-228). Con la cuenta de prueba, verifique en *Phone Numbers* → *Verified Caller IDs* los celulares de la demostración.
+3. *Messaging* → *Settings* → *Geo permissions*: habilite Perú.
+4. Consiga un remitente para Perú: un número de Twilio que envíe SMS a Perú o, si la guía de Perú lo permite para su cuenta, un remitente alfanumérico. Revise la tarifa por SMS a Perú.
+5. *Messaging* → *Services* → *Create Messaging Service* (por ejemplo «Mesa de Partes Virtual»), agregue el remitente del paso 4 a su *Sender Pool* y anote el SID (`MG…`) en `Mensajeria__Sms__Twilio__ServicioDeMensajeriaSid`.
+6. *Account* → *API keys & tokens* → *Create API key*, de tipo *Standard*. Pegue el SID (`SK…`) en `Mensajeria__Sms__Twilio__ClaveDeApiSid` y el *Secret* directo en `Mensajeria__Sms__Twilio__SecretoDeApi`, las dos como secretas. El secreto se muestra una sola vez: no lo copie a otro lugar. La API no usa el *Auth Token* de la cuenta.
+7. Fije `Mensajeria__AvisosPorSms = true`.
+
 ### Render
 
 1. *New* → *Web Service* → conecte el repositorio de GitHub y elija la rama que se va a desplegar.
@@ -129,5 +148,5 @@ Así la cadena apunta a la base de la entrega (sección 4, Neon) y valida el cer
 
 - El plan gratuito apaga el servicio tras 15 minutos sin solicitudes. La primera solicitud siguiente tarda mientras arranca. Los trabajos programados (barrido de expedientes, reintentos de envíos) corren al volver el tráfico. La instancia de pago no se apaga.
 - Render gratuito no limita el ingreso por IP. La única barrera de `onrender.com` es el secreto de origen.
-- Sin T099 a T102 no se entregan correos ni SMS. Los flujos que dependen de un código o de una invitación por correo, incluido el comando `--configuracion-inicial` de los superadministradores, no se completan en el entorno desplegado.
+- El estado de un aviso dice que el proveedor aceptó el mensaje, no que llegó al teléfono o al buzón: los avisos de entrega de Twilio y los rebotes de Resend no se procesan (R-228).
 - Volver a Azure exige reenvolver las claves de las instituciones con la KEK de Key Vault (research.md, R-227).
