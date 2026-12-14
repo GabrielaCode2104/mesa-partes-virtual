@@ -30,8 +30,7 @@ public sealed class SesionEntreSubdominiosTests(AccesorioPostgres postgres) : IA
     private async Task<HttpResponseMessage> RegistrarAsync(string subdominio)
     {
         var registro = await RegistroIdAsync(await _escenario.IniciarAsync(new Datos(), subdominio));
-        var (correo, celular) = await _escenario.CodigosAsync();
-        var respuesta = await _escenario.VerificarAsync(registro, correo, celular, subdominio);
+        var respuesta = await _escenario.VerificarAsync(registro, await _escenario.CodigoAsync(), subdominio);
         Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
         return respuesta;
     }

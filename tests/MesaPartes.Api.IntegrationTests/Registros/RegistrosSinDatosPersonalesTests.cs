@@ -69,14 +69,13 @@ public sealed class RegistrosSinDatosPersonalesTests(AccesorioPostgres postgres)
         prohibidos.Add(("código del segundo factor", codigoDeSegundoFactor));
         prohibidos.Add(("cookie de sesión del administrador", cookieDelAdministrador));
 
-        // Registro con sus dos códigos y su primer inicio de sesión.
+        // Registro con el código del correo (enmienda 30) y su primer inicio de sesión.
         var registro = await ApoyoDeRegistro.RegistroIdAsync(await _escenario.IniciarAsync(new ApoyoDeRegistro.Datos(
             Dni: DniDelRegistrado, Nombres: "Carmen Rosa Huamán Torres", Correo: "carmen.registros358@ejemplo.pe",
             Celular: "912345678", Contrasena: ContrasenaDelRegistrado)));
-        var (codigoDeCorreo, codigoDeCelular) = await _escenario.CodigosAsync();
-        Assert.Equal(HttpStatusCode.Created, (await _escenario.VerificarAsync(registro, codigoDeCorreo, codigoDeCelular)).StatusCode);
+        var codigoDeCorreo = await _escenario.CodigoAsync();
+        Assert.Equal(HttpStatusCode.Created, (await _escenario.VerificarAsync(registro, codigoDeCorreo)).StatusCode);
         prohibidos.Add(("código del correo", codigoDeCorreo));
-        prohibidos.Add(("código del celular", codigoDeCelular));
         var inicioDelRegistrado = await _escenario.IniciarSesionAsync(Sub, DniDelRegistrado, ContrasenaDelRegistrado);
         Assert.Equal(HttpStatusCode.OK, inicioDelRegistrado.StatusCode);
         var cookie = EscenarioDeInvitaciones.CookieDe(inicioDelRegistrado);

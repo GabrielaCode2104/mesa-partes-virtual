@@ -7,21 +7,24 @@ namespace MesaPartes.Application.Registro;
 /// <summary>Texto legal vigente que la persona acepta al registrarse (esquema <c>TextoLegal</c> del contrato, FR-015).</summary>
 public sealed record TextoLegalVigente(Guid Id, string Tipo, int Version, string Titulo, string Contenido);
 
-/// <summary>Datos de <c>POST /registro</c>; todo puede faltar y la regla lo rechaza con su código (FR-007, FR-008, FR-015).</summary>
+/// <summary>
+/// Datos de <c>POST /registro</c>; todo puede faltar y la regla lo rechaza con su código (FR-007, FR-008, FR-015). El celular es el
+/// de contacto, opcional y sin verificar (enmienda 30).
+/// </summary>
 public sealed record SolicitudDeRegistro(
     string? Dni, string? Nombres, string? Correo, string? Celular, string? Contrasena, AceptacionesDeRegistro? Aceptaciones);
 
 /// <summary>Datos del primer paso del registro (esquema <c>ValidarDatosDeRegistro</c>, FR-049); todo puede faltar y la regla lo rechaza.</summary>
 public sealed record DatosDelPrimerPaso(string? Dni, string? Nombres, string? Correo, string? Celular);
 
-/// <summary>Esquema <c>RegistroIniciado</c>: correo y celular enmascarados y los segundos que faltan para poder reenviar un código.</summary>
-public sealed record RegistroIniciado(Guid RegistroId, string CorreoEnmascarado, string CelularEnmascarado, int ReenviarEnSegundos);
+/// <summary>Esquema <c>RegistroIniciado</c>: el correo enmascarado y los segundos que faltan para poder reenviar el código.</summary>
+public sealed record RegistroIniciado(Guid RegistroId, string CorreoEnmascarado, int ReenviarEnSegundos);
 
 /// <summary>
 /// Registro de un administrado en la institución del subdominio (T095, FR-007 a FR-015, FR-038, FR-039). <c>IniciarAsync</c> valida,
-/// guarda un registro pendiente (1 hora) y envía un código por correo y otro por SMS; <c>VerificarAsync</c> comprueba ambos en una
-/// sola solicitud y, en una transacción, crea la cuenta, la casilla y las tres aceptaciones y abre la sesión; <c>ReenviarAsync</c>
-/// emite un código nuevo de un canal sin repetir los datos.
+/// guarda un registro pendiente (1 hora) y envía un código al correo (enmienda 30: solo ese, con el canal SMS encendido o apagado);
+/// <c>VerificarAsync</c> lo comprueba y, en una transacción, crea la cuenta, la casilla y las tres aceptaciones y abre la sesión;
+/// <c>ReenviarAsync</c> emite un código nuevo sin repetir los datos.
 /// </summary>
 public interface IRegistroDeAdministrados
 {
@@ -42,10 +45,12 @@ public interface IRegistroDeAdministrados
     Task<Resultado<RegistroIniciado>> IniciarAsync(SolicitudDeRegistro solicitud, string? direccionIp, CancellationToken cancelacion);
 
     /// <summary>Errores: <c>codigo_invalido</c>, <c>codigo_vencido</c> e <c>intentos_agotados</c>; un registro inexistente responde <c>codigo_invalido</c>.</summary>
-    Task<Resultado<InicioDeSesion>> VerificarAsync(
-        Guid registroId, string? codigoCorreo, string? codigoCelular, string? direccionIp, CancellationToken cancelacion);
+    Task<Resultado<InicioDeSesion>> VerificarAsync(Guid registroId, string? codigoCorreo, string? direccionIp, CancellationToken cancelacion);
 
-    /// <summary>Devuelve los segundos que faltan para el siguiente reenvío. Falla con <c>demasiadas_solicitudes</c> antes de la espera mínima.</summary>
+    /// <summary>
+    /// Devuelve los segundos que faltan para el siguiente reenvío. Falla con <c>demasiadas_solicitudes</c> antes de la espera mínima y
+    /// con <c>validacion</c> si el canal no es <c>correo</c> (enmienda 30).
+    /// </summary>
     Task<Resultado<int>> ReenviarAsync(Guid registroId, string canal, CancellationToken cancelacion);
 }
 

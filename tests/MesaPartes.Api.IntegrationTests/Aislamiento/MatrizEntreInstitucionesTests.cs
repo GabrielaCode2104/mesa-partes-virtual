@@ -185,8 +185,7 @@ public sealed class MatrizEntreInstitucionesTests(AccesorioPostgres postgres) : 
     private async Task<string> RegistrarAsync(Datos datos, string subdominio)
     {
         var registro = await RegistroIdAsync(await _escenario.IniciarAsync(datos, subdominio));
-        var (correo, celular) = await _escenario.CodigosAsync();
-        var respuesta = await _escenario.VerificarAsync(registro, correo, celular, subdominio);
+        var respuesta = await _escenario.VerificarAsync(registro, await _escenario.CodigoAsync(), subdominio);
         Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
         return EscenarioDeInvitaciones.CookieDe(respuesta);
     }

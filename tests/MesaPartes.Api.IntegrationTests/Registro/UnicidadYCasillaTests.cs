@@ -22,8 +22,7 @@ public sealed class UnicidadYCasillaTests(AccesorioPostgres postgres) : IAsyncLi
     private async Task<string> RegistrarYObtenerCookieAsync(Datos datos, string subdominio = Subdominio)
     {
         var registro = await RegistroIdAsync(await _escenario.IniciarAsync(datos, subdominio));
-        var (correo, celular) = await _escenario.CodigosAsync();
-        var respuesta = await _escenario.VerificarAsync(registro, correo, celular, subdominio);
+        var respuesta = await _escenario.VerificarAsync(registro, await _escenario.CodigoAsync(), subdominio);
         Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
         return EscenarioDeInvitaciones.CookieDe(respuesta);
     }
@@ -106,11 +105,11 @@ public sealed class UnicidadYCasillaTests(AccesorioPostgres postgres) : IAsyncLi
     public async Task Dos_verificaciones_simultaneas_del_mismo_registro_terminan_en_una_sola_cuenta_y_una_sola_casilla()
     {
         var registro = await RegistroIdAsync(await _escenario.IniciarAsync());
-        var (correo, celular) = await _escenario.CodigosAsync();
+        var correo = await _escenario.CodigoAsync();
 
         var respuestas = await Task.WhenAll(
-            _escenario.VerificarAsync(registro, correo, celular),
-            _escenario.VerificarAsync(registro, correo, celular));
+            _escenario.VerificarAsync(registro, correo),
+            _escenario.VerificarAsync(registro, correo));
 
         Assert.Equal(1, respuestas.Count(r => r.StatusCode == HttpStatusCode.Created));
         Assert.Equal(1, await _escenario.ContarAsync("SELECT count(*) FROM casillas"));
@@ -122,13 +121,13 @@ public sealed class UnicidadYCasillaTests(AccesorioPostgres postgres) : IAsyncLi
     public async Task Dos_registros_simultaneos_con_el_mismo_DNI_terminan_en_una_sola_cuenta()
     {
         var primero = await RegistroIdAsync(await _escenario.IniciarAsync(new Datos()));
-        var (correo1, celular1) = await _escenario.CodigosAsync();
+        var correo1 = await _escenario.CodigoAsync();
         var segundo = await RegistroIdAsync(await _escenario.IniciarAsync(new Datos(Correo: "otra.persona@gmail.com", Celular: "912345678")));
-        var (correo2, celular2) = await _escenario.CodigosAsync();
+        var correo2 = await _escenario.CodigoAsync();
 
         var respuestas = await Task.WhenAll(
-            _escenario.VerificarAsync(primero, correo1, celular1),
-            _escenario.VerificarAsync(segundo, correo2, celular2));
+            _escenario.VerificarAsync(primero, correo1),
+            _escenario.VerificarAsync(segundo, correo2));
 
         Assert.Equal(1, respuestas.Count(r => r.StatusCode == HttpStatusCode.Created));
         Assert.Equal(1, await _escenario.ContarAsync("SELECT count(*) FROM casillas"));

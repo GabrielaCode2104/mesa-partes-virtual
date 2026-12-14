@@ -2064,7 +2064,6 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                         .HasColumnName("intentos_fallidos");
 
                     b.Property<byte[]>("CelularCifrado")
-                        .IsRequired()
                         .HasColumnType("bytea")
                         .HasColumnName("celular");
 

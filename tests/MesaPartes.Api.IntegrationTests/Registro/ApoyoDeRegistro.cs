@@ -11,9 +11,10 @@ internal static class ApoyoDeRegistro
     public const string Subdominio = "invita-a";
     public const string OtroSubdominio = "invita-b";
 
+    /// <summary>Datos del registro; el celular de contacto es opcional desde la enmienda 30 (nulo: el cuerpo no lo lleva).</summary>
     public sealed record Datos(
         string Dni = "45879123", string Nombres = "María Elena Quispe Huamán", string Correo = "maria.quispe@gmail.com",
-        string Celular = "987654321", string? Contrasena = null);
+        string? Celular = "987654321", string? Contrasena = null);
 
     /// <summary>Los tres textos legales vigentes tal como los entrega <c>GET /textos-legales</c>.</summary>
     public static async Task<(Guid Terminos, Guid DatosPersonales, Guid Declaracion)> TextosAsync(this EscenarioDeInvitaciones escenario, string subdominio = Subdominio)
@@ -31,12 +32,11 @@ internal static class ApoyoDeRegistro
     {
         datos ??= new Datos();
         var (t, d, j) = await escenario.TextosAsync(subdominio);
-        return new Dictionary<string, object?>
+        var cuerpo = new Dictionary<string, object?>
         {
             ["dni"] = datos.Dni,
             ["nombres"] = datos.Nombres,
             ["correo"] = datos.Correo,
-            ["celular"] = datos.Celular,
             ["contrasena"] = datos.Contrasena ?? EscenarioDeInvitaciones.Contrasena,
             ["aceptaciones"] = new Dictionary<string, object?>
             {
@@ -45,6 +45,12 @@ internal static class ApoyoDeRegistro
                 ["declaracionJuradaId"] = declaracion ?? j,
             },
         };
+        if (datos.Celular is not null)
+        {
+            cuerpo["celular"] = datos.Celular;
+        }
+
+        return cuerpo;
     }
 
     public static async Task<HttpResponseMessage> IniciarAsync(this EscenarioDeInvitaciones escenario, Datos? datos = null, string subdominio = Subdominio)
@@ -56,13 +62,13 @@ internal static class ApoyoDeRegistro
         return (await EscenarioDeInvitaciones.JsonAsync(respuesta)).GetProperty("registroId").GetGuid();
     }
 
-    /// <summary>Lee los dos códigos que el registro envió (correo y SMS), hoy en el buzón de desarrollo.</summary>
-    public static async Task<(string Correo, string Celular)> CodigosAsync(this EscenarioDeInvitaciones escenario)
-        => (await escenario.UltimoCodigoAsync(CanalDeMensaje.Correo), await escenario.UltimoCodigoAsync(CanalDeMensaje.Sms));
+    /// <summary>Lee el código que el registro envió al correo (enmienda 30: el único), en el buzón de desarrollo.</summary>
+    public static Task<string> CodigoAsync(this EscenarioDeInvitaciones escenario)
+        => escenario.UltimoCodigoAsync(CanalDeMensaje.Correo);
 
     public static Task<HttpResponseMessage> VerificarAsync(
-        this EscenarioDeInvitaciones escenario, Guid registro, string codigoCorreo, string codigoCelular, string subdominio = Subdominio)
-        => escenario.PedirAsync(HttpMethod.Post, $"/registro/{registro}/verificar", subdominio, new { codigoCorreo, codigoCelular });
+        this EscenarioDeInvitaciones escenario, Guid registro, string codigoCorreo, string subdominio = Subdominio)
+        => escenario.PedirAsync(HttpMethod.Post, $"/registro/{registro}/verificar", subdominio, new { codigoCorreo });
 
     public static async Task<string> CodigoDelProblemaAsync(HttpResponseMessage respuesta)
         => (await EscenarioDeInvitaciones.JsonAsync(respuesta)).GetProperty("codigo").GetString()!;

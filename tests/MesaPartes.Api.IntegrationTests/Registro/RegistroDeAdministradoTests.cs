@@ -7,10 +7,10 @@ using static MesaPartes.Api.IntegrationTests.Registro.ApoyoDeRegistro;
 namespace MesaPartes.Api.IntegrationTests.Registro;
 
 /// <summary>
-/// T091 (FR-007, FR-009, FR-012, FR-013, FR-015; escenarios 1, 2, 3 y 6) con la API real y PostgreSQL real: envío de códigos a correo y
-/// SMS, verificación de ambos en una sola solicitud, rechazo sin una aceptación, y códigos vencidos o incorrectos con reenvío por
-/// canal sin repetir los datos. En desarrollo los códigos llegan al buzón de <c>/dev/mensajes</c>. Fallan hasta que T097 cree los
-/// controladores.
+/// T091 (FR-007, FR-009, FR-012, FR-013, FR-015; escenarios 1, 2, 3 y 6) con la API real y PostgreSQL real, ajustado por T471
+/// (enmienda 30, R-232): el registro envía solo un código al correo, se verifica con ese código, el celular de contacto es opcional y
+/// no se verifica, y los códigos vencidos o incorrectos se rechazan con reenvío sin repetir los datos. En desarrollo los códigos llegan
+/// al buzón de <c>/dev/mensajes</c>.
 /// </summary>
 [Collection(ColeccionPostgres.Nombre)]
 public sealed class RegistroDeAdministradoTests(AccesorioPostgres postgres) : IAsyncLifetime
@@ -39,10 +39,10 @@ public sealed class RegistroDeAdministradoTests(AccesorioPostgres postgres) : IA
         });
     }
 
-    // ---------- escenario 1: envío de códigos ----------
+    // ---------- escenario 1: envío del código ----------
 
     [Fact]
-    public async Task Iniciar_el_registro_envia_un_codigo_por_correo_y_otro_por_SMS_y_no_crea_la_cuenta_todavia()
+    public async Task Iniciar_el_registro_envia_solo_un_codigo_al_correo_ningun_SMS_y_no_crea_la_cuenta_todavia()
     {
         var respuesta = await _escenario.IniciarAsync();
 
@@ -51,14 +51,13 @@ public sealed class RegistroDeAdministradoTests(AccesorioPostgres postgres) : IA
         Assert.NotEqual(Guid.Empty, cuerpo.GetProperty("registroId").GetGuid());
         Assert.StartsWith("m", cuerpo.GetProperty("correoEnmascarado").GetString(), StringComparison.Ordinal);
         Assert.DoesNotContain("maria.quispe", cuerpo.GetProperty("correoEnmascarado").GetString(), StringComparison.Ordinal);
-        Assert.EndsWith("321", cuerpo.GetProperty("celularEnmascarado").GetString(), StringComparison.Ordinal);
+        Assert.False(cuerpo.TryGetProperty("celularEnmascarado", out _));
         Assert.True(cuerpo.GetProperty("reenviarEnSegundos").GetInt32() > 0);
 
-        var (correo, celular) = await _escenario.CodigosAsync();
-        Assert.Matches("^[0-9]{6}$", correo);
-        Assert.Matches("^[0-9]{6}$", celular);
+        Assert.Matches("^[0-9]{6}$", await _escenario.CodigoAsync());
         Assert.Contains(_escenario.Buzon.Mensajes, m => m.Canal == CanalDeMensaje.Correo && m.Destinatario == "maria.quispe@gmail.com");
-        Assert.Contains(_escenario.Buzon.Mensajes, m => m.Canal == CanalDeMensaje.Sms && m.Destinatario == "987654321");
+        Assert.DoesNotContain(_escenario.Buzon.Mensajes, m => m.Canal == CanalDeMensaje.Sms);
+        Assert.Equal(0, await _escenario.ContarAsync("SELECT count(*) FROM codigos_verificacion WHERE canal = 'sms'"));
         Assert.Equal(1, await _escenario.ContarAsync("SELECT count(*) FROM registros_pendientes"));
         // La cuenta no existe todavía: el único usuario de la institución es el que siembra el escenario (sin contraseña).
         Assert.Equal(0, await _escenario.ContarAsync("SELECT count(*) FROM usuarios WHERE institucion_id IS NOT NULL AND hash_contrasena IS NOT NULL"));
@@ -70,20 +69,19 @@ public sealed class RegistroDeAdministradoTests(AccesorioPostgres postgres) : IA
     {
         await _escenario.IniciarAsync();
 
-        Assert.Equal(0, await _escenario.ContarAsync("SELECT count(*) FROM registros_pendientes WHERE encode(datos, 'escape') LIKE '%45879123%' OR encode(datos, 'escape') LIKE '%maria.quispe%'"));
+        Assert.Equal(0, await _escenario.ContarAsync("SELECT count(*) FROM registros_pendientes WHERE encode(datos, 'escape') LIKE '%45879123%' OR encode(datos, 'escape') LIKE '%maria.quispe%' OR encode(datos, 'escape') LIKE '%987654321%'"));
         Assert.Equal(0, await _escenario.ContarAsync($"SELECT count(*) FROM registros_pendientes WHERE contrasena_hash LIKE '%{EscenarioDeInvitaciones.Contrasena}%'"));
         Assert.Equal(1, await _escenario.ContarAsync("SELECT count(*) FROM registros_pendientes WHERE length(contrasena_hash) > 30 AND expira_en > creado_en + interval '59 minutes' AND expira_en <= creado_en + interval '1 hour'"));
     }
 
-    // ---------- escenario 2: verificación en una sola solicitud ----------
+    // ---------- escenario 2: verificación con el código del correo ----------
 
     [Fact]
-    public async Task Verificar_ambos_codigos_crea_la_cuenta_la_casilla_y_las_tres_aceptaciones_y_abre_la_sesion()
+    public async Task Verificar_el_codigo_del_correo_crea_la_cuenta_la_casilla_y_las_tres_aceptaciones_y_abre_la_sesion()
     {
         var registro = await RegistroIdAsync(await _escenario.IniciarAsync());
-        var (correo, celular) = await _escenario.CodigosAsync();
 
-        var respuesta = await _escenario.VerificarAsync(registro, correo, celular);
+        var respuesta = await _escenario.VerificarAsync(registro, await _escenario.CodigoAsync());
 
         Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
         var sesion = await EscenarioDeInvitaciones.JsonAsync(respuesta);
@@ -91,7 +89,8 @@ public sealed class RegistroDeAdministradoTests(AccesorioPostgres postgres) : IA
         Assert.Equal("administrado", sesion.GetProperty("roles")[0].GetString());
         Assert.Contains(respuesta.Headers.GetValues("Set-Cookie"), c => c.StartsWith("__Host-mpv_sesion=", StringComparison.Ordinal) && c.Contains("httponly", StringComparison.OrdinalIgnoreCase));
 
-        Assert.Equal(1, await _escenario.ContarAsync("SELECT count(*) FROM usuarios WHERE correo_verificado AND celular_verificado AND NOT es_superadministrador AND NOT segundo_factor_activo AND hash_contrasena IS NOT NULL AND id NOT IN (SELECT creada_por FROM invitaciones)"));
+        // Enmienda 30: el celular de contacto se guarda (cifrado) y queda sin verificar.
+        Assert.Equal(1, await _escenario.ContarAsync("SELECT count(*) FROM usuarios WHERE correo_verificado AND NOT celular_verificado AND celular IS NOT NULL AND NOT es_superadministrador AND NOT segundo_factor_activo AND hash_contrasena IS NOT NULL AND id NOT IN (SELECT creada_por FROM invitaciones)"));
         Assert.Equal(1, await _escenario.ContarAsync($"SELECT count(*) FROM casillas WHERE institucion_id = '{_escenario.InstitucionA}' AND estado = 'activa'"));
         Assert.Equal(3, await _escenario.ContarAsync("SELECT count(*) FROM aceptaciones"));
         Assert.Equal(0, await _escenario.ContarAsync("SELECT count(*) FROM registros_pendientes"));
@@ -100,12 +99,61 @@ public sealed class RegistroDeAdministradoTests(AccesorioPostgres postgres) : IA
         Assert.Equal(1, await _escenario.ContarAsync("SELECT count(*) FROM auditoria WHERE accion = 'usuario.aceptaciones_registradas'"));
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task Sin_celular_de_contacto_el_registro_se_completa_y_la_cuenta_queda_sin_celular(string? celular)
+    {
+        var registro = await RegistroIdAsync(await _escenario.IniciarAsync(new Datos(Celular: celular)));
+
+        var respuesta = await _escenario.VerificarAsync(registro, await _escenario.CodigoAsync());
+
+        Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
+        Assert.Equal(1, await _escenario.ContarAsync("SELECT count(*) FROM usuarios WHERE correo_verificado AND NOT celular_verificado AND celular IS NULL AND hash_contrasena IS NOT NULL"));
+        Assert.DoesNotContain(_escenario.Buzon.Mensajes, m => m.Canal == CanalDeMensaje.Sms);
+
+        var cuenta = await _escenario.PedirAsync(HttpMethod.Get, "/cuenta", Subdominio, cookie: CookieDe(respuesta));
+        Assert.Equal(HttpStatusCode.OK, cuenta.StatusCode);
+        var datos = await EscenarioDeInvitaciones.JsonAsync(cuenta);
+        Assert.True(!datos.TryGetProperty("celularEnmascarado", out var enmascarado) || enmascarado.ValueKind == System.Text.Json.JsonValueKind.Null);
+        Assert.False(datos.GetProperty("celularVerificado").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Con_celular_de_contacto_la_cuenta_lo_muestra_enmascarado_y_sin_verificar()
+    {
+        var registro = await RegistroIdAsync(await _escenario.IniciarAsync());
+        var respuesta = await _escenario.VerificarAsync(registro, await _escenario.CodigoAsync());
+
+        var datos = await EscenarioDeInvitaciones.JsonAsync(
+            await _escenario.PedirAsync(HttpMethod.Get, "/cuenta", Subdominio, cookie: CookieDe(respuesta)));
+
+        Assert.EndsWith("321", datos.GetProperty("celularEnmascarado").GetString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("987654321", datos.GetProperty("celularEnmascarado").GetString(), StringComparison.Ordinal);
+        Assert.False(datos.GetProperty("celularVerificado").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Verificar_con_un_codigo_del_celular_responde_422_validacion_y_no_crea_nada()
+    {
+        var registro = await RegistroIdAsync(await _escenario.IniciarAsync());
+        var codigo = await _escenario.CodigoAsync();
+
+        var respuesta = await _escenario.PedirAsync(
+            HttpMethod.Post, $"/registro/{registro}/verificar", Subdominio, new { codigoCorreo = codigo, codigoCelular = "123456" });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, respuesta.StatusCode);
+        Assert.Equal("validacion", await CodigoDelProblemaAsync(respuesta));
+        Assert.Equal(0, await _escenario.ContarAsync("SELECT count(*) FROM casillas"));
+        Assert.Equal(HttpStatusCode.Created, (await _escenario.VerificarAsync(registro, codigo)).StatusCode);
+    }
+
     [Fact]
     public async Task Despues_de_registrarse_la_persona_puede_iniciar_sesion_con_su_DNI_y_su_contrasena()
     {
         var registro = await RegistroIdAsync(await _escenario.IniciarAsync());
-        var (correo, celular) = await _escenario.CodigosAsync();
-        Assert.Equal(HttpStatusCode.Created, (await _escenario.VerificarAsync(registro, correo, celular)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await _escenario.VerificarAsync(registro, await _escenario.CodigoAsync())).StatusCode);
 
         var inicio = await _escenario.PedirAsync(HttpMethod.Post, "/auth/iniciar-sesion", Subdominio, new { dni = "45879123", contrasena = EscenarioDeInvitaciones.Contrasena });
 
@@ -145,6 +193,7 @@ public sealed class RegistroDeAdministradoTests(AccesorioPostgres postgres) : IA
     [Theory]
     [InlineData("dni", "4587912")]
     [InlineData("celular", "812345678")]
+    [InlineData("celular", "98765432")]
     [InlineData("correo", "sin-arroba")]
     [InlineData("nombres", "Al")]
     public async Task Los_datos_con_formato_invalido_se_rechazan_sin_enviar_codigos(string campo, string valor)
@@ -176,27 +225,27 @@ public sealed class RegistroDeAdministradoTests(AccesorioPostgres postgres) : IA
     public async Task Un_codigo_incorrecto_se_rechaza_sin_crear_la_cuenta_y_sin_repetir_los_datos()
     {
         var registro = await RegistroIdAsync(await _escenario.IniciarAsync());
-        var (correo, celular) = await _escenario.CodigosAsync();
+        var correo = await _escenario.CodigoAsync();
         var incorrecto = correo == "000000" ? "000001" : "000000";
 
-        var respuesta = await _escenario.VerificarAsync(registro, incorrecto, celular);
+        var respuesta = await _escenario.VerificarAsync(registro, incorrecto);
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, respuesta.StatusCode);
         Assert.Equal("codigo_invalido", await CodigoDelProblemaAsync(respuesta));
         Assert.Equal(0, await _escenario.ContarAsync("SELECT count(*) FROM casillas"));
 
-        // Los datos siguen guardados: con los códigos correctos se completa el mismo registro.
-        Assert.Equal(HttpStatusCode.Created, (await _escenario.VerificarAsync(registro, correo, celular)).StatusCode);
+        // Los datos siguen guardados: con el código correcto se completa el mismo registro.
+        Assert.Equal(HttpStatusCode.Created, (await _escenario.VerificarAsync(registro, correo)).StatusCode);
     }
 
     [Fact]
     public async Task Un_codigo_vencido_se_rechaza()
     {
         var registro = await RegistroIdAsync(await _escenario.IniciarAsync());
-        var (correo, celular) = await _escenario.CodigosAsync();
+        var correo = await _escenario.CodigoAsync();
         _escenario.Reloj.Avanzar(TimeSpan.FromMinutes(11));
 
-        var respuesta = await _escenario.VerificarAsync(registro, correo, celular);
+        var respuesta = await _escenario.VerificarAsync(registro, correo);
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, respuesta.StatusCode);
         Assert.Equal("codigo_vencido", await CodigoDelProblemaAsync(respuesta));
@@ -206,25 +255,25 @@ public sealed class RegistroDeAdministradoTests(AccesorioPostgres postgres) : IA
     public async Task Tras_cinco_intentos_fallidos_el_codigo_se_agota()
     {
         var registro = await RegistroIdAsync(await _escenario.IniciarAsync());
-        var (correo, celular) = await _escenario.CodigosAsync();
+        var correo = await _escenario.CodigoAsync();
         var incorrecto = correo == "000000" ? "000001" : "000000";
 
         for (var i = 0; i < 5; i++)
         {
-            await _escenario.VerificarAsync(registro, incorrecto, celular);
+            await _escenario.VerificarAsync(registro, incorrecto);
         }
 
-        var respuesta = await _escenario.VerificarAsync(registro, correo, celular);
+        var respuesta = await _escenario.VerificarAsync(registro, correo);
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, respuesta.StatusCode);
         Assert.Equal("intentos_agotados", await CodigoDelProblemaAsync(respuesta));
     }
 
     [Fact]
-    public async Task Reenviar_el_codigo_de_un_canal_invalida_el_anterior_y_respeta_la_espera_minima()
+    public async Task Reenviar_el_codigo_del_correo_invalida_el_anterior_y_respeta_la_espera_minima()
     {
         var registro = await RegistroIdAsync(await _escenario.IniciarAsync());
-        var (correoViejo, celular) = await _escenario.CodigosAsync();
+        var correoViejo = await _escenario.CodigoAsync();
 
         var pronto = await _escenario.PedirAsync(HttpMethod.Post, $"/registro/{registro}/reenviar", Subdominio, new { canal = "correo" });
         Assert.Equal(HttpStatusCode.TooManyRequests, pronto.StatusCode);
@@ -233,22 +282,35 @@ public sealed class RegistroDeAdministradoTests(AccesorioPostgres postgres) : IA
         var reenvio = await _escenario.PedirAsync(HttpMethod.Post, $"/registro/{registro}/reenviar", Subdominio, new { canal = "correo" });
         Assert.Equal(HttpStatusCode.Accepted, reenvio.StatusCode);
         Assert.True((await EscenarioDeInvitaciones.JsonAsync(reenvio)).GetProperty("reenviarEnSegundos").GetInt32() > 0);
-        var correoNuevo = await _escenario.UltimoCodigoAsync(CanalDeMensaje.Correo);
+        var correoNuevo = await _escenario.CodigoAsync();
 
-        var conElViejo = await _escenario.VerificarAsync(registro, correoViejo, celular);
+        var conElViejo = await _escenario.VerificarAsync(registro, correoViejo);
         if (correoViejo != correoNuevo)
         {
             Assert.Equal(HttpStatusCode.UnprocessableEntity, conElViejo.StatusCode);
         }
 
-        var conElNuevo = await _escenario.VerificarAsync(registro, correoNuevo, celular);
+        var conElNuevo = await _escenario.VerificarAsync(registro, correoNuevo);
         Assert.Equal(HttpStatusCode.Created, conElNuevo.StatusCode);
+    }
+
+    [Fact]
+    public async Task Reenviar_por_SMS_responde_422_validacion_sin_enviar_nada()
+    {
+        var registro = await RegistroIdAsync(await _escenario.IniciarAsync());
+        _escenario.Reloj.Avanzar(TimeSpan.FromSeconds(46));
+
+        var respuesta = await _escenario.PedirAsync(HttpMethod.Post, $"/registro/{registro}/reenviar", Subdominio, new { canal = "sms" });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, respuesta.StatusCode);
+        Assert.Equal("validacion", await CodigoDelProblemaAsync(respuesta));
+        Assert.DoesNotContain(_escenario.Buzon.Mensajes, m => m.Canal == CanalDeMensaje.Sms);
     }
 
     [Fact]
     public async Task Un_registro_inexistente_responde_como_codigo_invalido_sin_revelar_nada()
     {
-        var respuesta = await _escenario.VerificarAsync(Guid.CreateVersion7(), "123456", "654321");
+        var respuesta = await _escenario.VerificarAsync(Guid.CreateVersion7(), "123456");
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, respuesta.StatusCode);
         Assert.Equal("codigo_invalido", await CodigoDelProblemaAsync(respuesta));
@@ -258,10 +320,10 @@ public sealed class RegistroDeAdministradoTests(AccesorioPostgres postgres) : IA
     public async Task Un_registro_ya_verificado_no_se_verifica_dos_veces_y_responde_422_no_404()
     {
         var registro = await RegistroIdAsync(await _escenario.IniciarAsync());
-        var (correo, celular) = await _escenario.CodigosAsync();
-        Assert.Equal(HttpStatusCode.Created, (await _escenario.VerificarAsync(registro, correo, celular)).StatusCode);
+        var correo = await _escenario.CodigoAsync();
+        Assert.Equal(HttpStatusCode.Created, (await _escenario.VerificarAsync(registro, correo)).StatusCode);
 
-        var otraVez = await _escenario.VerificarAsync(registro, correo, celular);
+        var otraVez = await _escenario.VerificarAsync(registro, correo);
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, otraVez.StatusCode);
         Assert.Equal("codigo_invalido", await CodigoDelProblemaAsync(otraVez));
@@ -285,12 +347,31 @@ public sealed class RegistroDeAdministradoTests(AccesorioPostgres postgres) : IA
     public async Task Un_registro_pendiente_vencido_ya_no_se_puede_verificar()
     {
         var registro = await RegistroIdAsync(await _escenario.IniciarAsync());
-        var (correo, celular) = await _escenario.CodigosAsync();
+        var correo = await _escenario.CodigoAsync();
         _escenario.Reloj.Avanzar(TimeSpan.FromMinutes(61));
 
-        var respuesta = await _escenario.VerificarAsync(registro, correo, celular);
+        var respuesta = await _escenario.VerificarAsync(registro, correo);
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, respuesta.StatusCode);
         Assert.Equal(0, await _escenario.ContarAsync("SELECT count(*) FROM casillas"));
+    }
+
+    private static string CookieDe(HttpResponseMessage respuesta) => EscenarioDeInvitaciones.CookieDe(respuesta);
+}
+
+/// <summary>T471 (enmienda 30): con el canal SMS encendido el registro tampoco pide ni envía un código por SMS.</summary>
+[Collection(ColeccionPostgres.Nombre)]
+public sealed class RegistroConElCanalSmsEncendidoTests(AccesorioPostgres postgres)
+{
+    [Fact]
+    public async Task Con_el_canal_SMS_encendido_el_registro_envia_solo_el_codigo_del_correo_y_se_verifica_con_el()
+    {
+        await using var escenario = await EscenarioDeInvitaciones.CrearAsync(postgres, ajustes: c => c["Mensajeria:CanalSms"] = "Encendido");
+
+        var registro = await RegistroIdAsync(await escenario.IniciarAsync());
+
+        Assert.DoesNotContain(escenario.Buzon.Mensajes, m => m.Canal == CanalDeMensaje.Sms);
+        Assert.Equal(HttpStatusCode.Created, (await escenario.VerificarAsync(registro, await escenario.CodigoAsync())).StatusCode);
+        Assert.Equal(1, await escenario.ContarAsync("SELECT count(*) FROM usuarios WHERE correo_verificado AND NOT celular_verificado AND hash_contrasena IS NOT NULL"));
     }
 }

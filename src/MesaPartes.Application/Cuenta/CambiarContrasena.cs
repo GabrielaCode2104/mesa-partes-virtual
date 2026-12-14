@@ -4,14 +4,14 @@ namespace MesaPartes.Application.Cuenta;
 
 /// <summary>
 /// Datos de la cuenta propia para la pantalla «Mi cuenta» (T112, esquema <c>Cuenta</c> del contrato). El DNI, el correo y el
-/// celular van enmascarados; nunca se devuelven completos. <c>AreaNombre</c> es el área del perfil de personal activo de la
+/// celular van enmascarados; nunca se devuelven completos. Sin celular (enmienda 30: es opcional), <c>CelularEnmascarado</c> es nulo. <c>AreaNombre</c> es el área del perfil de personal activo de la
 /// institución (T168, P080); es nulo si la persona no es personal o no tiene área.
 /// </summary>
 public sealed record DatosDeCuenta(
     string DniEnmascarado,
     string Nombres,
     string CorreoEnmascarado,
-    string CelularEnmascarado,
+    string? CelularEnmascarado,
     bool CorreoVerificado,
     bool CelularVerificado,
     DateTimeOffset? ContrasenaCambiadaEn,

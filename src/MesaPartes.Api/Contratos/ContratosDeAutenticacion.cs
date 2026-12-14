@@ -37,12 +37,12 @@ public sealed record DesactivarSegundoFactorSolicitud(
     [Required, StringLength(1024, MinimumLength = 1)] string ContrasenaActual,
     [Required, RegularExpression("^[0-9]{6}$")] string Codigo);
 
-/// <summary>Esquema <c>Cuenta</c> de <c>openapi.yaml</c>.</summary>
+/// <summary>Esquema <c>Cuenta</c> de <c>openapi.yaml</c>; sin celular de contacto, <c>CelularEnmascarado</c> es nulo (enmienda 30).</summary>
 public sealed record CuentaRespuesta(
     string DniEnmascarado,
     string Nombres,
     string CorreoEnmascarado,
-    string CelularEnmascarado,
+    string? CelularEnmascarado,
     bool CorreoVerificado,
     bool CelularVerificado,
     DateTimeOffset? ContrasenaCambiadaEn,

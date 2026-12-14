@@ -52,7 +52,8 @@ public sealed class UsuarioConfiguracion : IEntityTypeConfiguration<Usuario>, IE
         builder.Property(u => u.DniCifrado).HasColumnName("dni").IsRequired();
         builder.Property(u => u.NombresCifrado).HasColumnName("nombres").IsRequired();
         builder.Property(u => u.CorreoCifrado).HasColumnName("correo").IsRequired();
-        builder.Property(u => u.CelularCifrado).HasColumnName("celular").IsRequired();
+        // Enmienda 30 (R-232): el celular es opcional (personal y superadministradores sin celular; el de contacto del administrado puede faltar).
+        builder.Property(u => u.CelularCifrado).HasColumnName("celular");
         builder.Property(u => u.ClaveAutenticadorCifrada).HasColumnName("clave_autenticador");
         builder.Property(u => u.CorreoVerificado).HasColumnName("correo_verificado").IsRequired();
         builder.Property(u => u.CelularVerificado).HasColumnName("celular_verificado").IsRequired();

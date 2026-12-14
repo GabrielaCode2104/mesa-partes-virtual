@@ -11,8 +11,8 @@ namespace MesaPartes.Api.Controladores;
 
 /// <summary>
 /// Registro de un administrado en la institución del subdominio (T097, FR-007 a FR-015, FR-038, FR-039). Los endpoints son anónimos
-/// y limitados por solicitudes; los códigos de verificación se envían por correo y SMS (en desarrollo, al buzón de
-/// <c>/dev/mensajes</c>) y nunca vuelven en las respuestas.
+/// y limitados por solicitudes; el código de verificación se envía solo al correo (enmienda 30; en desarrollo, al buzón de
+/// <c>/dev/mensajes</c>) y nunca vuelve en las respuestas.
 /// </summary>
 [ApiController]
 [AllowAnonymous]
@@ -52,7 +52,7 @@ public sealed class RegistroController(IRegistroDeAdministrados registro) : Cont
     [EnableRateLimiting(PoliticasDeLimite.Codigos)]
     public async Task<IActionResult> Verificar(Guid registroId, [FromBody] VerificarRegistroSolicitud solicitud, CancellationToken cancelacion)
     {
-        var resultado = await registro.VerificarAsync(registroId, solicitud.CodigoCorreo, solicitud.CodigoCelular, Ip, cancelacion);
+        var resultado = await registro.VerificarAsync(registroId, solicitud.CodigoCorreo, Ip, cancelacion);
         if (resultado.EsFallo)
         {
             return RespuestasDeError.De(resultado.Error!);

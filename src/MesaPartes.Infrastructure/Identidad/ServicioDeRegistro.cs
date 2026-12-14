@@ -26,8 +26,9 @@ namespace MesaPartes.Infrastructure.Identidad;
 
 /// <summary>
 /// Registro de un administrado y su casilla (T095, FR-007 a FR-017, FR-038, FR-039). Valida los datos, exige las tres aceptaciones
-/// vigentes, guarda un registro pendiente cifrado (1 hora) y envía un código por correo y otro por SMS; al verificar ambos crea, en
-/// una transacción, la cuenta, la casilla y las aceptaciones y abre la sesión. En desarrollo los mensajes llegan al buzón de
+/// vigentes, guarda un registro pendiente cifrado (1 hora) y envía un código al correo (enmienda 30, R-232: el único, con el canal SMS
+/// encendido o apagado); al verificarlo crea, en una transacción, la cuenta, la casilla y las aceptaciones y abre la sesión. El
+/// celular de contacto es opcional y se guarda sin verificar. En desarrollo los mensajes llegan al buzón de
 /// <c>/dev/mensajes</c>. El DNI y el correo no se reservan mientras el registro está pendiente: la unicidad se aplica sobre las cuentas.
 /// </summary>
 public sealed partial class ServicioDeRegistro(
@@ -46,9 +47,13 @@ public sealed partial class ServicioDeRegistro(
 {
     private const string Proposito = CodigoVerificacion.PropositoRegistro;
 
+    /// <summary>Enmienda 30 (R-232): el código del registro va solo al correo.</summary>
+    private const string CanalDelCodigo = CodigoVerificacion.CanalCorreo;
+
     private static ErrorDeDominio CodigoInvalido => ErrorDeDominio.Validacion("codigo_invalido", "El código no es correcto. Revíselo e inténtelo de nuevo.");
 
-    private sealed record DatosDelRegistro(string Dni, string Nombres, string Correo, string Celular);
+    /// <summary>Datos del registro pendiente; el celular de contacto puede faltar (enmienda 30).</summary>
+    private sealed record DatosDelRegistro(string Dni, string Nombres, string Correo, string? Celular);
 
     // ---------- textos legales ----------
 
@@ -85,7 +90,7 @@ public sealed partial class ServicioDeRegistro(
 
         var dni = datos.Dni?.Trim();
         var correo = datos.Correo?.Trim();
-        if (!ReglasDeRegistro.DniValido(dni) || !ReglasDeRegistro.CorreoValido(correo) || !ReglasDeRegistro.CelularValido(datos.Celular?.Trim())
+        if (!ReglasDeRegistro.DniValido(dni) || !ReglasDeRegistro.CorreoValido(correo) || !ReglasDeRegistro.CelularDeContactoValido(datos.Celular)
             || !ReglasDeRegistro.NombresValidos(datos.Nombres?.Trim()))
         {
             return Resultado.Fallo(ErrorDeDominio.Validacion("validacion", "Revise los datos ingresados. Hay campos con errores."));
@@ -158,10 +163,10 @@ public sealed partial class ServicioDeRegistro(
 
         var dni = solicitud.Dni?.Trim();
         var correo = solicitud.Correo?.Trim();
-        var celular = solicitud.Celular?.Trim();
+        var celular = ReglasDeRegistro.NormalizarCelularDeContacto(solicitud.Celular);
         var nombres = solicitud.Nombres?.Trim();
         var contrasena = solicitud.Contrasena ?? string.Empty;
-        if (!ReglasDeRegistro.DniValido(dni) || !ReglasDeRegistro.CorreoValido(correo) || !ReglasDeRegistro.CelularValido(celular)
+        if (!ReglasDeRegistro.DniValido(dni) || !ReglasDeRegistro.CorreoValido(correo) || !ReglasDeRegistro.CelularDeContactoValido(celular)
             || !ReglasDeRegistro.NombresValidos(nombres) || contrasena.Length == 0)
         {
             return Resultado.Fallo<RegistroIniciado>(ErrorDeDominio.Validacion("validacion", "Revise los datos ingresados. Hay campos con errores."));
@@ -202,20 +207,19 @@ public sealed partial class ServicioDeRegistro(
         var pendiente = RegistroPendiente.Crear(
             contexto.InstitucionId, dniIdx, correoIdx, versiones.TerminosNotificacionId, versiones.DatosPersonalesId,
             versiones.DeclaracionJuradaId, usuarios.PasswordHasher.HashPassword(new Usuario(), contrasena), reloj.AhoraUtc);
-        pendiente.DatosEnClaro = JsonSerializer.Serialize(new DatosDelRegistro(dni!, nombres!, correo!, celular!));
+        pendiente.DatosEnClaro = JsonSerializer.Serialize(new DatosDelRegistro(dni!, nombres!, correo!, celular));
         db.Add(pendiente);
         await db.SaveChangesAsync(cancelacion);
 
-        var enviados = await EmitirYEncolarAsync(pendiente.Id, correo!, celular!, canales: null, cancelacion);
-        if (enviados.EsFallo)
+        var enviado = await EmitirYEncolarAsync(pendiente.Id, correo!, cancelacion);
+        if (enviado.EsFallo)
         {
             db.Remove(pendiente);
             await db.SaveChangesAsync(cancelacion);
-            return Resultado.Fallo<RegistroIniciado>(enviados.Error!);
+            return Resultado.Fallo<RegistroIniciado>(enviado.Error!);
         }
 
-        return Resultado.Exito(new RegistroIniciado(
-            pendiente.Id, ReglasDeInvitaciones.EnmascararCorreo(correo!), ReglasDeInvitaciones.EnmascararCelular(celular!), EsperaEnSegundos));
+        return Resultado.Exito(new RegistroIniciado(pendiente.Id, ReglasDeInvitaciones.EnmascararCorreo(correo!), EsperaEnSegundos));
     }
 
     private int EsperaEnSegundos => (int)opciones.EsperaEntreEnvios.TotalSeconds;
@@ -227,28 +231,19 @@ public sealed partial class ServicioDeRegistro(
         _ => "la declaración jurada de veracidad y mayoría de edad",
     };
 
-    /// <summary>Emite y encola el código del correo y el del SMS (o solo el del canal indicado).</summary>
-    private async Task<Resultado> EmitirYEncolarAsync(Guid registroId, string correo, string celular, string? canales, CancellationToken cancelacion)
+    /// <summary>Emite y encola el código del correo (enmienda 30: el único canal de los códigos).</summary>
+    private async Task<Resultado> EmitirYEncolarAsync(Guid registroId, string correo, CancellationToken cancelacion)
     {
         var propietario = new PropietarioDeCodigo(null, registroId, null);
         var minutos = ((int)opciones.VigenciaDelCodigo.TotalMinutes).ToString(System.Globalization.CultureInfo.InvariantCulture);
-        foreach (var (canal, destino, canalDeMensaje) in new[] { ("correo", correo, CanalDeMensaje.Correo), ("sms", celular, CanalDeMensaje.Sms) })
+        var emitido = await codigos.EmitirAsync(new SolicitudDeCodigo(propietario, CanalDelCodigo, Proposito, correo), cancelacion);
+        if (emitido.EsFallo)
         {
-            if (canales is not null && canales != canal)
-            {
-                continue;
-            }
-
-            var emitido = await codigos.EmitirAsync(new SolicitudDeCodigo(propietario, canal, Proposito, destino), cancelacion);
-            if (emitido.EsFallo)
-            {
-                return Resultado.Fallo(emitido.Error!);
-            }
-
-            bandeja.Encolar(canalDeMensaje, PlantillasDeMensajes.CodigoDeVerificacion, destino,
-                new Dictionary<string, string> { ["codigo"] = emitido.Valor.Codigo, ["minutos"] = minutos });
+            return Resultado.Fallo(emitido.Error!);
         }
 
+        bandeja.Encolar(CanalDeMensaje.Correo, PlantillasDeMensajes.CodigoDeVerificacion, correo,
+            new Dictionary<string, string> { ["codigo"] = emitido.Valor.Codigo, ["minutos"] = minutos });
         await db.SaveChangesAsync(cancelacion);
         await PublicarSinFallarAsync(cancelacion);
         return Resultado.Exito();
@@ -258,9 +253,9 @@ public sealed partial class ServicioDeRegistro(
 
     public async Task<Resultado<int>> ReenviarAsync(Guid registroId, string canal, CancellationToken cancelacion)
     {
-        if (canal is not ("correo" or "sms"))
+        if (canal != CanalDelCodigo)
         {
-            return Resultado.Fallo<int>(ErrorDeDominio.Validacion("validacion", "El canal debe ser correo o sms."));
+            return Resultado.Fallo<int>(ErrorDeDominio.Validacion("validacion", "El código solo se envía al correo."));
         }
 
         var pendiente = await BuscarVigenteAsync(registroId, cancelacion);
@@ -270,7 +265,7 @@ public sealed partial class ServicioDeRegistro(
         }
 
         var datos = JsonSerializer.Deserialize<DatosDelRegistro>(pendiente.DatosEnClaro!)!;
-        var enviado = await EmitirYEncolarAsync(registroId, datos.Correo, datos.Celular, canal, cancelacion);
+        var enviado = await EmitirYEncolarAsync(registroId, datos.Correo, cancelacion);
         return enviado.EsFallo ? Resultado.Fallo<int>(enviado.Error!) : Resultado.Exito(EsperaEnSegundos);
     }
 
@@ -282,8 +277,7 @@ public sealed partial class ServicioDeRegistro(
 
     // ---------- verificar ----------
 
-    public async Task<Resultado<InicioDeSesion>> VerificarAsync(
-        Guid registroId, string? codigoCorreo, string? codigoCelular, string? direccionIp, CancellationToken cancelacion)
+    public async Task<Resultado<InicioDeSesion>> VerificarAsync(Guid registroId, string? codigoCorreo, string? direccionIp, CancellationToken cancelacion)
     {
         var pendiente = await db.Set<RegistroPendiente>().AsNoTracking().SingleOrDefaultAsync(r => r.Id == registroId, cancelacion);
         if (pendiente is null)
@@ -297,16 +291,10 @@ public sealed partial class ServicioDeRegistro(
         }
 
         var propietario = new PropietarioDeCodigo(null, registroId, null);
-        var correoVerificado = await codigos.VerificarAsync(propietario, "correo", Proposito, codigoCorreo ?? string.Empty, cancelacion);
+        var correoVerificado = await codigos.VerificarAsync(propietario, CanalDelCodigo, Proposito, codigoCorreo ?? string.Empty, cancelacion);
         if (correoVerificado.EsFallo)
         {
             return Resultado.Fallo<InicioDeSesion>(correoVerificado.Error!);
-        }
-
-        var celularVerificado = await codigos.VerificarAsync(propietario, "sms", Proposito, codigoCelular ?? string.Empty, cancelacion);
-        if (celularVerificado.EsFallo)
-        {
-            return Resultado.Fallo<InicioDeSesion>(celularVerificado.Error!);
         }
 
         var datos = JsonSerializer.Deserialize<DatosDelRegistro>(pendiente.DatosEnClaro!)!;
@@ -332,7 +320,8 @@ public sealed partial class ServicioDeRegistro(
             Nombres = datos.Nombres,
             PasswordHash = pendiente.ContrasenaHash,
             CorreoVerificado = true,
-            CelularVerificado = true,
+            CelularVerificado = false, // enmienda 30: el celular de contacto no se verifica
+
             CreadoEn = ahora,
         };
         var creado = await usuarios.CreateAsync(usuario);

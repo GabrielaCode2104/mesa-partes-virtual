@@ -56,7 +56,7 @@ public sealed class ServicioDeCuenta(
             ReglasDeCuenta.EnmascararDni(usuario.Dni ?? string.Empty),
             usuario.Nombres ?? string.Empty,
             Application.Administracion.ReglasDeInvitaciones.EnmascararCorreo(usuario.Correo ?? string.Empty),
-            Application.Administracion.ReglasDeInvitaciones.EnmascararCelular(usuario.Celular ?? string.Empty),
+            string.IsNullOrEmpty(usuario.Celular) ? null : Application.Administracion.ReglasDeInvitaciones.EnmascararCelular(usuario.Celular),
             usuario.CorreoVerificado,
             usuario.CelularVerificado,
             usuario.ContrasenaCambiadaEn,

@@ -22,7 +22,9 @@ public sealed class ValidarDatosDeRegistroTests(AccesorioPostgres postgres) : IA
 
     public async ValueTask DisposeAsync() => await _escenario.DisposeAsync();
 
-    private static object Cuerpo(Datos datos) => new { dni = datos.Dni, nombres = datos.Nombres, correo = datos.Correo, celular = datos.Celular };
+    private static object Cuerpo(Datos datos) => datos.Celular is null
+        ? new { dni = datos.Dni, nombres = datos.Nombres, correo = datos.Correo }
+        : new { dni = datos.Dni, nombres = datos.Nombres, correo = datos.Correo, celular = datos.Celular };
 
     private Task<HttpResponseMessage> ValidarAsync(Datos datos, string subdominio = Subdominio)
         => _escenario.PedirAsync(HttpMethod.Post, Ruta, subdominio, Cuerpo(datos));
@@ -30,8 +32,7 @@ public sealed class ValidarDatosDeRegistroTests(AccesorioPostgres postgres) : IA
     private async Task RegistrarTitularAsync()
     {
         var registro = await RegistroIdAsync(await _escenario.IniciarAsync(new Datos()));
-        var (correo, celular) = await _escenario.CodigosAsync();
-        Assert.Equal(HttpStatusCode.Created, (await _escenario.VerificarAsync(registro, correo, celular)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await _escenario.VerificarAsync(registro, await _escenario.CodigoAsync())).StatusCode);
     }
 
     private async Task<int> AvisosAlTitularAsync()
@@ -117,12 +118,25 @@ public sealed class ValidarDatosDeRegistroTests(AccesorioPostgres postgres) : IA
     [InlineData("45879123", "Ma", "maria@gmail.com", "987654321")]
     [InlineData("45879123", "María Quispe", "no-es-un-correo", "987654321")]
     [InlineData("45879123", "María Quispe", "maria@gmail.com", "187654321")]
+    [InlineData("45879123", "María Quispe", "maria@gmail.com", "9876543210")]
     public async Task Con_datos_de_formato_invalido_responde_422_validacion(string dni, string nombres, string correo, string celular)
     {
         var respuesta = await ValidarAsync(new Datos(dni, nombres, correo, celular));
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, respuesta.StatusCode);
         Assert.Equal("validacion", await CodigoDelProblemaAsync(respuesta));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  ")]
+    public async Task Sin_celular_de_contacto_los_datos_son_validos(string? celular)
+    {
+        // T471 (enmienda 30): el celular de contacto es opcional; solo se valida su formato si se escribe.
+        var respuesta = await ValidarAsync(new Datos(Celular: celular));
+
+        Assert.Equal(HttpStatusCode.NoContent, respuesta.StatusCode);
     }
 
     [Fact]

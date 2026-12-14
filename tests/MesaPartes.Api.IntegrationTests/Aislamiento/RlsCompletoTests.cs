@@ -62,8 +62,7 @@ public sealed class RlsCompletoTests(AccesorioPostgres postgres) : IAsyncLifetim
     private async Task RegistrarAsync(Datos datos, string subdominio)
     {
         var registro = await RegistroIdAsync(await _escenario.IniciarAsync(datos, subdominio));
-        var (correo, celular) = await _escenario.CodigosAsync();
-        Assert.Equal(HttpStatusCode.Created, (await _escenario.VerificarAsync(registro, correo, celular, subdominio)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await _escenario.VerificarAsync(registro, await _escenario.CodigoAsync(), subdominio)).StatusCode);
     }
 
     private Task<long> FilasDeAsync(string tabla, Guid institucion)

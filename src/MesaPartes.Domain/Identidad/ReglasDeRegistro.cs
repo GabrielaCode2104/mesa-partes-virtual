@@ -18,7 +18,8 @@ public sealed record VersionesVigentes(Guid TerminosNotificacionId, Guid DatosPe
 
 /// <summary>
 /// Reglas del registro de un administrado (T093, FR-007, FR-008, FR-012, FR-015, FR-039): formato del DNI, del correo y del
-/// celular peruano, longitud de los nombres y exigencia de las tres aceptaciones expresas. No valida el DNI contra ningún servicio
+/// celular peruano (desde la enmienda 30, un celular de contacto opcional), longitud de los nombres y exigencia de las tres
+/// aceptaciones expresas. No valida el DNI contra ningún servicio
 /// oficial (FR-012): solo su formato. La declaración jurada es la que declara la veracidad de los datos y la mayoría de edad.
 /// </summary>
 public static partial class ReglasDeRegistro
@@ -41,6 +42,17 @@ public static partial class ReglasDeRegistro
 
     /// <summary>Celular peruano: 9 dígitos que empiezan con 9.</summary>
     public static bool CelularValido(string? celular) => celular is not null && Celular().IsMatch(celular);
+
+    /// <summary>
+    /// Celular de contacto del administrado (enmienda 30, R-232): opcional; si se escribe, sin contar los espacios de los bordes, debe
+    /// ser un celular peruano. No se verifica.
+    /// </summary>
+    public static bool CelularDeContactoValido(string? celular)
+        => NormalizarCelularDeContacto(celular) is not { } normalizado || CelularValido(normalizado);
+
+    /// <summary>El celular de contacto sin los espacios de los bordes; vacío o solo espacios es ninguno (<c>null</c>).</summary>
+    public static string? NormalizarCelularDeContacto(string? celular)
+        => string.IsNullOrWhiteSpace(celular) ? null : celular.Trim();
 
     public static bool CorreoValido(string? correo) => correo is not null && Correo().IsMatch(correo);
 

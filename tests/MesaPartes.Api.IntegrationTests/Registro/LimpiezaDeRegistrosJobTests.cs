@@ -35,7 +35,8 @@ public sealed class LimpiezaDeRegistrosJobTests(AccesorioPostgres postgres) : IA
     public async Task Un_registro_pendiente_vencido_se_elimina_con_sus_codigos_y_con_el_la_persona_no_queda_en_la_base()
     {
         await RegistroIdAsync(await _escenario.IniciarAsync());
-        Assert.Equal(2, await _escenario.ContarAsync("SELECT count(*) FROM codigos_verificacion WHERE registro_pendiente_id IS NOT NULL"));
+        // Enmienda 30: el registro tiene un solo código, el del correo.
+        Assert.Equal(1, await _escenario.ContarAsync("SELECT count(*) FROM codigos_verificacion WHERE registro_pendiente_id IS NOT NULL"));
         _escenario.Reloj.Avanzar(TimeSpan.FromMinutes(61));
 
         var eliminados = await EjecutarAsync();
@@ -49,8 +50,7 @@ public sealed class LimpiezaDeRegistrosJobTests(AccesorioPostgres postgres) : IA
     public async Task El_trabajo_es_idempotente_y_no_toca_las_cuentas_ya_creadas()
     {
         var registro = await RegistroIdAsync(await _escenario.IniciarAsync());
-        var (correo, celular) = await _escenario.CodigosAsync();
-        await _escenario.VerificarAsync(registro, correo, celular);
+        await _escenario.VerificarAsync(registro, await _escenario.CodigoAsync());
         _escenario.Reloj.Avanzar(TimeSpan.FromDays(2));
 
         await EjecutarAsync();

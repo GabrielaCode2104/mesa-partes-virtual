@@ -43,6 +43,34 @@ public class ReglasDeRegistroTests
     [InlineData(null)]
     public void Un_celular_que_no_es_peruano_no_es_valido(string? celular) => Assert.False(ReglasDeRegistro.CelularValido(celular));
 
+    // T471 (enmienda 30, R-232): el celular de contacto del administrado es opcional; si se escribe, se valida su formato.
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("987654321")]
+    [InlineData(" 987654321 ")]
+    public void El_celular_de_contacto_puede_faltar_y_si_se_escribe_es_un_celular_peruano(string? celular)
+        => Assert.True(ReglasDeRegistro.CelularDeContactoValido(celular));
+
+    [Theory]
+    [InlineData("87654321")]
+    [InlineData("887654321")]
+    [InlineData("9876543210")]
+    [InlineData("98765432a")]
+    [InlineData("987 654 321")]
+    public void Un_celular_de_contacto_mal_escrito_no_es_valido(string celular)
+        => Assert.False(ReglasDeRegistro.CelularDeContactoValido(celular));
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("", null)]
+    [InlineData("   ", null)]
+    [InlineData(" 987654321 ", "987654321")]
+    public void El_celular_de_contacto_se_guarda_sin_espacios_y_vacio_es_ninguno(string? celular, string? esperado)
+        => Assert.Equal(esperado, ReglasDeRegistro.NormalizarCelularDeContacto(celular));
+
     [Theory]
     [InlineData("maria.quispe@gmail.com")]
     [InlineData("a@b.pe")]
