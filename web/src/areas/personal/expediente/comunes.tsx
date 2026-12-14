@@ -46,7 +46,9 @@ const MOVIMIENTOS: Record<string, string> = {
   tomado: 'Tomado',
   devuelto: 'Devuelto',
   enviado_a_aprobacion: 'Enviado a aprobación',
-  resuelto: 'Resuelto',
+  // T500 (FR-326): el movimiento de la decisión del director se llama «Firmado» en la hoja de ruta.
+  resuelto: 'Firmado',
+  visto_bueno_dado: 'Visto bueno dado',
   notificado: 'Notificado',
   archivado: 'Archivado',
 }

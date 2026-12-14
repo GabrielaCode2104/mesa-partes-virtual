@@ -204,7 +204,22 @@ export function expedienteParaAprobacion(cambios: Record<string, unknown> = {}) 
 }
 
 /** La firma electrónica simple de la respuesta, comprobada contra el documento guardado (FR-246, FR-305). */
+/** La etiqueta de la firma del director, congelada al firmar (T495, FR-326). */
+export const ETIQUETA_DE_FIRMA = {
+  texto: 'Firmado electrónicamente por Jorge Palomino Ccori, Director, Dirección',
+  firmante: 'Jorge Palomino Ccori',
+  cargo: 'Director',
+  area: 'Dirección',
+  firmadoEn: '2026-12-04T15:12:00Z',
+  fechaYHora: '04/12/2026 10:12 a. m.',
+  resultado: 'aprobado',
+  sha256: 'c'.repeat(64),
+  codigoDeVerificacion: 'K7M2-9QXA',
+  leyenda: 'Firma electrónica simple. No es firma digital con certificado acreditado',
+}
+
 export const FIRMA = {
+  etiqueta: ETIQUETA_DE_FIRMA,
   firmante: 'Jorge Palomino Ccori, Dirección',
   firmadoEn: '2026-12-04T15:12:00Z',
   resultado: 'aprobado',

@@ -100,7 +100,7 @@ describe('PantallaDeBandeja (pantallas 52 a 54)', () => {
       expect(screen.getByRole('link', { name: '2026-000007' })).toHaveAttribute('href', '/institucion/expedientes/id-2026-000007')
 
       // En las otras vistas del director la fila sigue llevando «Abrir».
-      await usuario.click(screen.getByRole('tab', { name: 'Derivados' }))
+      await usuario.click(screen.getByRole('tab', { name: 'Recibidos' }))
 
       expect(await screen.findByRole('link', { name: 'Abrir el expediente 2026-000007' })).toBeInTheDocument()
       expect(screen.queryByRole('link', { name: 'Revisar y firmar el expediente 2026-000007' })).not.toBeInTheDocument()
@@ -398,13 +398,13 @@ describe('PantallaDeBandeja (pantallas 52 a 54)', () => {
     expect(screen.queryByRole('button', { name: 'Ver más expedientes' })).not.toBeInTheDocument()
   })
 
-  it('el responsable de área ve «Derivados» y «En atención», con la indicación de la derivación y sin archivar', async () => {
+  it('el responsable de área ve «Recibidos» y «En atención», con la indicación de la derivación y sin archivar', async () => {
     const api = mostrar('responsable_area', {
       [BANDEJA]: () => Response.json(pagina([elemento('2026-000007', { estado: 'derivado', version: 2, indicacion: 'Atender con prioridad.' })])),
     })
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Bandeja de su área' })).toBeInTheDocument()
-    expect(await screen.findByRole('tab', { name: /^Derivados/ })).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByRole('tab', { name: /^Recibidos/ })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('tab', { name: /^En atención/ })).toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: /^Observados/ })).not.toBeInTheDocument()
     expect(vistaPedida(api)).toBe('derivados')
@@ -412,7 +412,7 @@ describe('PantallaDeBandeja (pantallas 52 a 54)', () => {
     expect(screen.queryByRole('button', { name: /Archivar/ })).not.toBeInTheDocument()
   })
 
-  it('el director con área ve «Para aprobación y firma», «Derivados» y «En atención» de su área (T402)', async () => {
+  it('el director con área ve «Para aprobación y firma», «Recibidos», «En atención» y «Seguimiento» (T402, T500)', async () => {
     const usuario = userEvent.setup()
     const api = mostrar('director', {
       [BANDEJA]: () => Response.json(pagina([elemento('2026-000007', { estado: 'para_aprobacion', version: 4 })])),
@@ -420,17 +420,17 @@ describe('PantallaDeBandeja (pantallas 52 a 54)', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Bandeja de dirección' })).toBeInTheDocument()
     const pestanas = within(screen.getByRole('tablist', { name: 'Vistas de la bandeja' })).getAllByRole('tab')
-    expect(pestanas.map((pestana) => pestana.textContent)).toEqual(['Para aprobación y firma', 'Derivados', 'En atención'])
+    expect(pestanas.map((pestana) => pestana.textContent)).toEqual(['Para aprobación y firma', 'Recibidos', 'En atención', 'Seguimiento'])
     expect(pestanas[0]).toHaveAttribute('aria-selected', 'true')
     await screen.findByRole('link', { name: '2026-000007' })
     expect(vistaPedida(api)).toBe('para_aprobacion')
 
-    await usuario.click(screen.getByRole('tab', { name: 'Derivados' }))
+    await usuario.click(screen.getByRole('tab', { name: 'Recibidos' }))
 
     await waitFor(() => expect(vistaPedida(api, 1)).toBe('derivados'))
   })
 
-  it('el director sin área ve una sola lista, «Para aprobación y firma», sin pestañas', async () => {
+  it('el director sin área ve «Para aprobación y firma» y «Seguimiento» (T500)', async () => {
     const api = mostrar('director', {
       [CUENTA]: () => Response.json({ ...cuenta('director'), areaNombre: null }),
       [BANDEJA]: () => Response.json(pagina([elemento('2026-000007', { estado: 'para_aprobacion', version: 4 })])),
@@ -438,8 +438,42 @@ describe('PantallaDeBandeja (pantallas 52 a 54)', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Para aprobación y firma' })).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: '2026-000007' })).toBeInTheDocument()
-    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+    const pestanas = within(screen.getByRole('tablist', { name: 'Vistas de la bandeja' })).getAllByRole('tab')
+    expect(pestanas.map((pestana) => pestana.textContent)).toEqual(['Para aprobación y firma', 'Seguimiento'])
     expect(vistaPedida(api)).toBe('para_aprobacion')
+  })
+
+  describe('T500: «Seguimiento» (enmienda 32, FR-315)', () => {
+    const EN_OTRA_AREA = elemento('2026-000009', { estado: 'derivado', version: 3, areaActual: 'Tesorería' })
+
+    it('lista de solo lectura los expedientes que pasaron por el área, con «Ahora en» y el estado', async () => {
+      const usuario = userEvent.setup()
+      const api = mostrar('responsable_area', {
+        [BANDEJA]: () => Response.json(pagina([EN_OTRA_AREA])),
+      })
+
+      await usuario.click(await screen.findByRole('tab', { name: 'Seguimiento' }))
+
+      await waitFor(() => expect(vistaPedida(api, 1)).toBe('seguimiento'))
+      const encabezados = within(screen.getByRole('table')).getAllByRole('columnheader').map((columna) => columna.textContent)
+      expect(encabezados).toContain('Ahora en')
+      expect(encabezados).toContain('Estado')
+      expect(filas()[0]).toContain('Tesorería')
+      expect(filas()[0]).toContain('Derivado')
+      // Es de solo lectura: ni «Archivar» ni «Notificar» ni «Revisar y firmar»; solo abrir para ver.
+      expect(filas().map((celdas) => celdas.at(-1))).toEqual(['Abrir'])
+    })
+
+    it('mesa de partes también ve «Seguimiento», entre «Observados» y «Por notificar»', async () => {
+      mostrar('mesa_partes')
+
+      await screen.findByRole('tab', { name: 'En revisión (1)' })
+      expect(
+        within(screen.getByRole('tablist', { name: 'Vistas de la bandeja' }))
+          .getAllByRole('tab')
+          .map((pestana) => pestana.textContent),
+      ).toEqual(['En revisión (1)', 'Observados (0)', 'Seguimiento', 'Por notificar', 'Notificados'])
+    })
   })
 
   describe('T446: «Por notificar» y «Notificados» (enmienda 23, FR-303)', () => {
@@ -456,14 +490,14 @@ describe('PantallaDeBandeja (pantallas 52 a 54)', () => {
       mostrar('mesa_partes')
 
       await screen.findByRole('tab', { name: 'En revisión (1)' })
-      expect(pestanasDeLaBandeja()).toEqual(['En revisión (1)', 'Observados (0)', 'Por notificar', 'Notificados'])
+      expect(pestanasDeLaBandeja()).toEqual(['En revisión (1)', 'Observados (0)', 'Seguimiento', 'Por notificar', 'Notificados'])
     })
 
     it('el responsable de área solo ve las suyas, porque tras la firma solo mesa de partes notifica (T491, FR-303)', async () => {
       mostrar('responsable_area')
 
-      await screen.findByRole('tab', { name: 'Derivados' })
-      expect(pestanasDeLaBandeja()).toEqual(['Derivados', 'En atención'])
+      await screen.findByRole('tab', { name: 'Recibidos' })
+      expect(pestanasDeLaBandeja()).toEqual(['Recibidos', 'En atención', 'Seguimiento'])
     })
 
     it('el director no ve las pestañas nuevas, que la API le niega con sin_permiso', async () => {

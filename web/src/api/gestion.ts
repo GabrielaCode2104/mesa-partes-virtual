@@ -12,7 +12,15 @@ export type ElementoDeBandeja = components['schemas']['BandejaElemento']
 export type PaginaDeBandeja = components['schemas']['BandejaPagina']
 export type ExpedienteDeGestion = components['schemas']['ExpedienteDeGestion']
 export type AdjuntoDeGestion = components['schemas']['Adjunto']
-export type VistaDeBandeja = 'en_revision' | 'observados' | 'derivados' | 'en_atencion' | 'para_aprobacion' | 'por_notificar' | 'notificados'
+export type VistaDeBandeja =
+  | 'en_revision'
+  | 'observados'
+  | 'derivados'
+  | 'en_atencion'
+  | 'para_aprobacion'
+  | 'por_notificar'
+  | 'notificados'
+  | 'seguimiento'
 
 type ClienteDeLaApi = typeof clienteDeApi
 

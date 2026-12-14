@@ -27,6 +27,7 @@ import { mensajeDe } from '../../institucion/comunes'
 import type { EstadoConAvisoDeGestion } from '../avisoDeGestion'
 import { DialogoDeMotivo } from '../DialogoDeMotivo'
 import { Cargando, enlaceDelDocumento, ErrorDeLaAccion, ErrorDelExpediente } from './comunes'
+import { EtiquetaDeFirma } from './EtiquetaDeFirma'
 type ClienteDeLaApi = typeof clienteDeApi
 type Decision = 'aprobado' | 'denegado'
 type FirmaDeGestion = NonNullable<ExpedienteDeGestion['firma']>
@@ -393,7 +394,12 @@ function FirmaComprobada({ firma }: { firma: FirmaDeGestion }) {
     <section aria-labelledby="titulo-firma" className="rounded-tarjeta border border-filete bg-papel-claro p-4">
       <h2 id="titulo-firma" className="font-titulo text-lg">
         Firma electrónica simple
-      </h2>      <dl className="mt-2 grid grid-cols-[max-content_1fr] gap-x-3.5 gap-y-2 text-base">
+      </h2>
+      {firma.etiqueta === undefined ? null : (
+        <div className="mt-2">
+          <EtiquetaDeFirma etiqueta={firma.etiqueta} />
+        </div>
+      )}      <dl className="mt-2 grid grid-cols-[max-content_1fr] gap-x-3.5 gap-y-2 text-base">
         {filas.map(([etiqueta, valor]) => (
           <div key={etiqueta} className="contents">
             <dt className="text-tinta-suave">{etiqueta}</dt>

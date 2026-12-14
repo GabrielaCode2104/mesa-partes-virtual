@@ -23,6 +23,7 @@ import { rutaDeNotificar, rutaDeResolver, rutaDelExpedienteDeGestion } from '../
 import { ErrorDeCarga, mensajeDe, SinSesion } from '../../institucion/comunes'
 import { useCuentaDelPersonal } from '../../institucion/GuardiaDelPanel'
 import { leerAvisoDeGestion } from '../avisoDeGestion'
+import { textoDelEstadoDeGestion } from '../expediente/comunes'
 import { DialogoDeMotivo } from '../DialogoDeMotivo'
 
 type ClienteDeLaApi = typeof clienteDeApi
@@ -50,9 +51,16 @@ const PESTANAS_DE_LA_RESPUESTA: readonly PestanaDeBandeja[] = [
   { vista: 'notificados', etiqueta: 'Notificados', vacio: 'No hay expedientes notificados.' },
 ]
 
-/** Lo que atiende el área: lo derivado y lo que está en atención (también el director con área, enmienda 19). */
+/** T500 (FR-315): los expedientes que pasaron por mi área o por mí, de solo lectura, con dónde están ahora. */
+const PESTANA_DE_SEGUIMIENTO: PestanaDeBandeja = {
+  vista: 'seguimiento',
+  etiqueta: 'Seguimiento',
+  vacio: 'Ningún expediente de su seguimiento está abierto.',
+}
+
+/** Lo que atiende el área: lo recibido y lo que está en atención (también el director con área, enmienda 19). */
 const PESTANAS_DEL_AREA: readonly PestanaDeBandeja[] = [
-  { vista: 'derivados', etiqueta: 'Derivados', vacio: 'No hay expedientes derivados.' },
+  { vista: 'derivados', etiqueta: 'Recibidos', vacio: 'No hay expedientes recibidos.' },
   { vista: 'en_atencion', etiqueta: 'En atención', vacio: 'No hay expedientes en atención.' },
 ]
 
@@ -63,26 +71,28 @@ const BANDEJAS: Record<'mesa_partes' | 'responsable_area' | 'director', Configur
     pestanas: [
       { vista: 'en_revision', etiqueta: 'En revisión', conteo: 'enRevision', vacio: 'No hay expedientes en revisión.' },
       { vista: 'observados', etiqueta: 'Observados', conteo: 'observados', vacio: 'No hay expedientes observados.' },
+      PESTANA_DE_SEGUIMIENTO,
       ...PESTANAS_DE_LA_RESPUESTA,
     ],
   },
   responsable_area: {
     titulo: 'Bandeja de su área',
     puedeArchivar: false,
-    pestanas: PESTANAS_DEL_AREA, // tras la firma el expediente vuelve a mesa de partes, que es la única que notifica (T491)
+    // tras la firma el expediente vuelve a mesa de partes, que es la única que notifica (T491)
+    pestanas: [...PESTANAS_DEL_AREA, PESTANA_DE_SEGUIMIENTO],
   },
   director: {
     titulo: 'Para aprobación y firma',
     puedeArchivar: false,
-    pestanas: [{ vista: 'para_aprobacion', etiqueta: 'Para aprobación y firma', vacio: 'No hay expedientes para aprobación.' }],
+    pestanas: [{ vista: 'para_aprobacion', etiqueta: 'Para aprobación y firma', vacio: 'No hay expedientes para aprobación.' }, PESTANA_DE_SEGUIMIENTO],
   },
 }
 
-/** El director con área atiende además lo derivado a su área y lo que está en atención (enmienda 19, FR-237). */
+/** El director con área atiende además lo recibido en su área y lo que está en atención (enmienda 19, FR-237). */
 const DIRECTOR_CON_AREA: ConfiguracionDeLaBandeja = {
   titulo: 'Bandeja de dirección',
   puedeArchivar: false,
-  pestanas: [...BANDEJAS.director.pestanas, ...PESTANAS_DEL_AREA],
+  pestanas: [BANDEJAS.director.pestanas[0]!, ...PESTANAS_DEL_AREA, PESTANA_DE_SEGUIMIENTO],
 }
 
 /** La bandeja que corresponde a los roles de la cuenta; si la persona tiene varios, gana el de mesa de partes. */
@@ -319,6 +329,9 @@ function TablaDeExpedientes({
   vista: VistaDeBandeja
   alArchivar: ((elemento: ElementoDeBandeja) => void) | undefined
 }) {
+  if (vista === 'seguimiento') {
+    return <TablaDeSeguimiento elementos={elementos} />
+  }
   return (
     <div className="overflow-x-auto">
       <table className="w-full border-collapse text-left text-base">
@@ -375,6 +388,53 @@ function TablaDeExpedientes({
             </tr>
             )
           })}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+/**
+ * Seguimiento (T500, FR-315): de solo lectura. Dice dónde está ahora cada expediente («Ahora en») y en qué estado; no ofrece
+ * archivar, notificar ni firmar, solo abrirlo para verlo.
+ */
+function TablaDeSeguimiento({ elementos }: { elementos: readonly ElementoDeBandeja[] }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full border-collapse text-left text-base">
+        <thead>
+          <tr className="border-b-2 border-tinta-sepia">
+            {['Número', 'Trámite', 'Estudiante', 'Presentado', 'Ahora en', 'Estado', 'Acciones'].map((columna) => (
+              <th key={columna} scope="col" className="px-2 py-2 font-semibold">
+                {columna}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {elementos.map((elemento) => (
+            <tr key={elemento.id} className="border-b border-filete align-top">
+              <td className="px-2 py-2">
+                <Link to={rutaDelExpedienteDeGestion(elemento.id)} className="whitespace-nowrap underline">
+                  {elemento.numero}
+                </Link>
+              </td>
+              <td className="px-2 py-2">{elemento.tramite}</td>
+              <td className="px-2 py-2">{elemento.beneficiario ?? '—'}</td>
+              <td className="px-2 py-2">{elemento.presentadoEn === undefined ? '—' : fechaDeLima(elemento.presentadoEn)}</td>
+              <td className="px-2 py-2">{elemento.areaActual ?? '—'}</td>
+              <td className="px-2 py-2">{textoDelEstadoDeGestion(elemento.estado)}</td>
+              <td className="px-2 py-2">
+                <Link
+                  to={rutaDelExpedienteDeGestion(elemento.id)}
+                  aria-label={`Abrir el expediente ${elemento.numero}`}
+                  className="inline-flex min-h-11 items-center text-lacre underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta-sepia lg:whitespace-nowrap"
+                >
+                  Abrir
+                </Link>
+              </td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>

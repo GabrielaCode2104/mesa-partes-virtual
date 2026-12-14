@@ -40,6 +40,7 @@ import {
   textoDelMovimiento,
 } from './comunes'
 import { DarVistoBueno } from './DarVistoBueno'
+import { EtiquetaDeFirma } from './EtiquetaDeFirma'
 import { LegajoDelExpediente } from './LegajoDelExpediente'
 
 export type { SubirRespuesta } from '../../../api/gestion'
@@ -265,7 +266,13 @@ function Contenido({
                 <p className="text-base">{`De ${movimiento.desde} a ${movimiento.hacia}`}</p>
               ) : null}
               {movimiento.esDesvio === true ? <p className="text-base font-semibold text-lacre">Desvío de la ruta sugerida</p> : null}
-              {movimiento.comentario === undefined ? null : <p className="text-base">{movimiento.comentario}</p>}              {/* Enmienda 19 (FR-292): lo observado y los documentos con que se subsanó. */}
+              {movimiento.comentario === undefined ? null : <p className="text-base">{movimiento.comentario}</p>}
+              {/* T500 (FR-326): el evento «Firmado» lleva la etiqueta de la firma, congelada al firmar. */}
+              {movimiento.accion === 'resuelto' && expediente.firma?.etiqueta !== undefined ? (
+                <div className="mt-2">
+                  <EtiquetaDeFirma etiqueta={expediente.firma.etiqueta} />
+                </div>
+              ) : null}              {/* Enmienda 19 (FR-292): lo observado y los documentos con que se subsanó. */}
               {movimiento.requisitosObservados === undefined || movimiento.requisitosObservados.length === 0 ? null : (
                 <ul aria-label="Requisitos observados" className="list-disc pl-5 text-base">
                   {movimiento.requisitosObservados.map((requisito) => (
