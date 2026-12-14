@@ -150,7 +150,7 @@ public sealed class GestionController(IGestion gestion) : ControllerBase
             : Responder(await gestion.EnviarAAprobacionAsync(UsuarioId, Rol, expedienteId, version, cancelacion));
 
     [HttpPost("expedientes/{expedienteId:guid}/devolver")]
-    public async Task<IActionResult> Devolver(Guid expedienteId, [FromBody] ConMotivoSolicitud solicitud, CancellationToken cancelacion)
+    public async Task<IActionResult> Devolver(Guid expedienteId, [FromBody] DevolucionSolicitud solicitud, CancellationToken cancelacion)
         => solicitud?.VersionEsperada is not { } version
             ? RespuestasDeError.De(SinVersion)
             : Responder(await gestion.DevolverAsync(UsuarioId, Rol, expedienteId, new EntradaConMotivo(version, solicitud.Motivo, solicitud.Tipo), cancelacion));

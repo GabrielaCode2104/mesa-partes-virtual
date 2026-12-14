@@ -426,7 +426,9 @@ paths:
       summary: Descargar un documento
       description: |
         Descifra y entrega el contenido con `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`
-        y `Cache-Control: no-store`. Solo el solicitante y el personal con acceso. Cada descarga se audita.
+        y `Cache-Control: no-store`. Solo el solicitante y el personal con acceso. Cada descarga se audita. Enmienda 32
+        (FR-316, T497): al solicitante, el documento de la respuesta notificada le llega como el PDF entregable con la
+        hoja de firma; el personal recibe el original. Una respuesta notificada antes de T496 se entrega como el original.
       operationId: descargarAdjunto
       parameters:
         - $ref: '#/components/parameters/ExpedienteId'
@@ -1300,6 +1302,12 @@ paths:
             `transicion_no_permitida`, `conflicto_de_estado` o, enmienda 23 (FR-304), `documento_alterado` cuando el
             documento guardado ya no coincide con la huella de la firma. Si dos solicitudes notifican a la vez, solo una
             deposita y la otra recibe `conflicto_de_estado` (FR-307: una sola notificación de respuesta por expediente).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '503':
+          description: No se pudo generar o guardar el PDF entregable (`almacenamiento_no_disponible`, FR-316); no se depositó nada
           content:
             application/problem+json:
               schema:
