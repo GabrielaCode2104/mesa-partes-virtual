@@ -58,6 +58,34 @@ public sealed class AlmacenDeDocumentosR2FallosTests
             () => new AlmacenDeDocumentosR2(cliente, Bucket, new Registros()).EliminarAsync(Clave, TestContext.Current.CancellationToken));
     }
 
+    [Fact]
+    public async Task Guardar_no_firma_el_contenido_por_bloques_como_el_adaptador_de_logotipos()
+    {
+        // T483 (R-233): R2 no admite el encuadre aws-chunked de STREAMING-AWS4-HMAC-SHA256-PAYLOAD.
+        var servidor = new Captura();
+        using var cliente = AlmacenDeLogotipos.CrearClienteS3(
+            "https://cuenta.r2.test", "clave-de-prueba", "secreto-de-prueba-que-no-es-real", new Fabrica(servidor));
+
+        await new AlmacenDeDocumentosR2(cliente, Bucket).GuardarAsync(Clave, [1, 2, 3, 4], TestContext.Current.CancellationToken);
+
+        Assert.NotEqual("STREAMING-AWS4-HMAC-SHA256-PAYLOAD", servidor.Sha256);
+        Assert.DoesNotContain("aws-chunked", servidor.ContentEncoding, StringComparison.Ordinal);
+    }
+
+    private sealed class Captura : HttpMessageHandler
+    {
+        public string Sha256 { get; private set; } = string.Empty;
+
+        public string ContentEncoding { get; private set; } = string.Empty;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Sha256 = request.Headers.TryGetValues("X-Amz-Content-SHA256", out var v) ? v.First() : string.Empty;
+            ContentEncoding = string.Join(',', request.Content?.Headers.ContentEncoding ?? []);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+        }
+    }
+
     private static AmazonS3Client Crear(HttpStatusCode estado, string codigo, string mensaje)
         => AlmacenDeLogotipos.CrearClienteS3(
             "https://cuenta.r2.test", "clave-de-prueba", "secreto-de-prueba-que-no-es-real", new Fabrica(new Servidor(estado, codigo, mensaje)));

@@ -135,7 +135,7 @@ public sealed partial class AlmacenDeDocumentosR2(IAmazonS3 cliente, string buck
         try
         {
             await cliente.PutObjectAsync(
-                new PutObjectRequest { BucketName = bucket, Key = clave, InputStream = flujo, ContentType = "application/octet-stream" },
+                new PutObjectRequest { BucketName = bucket, Key = clave, InputStream = flujo, ContentType = "application/octet-stream", DisablePayloadSigning = true },
                 cancelacion);
         }
         catch (AmazonS3Exception e)
