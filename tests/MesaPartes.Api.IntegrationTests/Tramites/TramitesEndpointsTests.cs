@@ -294,7 +294,7 @@ public sealed class TramitesEndpointsTests(AccesorioPostgres postgres) : IAsyncL
             areaId = area,
             activo,
             requisitos = requisitos ?? [Requisito("Partida de nacimiento del estudiante")],
-            ruta = new[] { new { areaId = area, accion = "atender" } },
+            ruta = new[] { new { areaId = area, accion = "revisar_visto_bueno" } },
         };
 
     private async Task<string> SesionDeAdministradorAsync()

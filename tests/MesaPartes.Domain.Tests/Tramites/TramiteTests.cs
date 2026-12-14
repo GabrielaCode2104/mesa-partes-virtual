@@ -16,7 +16,7 @@ public class TramiteTests
     private static NuevoRequisito RequisitoValido(string texto = "Partida de nacimiento del estudiante")
         => new(texto, true, ModalidadDeRequisito.Adjuntar, "Partida de nacimiento", CondicionDeRequisito.Siempre);
 
-    private static NuevoPaso PasoValido(string accion = AccionDePaso.Atender) => new(Area, accion);
+    private static NuevoPaso PasoValido(string accion = AccionDePaso.RevisarVistoBueno) => new(Area, accion);
 
     private static Resultado<Tramite> Crear(
         string nombre = "Constancia de estudios",
@@ -187,7 +187,7 @@ public class TramiteTests
 
     [Theory]
     [InlineData("revisar_requisitos")]
-    [InlineData("atender")]
+    [InlineData("revisar_visto_bueno")]
     [InlineData("aprobar_firmar")]
     [InlineData("notificar")]
     public void Las_cuatro_acciones_del_contrato_son_validas(string accion)
@@ -199,7 +199,7 @@ public class TramiteTests
     public void Una_accion_desconocida_o_un_area_vacia_en_la_ruta_se_rechaza()
     {
         Assert.Equal("paso_invalido", Crear(ruta: [PasoValido("archivar")]).Error!.Codigo);
-        Assert.Equal("paso_invalido", Crear(ruta: [new NuevoPaso(Guid.Empty, AccionDePaso.Atender)]).Error!.Codigo);
+        Assert.Equal("paso_invalido", Crear(ruta: [new NuevoPaso(Guid.Empty, AccionDePaso.RevisarVistoBueno)]).Error!.Codigo);
     }
 
     // ---------- activación (FR-260) ----------

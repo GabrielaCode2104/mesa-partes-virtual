@@ -82,7 +82,7 @@ public sealed class CargarTupaDeEjemplo(
                 ejemplo.Requisitos,
                 [
                     new NuevoPaso(mesaDePartes, AccionDePaso.RevisarRequisitos),
-                    new NuevoPaso(areaId, AccionDePaso.Atender),
+                    new NuevoPaso(areaId, AccionDePaso.RevisarVistoBueno),
                     new NuevoPaso(direccion, AccionDePaso.AprobarFirmar),
                     new NuevoPaso(mesaDePartes, AccionDePaso.Notificar),
                 ]);

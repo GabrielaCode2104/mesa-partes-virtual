@@ -30,7 +30,7 @@ public sealed class GestionDeTramitesTests
         => new(
             nombre, "Documento que acredita los estudios.", costo, 3, area ?? _area,
             requisitos ?? [new NuevoRequisito("Partida de nacimiento", true, ModalidadDeRequisito.Adjuntar, "Partida de nacimiento", CondicionDeRequisito.Siempre)],
-            [new NuevoPaso(area ?? _area, AccionDePaso.Atender)], activo);
+            [new NuevoPaso(area ?? _area, AccionDePaso.RevisarVistoBueno)], activo);
 
     // ---------- crear ----------
 

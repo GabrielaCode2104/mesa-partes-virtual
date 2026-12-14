@@ -69,7 +69,7 @@ describe('PantallaDeFormularioDeTramite', () => {
       areaId: AREA,
       activo: false,
       requisitos: [{ texto: 'Partida de nacimiento del estudiante', obligatorio: true, modalidad: 'adjuntar', nombreDocumento: 'Partida de nacimiento', condicion: 'siempre' }],
-      ruta: [{ areaId: AREA, accion: 'atender' }],
+      ruta: [{ areaId: AREA, accion: 'revisar_visto_bueno' }],
     })
   })
 
@@ -176,7 +176,7 @@ describe('PantallaDeFormularioDeTramite', () => {
           Response.json({
             ...GUARDADO.tramite,
             requisitos: [{ id: 'r1', texto: 'Copia del DNI', obligatorio: true, modalidad: 'adjuntar', nombreDocumento: 'DNI', condicion: 'siempre' }],
-            ruta: [{ areaId: AREA, areaNombre: 'Secretaría', accion: 'atender' }],
+            ruta: [{ areaId: AREA, areaNombre: 'Secretaría', accion: 'revisar_visto_bueno' }],
           }),
         [EDITAR]: () =>
           Response.json({ ...GUARDADO, advertencias: [{ codigo: 'requisito_menciona_dni', mensaje: 'Este requisito menciona el DNI.', requisitoIndice: 1 }] }),
@@ -226,7 +226,7 @@ describe('PantallaDeFormularioDeTramite', () => {
           Response.json({
             ...GUARDADO.tramite,
             requisitos: [{ id: 'r1', texto: 'Partida', obligatorio: true, modalidad: 'adjuntar', nombreDocumento: 'Partida', condicion: 'siempre' }],
-            ruta: [{ areaId: AREA, areaNombre: 'Secretaría', accion: 'atender' }],
+            ruta: [{ areaId: AREA, areaNombre: 'Secretaría', accion: 'revisar_visto_bueno' }],
           }),
         [EDITAR]: () => Response.json(GUARDADO),
       },

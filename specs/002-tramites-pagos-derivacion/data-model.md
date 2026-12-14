@@ -69,7 +69,7 @@ erDiagram
         uuid tramite_id FK
         int orden
         uuid area_id FK
-        text accion "revisar_requisitos|atender|aprobar_firmar|notificar"
+        text accion "revisar_requisitos|revisar_visto_bueno|aprobar_firmar|notificar"
     }
     CONFIGURACION_TRAMITES {
         uuid institucion_id PK
@@ -273,7 +273,7 @@ Condiciones del trámite (FR-202, FR-270). `texto` obligatorio (hasta 300 caract
 
 ### pasos_ruta *(Institución)*
 
-Ruta sugerida de cada trámite (FR-204, FR-235): lista ordenada de pasos (`orden`) con un área activa de la misma institución y una acción (`revisar_requisitos`, `atender`, `aprobar_firmar`, `notificar`). Al menos un paso. Un paso cuya área se desactiva después sigue figurando en la ruta congelada de los expedientes existentes.
+Ruta sugerida de cada trámite (FR-204, FR-235): lista ordenada de pasos (`orden`) con un área activa de la misma institución y una acción (`revisar_requisitos`, `revisar_visto_bueno` (antes `atender`, enmienda 32), `aprobar_firmar`, `notificar`). Al menos un paso. Un paso cuya área se desactiva después sigue figurando en la ruta congelada de los expedientes existentes.
 
 ### configuracion_tramites *(Institución)*
 

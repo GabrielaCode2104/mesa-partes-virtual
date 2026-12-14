@@ -84,7 +84,7 @@ public sealed class PasoDeRutaConfiguracion : IEntityTypeConfiguration<PasoDeRut
         ArgumentNullException.ThrowIfNull(builder);
 
         builder.ToTable("pasos_ruta", tabla =>
-            tabla.HasCheckConstraint("ck_pasos_ruta_accion", "accion IN ('revisar_requisitos', 'atender', 'aprobar_firmar', 'notificar')"));
+            tabla.HasCheckConstraint("ck_pasos_ruta_accion", "accion IN ('revisar_requisitos', 'revisar_visto_bueno', 'aprobar_firmar', 'notificar')"));
         builder.HasKey(p => p.Id);
         builder.Property(p => p.Id).ValueGeneratedNever();
 

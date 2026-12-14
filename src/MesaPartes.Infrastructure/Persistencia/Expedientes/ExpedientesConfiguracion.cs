@@ -221,7 +221,7 @@ public sealed class AdjuntoConfiguracion : IEntityTypeConfiguration<Adjunto>
         {
             tabla.HasCheckConstraint("ck_adjuntos_borrador_o_expediente", "num_nonnulls(borrador_id, expediente_id) = 1");
             tabla.HasCheckConstraint(
-                "ck_adjuntos_rol", $"rol IN ('{RolDeAdjunto.Requisito}', '{RolDeAdjunto.Subsanacion}', '{RolDeAdjunto.Respuesta}')");
+                "ck_adjuntos_rol", $"rol IN ('{RolDeAdjunto.Requisito}', '{RolDeAdjunto.Subsanacion}', '{RolDeAdjunto.Respuesta}', '{RolDeAdjunto.Interno}')");
             tabla.HasCheckConstraint("ck_adjuntos_tipo_contenido", "tipo_contenido IN ('pdf', 'jpeg', 'png')");
             tabla.HasCheckConstraint("ck_adjuntos_tamano", $"tamano_bytes BETWEEN 1 AND {ReglasDeDocumentos.TamanoMaximoPorArchivo}");
             tabla.HasCheckConstraint("ck_adjuntos_sha256", "sha256 ~ '^[0-9a-f]{64}$'");

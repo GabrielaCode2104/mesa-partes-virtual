@@ -72,7 +72,7 @@ public sealed class NotificarTests
             [new NuevoRequisito("Solicitud dirigida al director", true, ModalidadDeRequisito.Adjuntar, "Solicitud", CondicionDeRequisito.Siempre)],
             [
                 new NuevoPaso(AreaMesa, AccionDePaso.RevisarRequisitos),
-                new NuevoPaso(AreaSecretaria, AccionDePaso.Atender),
+                new NuevoPaso(AreaSecretaria, AccionDePaso.RevisarVistoBueno),
                 new NuevoPaso(AreaDireccion, AccionDePaso.AprobarFirmar),
                 new NuevoPaso(AreaSecretaria, AccionDePaso.Notificar),
             ]).Valor;

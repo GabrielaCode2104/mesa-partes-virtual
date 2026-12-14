@@ -166,7 +166,7 @@ public sealed class HorarioConTramitesActivosTests(AccesorioPostgres postgres) :
         areaId = area,
         activo,
         requisitos = new[] { new { texto = "Partida de nacimiento", obligatorio = true, modalidad = "adjuntar", nombreDocumento = "Partida", condicion = "siempre" } },
-        ruta = new[] { new { areaId = area, accion = "atender" } },
+        ruta = new[] { new { areaId = area, accion = "revisar_visto_bueno" } },
     };
 
     private async Task<Guid> CrearAsync(string nombre)

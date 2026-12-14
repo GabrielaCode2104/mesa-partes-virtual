@@ -81,7 +81,7 @@ internal sealed class SiembraDeGestion
             ruta = new[]
             {
                 new { areaId = areaDeMesa, accion = "revisar_requisitos" },
-                new { areaId = siembra.AreaDeLaResponsable, accion = "atender" },
+                new { areaId = siembra.AreaDeLaResponsable, accion = "revisar_visto_bueno" },
             },
         }, cookie);
         Assert.Equal(HttpStatusCode.Created, tramite.StatusCode);

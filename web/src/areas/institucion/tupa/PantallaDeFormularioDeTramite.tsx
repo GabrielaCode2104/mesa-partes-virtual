@@ -58,13 +58,13 @@ const CAMPO_DE_SELECCION =
 
 const ACCIONES_DE_PASO: readonly { valor: Paso['accion']; etiqueta: string }[] = [
   { valor: 'revisar_requisitos', etiqueta: 'Revisar requisitos' },
-  { valor: 'atender', etiqueta: 'Atender' },
+  { valor: 'revisar_visto_bueno', etiqueta: 'Revisar y dar visto bueno' },
   { valor: 'aprobar_firmar', etiqueta: 'Aprobar y firmar' },
   { valor: 'notificar', etiqueta: 'Notificar' },
 ]
 
 const REQUISITO_NUEVO: RequisitoEditable = { texto: '', obligatorio: true, modalidad: 'adjuntar', nombreDocumento: '', condicion: 'siempre' }
-const PASO_NUEVO: PasoEditable = { areaId: '', accion: 'atender' }
+const PASO_NUEVO: PasoEditable = { areaId: '', accion: 'revisar_visto_bueno' }
 
 function aEditable(tramite: TramiteAdmin | undefined): {
   nombre: string

@@ -29,11 +29,13 @@ public static class CondicionDeRequisito
 public static class AccionDePaso
 {
     public const string RevisarRequisitos = "revisar_requisitos";
-    public const string Atender = "atender";
+
+    /// <summary>«Revisar y dar visto bueno» (enmienda 32, FR-313): antes se llamaba <c>atender</c>. El visto bueno no es una firma.</summary>
+    public const string RevisarVistoBueno = "revisar_visto_bueno";
     public const string AprobarFirmar = "aprobar_firmar";
     public const string Notificar = "notificar";
 
-    public static bool EsValida(string? accion) => accion is RevisarRequisitos or Atender or AprobarFirmar or Notificar;
+    public static bool EsValida(string? accion) => accion is RevisarRequisitos or RevisarVistoBueno or AprobarFirmar or Notificar;
 }
 
 /// <summary>Datos de un requisito tal como los envía el administrador de la institución.</summary>
@@ -80,7 +82,7 @@ public class PasoDeRuta : IPerteneceAInstitucion
 
     public Guid AreaId { get; set; }
 
-    public string Accion { get; set; } = AccionDePaso.Atender;
+    public string Accion { get; set; } = AccionDePaso.RevisarVistoBueno;
 }
 
 /// <summary>

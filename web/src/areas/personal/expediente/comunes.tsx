@@ -29,7 +29,7 @@ export function textoDelEstadoDeGestion(estado: string): string {
 
 const ACCIONES_DE_LA_RUTA: Record<string, string> = {
   revisar_requisitos: 'Revisar requisitos',
-  atender: 'Atender',
+  revisar_visto_bueno: 'Revisar y dar visto bueno',
   aprobar_firmar: 'Aprobar y firmar',
 }
 

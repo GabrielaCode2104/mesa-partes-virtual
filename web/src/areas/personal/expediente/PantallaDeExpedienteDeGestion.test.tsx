@@ -147,7 +147,7 @@ describe('PantallaDeExpedienteDeGestion (pantalla 55)', () => {
     expect(within(pasos[1]!).getByText('En curso')).toBeInTheDocument()
     expect(within(pasos[2]!).getByText('Pendiente')).toBeInTheDocument()
     expect(pasos[1]).toHaveAttribute('aria-current', 'step')
-    expect(within(pasos[1]!).getByText('Atender')).toBeInTheDocument()
+    expect(within(pasos[1]!).getByText('Revisar y dar visto bueno')).toBeInTheDocument()
   })
 
   it('la hoja de ruta lista cada movimiento con quién, cuándo, de dónde a dónde y el comentario', async () => {

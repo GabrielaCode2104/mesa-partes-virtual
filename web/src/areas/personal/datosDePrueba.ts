@@ -107,7 +107,7 @@ export const ADJUNTO_RESPUESTA = {
 
 const RUTA = (actual: 0 | 1 | 2) => [
   { areaId: AREA_MESA, area: 'Mesa de partes', accion: 'revisar_requisitos' },
-  { areaId: AREA_SECRETARIA, area: 'Secretaría', accion: 'atender' },
+  { areaId: AREA_SECRETARIA, area: 'Secretaría', accion: 'revisar_visto_bueno' },
   { areaId: AREA_DIRECCION, area: 'Dirección', accion: 'aprobar_firmar' },
 ].map((paso, indice) => ({ ...paso, estado: indice < actual ? 'hecho' : indice === actual ? 'actual' : 'pendiente' }))
 

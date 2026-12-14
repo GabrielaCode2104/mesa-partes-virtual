@@ -290,7 +290,7 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                         {
                             t.HasCheckConstraint("ck_adjuntos_borrador_o_expediente", "num_nonnulls(borrador_id, expediente_id) = 1");
 
-                            t.HasCheckConstraint("ck_adjuntos_rol", "rol IN ('requisito', 'subsanacion', 'respuesta')");
+                            t.HasCheckConstraint("ck_adjuntos_rol", "rol IN ('requisito', 'subsanacion', 'respuesta', 'interno')");
 
                             t.HasCheckConstraint("ck_adjuntos_sha256", "sha256 ~ '^[0-9a-f]{64}$'");
 
@@ -1835,7 +1835,7 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
 
                     b.ToTable("pasos_ruta", null, t =>
                         {
-                            t.HasCheckConstraint("ck_pasos_ruta_accion", "accion IN ('revisar_requisitos', 'atender', 'aprobar_firmar', 'notificar')");
+                            t.HasCheckConstraint("ck_pasos_ruta_accion", "accion IN ('revisar_requisitos', 'revisar_visto_bueno', 'aprobar_firmar', 'notificar')");
                         });
                 });
 

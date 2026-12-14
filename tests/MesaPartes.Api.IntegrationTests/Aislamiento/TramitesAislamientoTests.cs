@@ -156,7 +156,7 @@ public sealed class TramitesAislamientoTests(AccesorioPostgres postgres) : IAsyn
             areaId,
             activo = true,
             requisitos = new[] { new { texto = "Partida de nacimiento", obligatorio = true, modalidad = "adjuntar", nombreDocumento = "Partida", condicion = "siempre" } },
-            ruta = new[] { new { areaId, accion = "atender" } },
+            ruta = new[] { new { areaId, accion = "revisar_visto_bueno" } },
         }, cookie);
         Assert.Equal(HttpStatusCode.Created, tramite.StatusCode);
 

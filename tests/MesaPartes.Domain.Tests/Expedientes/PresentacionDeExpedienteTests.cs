@@ -103,7 +103,7 @@ public sealed class PresentacionDeExpedienteTests
 
         tramite.Editar("Traslado externo", "Otra descripción.", Dinero.Crear(50m).Valor, 10, Direccion,
             [new NuevoRequisito("Otro requisito", true, ModalidadDeRequisito.Declarar, null, CondicionDeRequisito.Siempre)],
-            [new NuevoPaso(Direccion, AccionDePaso.Atender)]);
+            [new NuevoPaso(Direccion, AccionDePaso.RevisarVistoBueno)]);
 
         Assert.Equal("Traslado", copia.Nombre);
         Assert.Equal("20.00", copia.Costo.ToString());

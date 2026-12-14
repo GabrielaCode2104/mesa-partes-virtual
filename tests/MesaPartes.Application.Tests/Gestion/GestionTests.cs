@@ -60,7 +60,7 @@ public sealed class GestionTests
             [new NuevoRequisito("Solicitud dirigida al director", true, ModalidadDeRequisito.Adjuntar, "Solicitud", CondicionDeRequisito.Siempre)],
             [
                 new NuevoPaso(AreaMesa, AccionDePaso.RevisarRequisitos),
-                new NuevoPaso(AreaSecretaria, AccionDePaso.Atender),
+                new NuevoPaso(AreaSecretaria, AccionDePaso.RevisarVistoBueno),
                 new NuevoPaso(AreaDireccion, AccionDePaso.AprobarFirmar),
             ]).Valor;
         var horario = HorarioDeAtencion.Crear([.. Enumerable.Range(1, 5).Select(d => new TramoDeAtencion(d, new TimeOnly(8, 0), new TimeOnly(17, 0)))]).Valor;

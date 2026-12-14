@@ -1052,7 +1052,7 @@ export interface components {
             /** Format: uuid */
             areaId: string;
             /** @enum {string} */
-            accion: "revisar_requisitos" | "atender" | "aprobar_firmar" | "notificar";
+            accion: "revisar_requisitos" | "revisar_visto_bueno" | "aprobar_firmar" | "notificar";
         };
         TramiteEntrada: {
             nombre: string;

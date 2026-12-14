@@ -76,7 +76,7 @@ public sealed class GestionEndpointsTests(AccesorioPostgres postgres) : IAsyncLi
             ruta = new[]
             {
                 new { areaId = areaDeMesa, accion = "revisar_requisitos" },
-                new { areaId = _areaDeLaResponsable, accion = "atender" },
+                new { areaId = _areaDeLaResponsable, accion = "revisar_visto_bueno" },
                 new { areaId = direccion, accion = "aprobar_firmar" },
             },
         }, cookieDeAdministrador);

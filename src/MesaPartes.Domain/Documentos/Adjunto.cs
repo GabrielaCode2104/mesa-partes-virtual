@@ -8,6 +8,9 @@ public static class RolDeAdjunto
     public const string Requisito = "requisito";
     public const string Subsanacion = "subsanacion";
     public const string Respuesta = "respuesta";
+
+    /// <summary>Documento complementario de una oficina (enmienda 32, FR-309): viaja con el expediente y no se entrega al administrado.</summary>
+    public const string Interno = "interno";
 }
 
 /// <summary>

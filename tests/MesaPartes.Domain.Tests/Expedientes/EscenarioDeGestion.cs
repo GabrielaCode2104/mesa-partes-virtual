@@ -37,7 +37,7 @@ internal static class EscenarioDeGestion
         ],
         [
             new NuevoPaso(MesaDePartes, AccionDePaso.RevisarRequisitos),
-            new NuevoPaso(Secretaria, AccionDePaso.Atender),
+            new NuevoPaso(Secretaria, AccionDePaso.RevisarVistoBueno),
             new NuevoPaso(Direccion, AccionDePaso.AprobarFirmar),
             new NuevoPaso(Secretaria, AccionDePaso.Notificar),
         ]).Valor);

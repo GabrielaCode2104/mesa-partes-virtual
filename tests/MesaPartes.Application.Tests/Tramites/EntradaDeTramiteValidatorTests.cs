@@ -11,7 +11,7 @@ public sealed class EntradaDeTramiteValidatorTests
     private static EntradaDeTramite Valida() => new(
         "Constancia de estudios", "Documento que acredita los estudios.", "15.00", 3, Guid.NewGuid(),
         [new NuevoRequisito("Partida", true, ModalidadDeRequisito.Adjuntar, "Partida de nacimiento", CondicionDeRequisito.Siempre)],
-        [new NuevoPaso(Guid.NewGuid(), AccionDePaso.Atender)], false);
+        [new NuevoPaso(Guid.NewGuid(), AccionDePaso.RevisarVistoBueno)], false);
 
     private static IReadOnlyList<(string Campo, string Codigo)> Errores(EntradaDeTramite entrada)
         => [.. Validador.Validate(entrada).Errors.Select(e => (e.PropertyName, e.ErrorCode))];
