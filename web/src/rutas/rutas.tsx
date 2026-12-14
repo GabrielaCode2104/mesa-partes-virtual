@@ -32,6 +32,7 @@ import { PantallaDePagosEnLinea } from '../areas/institucion/pagos/PantallaDePag
 import { PantallaDeBandeja } from '../areas/personal/bandejas/PantallaDeBandeja'
 import { DisenoDelPersonal } from '../areas/personal/DisenoDelPersonal'
 import { GuardiaDelPersonal } from '../areas/personal/GuardiaDelPersonal'
+import { GuardiaDeLaCuentaDeLaPlataforma } from '../areas/plataforma/cuenta/GuardiaDeLaCuentaDeLaPlataforma'
 import { PantallaDeListaDeInstituciones } from '../areas/plataforma/instituciones/PantallaDeListaDeInstituciones'
 import { PantallaDeRegistroDeInstitucion } from '../areas/plataforma/instituciones/PantallaDeRegistroDeInstitucion'
 import { EstadoVacio } from '../componentes'
@@ -215,6 +216,11 @@ function rutasDePlataforma(cliente?: ClienteDeApi): RouteObject[] {
       children: [
         { path: RUTAS.plataforma.inicio, element: <PantallaDeListaDeInstituciones {...conCliente} /> },
         { path: RUTAS.plataforma.nuevaInstitucion, element: <PantallaDeRegistroDeInstitucion {...conCliente} /> },
+        // T512 (FR-324): «Mi cuenta» solo para el superadministrador; otra cuenta o la falta de sesión llevan a ingresar.
+        {
+          element: <GuardiaDeLaCuentaDeLaPlataforma {...conCliente} />,
+          children: [{ path: RUTAS.plataforma.cuenta, element: <PantallaDeMiCuenta {...conCliente} /> }],
+        },
       ],
     },
     {

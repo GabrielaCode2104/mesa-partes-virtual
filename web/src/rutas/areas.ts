@@ -66,6 +66,8 @@ export const RUTAS = {
   plataforma: {
     inicio: '/plataforma',
     nuevaInstitucion: '/plataforma/instituciones/nueva',
+    /** «Mi cuenta» del superadministrador (T512, FR-324). */
+    cuenta: '/plataforma/cuenta',
   },
 } as const
 

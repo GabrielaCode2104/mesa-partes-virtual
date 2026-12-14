@@ -91,8 +91,11 @@ function MisDatos({ cuenta }: { cuenta: Cuenta }) {
         {/* Enmienda 30: celular de contacto opcional y sin verificar. */}
         <Dato etiqueta="Celular de contacto" valor={cuenta.celularEnmascarado ?? 'No registrado'} />
       </dl>
+      {/* T512: un superadministrador no pertenece a ninguna institución, así que no hay a quién acudir. */}
       <p className="text-sm text-tinta-suave">
-        Estos datos se muestran protegidos y no se pueden cambiar desde aquí. Si alguno es incorrecto, comuníquese con la institución.
+        {cuenta.roles.includes('superadministrador')
+          ? 'Estos datos se muestran protegidos y no se pueden cambiar desde aquí.'
+          : 'Estos datos se muestran protegidos y no se pueden cambiar desde aquí. Si alguno es incorrecto, comuníquese con la institución.'}
       </p>
     </Seccion>
   )

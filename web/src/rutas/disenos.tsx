@@ -3,7 +3,7 @@
  * el personal y la plataforma (1280 px). La navegación inferior del administrado tiene Casilla, Trámites y Mi cuenta (T365).
  */
 import type { ReactNode } from 'react'
-import { Outlet } from 'react-router'
+import { Link, Outlet } from 'react-router'
 import type { clienteDeApi } from '../api/cliente'
 import { EncabezadoInstitucional, NavegacionInferior, type ElementoDeNavegacion } from '../componentes'
 import { useEsEscritorio } from '../componentes/useEsEscritorio'
@@ -186,6 +186,14 @@ export function DisenoDeEscritorioDePlataforma({ conSesion = false }: { conSesio
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b-4 border-lacre bg-pergamino px-4 py-3">
         <p className="min-w-56 flex-1 font-titulo text-lg font-bold text-tinta-sepia">Mesa de Partes Virtual · Plataforma</p>
         <p className="text-sm text-tinta-suave">{window.location.hostname}</p>
+        {conSesion ? (
+          <Link
+            to={RUTAS.plataforma.cuenta}
+            className="inline-flex min-h-11 items-center text-base text-lacre underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta-sepia"
+          >
+            Mi cuenta
+          </Link>
+        ) : null}
         {conSesion ? <BotonDeCerrarSesion /> : null}
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 p-6">
