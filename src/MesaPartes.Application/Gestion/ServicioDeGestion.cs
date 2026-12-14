@@ -52,6 +52,16 @@ public sealed class ServicioDeGestion(
     private static readonly ErrorDeDominio SinPermiso = ErrorDeDominio.Prohibido(
         "sin_permiso", "Su rol no permite esta bandeja ni esta acción. Use la bandeja que le corresponde.");
 
+    /// <summary>Nombre de la vista de solo lectura que reúne lo que pasó por la oficina de la persona (enmienda 32, FR-315).</summary>
+    public const string VistaDeSeguimiento = "seguimiento";
+
+    /// <summary>Estados de un expediente abierto para el seguimiento: ni notificado ni archivado, y ya presentado y pagado.</summary>
+    private static readonly string[] EstadosAbiertos =
+    [
+        EstadoDeExpediente.EnRevision, EstadoDeExpediente.Observado, EstadoDeExpediente.Derivado, EstadoDeExpediente.EnAtencion,
+        EstadoDeExpediente.ParaAprobacion, EstadoDeExpediente.Resuelto,
+    ];
+
     /// <summary>Vistas de bandeja por rol (FR-237) y el estado que lista cada una.</summary>
     private static readonly Dictionary<(string Rol, string Vista), string> Vistas = new()
     {
@@ -74,6 +84,16 @@ public sealed class ServicioDeGestion(
     public async Task<Resultado<BandejaVista>> BandejaAsync(Guid usuarioId, string rol, string? vista, int pagina, CancellationToken cancelacion)
     {
         var actor = await repositorio.ActorAsync(usuarioId, rol, cancelacion);
+
+        // Enmienda 32 (FR-315): el seguimiento es de solo lectura y de todo el personal con bandeja; en_tramite sigue siendo su alias
+        // para mesa de partes.
+        if (actor is not null && (vista == VistaDeSeguimiento || (vista == "en_tramite" && rol == Roles.MesaDePartes))
+            && rol is Roles.MesaDePartes or Roles.ResponsableDeArea or Roles.Director)
+        {
+            var seguimiento = new FiltroDeBandeja(VistaDeSeguimiento, EstadosAbiertos, actor.AreaId, actor.Id, actor.DniIdx);
+            return Resultado.Exito(await repositorio.BandejaAsync(seguimiento, Math.Max(1, pagina), reloj.AhoraUtc, cancelacion));
+        }
+
         if (actor is null || vista is null || !Vistas.TryGetValue((rol, vista), out var estado))
         {
             return Resultado.Fallo<BandejaVista>(SinPermiso);

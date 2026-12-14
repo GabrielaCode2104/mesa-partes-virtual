@@ -218,6 +218,31 @@ public sealed class GestionEndpointsTests(AccesorioPostgres postgres) : IAsyncLi
         Assert.Equal(HttpStatusCode.NotFound, inexistente.StatusCode);
     }
 
+    /// <summary>T493 (enmienda 32, FR-315, FR-295): el seguimiento lista, de solo lectura, lo que pasó por mi área con «Ahora en».</summary>
+    [Fact]
+    public async Task El_seguimiento_lista_lo_que_paso_por_mi_area_con_su_area_actual_y_no_lo_de_otra_area()
+    {
+        var expediente = await PresentarAsync(_cookieDeRosa);
+        Assert.Equal(HttpStatusCode.OK, (await VerificarYDerivarAsync(expediente)).StatusCode);
+
+        var deMesa = await _escenario.PedirAsync(HttpMethod.Get, "/gestion/bandeja?vista=seguimiento", Sub, cookie: _cookieDeMesa);
+        var alias = await BandejaAsync("en_tramite", _cookieDeMesa);
+        var deLaResponsable = await BandejaAsync("seguimiento", _cookieDeResponsable);
+        var deOtraArea = await BandejaAsync("seguimiento", _cookieDeOtraResponsable);
+
+        Assert.Equal(HttpStatusCode.OK, deMesa.StatusCode);
+        var elemento = (await EscenarioDeInvitaciones.JsonAsync(deMesa)).GetProperty("elementos").EnumerateArray()
+            .Single(e => e.GetProperty("id").GetGuid() == expediente);
+        Assert.Equal("derivado", elemento.GetProperty("estado").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(elemento.GetProperty("areaActual").GetString()));
+        Assert.DoesNotContain(Guid.Empty.ToString(), elemento.GetProperty("areaActual").GetString()!);
+        Assert.Contains(expediente, alias);
+        Assert.Contains(expediente, deLaResponsable);
+        Assert.DoesNotContain(expediente, deOtraArea);
+        Assert.Equal(HttpStatusCode.Forbidden, (await _escenario.PedirAsync(
+            HttpMethod.Get, "/gestion/bandeja?vista=en_tramite", Sub, cookie: _cookieDeResponsable)).StatusCode);
+    }
+
     /// <summary>T491 (enmienda 32, FR-313): el visto bueno solo existe en un paso de visto bueno y pide la versión.</summary>
     [Fact]
     public async Task Dar_visto_bueno_en_el_paso_de_aprobar_y_firmar_responde_409_y_sin_version_responde_validacion()

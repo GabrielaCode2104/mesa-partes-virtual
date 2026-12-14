@@ -221,9 +221,20 @@ public sealed class RepositorioDeGestion(MesaPartesDbContext db) : IRepositorioD
 
         var estados = filtro.Estados.ToList();
         var consulta = db.Set<Expediente>().AsNoTracking().Where(e => estados.Contains(e.Estado) && e.SolicitanteId != filtro.ActorId);
-        if (filtro.AreaId is { } area)
+        var seguimiento = filtro.Vista == ServicioDeGestion.VistaDeSeguimiento;
+        if (seguimiento)
         {
-            consulta = consulta.Where(e => e.AreaActualId == area);
+            // Enmienda 32 (FR-315): lo que está en mi área o pasó por ella, o por mí; el filtro por institución lo aplica el contexto.
+            var area = filtro.AreaId;
+            var actorId = filtro.ActorId;
+            consulta = consulta.Where(e =>
+                (area != null && e.AreaActualId == area)
+                || db.Set<Movimiento>().Any(m => m.ExpedienteId == e.Id
+                    && ((area != null && (m.AreaOrigenId == area || m.AreaDestinoId == area)) || m.ActorId == actorId)));
+        }
+        else if (filtro.AreaId is { } areaDeLaBandeja)
+        {
+            consulta = consulta.Where(e => e.AreaActualId == areaDeLaBandeja);
         }
 
         // FR-240: ni como solicitante ni como beneficiaria, por el índice ciego del DNI.
@@ -251,6 +262,14 @@ public sealed class RepositorioDeGestion(MesaPartesDbContext db) : IRepositorioD
             .GroupBy(m => m.ExpedienteId)
             .ToDictionary(g => g.Key, g => g.MaxBy(m => m.Secuencia)!.Comentario);
 
+        // Enmienda 32 (FR-295, FR-315): el seguimiento dice «Ahora en» con el nombre del área, nunca con su identificador.
+        var areasActuales = new Dictionary<Guid, string>();
+        if (seguimiento)
+        {
+            var areaIds = expedientes.Select(e => e.AreaActualId).Distinct().ToList();
+            areasActuales = await db.Set<Area>().AsNoTracking().Where(a => areaIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, a => a.Nombre, cancelacion);
+        }
+
         var elementos = expedientes.Select(e =>
         {
             var observacion = observaciones.GetValueOrDefault(e.Id);
@@ -262,7 +281,8 @@ public sealed class RepositorioDeGestion(MesaPartesDbContext db) : IRepositorioD
                 vencido,
                 indicaciones.GetValueOrDefault(e.Id),
                 beneficiarios.TryGetValue(e.Id, out var b) ? $"{b.NombresEnClaro} ({DniParcial.Ocultar(b.DniEnClaro)})" : null,
-                e.Version);
+                e.Version,
+                areasActuales.GetValueOrDefault(e.AreaActualId));
         }).ToList();
 
         return new BandejaVista(elementos, total, pagina, null);

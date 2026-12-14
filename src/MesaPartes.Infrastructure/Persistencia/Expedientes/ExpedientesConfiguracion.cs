@@ -124,6 +124,11 @@ public sealed class MovimientoConfiguracion : IEntityTypeConfiguration<Movimient
         builder.HasOne<Usuario>().WithMany().HasForeignKey(m => m.PersonaDestinoId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(m => new { m.ExpedienteId, m.Secuencia }).IsUnique().HasDatabaseName("ux_movimientos_expediente_secuencia");
+
+        // Seguimiento (enmienda 32, FR-315): los expedientes que pasaron por mi área o por mí.
+        builder.HasIndex(m => new { m.InstitucionId, m.AreaDestinoId, m.ExpedienteId }).HasDatabaseName("ix_movimientos_institucion_area_destino");
+        builder.HasIndex(m => new { m.InstitucionId, m.AreaOrigenId, m.ExpedienteId }).HasDatabaseName("ix_movimientos_institucion_area_origen");
+        builder.HasIndex(m => new { m.InstitucionId, m.ActorId, m.ExpedienteId }).HasDatabaseName("ix_movimientos_institucion_actor");
     }
 }
 

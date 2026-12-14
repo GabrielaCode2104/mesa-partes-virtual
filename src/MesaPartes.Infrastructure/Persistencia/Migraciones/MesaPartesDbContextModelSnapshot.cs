@@ -706,15 +706,21 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                     b.HasIndex("ActorId")
                         .HasDatabaseName("ix_movimientos_actor_id");
 
-                    b.HasIndex("InstitucionId")
-                        .HasDatabaseName("ix_movimientos_institucion_id");
-
                     b.HasIndex("PersonaDestinoId")
                         .HasDatabaseName("ix_movimientos_persona_destino_id");
 
                     b.HasIndex("ExpedienteId", "Secuencia")
                         .IsUnique()
                         .HasDatabaseName("ux_movimientos_expediente_secuencia");
+
+                    b.HasIndex("InstitucionId", "ActorId", "ExpedienteId")
+                        .HasDatabaseName("ix_movimientos_institucion_actor");
+
+                    b.HasIndex("InstitucionId", "AreaDestinoId", "ExpedienteId")
+                        .HasDatabaseName("ix_movimientos_institucion_area_destino");
+
+                    b.HasIndex("InstitucionId", "AreaOrigenId", "ExpedienteId")
+                        .HasDatabaseName("ix_movimientos_institucion_area_origen");
 
                     b.ToTable("movimientos", null, t =>
                         {

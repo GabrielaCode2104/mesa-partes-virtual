@@ -37,7 +37,7 @@ public sealed record FirmaDeGestionVista(
 public sealed record ElementoDeBandejaVista(
     Guid Id, string Numero, string Tramite, string Estado, DateTimeOffset PresentadoEn, DateTimeOffset? VenceEn,
     DateTimeOffset? SubsanarHasta, bool SubsanacionVencida, bool PorVencer, bool Vencido, string? Indicacion, string? Beneficiario,
-    int Version);
+    int Version, string? AreaActual = null);
 
 /// <summary>Conteos de la cabecera de la bandeja.</summary>
 public sealed record ResumenDeBandejaVista(int EnRevision, int PorVencer, int Vencidos, int Observados);
