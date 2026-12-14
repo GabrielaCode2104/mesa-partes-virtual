@@ -33,7 +33,7 @@ Con la API configurada (secretos y cadenas de conexión), se crean una sola vez 
 1. Guardar `Plataforma:SuperadministradoresIniciales` con exactamente dos correos distintos separados por coma (cada uno puede escribirse `Nombres Apellidos <correo>`) y `Plataforma:DominioBase`.
 2. Ejecutar `dotnet run --project src/MesaPartes.Api -- --configuracion-inicial` (con el AppHost de desarrollo levantado, usar en su lugar `tools/dev/Configuracion-Inicial.ps1`, ver «Proxy de desarrollo»). El comando crea las invitaciones, envía los enlaces `https://admin.{dominio}/invitacion#token=...` y termina sin levantar la API. En desarrollo, los enlaces se leen en `GET /dev/mensajes`.
 3. Falla sin crear nada si ya existe algún superadministrador o si la configuración no tiene dos correos válidos. Repetirlo antes de activar invalida las invitaciones anteriores.
-4. Cada persona abre su enlace, informa DNI y celular, crea su contraseña y configura obligatoriamente la verificación en dos pasos (sin códigos por SMS en esta entrega).
+4. Cada persona abre su enlace, informa su DNI, crea su contraseña y configura obligatoriamente la verificación en dos pasos (sin códigos en esta activación y sin celular desde la enmienda 30 del módulo 2).
 
 ## 2. Levantar el entorno
 
@@ -84,7 +84,7 @@ Cada escenario enlaza el requerimiento que prueba. Los resultados esperados son 
 **Pasos para recorrerlo en el navegador** (con el AppHost levantado y la base vacía, ver «Proxy de desarrollo»):
 
 1. Abrir `http://admin.mpv.localhost:5173/api/dev/mensajes` y copiar el enlace `.../invitacion#token=...` del primer superadministrador (si la lista está vacía, ejecutar `tools/dev/Configuracion-Inicial.ps1`). Si el enlace no lleva el puerto `5173` (porque `Plataforma:Puerto` no estaba definido al generarlo), corregirlo en la barra de direcciones y abrirlo.
-2. Escribir un DNI y un celular de prueba (por ejemplo `70000001` y `987000001`) y una contraseña de 12 caracteres o más. La plataforma no pide códigos en esta activación.
+2. Escribir un DNI de prueba (por ejemplo `70000001`) y una contraseña de 12 caracteres o más. La plataforma no pide códigos ni celular en esta activación (enmienda 30 del módulo 2).
 3. En la configuración del segundo factor, escanear el código QR o escribir la clave en una aplicación autenticadora, confirmar con su código de 6 dígitos y guardar los 10 códigos de recuperación (pantallas 15 y 16).
 4. En la lista de instituciones pulsar «Registrar institución»: nombre «I.E. Demo Los Andes», tipo pública, subdominio `losandes` (al salir del campo debe decir «Disponible.»), color `#1F4E79`, y como primer administrador solo nombres y correo. Pulsar «Registrar e invitar». **Esperado**: «Institución registrada. Enviamos la invitación al primer administrador.»
 5. Volver a «Registrar institución» y probar: `losandes` (debe decir que está en uso), `admin` o `www` (reservado) y el color `#ffffff` (aviso de contraste insuficiente y el formulario no se envía).
@@ -94,7 +94,7 @@ Cada escenario enlaza el requerimiento que prueba. Los resultados esperados son 
 
 1. En `losandes.mpv.localhost`, completar los tres pasos del registro: datos, aceptaciones y contraseña, y verificación.
 2. Dejar sin marcar una de las tres aceptaciones. **Esperado**: no se crea la cuenta e indica cuál falta.
-3. Aceptar las tres, tomar los códigos del correo y del SMS falsos e ingresarlos en la misma pantalla.
+3. Aceptar las tres, tomar el código del correo falso e ingresarlo (enmienda 30 del módulo 2: el celular de contacto es opcional y no se verifica).
 4. **Esperado**: cuenta activa, casilla única creada y bandeja vacía con contadores en cero; el registro tomó 3 pasos (máximo permitido: 5).
 5. Repetir con un código vencido o incorrecto. **Esperado**: rechazo, posibilidad de pedir un código nuevo del mismo canal sin repetir los datos.
 

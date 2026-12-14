@@ -20,7 +20,7 @@ info:
     DNI o un correo existen.
 
     **Tokens de un solo uso**: ningún endpoint recibe un token ni un dato personal en la ruta ni en la
-    consulta; viajan siempre en el cuerpo (RNF-12). Los enlaces que se envían por correo y SMS llevan el
+    consulta; viajan siempre en el cuerpo (RNF-12). Los enlaces que se envían por correo llevan el
     token en el fragmento de la URL (`#`), que el navegador no envía al servidor ni a Cloudflare:
 
     | Enlace | Ruta de la interfaz | Endpoint que recibe el token en el cuerpo |
@@ -49,7 +49,7 @@ tags:
   - name: Institución
     description: Identidad visual y estado de la institución del subdominio
   - name: Registro
-    description: Registro del administrado y verificación de correo y celular
+    description: Registro del administrado y verificación del correo (enmienda 30 del módulo 2, P164)
   - name: Autenticación
     description: Inicio de sesión, segundo factor y recuperación de contraseña
   - name: Cuenta
@@ -148,9 +148,11 @@ paths:
       tags: [Registro]
       summary: Iniciar el registro de un administrado
       description: |
-        FR-007 a FR-015 y FR-039. Valida los datos, registra una solicitud pendiente y envía un código por
-        correo y otro por SMS. No revela si el DNI o el correo ya existen más allá de lo necesario para
+        FR-007 a FR-015 y FR-039. Valida los datos, registra una solicitud pendiente y envía un código al
+        correo. No revela si el DNI o el correo ya existen más allá de lo necesario para
         permitir iniciar sesión (FR-010, FR-038).
+        Enmienda 30 del módulo 2 (P164): ya no se envía un código por SMS y el celular de contacto es opcional,
+        con el canal SMS encendido o apagado.
       operationId: iniciarRegistro
       security: []
       requestBody:
@@ -183,8 +185,10 @@ paths:
   /registro/{registroId}/verificar:
     post:
       tags: [Registro]
-      summary: Verificar correo y celular y abrir la casilla
-      description: FR-009, FR-013, FR-014. Ambos códigos se envían en una misma solicitud.
+      summary: Verificar el correo y abrir la casilla
+      description: >-
+        FR-009, FR-013, FR-014. Enmienda 30 del módulo 2 (P164): solo el código del correo. Un cuerpo con una
+        propiedad que el esquema no admite (por ejemplo, el antiguo `codigoCelular`) responde `422 validacion`.
       operationId: verificarRegistro
       security: []
       parameters:
@@ -222,7 +226,9 @@ paths:
     post:
       tags: [Registro]
       summary: Reenviar el código de un canal
-      description: Invalida el código anterior del canal; espera mínima de 45 segundos entre reenvíos.
+      description: >-
+        Invalida el código anterior del canal; espera mínima de 45 segundos entre reenvíos. Enmienda 30 del módulo 2
+        (P164): el único canal es `correo`; `sms` responde `422 validacion`.
       operationId: reenviarCodigoRegistro
       security: []
       parameters:
@@ -660,16 +666,17 @@ paths:
   /invitaciones/codigos:
     post:
       tags: [Invitaciones]
-      summary: Enviar los códigos de verificación de la activación
+      summary: Enviar el código de verificación de la activación
       description: |
-        FR-001, FR-009, FR-013 y FR-028. Paso intermedio de la activación: la persona informa su DNI y su
-        celular, el sistema los valida y envía un código al correo de la invitación y otro por SMS al
-        celular informado. Los códigos se ingresan después en `POST /invitaciones/activar`. El token va en
-        el cuerpo.
+        FR-001, FR-009 y FR-028. Paso intermedio de la activación: la persona informa su DNI, el sistema lo
+        valida y envía un código al correo de la invitación. El código se ingresa después en
+        `POST /invitaciones/activar`. El token va en el cuerpo.
         Solo se usa cuando la persona aún no tiene cuenta en la institución (`requiereDatosPersonales`
-        es verdadero en la invitación). Sirve también para reenviar: el código anterior de cada canal
-        queda invalidado y se exige una espera mínima de 45 segundos entre envíos. Tiene límite de
-        solicitudes por invitación, por celular y por IP (máximo 5 envíos por hora por destino).
+        es verdadero en la invitación). Sirve también para reenviar: el código anterior queda invalidado y
+        se exige una espera mínima de 45 segundos entre envíos. Tiene límite de solicitudes por invitación,
+        por destino y por IP (máximo 5 envíos por hora por destino).
+        Enmienda 30 del módulo 2 (P164): ya no se pide el celular ni se envía un código por SMS. Un cuerpo con
+        una propiedad que el esquema no admite (por ejemplo, el antiguo `celular`) responde `422 validacion`.
       operationId: enviarCodigosDeInvitacion
       security: []
       requestBody:
@@ -680,7 +687,7 @@ paths:
               $ref: '#/components/schemas/SolicitarCodigosDeInvitacion'
       responses:
         '202':
-          description: Códigos enviados al correo de la invitación y al celular informado
+          description: Código enviado al correo de la invitación
           content:
             application/json:
               schema:
@@ -698,7 +705,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problema'
         '422':
-          description: DNI o celular inválidos, o la invitación no requiere datos personales (`validacion`)
+          description: DNI inválido, propiedad no admitida o la invitación no requiere datos personales (`validacion`)
           content:
             application/problem+json:
               schema:
@@ -713,14 +720,16 @@ paths:
         FR-001 y FR-028. El token va en el cuerpo, nunca en la ruta ni en la consulta.
 
         **Persona sin cuenta en la institución** (sin sesión): primero llama a `POST /invitaciones/codigos`
-        con su DNI y su celular, y aquí informa los mismos datos junto con los dos códigos recibidos y crea
-        su contraseña; queda con una sesión que debe configurar el segundo factor.
+        con su DNI, y aquí informa el mismo DNI junto con el código del correo y crea su contraseña; queda con
+        una sesión que debe configurar el segundo factor. El superadministrador (acceso de plataforma) informa
+        solo DNI y contraseña, sin código (P026). Enmienda 30 del módulo 2 (P164): nadie informa celular ni
+        código del celular.
 
         **Persona que ya tiene cuenta en la institución** (requiere sesión): el token de la invitación por
         sí solo no basta. La persona DEBE estar autenticada con esa misma cuenta (contraseña y, si lo tiene
         activo, segundo factor, es decir, una sesión en estado `activa`), y el correo de la invitación DEBE
         coincidir con el correo verificado de la cuenta. Con la sesión válida, solo se agrega el perfil de
-        personal y no se piden códigos, DNI ni celular. La cuenta y el perfil de personal exigen segundo
+        personal y no se piden códigos ni DNI. La cuenta y el perfil de personal exigen segundo
         factor (FR-022): si aún no lo tiene configurado, la sesión queda pendiente de configurarlo.
       operationId: activarInvitacion
       security:
@@ -1240,7 +1249,7 @@ paths:
       summary: Registrar una institución y su primer administrador
       description: |
         FR-001 y FR-002. El primer administrador se designa con solo nombres y correo; recibe una invitación
-        y completa su DNI y celular al activar. El logotipo se sube después con
+        y completa su DNI al activar (sin celular, enmienda 30 del módulo 2). El logotipo se sube después con
         `PUT /plataforma/instituciones/{institucionId}/logotipo`.
       operationId: registrarInstitucion
       requestBody:
@@ -1611,7 +1620,9 @@ components:
     Celular:
       type: string
       pattern: '^9[0-9]{8}$'
-      description: Celular peruano de 9 dígitos
+      description: >-
+        Celular peruano de 9 dígitos que empieza con 9. Enmienda 30 del módulo 2 (P164): solo lo usa el registro del
+        administrado como celular de contacto opcional, que no se verifica.
     CodigoVerificacion:
       type: string
       pattern: '^[0-9]{6}$'
@@ -1628,7 +1639,8 @@ components:
       pattern: '^[a-z0-9]([a-z0-9-]{1,28}[a-z0-9])$'
     Canal:
       type: string
-      enum: [correo, sms]
+      description: Enmienda 30 del módulo 2 (P164). Solo el correo; el canal `sms` volverá con la verificación del celular.
+      enum: [correo]
     TipoInstitucion:
       type: string
       enum: [publica, privada]
@@ -1692,9 +1704,10 @@ components:
         avisosPorSms:
           type: boolean
           description: >-
-            Enmienda 9 del módulo 2 (FR-287). Verdadero si el despliegue activa los avisos por SMS
-            (`Mensajeria:AvisosPorSms`, falso por defecto). Hoy no hay ajuste por institución. Los textos de avisos para
-            el administrado mencionan el SMS solo si es verdadero. Los códigos de verificación del registro no cambian.
+            Enmienda 9 del módulo 2 (FR-287). Verdadero si el despliegue activa los avisos por SMS. Hoy no hay ajuste
+            por institución. Los textos de avisos para el administrado mencionan el SMS solo si es verdadero. Enmienda 30
+            del módulo 2 (P164): verdadero solo con el canal SMS encendido (`Mensajeria:CanalSms = Encendido`, apagado por
+            defecto); `Mensajeria:AvisosPorSms` desaparece.
         horario:
           type: array
           description: >-
@@ -1718,7 +1731,8 @@ components:
                 pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
     IniciarRegistro:
       type: object
-      required: [dni, nombres, correo, celular, contrasena, aceptaciones]
+      required: [dni, nombres, correo, contrasena, aceptaciones]
+      description: Enmienda 30 del módulo 2 (P164). `celular` es el celular de contacto opcional; ausente, nulo o vacío es válido.
       properties:
         dni:
           $ref: '#/components/schemas/Dni'
@@ -1737,7 +1751,8 @@ components:
           $ref: '#/components/schemas/Aceptaciones'
     ValidarDatosDeRegistro:
       type: object
-      required: [dni, nombres, correo, celular]
+      required: [dni, nombres, correo]
+      description: Enmienda 30 del módulo 2 (P164). `celular` es el celular de contacto opcional; ausente, nulo o vacío es válido.
       properties:
         dni:
           $ref: '#/components/schemas/Dni'
@@ -1752,24 +1767,22 @@ components:
           $ref: '#/components/schemas/Celular'
     RegistroIniciado:
       type: object
-      required: [registroId, correoEnmascarado, celularEnmascarado, reenviarEnSegundos]
+      required: [registroId, correoEnmascarado, reenviarEnSegundos]
+      description: Enmienda 30 del módulo 2 (P164). Sin `celularEnmascarado`, porque solo se envía el código del correo.
       properties:
         registroId:
           type: string
           format: uuid
         correoEnmascarado:
           type: string
-        celularEnmascarado:
-          type: string
         reenviarEnSegundos:
           type: integer
     VerificarRegistro:
       type: object
-      required: [codigoCorreo, codigoCelular]
+      additionalProperties: false
+      required: [codigoCorreo]
       properties:
         codigoCorreo:
-          $ref: '#/components/schemas/CodigoVerificacion'
-        codigoCelular:
           $ref: '#/components/schemas/CodigoVerificacion'
     EsperaReenvio:
       type: object
@@ -1806,7 +1819,7 @@ components:
           format: date-time
     Cuenta:
       type: object
-      required: [dniEnmascarado, nombres, correoEnmascarado, celularEnmascarado, segundoFactorActivo, roles]
+      required: [dniEnmascarado, nombres, correoEnmascarado, segundoFactorActivo, roles]
       properties:
         dniEnmascarado:
           type: string
@@ -1826,11 +1839,15 @@ components:
         correoEnmascarado:
           type: string
         celularEnmascarado:
-          type: string
+          type: [string, 'null']
+          description: >-
+            Enmienda 30 del módulo 2 (P164). Celular de contacto enmascarado; nulo si la cuenta no tiene celular (el
+            personal y los superadministradores nunca lo tienen, y en el administrado es opcional).
         correoVerificado:
           type: boolean
         celularVerificado:
           type: boolean
+          description: Enmienda 30 del módulo 2 (P164). Falso para un celular de contacto nuevo, que no se verifica.
         contrasenaCambiadaEn:
           type: string
           format: date-time
@@ -1900,7 +1917,7 @@ components:
           type: string
         requiereDatosPersonales:
           type: boolean
-          description: Verdadero si la persona aún no tiene cuenta y debe informar DNI y celular
+          description: Verdadero si la persona aún no tiene cuenta y debe informar su DNI (enmienda 30 del módulo 2, P164, sin celular)
         requiereSesion:
           type: boolean
           description: |
@@ -1916,42 +1933,38 @@ components:
           description: Token de un solo uso recibido en el enlace (se lee del fragmento de la URL)
     SolicitarCodigosDeInvitacion:
       type: object
-      required: [token, dni, celular]
+      additionalProperties: false
+      required: [token, dni]
       properties:
         token:
           type: string
         dni:
           $ref: '#/components/schemas/Dni'
-        celular:
-          $ref: '#/components/schemas/Celular'
     CodigosDeInvitacionEnviados:
       type: object
-      required: [correoEnmascarado, celularEnmascarado, reenviarEnSegundos]
+      required: [correoEnmascarado, reenviarEnSegundos]
       properties:
         correoEnmascarado:
-          type: string
-        celularEnmascarado:
           type: string
         reenviarEnSegundos:
           type: integer
     ActivarInvitacion:
       type: object
+      additionalProperties: false
       required: [token]
       description: |
-        Persona sin cuenta: `dni`, `celular`, `contrasena`, `codigoCorreo` y `codigoCelular` son obligatorios.
+        Persona sin cuenta en una institución: `dni`, `contrasena` y `codigoCorreo` son obligatorios.
+        Superadministrador (acceso de plataforma): `dni` y `contrasena`, sin código.
         Persona con cuenta existente: solo `token`, con una sesión activa de esa cuenta.
+        Enmienda 30 del módulo 2 (P164): sin `celular` ni `codigoCelular`.
       properties:
         token:
           type: string
         dni:
           $ref: '#/components/schemas/Dni'
-        celular:
-          $ref: '#/components/schemas/Celular'
         contrasena:
           $ref: '#/components/schemas/Contrasena'
         codigoCorreo:
-          $ref: '#/components/schemas/CodigoVerificacion'
-        codigoCelular:
           $ref: '#/components/schemas/CodigoVerificacion'
     AreaEntrada:
       type: object
@@ -2148,7 +2161,7 @@ components:
         primerAdministrador:
           type: object
           required: [nombres, correo]
-          description: Solo nombres y correo; el DNI y el celular los completa la persona al activar
+          description: Solo nombres y correo; el DNI lo completa la persona al activar (sin celular, enmienda 30 del módulo 2)
           properties:
             nombres:
               type: string
@@ -2158,7 +2171,7 @@ components:
     ReenviarInvitacionAdministrador:
       type: object
       required: [nombres, correo]
-      description: Solo nombres y correo; el DNI y el celular los completa la persona al activar
+      description: Solo nombres y correo; el DNI lo completa la persona al activar (sin celular, enmienda 30 del módulo 2)
       properties:
         nombres:
           type: string

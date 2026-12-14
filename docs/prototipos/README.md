@@ -84,7 +84,7 @@ La versión 22 del lienzo (identificador `1795735987-acdb`) cambia solo tres cos
 
 ### Decisiones sobre diferencias entre el lienzo y lo implementado
 
-- **Pantalla 9 (portada)**: no muestra la línea «Atención: lunes a viernes, de 7:30 a 13:30…» del prototipo porque el horario de atención todavía no existe en el módulo (se configura con T126, FR-030); se mostrará entonces. La frase de presentación propia («Cree su casilla electrónica para recibir las respuestas de la institución, con su constancia y un aviso a su correo y a su celular.») reemplaza a «Presente sus trámites, pague en línea…», que pertenece a un módulo posterior.
+- **Pantalla 9 (portada)**: no muestra la línea «Atención: lunes a viernes, de 7:30 a 13:30…» del prototipo porque el horario de atención todavía no existe en el módulo (se configura con T126, FR-030); se mostrará entonces. La frase de presentación propia («Cree su casilla electrónica para recibir las respuestas de la institución, con su constancia y un aviso a su correo y a su celular.») reemplaza a «Presente sus trámites, pague en línea…», que pertenece a un módulo posterior. Enmienda 30 del módulo 2 (P164): la frase termina en «… y un aviso a su correo.».
 - **Pantalla 12**: además de las variantes «no registrada» y «no disponible» del lienzo, la implementación tiene una tercera para un fallo de conexión o del servidor, que no afirma que la institución no exista y ofrece «Reintentar» (FR-005, P055).
 - **Pantalla 22**: se implementa como un diálogo sobre la pantalla 14 (con el mismo contenido, la referencia obligatoria, la confirmación explícita y el aviso de auditoría) y no como una página con ruta de navegación. Es la decisión de T086; el lienzo conserva la página como referencia de contenido.
 
@@ -412,6 +412,18 @@ Reglas de diseño de escritorio (obligatorias):
 14. Los invitados tienen «Reenviar invitación» y «Cancelar invitación».
 
 Reglas de texto: en la aplicación se trata de usted (el tuteo es solo del chat), sin dos puntos en medio de los textos, con fechas `dd/mm/aaaa` y horas con «a. m.» y «p. m.».
+
+## Enmienda 30 del módulo 2 (P164): canal SMS apagado y celular de contacto opcional
+
+El SMS es un canal configurable, apagado por defecto (`Mensajeria:CanalSms`). Todos los flujos piden solo el código del correo, el personal y los superadministradores no informan celular y el del administrado es un «Celular de contacto (opcional)» sin verificar. Lo implementado manda sobre el lienzo en estas pantallas:
+
+- **Pantalla 1 (registro, sus datos)**: el campo es «Celular de contacto (opcional)», con la línea «La institución podrá usarlo para comunicarse sobre su trámite.».
+- **Pantalla 3 (registro, verificación)**: un solo campo «Código del correo», sin el código del celular ni «Reenviar código al celular».
+- **Pantalla 9 (portada)**: la frase de presentación dice «… con su constancia y un aviso a su correo.».
+- **Pantalla 11 (*Mi cuenta*)**: el celular se muestra como «Celular de contacto» solo si existe; sin él dice «No registrado».
+- **Pantallas 17 y 18 (activar invitación)**: el paso 1 pide solo el DNI, con «Enviaremos un código a su correo. Su DNI solo lo conoce la institución.» y el botón «Enviar código de verificación»; el paso 2 pide solo el «Código del correo» y la contraseña. La copia de escritorio de `v41/InvitacionDatosEscritorio.dc.html` ya está corregida.
+- **Pantalla 59 (notificar)** y las copias de `cortes5a7/` y `v41/CasillaEscritorio.dc.html`: con el canal apagado los avisos salen solo por correo. Las copias ya no dicen «SMS» («Correo ✓», «se envió el aviso por correo», «en su casilla y por correo»), y el botón «Reintentar el SMS ahora», que nunca se implementó, desaparece.
+- Con el canal encendido, los textos para el administrado vuelven a mencionar el SMS (FR-287).
 
 ## Identidad visual de los prototipos
 

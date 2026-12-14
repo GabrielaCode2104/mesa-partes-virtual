@@ -102,7 +102,7 @@ Si el Worker no está desplegado todavía, la demostración usa el modo `Simulad
 | SC-205 | El recorrido de la sección 3, pasos 4 a 14, con la hoja de ruta completa |
 | SC-206 | Tabla de casos de la calculadora de plazos (research R-208, R-218) |
 | SC-207 | Pruebas de aislamiento por cada tabla nueva (research R-218) |
-| SC-208 | Cada notificación genera constancia, correo y SMS (en `/dev/mensajes`) y registra depósito y lectura |
+| SC-208 | Cada notificación genera constancia, correo y SMS (en `/dev/mensajes`) y registra depósito y lectura. Enmienda 30 (P164): el SMS solo con `Mensajeria:CanalSms = Encendido` y un celular verificado |
 | SC-209 | La verificación pública responde en menos de 1 s y sin datos personales (P2) |
 | SC-210 | Cobertura de 90 % en las dos puertas y los tres flujos críticos de Playwright en verde antes del 9 de diciembre de 2026 (la entrega es el 11) |
 | SC-211 | Prueba de usabilidad con al menos 5 personas |
