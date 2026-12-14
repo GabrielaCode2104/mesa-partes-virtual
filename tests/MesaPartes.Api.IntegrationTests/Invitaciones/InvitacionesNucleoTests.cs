@@ -6,10 +6,9 @@ using MesaPartes.Domain.Seguridad;
 namespace MesaPartes.Api.IntegrationTests.Invitaciones;
 
 /// <summary>
-/// T064 (FR-001, FR-009, FR-013, FR-028) con la API real y PostgreSQL real: consulta con el token en el cuerpo, envío de
-/// códigos de correo y SMS tras informar DNI y celular, activación de una persona sin cuenta (contraseña, verificación de
-/// ambos canales y segundo factor obligatorio), vigencia de 72 horas, un solo uso, DNI duplicado y límites de solicitudes.
-/// Fallan hasta que T065 cree el núcleo de invitaciones.
+/// T064 (FR-001, FR-009, FR-013, FR-028) con la API real y PostgreSQL real, ajustado por T472 (enmienda 30): consulta con el token
+/// en el cuerpo, envío del código del correo tras informar el DNI (sin celular), activación de una persona sin cuenta (contraseña,
+/// código del correo y segundo factor obligatorio), vigencia de 72 horas, un solo uso, DNI duplicado y límites de solicitudes.
 /// </summary>
 [Collection(ColeccionPostgres.Nombre)]
 public sealed class InvitacionesNucleoTests(AccesorioPostgres postgres) : IAsyncLifetime
@@ -108,33 +107,44 @@ public sealed class InvitacionesNucleoTests(AccesorioPostgres postgres) : IAsync
     // ---------- códigos ----------
 
     [Fact]
-    public async Task Informar_dni_y_celular_envia_un_codigo_al_correo_de_la_invitacion_y_otro_por_SMS_al_celular()
+    public async Task Informar_el_dni_envia_solo_un_codigo_al_correo_de_la_invitacion_y_ningun_SMS()
     {
         var token = await _escenario.CrearInvitacionAsync(_escenario.InstitucionA, Roles.AdministradorDeInstitucion, "Rosa Quispe", Correo);
 
-        var respuesta = await _escenario.PedirAsync(
-            HttpMethod.Post, "/invitaciones/codigos", Subdominio, new { token, dni = "45678912", celular = "987654321" });
+        var respuesta = await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/codigos", Subdominio, new { token, dni = "45678912" });
 
         Assert.Equal(HttpStatusCode.Accepted, respuesta.StatusCode);
         var cuerpo = await EscenarioDeInvitaciones.JsonAsync(respuesta);
         Assert.Equal(45, cuerpo.GetProperty("reenviarEnSegundos").GetInt32());
-        Assert.DoesNotContain("987654321", cuerpo.GetProperty("celularEnmascarado").GetString(), StringComparison.Ordinal);
+        Assert.False(cuerpo.TryGetProperty("celularEnmascarado", out _));
 
         var codigoCorreo = await _escenario.UltimoCodigoAsync(CanalDeMensaje.Correo);
-        var codigoSms = await _escenario.UltimoCodigoAsync(CanalDeMensaje.Sms);
         Assert.Matches("^[0-9]{6}$", codigoCorreo);
-        Assert.Matches("^[0-9]{6}$", codigoSms);
         Assert.Contains(_escenario.Buzon.Mensajes, m => m.Canal == CanalDeMensaje.Correo && m.Destinatario == Correo);
-        Assert.Contains(_escenario.Buzon.Mensajes, m => m.Canal == CanalDeMensaje.Sms && m.Destinatario == "987654321");
+        Assert.DoesNotContain(_escenario.Buzon.Mensajes, m => m.Canal == CanalDeMensaje.Sms);
+        Assert.Equal(0, await _escenario.ContarAsync("SELECT count(*) FROM codigos_verificacion WHERE canal = 'sms'"));
         // El código no queda en claro en la base.
-        Assert.Equal(0, await _escenario.ContarAsync($"SELECT count(*) FROM codigos_verificacion WHERE codigo_hash IN ('{codigoCorreo}', '{codigoSms}')"));
+        Assert.Equal(0, await _escenario.ContarAsync($"SELECT count(*) FROM codigos_verificacion WHERE codigo_hash = '{codigoCorreo}'"));
+    }
+
+    [Fact]
+    public async Task Pedir_los_codigos_con_un_celular_responde_422_validacion_sin_enviar_nada()
+    {
+        var token = await _escenario.CrearInvitacionAsync(_escenario.InstitucionA, Roles.Director, "Rosa Quispe", Correo);
+
+        var respuesta = await _escenario.PedirAsync(
+            HttpMethod.Post, "/invitaciones/codigos", Subdominio, new { token, dni = "45678912", celular = "987654321" });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, respuesta.StatusCode);
+        Assert.Equal("validacion", (await EscenarioDeInvitaciones.JsonAsync(respuesta)).GetProperty("codigo").GetString());
+        Assert.Equal(0, await _escenario.ContarAsync("SELECT count(*) FROM codigos_verificacion"));
     }
 
     [Fact]
     public async Task Pedir_otro_envio_antes_de_45_segundos_responde_429_y_pasado_el_tiempo_invalida_el_codigo_anterior()
     {
         var token = await _escenario.CrearInvitacionAsync(_escenario.InstitucionA, Roles.AdministradorDeInstitucion, "Rosa Quispe", Correo);
-        var solicitud = new { token, dni = "45678912", celular = "987654321" };
+        var solicitud = new { token, dni = "45678912" };
         await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/codigos", Subdominio, solicitud);
         var primero = await _escenario.UltimoCodigoAsync(CanalDeMensaje.Correo);
 
@@ -146,17 +156,11 @@ public sealed class InvitacionesNucleoTests(AccesorioPostgres postgres) : IAsync
         _escenario.Reloj.Avanzar(TimeSpan.FromSeconds(15));
         Assert.Equal(HttpStatusCode.Accepted, (await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/codigos", Subdominio, solicitud)).StatusCode);
         var segundo = await _escenario.UltimoCodigoAsync(CanalDeMensaje.Correo);
-        var codigoSms = await _escenario.UltimoCodigoAsync(CanalDeMensaje.Sms);
 
         // Con el código viejo la activación falla; con el nuevo no (se prueba en la activación).
         if (primero != segundo)
         {
-            var activar = await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/activar", Subdominio, new
-            {
-                token, dni = "45678912", celular = "987654321", contrasena = EscenarioDeInvitaciones.Contrasena,
-                codigoCorreo = primero, codigoCelular = codigoSms,
-            });
-            Assert.Equal(HttpStatusCode.UnprocessableEntity, activar.StatusCode);
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, (await Activar(token, primero)).StatusCode);
         }
     }
 
@@ -166,8 +170,7 @@ public sealed class InvitacionesNucleoTests(AccesorioPostgres postgres) : IAsync
         await _escenario.CrearUsuarioAsync(_escenario.InstitucionA, "45678912", "otra.persona@ejemplo.pe");
         var token = await _escenario.CrearInvitacionAsync(_escenario.InstitucionA, Roles.Director, "Rosa Quispe", Correo);
 
-        var respuesta = await _escenario.PedirAsync(
-            HttpMethod.Post, "/invitaciones/codigos", Subdominio, new { token, dni = "45678912", celular = "987654321" });
+        var respuesta = await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/codigos", Subdominio, new { token, dni = "45678912" });
 
         Assert.Equal(HttpStatusCode.Conflict, respuesta.StatusCode);
         Assert.Equal("dni_ya_registrado", (await EscenarioDeInvitaciones.JsonAsync(respuesta)).GetProperty("codigo").GetString());
@@ -175,14 +178,13 @@ public sealed class InvitacionesNucleoTests(AccesorioPostgres postgres) : IAsync
     }
 
     [Theory]
-    [InlineData("1234567", "987654321")]
-    [InlineData("45678912", "887654321")]
-    [InlineData("45678912", "98765432")]
-    public async Task Un_dni_o_un_celular_invalidos_responden_422(string dni, string celular)
+    [InlineData("1234567")]
+    [InlineData("4567891a")]
+    public async Task Un_dni_invalido_responde_422(string dni)
     {
         var token = await _escenario.CrearInvitacionAsync(_escenario.InstitucionA, Roles.Director, "Rosa Quispe", Correo);
 
-        var respuesta = await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/codigos", Subdominio, new { token, dni, celular });
+        var respuesta = await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/codigos", Subdominio, new { token, dni });
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, respuesta.StatusCode);
         Assert.Equal("validacion", (await EscenarioDeInvitaciones.JsonAsync(respuesta)).GetProperty("codigo").GetString());
@@ -194,7 +196,7 @@ public sealed class InvitacionesNucleoTests(AccesorioPostgres postgres) : IAsync
         await _escenario.DisposeAsync();
         _escenario = await EscenarioDeInvitaciones.CrearAsync(postgres, c => c["Limites:CodigosPorMinuto"] = "1");
         var token = await _escenario.CrearInvitacionAsync(_escenario.InstitucionA, Roles.Director, "Rosa Quispe", Correo);
-        var solicitud = new { token, dni = "45678912", celular = "987654321" };
+        var solicitud = new { token, dni = "45678912" };
 
         await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/codigos", Subdominio, solicitud);
         var segunda = await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/codigos", Subdominio, solicitud);
@@ -206,14 +208,12 @@ public sealed class InvitacionesNucleoTests(AccesorioPostgres postgres) : IAsync
     // ---------- activación ----------
 
     [Fact]
-    public async Task Activar_una_persona_sin_cuenta_crea_la_cuenta_verifica_ambos_canales_y_exige_configurar_el_segundo_factor()
+    public async Task Activar_una_persona_sin_cuenta_crea_la_cuenta_sin_celular_verifica_el_correo_y_exige_configurar_el_segundo_factor()
     {
         var token = await _escenario.CrearInvitacionAsync(_escenario.InstitucionA, Roles.AdministradorDeInstitucion, "Rosa Quispe Mamani", Correo);
-        await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/codigos", Subdominio, new { token, dni = "45678912", celular = "987654321" });
-        var codigoCorreo = await _escenario.UltimoCodigoAsync(CanalDeMensaje.Correo);
-        var codigoCelular = await _escenario.UltimoCodigoAsync(CanalDeMensaje.Sms);
+        var codigoCorreo = await CodigoAsync(token);
 
-        var respuesta = await Activar(token, codigoCorreo, codigoCelular);
+        var respuesta = await Activar(token, codigoCorreo);
 
         Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
         var cuerpo = await EscenarioDeInvitaciones.JsonAsync(respuesta);
@@ -222,7 +222,7 @@ public sealed class InvitacionesNucleoTests(AccesorioPostgres postgres) : IAsync
         var cookie = EscenarioDeInvitaciones.CookieDe(respuesta);
 
         Assert.Equal(1, await _escenario.ContarAsync(
-            "SELECT count(*) FROM usuarios WHERE correo_verificado AND celular_verificado AND NOT segundo_factor_activo AND NOT es_superadministrador AND hash_contrasena IS NOT NULL"));
+            "SELECT count(*) FROM usuarios WHERE correo_verificado AND celular IS NULL AND NOT celular_verificado AND NOT segundo_factor_activo AND NOT es_superadministrador AND hash_contrasena IS NOT NULL"));
         Assert.Equal(1, await _escenario.ContarAsync("SELECT count(*) FROM invitaciones WHERE usada_en IS NOT NULL AND usuario_id IS NOT NULL"));
         Assert.Equal(1, await _escenario.ContarAsync("SELECT count(*) FROM auditoria WHERE accion = 'personal.invitacion_activada' AND resultado = 'exito'"));
 
@@ -241,12 +241,10 @@ public sealed class InvitacionesNucleoTests(AccesorioPostgres postgres) : IAsync
     public async Task La_invitacion_es_de_un_solo_uso()
     {
         var token = await _escenario.CrearInvitacionAsync(_escenario.InstitucionA, Roles.Director, "Rosa Quispe", Correo);
-        await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/codigos", Subdominio, new { token, dni = "45678912", celular = "987654321" });
-        var codigoCorreo = await _escenario.UltimoCodigoAsync(CanalDeMensaje.Correo);
-        var codigoCelular = await _escenario.UltimoCodigoAsync(CanalDeMensaje.Sms);
-        Assert.Equal(HttpStatusCode.Created, (await Activar(token, codigoCorreo, codigoCelular)).StatusCode);
+        var codigoCorreo = await CodigoAsync(token);
+        Assert.Equal(HttpStatusCode.Created, (await Activar(token, codigoCorreo)).StatusCode);
 
-        var otraVez = await Activar(token, codigoCorreo, codigoCelular);
+        var otraVez = await Activar(token, codigoCorreo);
         var consulta = await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/consultar", Subdominio, new { token });
 
         Assert.Equal(HttpStatusCode.NotFound, otraVez.StatusCode);
@@ -259,19 +257,17 @@ public sealed class InvitacionesNucleoTests(AccesorioPostgres postgres) : IAsync
     public async Task Con_un_codigo_incorrecto_la_activacion_falla_no_consume_la_invitacion_y_a_los_5_intentos_se_agota()
     {
         var token = await _escenario.CrearInvitacionAsync(_escenario.InstitucionA, Roles.Director, "Rosa Quispe", Correo);
-        await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/codigos", Subdominio, new { token, dni = "45678912", celular = "987654321" });
-        var codigoCorreo = await _escenario.UltimoCodigoAsync(CanalDeMensaje.Correo);
-        var codigoCelular = await _escenario.UltimoCodigoAsync(CanalDeMensaje.Sms);
+        var codigoCorreo = await CodigoAsync(token);
         var incorrecto = codigoCorreo == "000000" ? "000001" : "000000";
 
         for (var intento = 1; intento <= 4; intento++)
         {
-            var fallo = await Activar(token, incorrecto, codigoCelular);
+            var fallo = await Activar(token, incorrecto);
             Assert.Equal(HttpStatusCode.UnprocessableEntity, fallo.StatusCode);
             Assert.Equal("codigo_invalido", (await EscenarioDeInvitaciones.JsonAsync(fallo)).GetProperty("codigo").GetString());
         }
 
-        var agotado = await Activar(token, incorrecto, codigoCelular);
+        var agotado = await Activar(token, incorrecto);
         Assert.Equal("intentos_agotados", (await EscenarioDeInvitaciones.JsonAsync(agotado)).GetProperty("codigo").GetString());
         Assert.Equal(0, await _escenario.ContarAsync("SELECT count(*) FROM invitaciones WHERE usada_en IS NOT NULL"));
         Assert.Equal(0, await _escenario.ContarAsync("SELECT count(*) FROM usuarios WHERE dni_idx <> 'dni-creador'"));
@@ -281,31 +277,34 @@ public sealed class InvitacionesNucleoTests(AccesorioPostgres postgres) : IAsync
     public async Task Una_contrasena_debil_se_rechaza_sin_consumir_la_invitacion()
     {
         var token = await _escenario.CrearInvitacionAsync(_escenario.InstitucionA, Roles.Director, "Rosa Quispe", Correo);
-        await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/codigos", Subdominio, new { token, dni = "45678912", celular = "987654321" });
-        var codigoCorreo = await _escenario.UltimoCodigoAsync(CanalDeMensaje.Correo);
-        var codigoCelular = await _escenario.UltimoCodigoAsync(CanalDeMensaje.Sms);
+        var codigoCorreo = await CodigoAsync(token);
 
-        var respuesta = await Activar(token, codigoCorreo, codigoCelular, contrasena: "corta");
+        var respuesta = await Activar(token, codigoCorreo, contrasena: "corta");
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, respuesta.StatusCode);
         Assert.Equal(0, await _escenario.ContarAsync("SELECT count(*) FROM invitaciones WHERE usada_en IS NOT NULL"));
     }
 
-    [Fact]
-    public async Task Los_datos_deben_coincidir_con_los_que_se_informaron_al_pedir_los_codigos()
+    [Theory]
+    [InlineData("celular")]
+    [InlineData("codigoCelular")]
+    public async Task Activar_con_un_celular_o_un_codigo_del_celular_responde_422_validacion_sin_consumir_la_invitacion(string propiedad)
     {
+        // T472 (enmienda 30): el personal ya no informa un celular; el dato no se ignora en silencio.
         var token = await _escenario.CrearInvitacionAsync(_escenario.InstitucionA, Roles.Director, "Rosa Quispe", Correo);
-        await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/codigos", Subdominio, new { token, dni = "45678912", celular = "987654321" });
-        var codigoCorreo = await _escenario.UltimoCodigoAsync(CanalDeMensaje.Correo);
-        var codigoCelular = await _escenario.UltimoCodigoAsync(CanalDeMensaje.Sms);
-
-        var otroCelular = await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/activar", Subdominio, new
+        var codigoCorreo = await CodigoAsync(token);
+        var cuerpo = new Dictionary<string, object?>
         {
-            token, dni = "45678912", celular = "999000111", contrasena = EscenarioDeInvitaciones.Contrasena, codigoCorreo, codigoCelular,
-        });
+            ["token"] = token, ["dni"] = "45678912", ["contrasena"] = EscenarioDeInvitaciones.Contrasena, ["codigoCorreo"] = codigoCorreo,
+            [propiedad] = propiedad == "celular" ? "987654321" : "123456",
+        };
 
-        Assert.Equal(HttpStatusCode.UnprocessableEntity, otroCelular.StatusCode);
+        var respuesta = await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/activar", Subdominio, cuerpo);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, respuesta.StatusCode);
+        Assert.Equal("validacion", (await EscenarioDeInvitaciones.JsonAsync(respuesta)).GetProperty("codigo").GetString());
         Assert.Equal(0, await _escenario.ContarAsync("SELECT count(*) FROM usuarios WHERE dni_idx <> 'dni-creador'"));
+        Assert.Equal(HttpStatusCode.Created, (await Activar(token, codigoCorreo)).StatusCode);
     }
 
     [Fact]
@@ -326,9 +325,41 @@ public sealed class InvitacionesNucleoTests(AccesorioPostgres postgres) : IAsync
 
     // ---------- Apoyo ----------
 
-    private Task<HttpResponseMessage> Activar(string token, string codigoCorreo, string codigoCelular, string contrasena = EscenarioDeInvitaciones.Contrasena)
+    /// <summary>Pide el código de la invitación (solo al correo, enmienda 30) y lo devuelve.</summary>
+    private async Task<string> CodigoAsync(string token)
+    {
+        Assert.Equal(HttpStatusCode.Accepted, (await _escenario.PedirAsync(
+            HttpMethod.Post, "/invitaciones/codigos", Subdominio, new { token, dni = "45678912" })).StatusCode);
+        return await _escenario.UltimoCodigoAsync(CanalDeMensaje.Correo);
+    }
+
+    private Task<HttpResponseMessage> Activar(string token, string codigoCorreo, string contrasena = EscenarioDeInvitaciones.Contrasena)
         => _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/activar", Subdominio, new
         {
-            token, dni = "45678912", celular = "987654321", contrasena, codigoCorreo, codigoCelular,
+            token, dni = "45678912", contrasena, codigoCorreo,
         });
+}
+
+/// <summary>T472 (enmienda 30): con el canal SMS encendido la invitación tampoco pide ni envía un código por SMS.</summary>
+[Collection(ColeccionPostgres.Nombre)]
+public sealed class InvitacionConElCanalSmsEncendidoTests(AccesorioPostgres postgres)
+{
+    [Fact]
+    public async Task Con_el_canal_SMS_encendido_la_invitacion_envia_solo_el_codigo_del_correo_y_se_activa_con_el()
+    {
+        await using var escenario = await EscenarioDeInvitaciones.CrearAsync(postgres, ajustes: c => c["Mensajeria:CanalSms"] = "Encendido");
+        var token = await escenario.CrearInvitacionAsync(escenario.InstitucionA, Roles.Director, "Rosa Quispe", "rosa.quispe@ejemplo.pe");
+
+        Assert.Equal(HttpStatusCode.Accepted, (await escenario.PedirAsync(
+            HttpMethod.Post, "/invitaciones/codigos", "invita-a", new { token, dni = "45678912" })).StatusCode);
+        var codigoCorreo = await escenario.UltimoCodigoAsync(CanalDeMensaje.Correo);
+        var activar = await escenario.PedirAsync(HttpMethod.Post, "/invitaciones/activar", "invita-a", new
+        {
+            token, dni = "45678912", contrasena = EscenarioDeInvitaciones.Contrasena, codigoCorreo,
+        });
+
+        Assert.Equal(HttpStatusCode.Created, activar.StatusCode);
+        Assert.DoesNotContain(escenario.Buzon.Mensajes, m => m.Canal == CanalDeMensaje.Sms);
+        Assert.Equal(1, await escenario.ContarAsync("SELECT count(*) FROM usuarios WHERE celular IS NULL AND NOT celular_verificado AND hash_contrasena IS NOT NULL"));
+    }
 }

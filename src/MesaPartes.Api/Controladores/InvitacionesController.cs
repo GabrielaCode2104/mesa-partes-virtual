@@ -39,7 +39,7 @@ public sealed class InvitacionesController(IInvitaciones invitaciones) : Control
     public async Task<IActionResult> EnviarCodigos([FromBody] SolicitarCodigosSolicitud solicitud, CancellationToken cancelacion)
     {
         var resultado = await invitaciones.EnviarCodigosAsync(
-            solicitud.Token, solicitud.Dni, solicitud.Celular, HttpContext.Connection.RemoteIpAddress?.ToString(), cancelacion);
+            solicitud.Token, solicitud.Dni, HttpContext.Connection.RemoteIpAddress?.ToString(), cancelacion);
         return resultado.EsFallo ? RespuestasDeError.De(resultado.Error!) : Accepted(resultado.Valor);
     }
 
@@ -60,8 +60,7 @@ public sealed class InvitacionesController(IInvitaciones invitaciones) : Control
         }
 
         var resultado = await invitaciones.ActivarConSesionAsync(
-            new ActivacionDeInvitacion(
-                solicitud.Token, solicitud.Dni, solicitud.Celular, solicitud.Contrasena, solicitud.CodigoCorreo, solicitud.CodigoCelular),
+            new ActivacionDeInvitacion(solicitud.Token, solicitud.Dni, solicitud.Contrasena, solicitud.CodigoCorreo),
             sesion,
             HttpContext.Connection.RemoteIpAddress?.ToString(),
             cancelacion);

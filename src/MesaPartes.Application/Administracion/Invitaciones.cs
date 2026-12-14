@@ -25,12 +25,11 @@ public sealed record DatosDeInvitacion(
     bool RequiereDatosPersonales,
     bool RequiereSesion);
 
-/// <summary>Respuesta de <c>POST /invitaciones/codigos</c>.</summary>
-public sealed record CodigosEnviados(string CorreoEnmascarado, string CelularEnmascarado, int ReenviarEnSegundos);
+/// <summary>Respuesta de <c>POST /invitaciones/codigos</c>: el correo enmascarado y la espera para reenviar (enmienda 30, sin celular).</summary>
+public sealed record CodigosEnviados(string CorreoEnmascarado, int ReenviarEnSegundos);
 
-/// <summary>Cuerpo de <c>POST /invitaciones/activar</c> para una persona sin cuenta.</summary>
-public sealed record ActivacionDeInvitacion(
-    string Token, string? Dni, string? Celular, string? Contrasena, string? CodigoCorreo, string? CodigoCelular);
+/// <summary>Cuerpo de <c>POST /invitaciones/activar</c> para una persona sin cuenta (enmienda 30: sin celular ni código del celular).</summary>
+public sealed record ActivacionDeInvitacion(string Token, string? Dni, string? Contrasena, string? CodigoCorreo);
 
 /// <summary>Sesión <c>activa</c> con la que se pide activar una invitación para una cuenta que ya existe (FR-048).</summary>
 public sealed record SesionDeActivacion(Guid UsuarioId, Guid SesionId);
@@ -52,14 +51,15 @@ public interface IInvitaciones
     Task<Resultado<DatosDeInvitacion>> ConsultarAsync(string token, CancellationToken cancelacion);
 
     /// <summary>
-    /// Envía un código por correo (al de la invitación) y otro por SMS (al celular informado). Errores:
+    /// Envía un código al correo de la invitación (enmienda 30: el único, con el canal SMS encendido o apagado). Errores:
     /// <c>invitacion_invalida</c>, <c>validacion</c>, <c>dni_ya_registrado</c> y <c>demasiadas_solicitudes</c>.
     /// </summary>
-    Task<Resultado<CodigosEnviados>> EnviarCodigosAsync(string token, string dni, string celular, string? direccionIp, CancellationToken cancelacion);
+    Task<Resultado<CodigosEnviados>> EnviarCodigosAsync(string token, string dni, string? direccionIp, CancellationToken cancelacion);
 
     /// <summary>
-    /// Activa la invitación de una persona sin cuenta. En una institución verifica los dos códigos; en la plataforma no hay
-    /// códigos. La cuenta queda con el correo verificado y la sesión nace <c>pendiente_configurar</c> (segundo factor obligatorio).
+    /// Activa la invitación de una persona sin cuenta. En una institución verifica el código del correo; en la plataforma no hay
+    /// códigos. La cuenta queda con el correo verificado y sin celular (enmienda 30), y la sesión nace <c>pendiente_configurar</c>
+    /// (segundo factor obligatorio).
     /// </summary>
     Task<Resultado<InicioDeSesion>> ActivarAsync(ActivacionDeInvitacion activacion, string? direccionIp, CancellationToken cancelacion);
 

@@ -62,20 +62,25 @@ public sealed record CodigosDeRecuperacionRespuesta(IReadOnlyList<string> Codigo
 /// <summary>Cuerpo de <c>POST /invitaciones/consultar</c>.</summary>
 public sealed record TokenSolicitud([Required, StringLength(512, MinimumLength = 1)] string Token);
 
-/// <summary>Cuerpo de <c>POST /invitaciones/codigos</c>.</summary>
+/// <summary>
+/// Cuerpo de <c>POST /invitaciones/codigos</c> (esquema <c>SolicitarCodigosDeInvitacion</c>): el token y el DNI (enmienda 30, sin
+/// celular). Una propiedad no prevista, como el antiguo <c>celular</c>, responde <c>422 validacion</c> en lugar de ignorarse.
+/// </summary>
+[System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
 public sealed record SolicitarCodigosSolicitud(
     [Required, StringLength(512, MinimumLength = 1)] string Token,
-    [Required, RegularExpression("^[0-9]{8}$")] string Dni,
-    [Required, RegularExpression("^9[0-9]{8}$")] string Celular);
+    [Required, RegularExpression("^[0-9]{8}$")] string Dni);
 
-/// <summary>Cuerpo de <c>POST /invitaciones/activar</c> para una persona sin cuenta.</summary>
+/// <summary>
+/// Cuerpo de <c>POST /invitaciones/activar</c> (esquema <c>ActivarInvitacion</c>) para una persona sin cuenta: sin celular ni código
+/// del celular (enmienda 30); si llegan, responde <c>422 validacion</c>.
+/// </summary>
+[System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
 public sealed record ActivarInvitacionSolicitud(
     [Required, StringLength(512, MinimumLength = 1)] string Token,
     [RegularExpression("^[0-9]{8}$")] string? Dni,
-    [RegularExpression("^9[0-9]{8}$")] string? Celular,
     [StringLength(128)] string? Contrasena,
-    [RegularExpression("^[0-9]{6}$")] string? CodigoCorreo,
-    [RegularExpression("^[0-9]{6}$")] string? CodigoCelular);
+    [RegularExpression("^[0-9]{6}$")] string? CodigoCorreo);
 
 /// <summary>
 /// Esquema <c>Invitacion</c> del contrato. <c>institucion</c> es obligatorio y anulable: en el acceso de plataforma se escribe en

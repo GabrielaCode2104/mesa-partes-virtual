@@ -12,7 +12,7 @@ namespace MesaPartes.Api.IntegrationTests.Invitaciones;
 /// <summary>
 /// T064 (FR-044, R-19, P026) con PostgreSQL real: el disparador que impide dejar menos de dos superadministradores activos
 /// cuando ya hay dos, la tabla de plataforma <c>invitaciones_plataforma</c> y su RLS, el comando de configuración inicial
-/// (solo si no existe ningún superadministrador) y la activación de un superadministrador con DNI, celular, contraseña y
+/// (solo si no existe ningún superadministrador) y la activación de un superadministrador con DNI, contraseña (sin celular desde la enmienda 30) y
 /// segundo factor obligatorio. Fallan hasta que T065 los cree.
 /// </summary>
 [Collection(ColeccionPostgres.Nombre)]
@@ -190,17 +190,18 @@ public sealed class MinimoDeSuperadministradoresTests(AccesorioPostgres postgres
     // ---------- activación del superadministrador ----------
 
     [Fact]
-    public async Task Activar_un_superadministrador_pide_dni_celular_y_contrasena_sin_codigos_y_exige_el_segundo_factor()
+    public async Task Activar_un_superadministrador_pide_dni_y_contrasena_sin_celular_ni_codigos_y_exige_el_segundo_factor()
     {
         await _escenario.ConfigurarPlataformaAsync(CorreosIniciales);
         var token = await _escenario.TokenEnviadoAAsync("ana.torres@plataforma.pe");
 
-        var codigos = await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/codigos", Admin, new { token, dni = "70000001", celular = "987654321" });
+        var codigos = await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/codigos", Admin, new { token, dni = "70000001" });
         Assert.Equal(HttpStatusCode.UnprocessableEntity, codigos.StatusCode);
 
+        // Enmienda 30: el superadministrador activa con DNI y contraseña, sin celular.
         var respuesta = await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/activar", Admin, new
         {
-            token, dni = "70000001", celular = "987654321", contrasena = EscenarioDeInvitaciones.Contrasena,
+            token, dni = "70000001", contrasena = EscenarioDeInvitaciones.Contrasena,
         });
 
         Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
@@ -208,7 +209,7 @@ public sealed class MinimoDeSuperadministradoresTests(AccesorioPostgres postgres
         Assert.Equal("pendiente_configurar_segundo_factor", cuerpo.GetProperty("estado").GetString());
         Assert.Equal("superadministrador", cuerpo.GetProperty("roles")[0].GetString());
         Assert.Equal(1, await _escenario.ContarAsync(
-            "SELECT count(*) FROM usuarios WHERE es_superadministrador AND institucion_id IS NULL AND correo_verificado AND NOT celular_verificado AND NOT segundo_factor_activo"));
+            "SELECT count(*) FROM usuarios WHERE es_superadministrador AND institucion_id IS NULL AND correo_verificado AND celular IS NULL AND NOT celular_verificado AND NOT segundo_factor_activo"));
         Assert.Equal(1, await _escenario.ContarAsync("SELECT count(*) FROM invitaciones_plataforma WHERE usada_en IS NOT NULL AND usuario_id IS NOT NULL"));
         Assert.Equal(1, await _escenario.ContarAsync("SELECT count(*) FROM auditoria WHERE accion = 'personal.invitacion_activada' AND institucion_id IS NULL"));
 
@@ -227,7 +228,7 @@ public sealed class MinimoDeSuperadministradoresTests(AccesorioPostgres postgres
     {
         await _escenario.ConfigurarPlataformaAsync(CorreosIniciales);
         var token = await _escenario.TokenEnviadoAAsync("ana.torres@plataforma.pe");
-        var activacion = new { token, dni = "70000001", celular = "987654321", contrasena = EscenarioDeInvitaciones.Contrasena };
+        var activacion = new { token, dni = "70000001", contrasena = EscenarioDeInvitaciones.Contrasena };
 
         Assert.Equal(HttpStatusCode.NotFound, (await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/consultar", "invita-a", new { token })).StatusCode);
         Assert.Equal(HttpStatusCode.Created, (await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/activar", Admin, activacion)).StatusCode);
@@ -249,11 +250,11 @@ public sealed class MinimoDeSuperadministradoresTests(AccesorioPostgres postgres
         var primero = await _escenario.TokenEnviadoAAsync("ana.torres@plataforma.pe");
         var segundo = await _escenario.TokenEnviadoAAsync("beto.salas@plataforma.pe");
 
-        var debil = await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/activar", Admin, new { token = primero, dni = "70000001", celular = "987654321", contrasena = "corta" });
+        var debil = await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/activar", Admin, new { token = primero, dni = "70000001", contrasena = "corta" });
         Assert.Equal(HttpStatusCode.UnprocessableEntity, debil.StatusCode);
-        Assert.Equal(HttpStatusCode.Created, (await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/activar", Admin, new { token = primero, dni = "70000001", celular = "987654321", contrasena = EscenarioDeInvitaciones.Contrasena })).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/activar", Admin, new { token = primero, dni = "70000001", contrasena = EscenarioDeInvitaciones.Contrasena })).StatusCode);
 
-        var repetido = await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/activar", Admin, new { token = segundo, dni = "70000001", celular = "911111111", contrasena = EscenarioDeInvitaciones.Contrasena });
+        var repetido = await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/activar", Admin, new { token = segundo, dni = "70000001", contrasena = EscenarioDeInvitaciones.Contrasena });
         Assert.Equal(HttpStatusCode.Conflict, repetido.StatusCode);
         Assert.Equal("dni_ya_registrado", (await EscenarioDeInvitaciones.JsonAsync(repetido)).GetProperty("codigo").GetString());
     }

@@ -37,7 +37,7 @@ public sealed class IdentificacionDeLaCuentaEnLaAplicacionTests(AccesorioPostgre
         var token = await _escenario.TokenEnviadoAAsync(CorreoDelSuperadministrador);
         var activacion = await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/activar", "admin", new
         {
-            token, dni = DniDelSuperadministrador, celular = "987654321", contrasena = EscenarioDeInvitaciones.Contrasena,
+            token, dni = DniDelSuperadministrador, contrasena = EscenarioDeInvitaciones.Contrasena,
         });
         Assert.Equal(HttpStatusCode.Created, activacion.StatusCode);
         return await IniciarConfiguracionAsync("admin", EscenarioDeInvitaciones.CookieDe(activacion));
@@ -46,12 +46,11 @@ public sealed class IdentificacionDeLaCuentaEnLaAplicacionTests(AccesorioPostgre
     private async Task<string> UriDelAdministradorAsync(string subdominio, Guid institucion, string correo, string dni)
     {
         var token = await _escenario.CrearInvitacionAsync(institucion, Roles.AdministradorDeInstitucion, "Rosa Quispe Mamani", correo);
-        await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/codigos", subdominio, new { token, dni, celular = "987654321" });
+        await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/codigos", subdominio, new { token, dni });
         var codigoCorreo = await _escenario.UltimoCodigoAsync(CanalDeMensaje.Correo);
-        var codigoCelular = await _escenario.UltimoCodigoAsync(CanalDeMensaje.Sms);
         var activacion = await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/activar", subdominio, new
         {
-            token, dni, celular = "987654321", contrasena = EscenarioDeInvitaciones.Contrasena, codigoCorreo, codigoCelular,
+            token, dni, contrasena = EscenarioDeInvitaciones.Contrasena, codigoCorreo,
         });
         Assert.Equal(HttpStatusCode.Created, activacion.StatusCode);
         return await IniciarConfiguracionAsync(subdominio, EscenarioDeInvitaciones.CookieDe(activacion));

@@ -12,6 +12,7 @@ using MesaPartes.Domain.Identidad;
 using MesaPartes.Domain.Instituciones;
 using MesaPartes.Domain.Invitaciones;
 using MesaPartes.Domain.Seguridad;
+using MesaPartes.Domain.Verificacion;
 using MesaPartes.Infrastructure.Cifrado;
 using MesaPartes.Infrastructure.Mensajeria;
 using MesaPartes.Infrastructure.Persistencia;
@@ -32,7 +33,6 @@ public sealed partial class ServicioDeInvitaciones(
     CalculadorDeIndiceCiego indices,
     UserManager<Usuario> usuarios,
     ICodigosDeVerificacion codigos,
-    ICodigosRepositorio codigosRepositorio,
     IBandejaDeSalida bandeja,
     IConstructorDeEnlaces enlaces,
     ISesiones sesiones,
@@ -163,7 +163,7 @@ public sealed partial class ServicioDeInvitaciones(
     // ---------- códigos ----------
 
     public async Task<Resultado<CodigosEnviados>> EnviarCodigosAsync(
-        string token, string dni, string celular, string? direccionIp, CancellationToken cancelacion)
+        string token, string dni, string? direccionIp, CancellationToken cancelacion)
     {
         var vigente = await BuscarAsync(token, cancelacion);
         if (vigente is null)
@@ -171,9 +171,9 @@ public sealed partial class ServicioDeInvitaciones(
             return Resultado.Fallo<CodigosEnviados>(Invalida);
         }
 
-        if (contexto.EsPlataforma || vigente.ExisteCuenta || !DniValido().IsMatch(dni) || !CelularValido().IsMatch(celular))
+        if (contexto.EsPlataforma || vigente.ExisteCuenta || !DniValido().IsMatch(dni))
         {
-            return Resultado.Fallo<CodigosEnviados>(ErrorDeDominio.Validacion("validacion", "Revise el DNI y el celular."));
+            return Resultado.Fallo<CodigosEnviados>(ErrorDeDominio.Validacion("validacion", "Revise el DNI."));
         }
 
         if (await ExisteElDniAsync(dni, cancelacion))
@@ -181,30 +181,22 @@ public sealed partial class ServicioDeInvitaciones(
             return Resultado.Fallo<CodigosEnviados>(ErrorDeDominio.Conflicto("dni_ya_registrado", "No fue posible continuar con los datos ingresados."));
         }
 
+        // Enmienda 30 (R-232): el código va solo al correo de la invitación, con el canal SMS encendido o apagado.
         var propietario = new PropietarioDeCodigo(null, null, vigente.Id);
-        var porCorreo = await codigos.EmitirAsync(new SolicitudDeCodigo(propietario, "correo", PropositoActivacion, vigente.Correo), cancelacion);
+        var porCorreo = await codigos.EmitirAsync(
+            new SolicitudDeCodigo(propietario, CodigoVerificacion.CanalCorreo, PropositoActivacion, vigente.Correo), cancelacion);
         if (porCorreo.EsFallo)
         {
             return Resultado.Fallo<CodigosEnviados>(porCorreo.Error!);
         }
 
-        var porSms = await codigos.EmitirAsync(new SolicitudDeCodigo(propietario, "sms", PropositoActivacion, celular), cancelacion);
-        if (porSms.EsFallo)
-        {
-            return Resultado.Fallo<CodigosEnviados>(porSms.Error!);
-        }
-
         var minutos = ((int)opciones.VigenciaDelCodigo.TotalMinutes).ToString(System.Globalization.CultureInfo.InvariantCulture);
         bandeja.Encolar(CanalDeMensaje.Correo, PlantillasDeMensajes.CodigoDeVerificacion, vigente.Correo,
             new Dictionary<string, string> { ["codigo"] = porCorreo.Valor.Codigo, ["minutos"] = minutos });
-        bandeja.Encolar(CanalDeMensaje.Sms, PlantillasDeMensajes.CodigoDeVerificacion, celular,
-            new Dictionary<string, string> { ["codigo"] = porSms.Valor.Codigo, ["minutos"] = minutos });
         await db.SaveChangesAsync(cancelacion);
         await PublicarSinFallarAsync(cancelacion);
         return Resultado.Exito(new CodigosEnviados(
-            ReglasDeInvitaciones.EnmascararCorreo(vigente.Correo),
-            ReglasDeInvitaciones.EnmascararCelular(celular),
-            (int)opciones.EsperaEntreEnvios.TotalSeconds));
+            ReglasDeInvitaciones.EnmascararCorreo(vigente.Correo), (int)opciones.EsperaEntreEnvios.TotalSeconds));
     }
 
     // ---------- activación ----------
@@ -230,9 +222,8 @@ public sealed partial class ServicioDeInvitaciones(
         }
 
         var dni = activacion.Dni ?? string.Empty;
-        var celular = activacion.Celular ?? string.Empty;
         var contrasena = activacion.Contrasena ?? string.Empty;
-        if (!DniValido().IsMatch(dni) || !CelularValido().IsMatch(celular) || contrasena.Length == 0)
+        if (!DniValido().IsMatch(dni) || contrasena.Length == 0)
         {
             return Resultado.Fallo<InicioDeSesion>(ErrorDeDominio.Validacion("validacion", "Revise los datos ingresados."));
         }
@@ -249,7 +240,7 @@ public sealed partial class ServicioDeInvitaciones(
 
         if (!contexto.EsPlataforma)
         {
-            var verificacion = await VerificarCodigosAsync(vigente.Id, celular, activacion, cancelacion);
+            var verificacion = await VerificarCodigoAsync(vigente.Id, activacion, cancelacion);
             if (verificacion is not null)
             {
                 return Resultado.Fallo<InicioDeSesion>(verificacion);
@@ -276,11 +267,11 @@ public sealed partial class ServicioDeInvitaciones(
             CorreoIdx = indices.DeCorreo(vigente.Correo),
             Dni = dni,
             Correo = vigente.Correo,
-            Celular = celular,
+            Celular = null, // enmienda 30 (R-232): el personal y los superadministradores no informan celular
             Nombres = vigente.Nombres,
             EsSuperadministrador = contexto.EsPlataforma,
             CorreoVerificado = true, // la posesión del token enviado al correo (y el código) lo verifica
-            CelularVerificado = !contexto.EsPlataforma, // el superadministrador no verifica el celular por SMS (P026)
+            CelularVerificado = false,
             CreadoEn = ahora,
         };
         var creado = await usuarios.CreateAsync(usuario, contrasena);
@@ -450,25 +441,13 @@ public sealed partial class ServicioDeInvitaciones(
         return db.Set<Usuario>().AnyAsync(u => u.NormalizedUserName == indice, cancelacion);
     }
 
-    /// <summary>Verifica el código del correo y el del celular; devuelve el error o <c>null</c> si ambos son correctos.</summary>
-    private async Task<ErrorDeDominio?> VerificarCodigosAsync(
-        Guid invitacionId, string celular, ActivacionDeInvitacion activacion, CancellationToken cancelacion)
+    /// <summary>Verifica el código del correo (enmienda 30: el único); devuelve el error o <c>null</c> si es correcto.</summary>
+    private async Task<ErrorDeDominio?> VerificarCodigoAsync(Guid invitacionId, ActivacionDeInvitacion activacion, CancellationToken cancelacion)
     {
         var propietario = new PropietarioDeCodigo(null, null, invitacionId);
-        var destinoDelSms = CodigosDeVerificacion.NormalizarDestino("sms", celular);
-        if (!await codigosRepositorio.CoincideElDestinoAsync(propietario, "sms", PropositoActivacion, destinoDelSms, cancelacion))
-        {
-            return ErrorDeDominio.Validacion("validacion", "El celular no coincide con el que recibió los códigos.");
-        }
-
-        var correo = await codigos.VerificarAsync(propietario, "correo", PropositoActivacion, activacion.CodigoCorreo ?? string.Empty, cancelacion);
-        if (correo.EsFallo)
-        {
-            return correo.Error;
-        }
-
-        var sms = await codigos.VerificarAsync(propietario, "sms", PropositoActivacion, activacion.CodigoCelular ?? string.Empty, cancelacion);
-        return sms.EsFallo ? sms.Error : null;
+        var correo = await codigos.VerificarAsync(
+            propietario, CodigoVerificacion.CanalCorreo, PropositoActivacion, activacion.CodigoCorreo ?? string.Empty, cancelacion);
+        return correo.EsFallo ? correo.Error : null;
     }
 
     private void EncolarEnlace(string correo, string enlace, string nombreDeInstitucion)
@@ -504,9 +483,6 @@ public sealed partial class ServicioDeInvitaciones(
 
     [GeneratedRegex(@"^[0-9]{8}$")]
     private static partial Regex DniValido();
-
-    [GeneratedRegex(@"^9[0-9]{8}$")]
-    private static partial Regex CelularValido();
 
     [GeneratedRegex(@"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$")]
     private static partial Regex CorreoValido();

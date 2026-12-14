@@ -101,7 +101,7 @@ public sealed class CookieDeSesionTrasElSegundoFactorTests(AccesorioPostgres pos
         var token = await _escenario.TokenEnviadoAAsync("ana.torres@plataforma.pe");
         var activacion = await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/activar", Admin, new
         {
-            token, dni = Dni, celular = "987654321", contrasena = EscenarioDeInvitaciones.Contrasena,
+            token, dni = Dni, contrasena = EscenarioDeInvitaciones.Contrasena,
         });
         Assert.Equal(HttpStatusCode.Created, activacion.StatusCode);
         var cookie = EscenarioDeInvitaciones.CookieDe(activacion);

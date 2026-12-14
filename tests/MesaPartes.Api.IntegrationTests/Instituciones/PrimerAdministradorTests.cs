@@ -7,7 +7,7 @@ namespace MesaPartes.Api.IntegrationTests.Instituciones;
 
 /// <summary>
 /// T076 (FR-001, FR-026; escenario 9) con la API real y PostgreSQL real: el superadministrador designa al primer administrador
-/// con solo nombres y correo, la invitación sale a ese correo, la persona la activa con su DNI y su celular verificados por los
+/// con solo nombres y correo, la invitación sale a ese correo, la persona la activa con su DNI y el código del correo (enmienda 30, sin celular) por los
 /// dos canales, y el superadministrador no llega a conocer ni almacenar esos datos. Fallan hasta que T082 cree los controladores.
 /// </summary>
 [Collection(ColeccionPostgres.Nombre)]
@@ -128,19 +128,18 @@ public sealed class PrimerAdministradorTests(AccesorioPostgres postgres) : IAsyn
     // ---------- activación ----------
 
     [Fact]
-    public async Task La_persona_activa_la_invitacion_con_su_DNI_y_su_celular_verificados_y_queda_como_administrador()
+    public async Task La_persona_activa_la_invitacion_con_su_DNI_y_el_codigo_del_correo_y_queda_como_administrador_sin_celular()
     {
         await RegistrarAsync();
         var token = await _escenario.TokenEnviadoAAsync(Correo);
 
-        var codigos = await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/codigos", Subdominio, new { token, dni = Dni, celular = Celular });
+        var codigos = await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/codigos", Subdominio, new { token, dni = Dni });
         Assert.Equal(HttpStatusCode.Accepted, codigos.StatusCode);
         var codigoCorreo = await _escenario.UltimoCodigoAsync(CanalDeMensaje.Correo);
-        var codigoSms = await _escenario.UltimoCodigoAsync(CanalDeMensaje.Sms);
 
         var activar = await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/activar", Subdominio, new
         {
-            token, dni = Dni, celular = Celular, contrasena = EscenarioDeInvitaciones.Contrasena, codigoCorreo, codigoCelular = codigoSms,
+            token, dni = Dni, contrasena = EscenarioDeInvitaciones.Contrasena, codigoCorreo,
         });
 
         Assert.Equal(HttpStatusCode.Created, activar.StatusCode);
@@ -148,7 +147,7 @@ public sealed class PrimerAdministradorTests(AccesorioPostgres postgres) : IAsyn
         Assert.Equal("pendiente_configurar_segundo_factor", sesion.GetProperty("estado").GetString());
         Assert.Contains("administrador_institucion", sesion.GetProperty("roles").EnumerateArray().Select(r => r.GetString()));
         Assert.Equal(1, await _escenario.ContarAsync(
-            "SELECT count(*) FROM usuarios u JOIN instituciones i ON i.id = u.institucion_id WHERE i.subdominio = 'colegio-nuevo' AND u.correo_verificado AND u.celular_verificado"));
+            "SELECT count(*) FROM usuarios u JOIN instituciones i ON i.id = u.institucion_id WHERE i.subdominio = 'colegio-nuevo' AND u.correo_verificado AND u.celular IS NULL AND NOT u.celular_verificado"));
         Assert.Equal(1, await _escenario.ContarAsync("SELECT count(*) FROM invitaciones WHERE usada_en IS NOT NULL AND rol = 'administrador_institucion'"));
     }
 
@@ -195,11 +194,11 @@ public sealed class PrimerAdministradorTests(AccesorioPostgres postgres) : IAsyn
         Assert.Equal(0, await _escenario.ContarAsync($"SELECT count(*) FROM auditoria WHERE coalesce(motivo, '') LIKE '%{Dni}%' OR coalesce(motivo, '') LIKE '%{Celular}%'"));
         await using var conexion = await _escenario.AbrirComoPropietarioAsync();
         await using var comando = new Npgsql.NpgsqlCommand(
-            "SELECT encode(dni, 'escape'), encode(celular, 'escape'), encode(correo, 'escape') FROM usuarios WHERE institucion_id IS NOT NULL AND es_superadministrador = false", conexion);
+            $"SELECT encode(dni, 'escape'), encode(celular, 'escape'), encode(correo, 'escape') FROM usuarios WHERE institucion_id = (SELECT id FROM instituciones WHERE subdominio = '{Subdominio}') AND es_superadministrador = false", conexion);
         await using var lector = await comando.ExecuteReaderAsync(TestContext.Current.CancellationToken);
         Assert.True(await lector.ReadAsync(TestContext.Current.CancellationToken));
         Assert.DoesNotContain(Dni, lector.GetString(0), StringComparison.Ordinal);
-        Assert.DoesNotContain(Celular, lector.GetString(1), StringComparison.Ordinal);
+        Assert.True(lector.IsDBNull(1)); // enmienda 30: el personal ya no tiene celular
         Assert.DoesNotContain("ejemplo.pe", lector.GetString(2), StringComparison.Ordinal);
     }
 
@@ -214,12 +213,11 @@ public sealed class PrimerAdministradorTests(AccesorioPostgres postgres) : IAsyn
     private async Task ActivarAsync()
     {
         var token = await _escenario.TokenEnviadoAAsync(Correo);
-        await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/codigos", Subdominio, new { token, dni = Dni, celular = Celular });
+        await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/codigos", Subdominio, new { token, dni = Dni });
         var codigoCorreo = await _escenario.UltimoCodigoAsync(CanalDeMensaje.Correo);
-        var codigoCelular = await _escenario.UltimoCodigoAsync(CanalDeMensaje.Sms);
         var activar = await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/activar", Subdominio, new
         {
-            token, dni = Dni, celular = Celular, contrasena = EscenarioDeInvitaciones.Contrasena, codigoCorreo, codigoCelular,
+            token, dni = Dni, contrasena = EscenarioDeInvitaciones.Contrasena, codigoCorreo,
         });
         Assert.Equal(HttpStatusCode.Created, activar.StatusCode);
     }

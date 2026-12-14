@@ -45,12 +45,11 @@ public sealed class TieneAdministradorTests(AccesorioPostgres postgres) : IAsync
     private async Task ActivarElPrimerAdministradorAsync()
     {
         var token = await _escenario.TokenEnviadoAAsync(Correo);
-        await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/codigos", Subdominio, new { token, dni = Dni, celular = Celular });
+        await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/codigos", Subdominio, new { token, dni = Dni });
         var codigoCorreo = await _escenario.UltimoCodigoAsync(CanalDeMensaje.Correo);
-        var codigoCelular = await _escenario.UltimoCodigoAsync(CanalDeMensaje.Sms);
         var activar = await _escenario.PedirAsync(HttpMethod.Post, "/invitaciones/activar", Subdominio, new
         {
-            token, dni = Dni, celular = Celular, contrasena = EscenarioDeInvitaciones.Contrasena, codigoCorreo, codigoCelular,
+            token, dni = Dni, contrasena = EscenarioDeInvitaciones.Contrasena, codigoCorreo,
         });
         Assert.Equal(HttpStatusCode.Created, activar.StatusCode);
     }
