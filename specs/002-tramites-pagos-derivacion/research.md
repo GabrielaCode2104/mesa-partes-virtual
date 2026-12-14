@@ -642,6 +642,24 @@ Alternativas descartadas: un endpoint o una semilla (R-19 los descarta), cambiar
 
 ---
 
+## R-230 Enmienda 28 (P162): ajuste del logotipo en el navegador y errores por causa
+
+**Hallazgo.** El `422` del logotipo en producción no venía del contenedor. `Logotipo.Validar` lee la firma y las dimensiones del encabezado con `ReadOnlySpan<byte>` y `BinaryPrimitives`, sin bibliotecas de imágenes ni nativas, y no hay ningún `catch` en la ruta. Se construyó la imagen de `src/MesaPartes.Api/Dockerfile` (Ubuntu 24.04, .NET 10.0.16), se ejecutó el Domain real dentro de ella y dio los mismos resultados que en Windows para los mismos PNG (300×300 y 1024×1024 válidos; 800×600 rechazado por proporción; 1200×1200 de 4 MB rechazado por tamaño). Lo que sí fallaba era la información: tres reglas distintas con un solo código (`logotipo_invalido`), un texto fijo en la interfaz y ningún registro del motivo.
+
+**Decisión.** (1) El navegador ajusta la imagen antes de subirla. (2) El servidor conserva la validación como segunda barrera. (3) El rechazo informa su causa con códigos propios y se registra sin contenido.
+
+**Ajuste en el navegador.** Se decodifica con `createImageBitmap` (con `HTMLImageElement` como alternativa si no existe), se dibuja en un `<canvas>` de 512 × 512 con fondo `#f3ebdd` y se exporta con `canvas.toBlob('image/png')`. El encaje es el de `contain`: factor = `min(512 / ancho, 512 / alto, 1)`, sin ampliar imágenes pequeñas (evita el desenfoque), centrado con posición entera; no se recorta ni se deforma. Una imagen vertical queda con bandas laterales de pergamino, una horizontal con bandas arriba y abajo, y una de más de 1024 px se reduce. Como el lienzo se dibuja de nuevo, el PNG resultante no conserva EXIF, ubicación ni perfiles ICC del original. Si el PNG pesa más de 1 MB (imágenes con mucho detalle), se exporta con `toBlob('image/webp', 0.92)`; si aun así pasa de 1 MB, se baja la calidad en pasos hasta que quepa o se informa el error. Un GIF animado o un formato que el navegador decodifica pero que el servidor no admite también termina como PNG, lo que es aceptable. La parte geométrica (`calcularEncaje`) es una función pura que se prueba sin lienzo; el dibujo y la exportación se prueban con un lienzo falso inyectado, porque jsdom no implementa `canvas`.
+
+**Fondo pergamino.** Usa la constante `COLOR_DE_FONDO` de `contraste.ts`, que repite el token `--color-pergamino`; así las zonas que el ajuste agrega no se distinguen del fondo de la interfaz.
+
+**Vista previa.** Se genera desde el Blob ya ajustado con `URL.createObjectURL` (permitido por `img-src blob:` de la política del Worker, P051) y se libera con `URL.revokeObjectURL` al cambiar de archivo o desmontar. Es exactamente lo que se sube.
+
+**Códigos de error.** `logotipo_formato_invalido` (firma no reconocida, encabezado dañado o dimensión cero), `logotipo_dimensiones_invalidas` (más de 1024 px) y `logotipo_proporcion_invalida` (más de 5:4), todos `422`; `logotipo_demasiado_grande` sigue siendo `413`. Los mensajes del servidor y de la interfaz van en usted, con las cifras permitidas y sin dos puntos a mitad de frase. Las dimensiones y el tamaño viajan como extensiones del problema (`ErrorDeDominio.ConExtensiones`), que nunca contienen datos personales.
+
+**Registro.** El controlador, al recibir un fallo de logotipo, escribe un aviso con `LoggerMessage` que contiene el código (la regla), `ancho`, `alto` y `tamano`; nunca el contenido, el nombre del archivo ni la persona. Los errores inesperados (por ejemplo, R2 caído) no son errores de dominio: se propagan como excepciones, `ManejoDeErroresMiddleware` los registra con el tipo y responde `500 error_interno`.
+
+**Alternativas descartadas.** Recortar la imagen (pierde contenido del logotipo); ampliar las pequeñas (desenfoca); usar un paquete de procesamiento de imágenes en el servidor (la regla del proyecto exige consultar antes de instalar paquetes y la segunda barrera no lo necesita); relajar los límites del servidor (se pidió no debilitarlos).
+
 ## R-229 Enmienda 26 (P158): orden de Mercado Pago sin reintentos del cliente HTTP y remitentes reales de correo y SMS
 
 **Hallazgo (pagos).** En T102 una prueba con el manejador estándar de resiliencia que ServiceDefaults agrega a todo cliente HTTP (`ConfigureHttpClientDefaults`) mostró que el `POST` se seguía reintentando aunque se configuraran las opciones `{cliente}-standard` con `DisableForUnsafeHttpMethods`. `InfraestructuraDePagos` (T271) registra el cliente de Mercado Pago con ese mismo patrón, así que la creación de la orden (`POST /v1/orders`) podía reintentarse en el cliente HTTP ante un `5xx`, un `429` o un tiempo agotado.
