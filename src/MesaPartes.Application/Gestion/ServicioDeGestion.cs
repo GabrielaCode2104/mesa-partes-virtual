@@ -300,6 +300,89 @@ public sealed class ServicioDeGestion(
             adjunto.SubidoEn));
     }
 
+    /// <summary>Estados en que una oficina puede adjuntar documentos internos (enmienda 32, FR-311).</summary>
+    private static readonly HashSet<string> EstadosConDocumentosInternos =
+        [EstadoDeExpediente.EnRevision, EstadoDeExpediente.Derivado, EstadoDeExpediente.EnAtencion, EstadoDeExpediente.ParaAprobacion];
+
+    public async Task<Resultado<AdjuntoVista>> AdjuntarDocumentoInternoAsync(
+        Guid usuarioId, string rol, Guid expedienteId, string? nombreOriginal, ReadOnlyMemory<byte> contenido, int? versionEsperada,
+        CancellationToken cancelacion)
+    {
+        var preparado = await PrepararAsync(usuarioId, rol, expedienteId, cancelacion);
+        if (preparado.EsFallo)
+        {
+            return Resultado.Fallo<AdjuntoVista>(preparado.Error!);
+        }
+
+        var (actor, datos) = preparado.Valor;
+        var expediente = datos.Expediente;
+        if (versionEsperada is { } version && version != expediente.Version)
+        {
+            return Resultado.Fallo<AdjuntoVista>(await ConflictoAsync(actor, expediente.Id, cancelacion));
+        }
+
+        // FR-311: solo la oficina que tiene el expediente en su poder. Mesa de partes lo tiene mientras está en revisión y el
+        // director, mientras está para aprobación (esa bandeja es de toda la institución).
+        var enSuPoder = actor.Rol switch
+        {
+            Roles.MesaDePartes => expediente.Estado == EstadoDeExpediente.EnRevision,
+            Roles.Director => expediente.Estado == EstadoDeExpediente.ParaAprobacion || TieneElExpedienteSuArea(actor, expediente),
+            _ => TieneElExpedienteSuArea(actor, expediente),
+        };
+        if (!enSuPoder)
+        {
+            return Resultado.Fallo<AdjuntoVista>(ErrorDeDominio.Prohibido(
+                "sin_permiso", "Solo la oficina que tiene el expediente puede adjuntar documentos internos."));
+        }
+
+        if (!EstadosConDocumentosInternos.Contains(expediente.Estado))
+        {
+            return Resultado.Fallo<AdjuntoVista>(await TransicionRechazadaAsync(
+                actor, expediente.Id, ErroresDelModuloDos.Obtener("transicion_no_permitida"), cancelacion));
+        }
+
+        var documento = ReglasDeDocumentos.Validar(contenido.Span);
+        var cupo = await repositorio.CupoDeInternosAsync(expediente.Id, cancelacion);
+        Resultado aceptado = documento.EsFallo
+            ? documento
+            : ReglasDeDocumentos.ComprobarCupo(cupo.Archivos, cupo.Bytes, documento.Valor.Tamano);
+        if (aceptado.EsFallo)
+        {
+            Auditar(CatalogoDeAcciones.AdjuntoRechazado, ResultadoDeAuditoria.Fallo, actor, expediente.Id, aceptado.Error!.Codigo);
+            return Resultado.Fallo<AdjuntoVista>(aceptado.Error!);
+        }
+
+        var adjunto = Adjunto.DeInterno(
+            contexto.InstitucionId, expediente.Id, nombreOriginal, documento.Valor, actor.AreaId ?? expediente.AreaActualId, actor.Id, reloj.AhoraUtc);
+        await almacen.GuardarAsync(contexto.InstitucionId, adjunto.Id, adjunto.ClaveObjeto, contenido, cancelacion);
+        repositorio.Agregar(adjunto);
+        Auditar(CatalogoDeAcciones.AdjuntoSubido, actor, EntidadAdjunto, adjunto.Id);
+
+        bool guardado;
+        try
+        {
+            guardado = await repositorio.GuardarCambiosAsync(cancelacion);
+        }
+        catch
+        {
+            await almacen.EliminarAsync(adjunto.ClaveObjeto, CancellationToken.None); // no deja objetos huérfanos
+            throw;
+        }
+
+        if (!guardado)
+        {
+            await almacen.EliminarAsync(adjunto.ClaveObjeto, CancellationToken.None);
+            return Resultado.Fallo<AdjuntoVista>(await ConflictoAsync(actor, expediente.Id, cancelacion));
+        }
+
+        return Resultado.Exito(new AdjuntoVista(
+            adjunto.Id, adjunto.Rol, null, adjunto.NombreOriginalEnClaro!, adjunto.TipoContenido, adjunto.TamanoBytes, adjunto.Sha256,
+            adjunto.SubidoEn));
+    }
+
+    private static bool TieneElExpedienteSuArea(ActorDeGestion actor, Expediente expediente)
+        => expediente.PersonaAsignadaId == actor.Id || (actor.AreaId is { } area && area == expediente.AreaActualId);
+
     public Task<Resultado<ExpedienteDeGestionVista>> EnviarAAprobacionAsync(
         Guid usuarioId, string rol, Guid expedienteId, int versionEsperada, CancellationToken cancelacion)
         => MoverAsync(usuarioId, rol, expedienteId, versionEsperada, async (actor, datos, secuencia) =>

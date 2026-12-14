@@ -146,6 +146,14 @@ public interface IGestion
         Guid usuarioId, string rol, Guid expedienteId, string? nombreOriginal, ReadOnlyMemory<byte> contenido, int? versionEsperada,
         CancellationToken cancelacion);
 
+    /// <summary>
+    /// Adjunta un documento complementario interno (enmienda 32, FR-309, FR-311): la oficina que tiene el expediente, con su cupo
+    /// propio de 10 archivos y 20 MB. No se entrega al administrado.
+    /// </summary>
+    Task<Resultado<AdjuntoVista>> AdjuntarDocumentoInternoAsync(
+        Guid usuarioId, string rol, Guid expedienteId, string? nombreOriginal, ReadOnlyMemory<byte> contenido, int? versionEsperada,
+        CancellationToken cancelacion);
+
     Task<Resultado<ExpedienteDeGestionVista>> EnviarAAprobacionAsync(
         Guid usuarioId, string rol, Guid expedienteId, int versionEsperada, CancellationToken cancelacion);
 

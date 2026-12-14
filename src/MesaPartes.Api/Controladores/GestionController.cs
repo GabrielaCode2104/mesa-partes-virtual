@@ -112,6 +112,28 @@ public sealed class GestionController(IGestion gestion) : ControllerBase
             : Created($"/expedientes/{expedienteId}/adjuntos/{resultado.Valor.Id}/contenido", resultado.Valor);
     }
 
+    /// <summary>Documento complementario interno de la oficina que tiene el expediente (enmienda 32, FR-311, T488).</summary>
+    [HttpPost("expedientes/{expedienteId:guid}/documentos-internos")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(LimiteDeLaSubida)]
+    public async Task<IActionResult> AdjuntarDocumentoInterno(
+        Guid expedienteId, IFormFile? archivo, [FromForm] int? versionEsperada, CancellationToken cancelacion)
+    {
+        if (archivo is null || archivo.Length == 0)
+        {
+            return RespuestasDeError.De(ErrorDeDominio.Validacion("validacion", "Elija el documento en PDF, JPG o PNG."));
+        }
+
+        await using var flujo = archivo.OpenReadStream();
+        using var memoria = new MemoryStream((int)archivo.Length);
+        await flujo.CopyToAsync(memoria, cancelacion);
+        var resultado = await gestion.AdjuntarDocumentoInternoAsync(
+            UsuarioId, Rol, expedienteId, archivo.FileName, memoria.GetBuffer().AsMemory(0, (int)memoria.Length), versionEsperada, cancelacion);
+        return resultado.EsFallo
+            ? RespuestasDeError.De(resultado.Error!)
+            : Created($"/gestion/expedientes/{expedienteId}/documentos/{resultado.Valor.Id}/contenido", resultado.Valor);
+    }
+
     [HttpPost("expedientes/{expedienteId:guid}/enviar-a-aprobacion")]
     public async Task<IActionResult> EnviarAAprobacion(Guid expedienteId, [FromBody] ConVersionSolicitud solicitud, CancellationToken cancelacion)
         => solicitud?.VersionEsperada is not { } version

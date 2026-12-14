@@ -217,6 +217,37 @@ public sealed class GestionEndpointsTests(AccesorioPostgres postgres) : IAsyncLi
         Assert.Equal(HttpStatusCode.NotFound, inexistente.StatusCode);
     }
 
+    /// <summary>T488 (enmienda 32, FR-309, FR-311): documentos internos de la oficina que tiene el expediente.</summary>
+    [Fact]
+    public async Task La_oficina_que_tiene_el_expediente_adjunta_un_documento_interno_y_el_administrado_no_lo_abre()
+    {
+        var expediente = await PresentarAsync(_cookieDeRosa);
+        Assert.Equal(HttpStatusCode.OK, (await VerificarYDerivarAsync(expediente)).StatusCode);
+
+        HttpResponseMessage Subir(string cookie)
+        {
+            var archivo = new ByteArrayContent(Pdf);
+            archivo.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
+            var formulario = new MultipartFormDataContent { { archivo, "archivo", "Informe interno.pdf" } };
+            return SiembraDePresentacion.PedirConContenidoAsync(
+                _escenario, HttpMethod.Post, $"/gestion/expedientes/{expediente}/documentos-internos", Sub, formulario, cookie).GetAwaiter().GetResult();
+        }
+
+        var deLaOtra = Subir(_cookieDeOtraResponsable);
+        var subido = Subir(_cookieDeResponsable);
+
+        Assert.Equal(HttpStatusCode.Forbidden, deLaOtra.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, subido.StatusCode);
+        var id = (await EscenarioDeInvitaciones.JsonAsync(subido)).GetProperty("id").GetGuid();
+        Assert.Equal("interno", (await EscenarioDeInvitaciones.JsonAsync(subido)).GetProperty("rol").GetString());
+        var legajo = (await ExpedienteAsync(expediente, _cookieDeResponsable)).GetProperty("legajo");
+        Assert.Equal(id, legajo.GetProperty("documentosInternos").EnumerateArray().Single().GetProperty("id").GetGuid());
+        Assert.Equal(HttpStatusCode.OK, (await _escenario.PedirAsync(
+            HttpMethod.Get, $"/gestion/expedientes/{expediente}/documentos/{id}/contenido", Sub, cookie: _cookieDeResponsable)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _escenario.PedirAsync(
+            HttpMethod.Get, $"/expedientes/{expediente}/adjuntos/{id}/contenido", Sub, cookie: _cookieDeRosa)).StatusCode);
+    }
+
     [Fact]
     public async Task Cada_rol_ve_su_bandeja_y_otra_vista_es_403_sin_permiso()
     {

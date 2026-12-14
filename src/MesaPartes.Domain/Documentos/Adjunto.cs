@@ -56,6 +56,39 @@ public class Adjunto : IPerteneceAInstitucion
 
     public DateTimeOffset SubidoEn { get; set; }
 
+    /// <summary>Área de la oficina que subió un documento interno (enmienda 32, FR-311); nula en los demás roles.</summary>
+    public Guid? AreaId { get; set; }
+
+    /// <summary>Persona que subió un documento interno (enmienda 32, FR-311); nula en los demás roles.</summary>
+    public Guid? SubidoPorId { get; set; }
+
+    /// <summary>
+    /// Documento complementario interno de una oficina (enmienda 32, FR-309, FR-311), de solo inserción: PDF, JPEG o PNG como los
+    /// requisitos. Viaja con el expediente, no se entrega al administrado y guarda el área y la persona que lo subió.
+    /// </summary>
+    public static Adjunto DeInterno(
+        Guid institucionId, Guid expedienteId, string? nombreOriginal, DocumentoValidado documento, Guid areaId, Guid subidoPorId,
+        DateTimeOffset ahora)
+    {
+        ArgumentNullException.ThrowIfNull(documento);
+        var id = Guid.CreateVersion7();
+        return new Adjunto
+        {
+            Id = id,
+            InstitucionId = institucionId,
+            ExpedienteId = expedienteId,
+            Rol = RolDeAdjunto.Interno,
+            NombreOriginalEnClaro = LimpiarNombre(nombreOriginal, documento),
+            TipoContenido = documento.TipoCorto,
+            TamanoBytes = documento.Tamano,
+            Sha256 = documento.Sha256,
+            ClaveObjeto = $"instituciones/{institucionId:D}/expedientes/{expedienteId:D}/{id:D}",
+            SubidoEn = ahora,
+            AreaId = areaId,
+            SubidoPorId = subidoPorId,
+        };
+    }
+
     /// <summary>Adjunto de requisito subido a un borrador de presentación.</summary>
     public static Adjunto DeBorrador(
         Guid institucionId, Guid borradorId, Guid requisitoId, string? nombreOriginal, DocumentoValidado documento, DateTimeOffset ahora)

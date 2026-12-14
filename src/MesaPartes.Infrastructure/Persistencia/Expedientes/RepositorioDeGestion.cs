@@ -84,6 +84,13 @@ public sealed class RepositorioDeGestion(MesaPartesDbContext db) : IRepositorioD
     public Task<bool> TieneDocumentoDeRespuestaAsync(Guid expedienteId, CancellationToken cancelacion)
         => db.Set<Adjunto>().AnyAsync(a => a.ExpedienteId == expedienteId && a.Rol == RolDeAdjunto.Respuesta, cancelacion);
 
+    public async Task<CupoDeAdjuntos> CupoDeInternosAsync(Guid expedienteId, CancellationToken cancelacion)
+    {
+        var tamanos = await db.Set<Adjunto>().AsNoTracking()
+            .Where(a => a.ExpedienteId == expedienteId && a.Rol == RolDeAdjunto.Interno).Select(a => a.TamanoBytes).ToListAsync(cancelacion);
+        return new CupoDeAdjuntos(tamanos.Count, tamanos.Sum());
+    }
+
     public async Task<CupoDeAdjuntos> CupoDelExpedienteAsync(Guid expedienteId, CancellationToken cancelacion)
     {
         var tamanos = await db.Set<Adjunto>().AsNoTracking().Where(a => a.ExpedienteId == expedienteId).Select(a => a.TamanoBytes).ToListAsync(cancelacion);

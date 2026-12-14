@@ -58,6 +58,9 @@ public interface IRepositorioDeGestion
 
     Task<CupoDeAdjuntos> CupoDelExpedienteAsync(Guid expedienteId, CancellationToken cancelacion);
 
+    /// <summary>Los documentos internos que ya tiene el expediente, que tienen su propio cupo (enmienda 32, FR-311).</summary>
+    Task<CupoDeAdjuntos> CupoDeInternosAsync(Guid expedienteId, CancellationToken cancelacion);
+
     /// <summary>De los adjuntos indicados, los que pertenecen al expediente (T288); los ajenos no aparecen.</summary>
     Task<IReadOnlyList<Adjunto>> AdjuntosDelExpedienteAsync(Guid expedienteId, IReadOnlyCollection<Guid> adjuntoIds, CancellationToken cancelacion);
 

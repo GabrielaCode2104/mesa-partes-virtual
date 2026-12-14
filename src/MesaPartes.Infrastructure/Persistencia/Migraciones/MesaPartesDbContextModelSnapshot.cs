@@ -217,6 +217,10 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("AreaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("area_id");
+
                     b.Property<Guid?>("BorradorId")
                         .HasColumnType("uuid")
                         .HasColumnName("borrador_id");
@@ -259,6 +263,10 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                     b.Property<DateTimeOffset>("SubidoEn")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("subido_en");
+
+                    b.Property<Guid?>("SubidoPorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("subido_por_id");
 
                     b.Property<long>("TamanoBytes")
                         .HasColumnType("bigint")

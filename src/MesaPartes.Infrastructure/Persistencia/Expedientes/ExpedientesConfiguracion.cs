@@ -241,6 +241,8 @@ public sealed class AdjuntoConfiguracion : IEntityTypeConfiguration<Adjunto>
         builder.Property(a => a.Sha256).HasColumnName("sha256").HasMaxLength(64).IsRequired();
         builder.Property(a => a.ClaveObjeto).HasColumnName("clave_objeto").HasMaxLength(300).IsRequired();
         builder.Property(a => a.SubidoEn).HasColumnName("subido_en").IsRequired();
+        builder.Property(a => a.AreaId).HasColumnName("area_id");
+        builder.Property(a => a.SubidoPorId).HasColumnName("subido_por_id");
 
         builder.HasOne<Institucion>().WithMany().HasForeignKey(a => a.InstitucionId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<BorradorDePresentacion>().WithMany().HasForeignKey(a => a.BorradorId).OnDelete(DeleteBehavior.Cascade);
