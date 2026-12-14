@@ -105,7 +105,7 @@ public abstract class ContratoDeAlmacenDeLogotipos
         var resultado = await escenario.Almacen.GuardarAsync(InstitucionA, Encoding.UTF8.GetBytes(texto), TestContext.Current.CancellationToken);
 
         Assert.True(resultado.EsFallo);
-        Assert.Equal("logotipo_invalido", resultado.Error!.Codigo);
+        Assert.Equal("logotipo_formato_invalido", resultado.Error!.Codigo);
         Assert.Equal(0, escenario.ObjetosGuardados);
     }
 

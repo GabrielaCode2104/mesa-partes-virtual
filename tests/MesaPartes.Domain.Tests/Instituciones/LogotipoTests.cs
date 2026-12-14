@@ -82,7 +82,7 @@ public class LogotipoTests
         var resultado = Logotipo.Validar(Encoding.UTF8.GetBytes(contenido));
 
         Assert.True(resultado.EsFallo);
-        Assert.Equal("logotipo_invalido", resultado.Error!.Codigo);
+        Assert.Equal("logotipo_formato_invalido",resultado.Error!.Codigo);
         Assert.Equal(TipoDeError.Validacion, resultado.Error.Tipo);
     }
 
@@ -95,7 +95,7 @@ public class LogotipoTests
 
         foreach (var contenido in new[] { gif, bmp, pdf })
         {
-            Assert.Equal("logotipo_invalido", Logotipo.Validar(contenido).Error!.Codigo);
+            Assert.Equal("logotipo_formato_invalido", Logotipo.Validar(contenido).Error!.Codigo);
         }
     }
 
@@ -106,7 +106,7 @@ public class LogotipoTests
     [InlineData(11)]
     public void Rechaza_un_archivo_vacio_o_demasiado_corto_para_tener_firma(int largo)
     {
-        Assert.Equal("logotipo_invalido", Logotipo.Validar(new byte[largo]).Error!.Codigo);
+        Assert.Equal("logotipo_formato_invalido", Logotipo.Validar(new byte[largo]).Error!.Codigo);
     }
 
     [Fact]
@@ -114,7 +114,7 @@ public class LogotipoTests
     {
         var wav = Encoding.ASCII.GetBytes("RIFF").Concat(new byte[4]).Concat(Encoding.ASCII.GetBytes("WAVEfmt ")).Concat(new byte[20]).ToArray();
 
-        Assert.Equal("logotipo_invalido", Logotipo.Validar(wav).Error!.Codigo);
+        Assert.Equal("logotipo_formato_invalido", Logotipo.Validar(wav).Error!.Codigo);
     }
 
     [Fact]
@@ -122,7 +122,7 @@ public class LogotipoTests
     {
         var truncado = Imagen.Png(100, 100)[..20];
 
-        Assert.Equal("logotipo_invalido", Logotipo.Validar(truncado).Error!.Codigo);
+        Assert.Equal("logotipo_formato_invalido", Logotipo.Validar(truncado).Error!.Codigo);
     }
 
     [Fact]
@@ -131,7 +131,7 @@ public class LogotipoTests
         var bytes = Imagen.Png(100, 100);
         Encoding.ASCII.GetBytes("IDAT").CopyTo(bytes, 12);
 
-        Assert.Equal("logotipo_invalido", Logotipo.Validar(bytes).Error!.Codigo);
+        Assert.Equal("logotipo_formato_invalido", Logotipo.Validar(bytes).Error!.Codigo);
     }
 
     [Fact]
@@ -139,7 +139,7 @@ public class LogotipoTests
     {
         var sinCuadro = new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x04, 0x4A, 0x46, 0xFF, 0xD9, 0x00, 0x00 };
 
-        Assert.Equal("logotipo_invalido", Logotipo.Validar(sinCuadro).Error!.Codigo);
+        Assert.Equal("logotipo_formato_invalido", Logotipo.Validar(sinCuadro).Error!.Codigo);
     }
 
     [Fact]
@@ -147,7 +147,7 @@ public class LogotipoTests
     {
         var invalido = new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
 
-        Assert.Equal("logotipo_invalido", Logotipo.Validar(invalido).Error!.Codigo);
+        Assert.Equal("logotipo_formato_invalido", Logotipo.Validar(invalido).Error!.Codigo);
     }
 
     [Fact]
@@ -156,7 +156,7 @@ public class LogotipoTests
         var bytes = Imagen.WebP(TipoDeWebP.ConPerdida, 100, 100);
         Encoding.ASCII.GetBytes("ABCD").CopyTo(bytes, 12);
 
-        Assert.Equal("logotipo_invalido", Logotipo.Validar(bytes).Error!.Codigo);
+        Assert.Equal("logotipo_formato_invalido", Logotipo.Validar(bytes).Error!.Codigo);
     }
 
     // ---------- tamaño ----------
@@ -203,9 +203,27 @@ public class LogotipoTests
     [InlineData(1025, 1024)]
     [InlineData(1024, 1025)]
     [InlineData(4000, 4000)]
-    public void Rechaza_dimensiones_de_mas_de_1024(int ancho, int alto)
+    [InlineData(1500, 1000)] // horizontal
+    [InlineData(1000, 1500)] // vertical
+    public void Rechaza_dimensiones_de_mas_de_1024_con_su_propio_codigo_y_las_cifras(int ancho, int alto)
     {
-        Assert.Equal("logotipo_invalido", Logotipo.Validar(Imagen.Png(ancho, alto)).Error!.Codigo);
+        var imagen = Imagen.Png(ancho, alto);
+
+        var resultado = Logotipo.Validar(imagen);
+
+        Assert.True(resultado.EsFallo);
+        Assert.Equal("logotipo_dimensiones_invalidas", resultado.Error!.Codigo);
+        Assert.Equal(TipoDeError.Validacion, resultado.Error.Tipo);
+        Assert.Equal(ancho, resultado.Error.Extensiones!["ancho"]);
+        Assert.Equal(alto, resultado.Error.Extensiones["alto"]);
+        Assert.Equal(imagen.Length, resultado.Error.Extensiones["tamano"]);
+        Assert.Contains("1024", resultado.Error.Mensaje, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Una_imagen_de_mas_de_1024_y_alargada_se_informa_por_las_dimensiones_primero()
+    {
+        Assert.Equal("logotipo_dimensiones_invalidas", Logotipo.Validar(Imagen.Png(3000, 500)).Error!.Codigo);
     }
 
     [Theory]
@@ -213,7 +231,7 @@ public class LogotipoTests
     [InlineData(100, 0)]
     public void Rechaza_dimensiones_en_cero(int ancho, int alto)
     {
-        Assert.Equal("logotipo_invalido", Logotipo.Validar(Imagen.Png(ancho, alto)).Error!.Codigo);
+        Assert.Equal("logotipo_formato_invalido", Logotipo.Validar(Imagen.Png(ancho, alto)).Error!.Codigo);
     }
 
     [Fact]
@@ -222,9 +240,47 @@ public class LogotipoTests
         Assert.True(Logotipo.Validar(Imagen.Png(100, 100)).EsExito);
         Assert.True(Logotipo.Validar(Imagen.Png(125, 100)).EsExito);
         Assert.True(Logotipo.Validar(Imagen.Png(100, 125)).EsExito);
-        Assert.Equal("logotipo_invalido", Logotipo.Validar(Imagen.Png(126, 100)).Error!.Codigo);
-        Assert.Equal("logotipo_invalido", Logotipo.Validar(Imagen.Png(100, 126)).Error!.Codigo);
-        Assert.Equal("logotipo_invalido", Logotipo.Validar(Imagen.Png(1000, 200)).Error!.Codigo);
+        Assert.Equal("logotipo_proporcion_invalida", Logotipo.Validar(Imagen.Png(126, 100)).Error!.Codigo);
+        Assert.Equal("logotipo_proporcion_invalida", Logotipo.Validar(Imagen.Png(100, 126)).Error!.Codigo);
+        Assert.Equal("logotipo_proporcion_invalida", Logotipo.Validar(Imagen.Png(1000, 200)).Error!.Codigo);
+    }
+
+    [Theory]
+    [InlineData(800, 400)] // horizontal
+    [InlineData(400, 800)] // vertical
+    public void La_proporcion_invalida_lleva_las_cifras_y_el_limite_en_el_mensaje(int ancho, int alto)
+    {
+        var imagen = Imagen.Png(ancho, alto);
+
+        var error = Logotipo.Validar(imagen).Error!;
+
+        Assert.Equal("logotipo_proporcion_invalida", error.Codigo);
+        Assert.Equal(TipoDeError.Validacion, error.Tipo);
+        Assert.Equal(ancho, error.Extensiones!["ancho"]);
+        Assert.Equal(alto, error.Extensiones["alto"]);
+        Assert.Equal(imagen.Length, error.Extensiones["tamano"]);
+        Assert.Contains("5 a 4", error.Mensaje, StringComparison.Ordinal);
+    }
+
+    // ---------- mensajes ----------
+
+    [Fact]
+    public void Los_mensajes_de_cada_causa_estan_en_usted_con_las_cifras_y_sin_dos_puntos()
+    {
+        var errores = new[]
+        {
+            Logotipo.Validar(Encoding.UTF8.GetBytes("<svg></svg><svg></svg>")).Error!,
+            Logotipo.Validar(Imagen.Png(2000, 2000)).Error!,
+            Logotipo.Validar(Imagen.Png(800, 400)).Error!,
+            Logotipo.Validar(new byte[(int)Logotipo.TamanoMaximo + 1]).Error!,
+        };
+
+        Assert.Equal(
+            ["logotipo_formato_invalido", "logotipo_dimensiones_invalidas", "logotipo_proporcion_invalida", "logotipo_demasiado_grande"],
+            errores.Select(e => e.Codigo));
+        Assert.All(errores, e => Assert.DoesNotContain(':', e.Mensaje));
+        Assert.Contains("PNG, JPEG o WebP", errores[0].Mensaje, StringComparison.Ordinal);
+        Assert.Contains("1 MB", errores[3].Mensaje, StringComparison.Ordinal);
     }
 
     // ---------- apoyo: imágenes mínimas con encabezado válido ----------

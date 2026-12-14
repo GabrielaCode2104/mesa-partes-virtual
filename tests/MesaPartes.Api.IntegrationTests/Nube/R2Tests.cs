@@ -54,7 +54,7 @@ public sealed class R2Tests
 
         var resultado = await almacen.GuardarAsync(Guid.CreateVersion7(), "<svg/>"u8.ToArray(), TestContext.Current.CancellationToken);
 
-        Assert.Equal("logotipo_invalido", resultado.Error!.Codigo);
+        Assert.Equal("logotipo_formato_invalido", resultado.Error!.Codigo);
     }
 
     private sealed class SinProgramacion : IProgramadorDeLimpiezaDeLogotipos

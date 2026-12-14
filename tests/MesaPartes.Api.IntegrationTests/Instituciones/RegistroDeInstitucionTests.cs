@@ -286,7 +286,7 @@ public sealed class RegistroDeInstitucionTests(AccesorioPostgres postgres) : IAs
         var svg = "<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>"u8.ToArray();
         var rechazado = await _escenario.SubirLogotipoAsync(id, svg, _super, "logo.png", "image/png");
         Assert.Equal(HttpStatusCode.UnprocessableEntity, rechazado.StatusCode);
-        Assert.Equal("logotipo_invalido", Codigo(await EscenarioDeInvitaciones.JsonAsync(rechazado)));
+        Assert.Equal("logotipo_formato_invalido", Codigo(await EscenarioDeInvitaciones.JsonAsync(rechazado)));
     }
 
     [Fact]

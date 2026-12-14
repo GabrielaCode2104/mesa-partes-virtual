@@ -53,7 +53,7 @@ public interface IInstituciones
 
     /// <summary>
     /// Sube o reemplaza el logotipo (PNG, JPEG o WebP de hasta 1 MB, validado por firma de bytes). El anterior se elimina a las 24 horas.
-    /// Errores: <c>logotipo_invalido</c>, <c>logotipo_demasiado_grande</c> e <c>institucion_no_encontrada</c>.
+    /// Errores: <c>logotipo_formato_invalido</c>, <c>logotipo_dimensiones_invalidas</c>, <c>logotipo_proporcion_invalida</c>, <c>logotipo_demasiado_grande</c> e <c>institucion_no_encontrada</c>.
     /// </summary>
     Task<Resultado<InstitucionDePlataforma>> ReemplazarLogotipoAsync(
         Guid id, ReadOnlyMemory<byte> contenido, ActorDePlataforma actor, CancellationToken cancelacion);

@@ -49,8 +49,20 @@ public static class Logotipo
     /// <summary>Código del error de un archivo que supera <see cref="TamanoMaximo"/> (413).</summary>
     public const string CodigoDemasiadoGrande = "logotipo_demasiado_grande";
 
-    /// <summary>Código del error de un archivo con formato, firma o dimensiones no permitidos (422).</summary>
-    public const string CodigoInvalido = "logotipo_invalido";
+    /// <summary>Código del error de un archivo cuya firma no es PNG, JPEG ni WebP o cuyo encabezado está dañado (422).</summary>
+    public const string CodigoFormatoInvalido = "logotipo_formato_invalido";
+
+    /// <summary>Código del error de una imagen de más de <see cref="DimensionMaxima"/> píxeles de lado (422).</summary>
+    public const string CodigoDimensionesInvalidas = "logotipo_dimensiones_invalidas";
+
+    /// <summary>Código del error de una imagen más alargada que <see cref="ProporcionMaximaAncho"/> a <see cref="ProporcionMaximaAlto"/> (422).</summary>
+    public const string CodigoProporcionInvalida = "logotipo_proporcion_invalida";
+
+    /// <summary>Numerador de la proporción máxima admitida entre el lado mayor y el menor (5 a 4).</summary>
+    public const int ProporcionMaximaAncho = 5;
+
+    /// <summary>Denominador de la proporción máxima admitida entre el lado mayor y el menor (5 a 4).</summary>
+    public const int ProporcionMaximaAlto = 4;
 
     private static ReadOnlySpan<byte> FirmaPng => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
@@ -60,32 +72,50 @@ public static class Logotipo
         if (contenido.Length > TamanoMaximo)
         {
             return Resultado.Fallo<InformacionDeLogotipo>(
-                ErrorDeDominio.ContenidoDemasiadoGrande(CodigoDemasiadoGrande, "El logotipo no puede superar 1 MB."));
+                ErrorDeDominio.ContenidoDemasiadoGrande(CodigoDemasiadoGrande, MensajeDemasiadoGrande));
         }
 
         var detectado = Detectar(contenido);
         if (detectado is null)
         {
-            return Invalido("El logotipo debe ser una imagen PNG, JPEG o WebP.");
+            return Rechazo(CodigoFormatoInvalido, "El logotipo debe ser una imagen PNG, JPEG o WebP. No se aceptan otros formatos, como SVG. Elija otra imagen.");
         }
 
         var (formato, ancho, alto) = detectado.Value;
-        if (ancho <= 0 || alto <= 0 || ancho > DimensionMaxima || alto > DimensionMaxima)
+        if (ancho <= 0 || alto <= 0)
         {
-            return Invalido("El logotipo debe medir como máximo 1024 × 1024 píxeles.");
+            return Rechazo(CodigoFormatoInvalido, "La imagen del logotipo está dañada o no indica sus dimensiones. Debe ser un archivo PNG, JPEG o WebP. Elija otra imagen.");
         }
 
-        // Proporción hasta 5:4 en cualquier sentido, con aritmética entera.
-        if (Math.Max(ancho, alto) * 4L > Math.Min(ancho, alto) * 5L)
+        var medidas = new Dictionary<string, object> { ["ancho"] = ancho, ["alto"] = alto, ["tamano"] = contenido.Length };
+        if (ancho > DimensionMaxima || alto > DimensionMaxima)
         {
-            return Invalido("El logotipo debe ser cuadrado o casi cuadrado.");
+            return Rechazo(
+                CodigoDimensionesInvalidas,
+                $"El logotipo mide {ancho} × {alto} píxeles y el máximo permitido es {DimensionMaxima} × {DimensionMaxima} píxeles. Elija una imagen más pequeña.",
+                medidas);
+        }
+
+        // Proporción hasta 5 a 4 en cualquier sentido, con aritmética entera.
+        if (Math.Max(ancho, alto) * (long)ProporcionMaximaAlto > Math.Min(ancho, alto) * (long)ProporcionMaximaAncho)
+        {
+            return Rechazo(
+                CodigoProporcionInvalida,
+                $"El logotipo mide {ancho} × {alto} píxeles. Debe ser cuadrado o casi cuadrado, con una proporción de hasta {ProporcionMaximaAncho} a {ProporcionMaximaAlto} entre su lado mayor y el menor. Elija otra imagen.",
+                medidas);
         }
 
         return Resultado.Exito(new InformacionDeLogotipo(formato, ancho, alto, contenido.Length));
     }
 
-    private static Resultado<InformacionDeLogotipo> Invalido(string mensaje)
-        => Resultado.Fallo<InformacionDeLogotipo>(ErrorDeDominio.Validacion(CodigoInvalido, mensaje));
+    /// <summary>Mensaje del error de un archivo de más de 1 MB; lo usa también la API cuando decide el tamaño antes de leer el archivo.</summary>
+    public const string MensajeDemasiadoGrande = "El logotipo no puede superar 1 MB. Elija una imagen más liviana.";
+
+    private static Resultado<InformacionDeLogotipo> Rechazo(string codigo, string mensaje, IReadOnlyDictionary<string, object>? medidas = null)
+    {
+        var error = ErrorDeDominio.Validacion(codigo, mensaje);
+        return Resultado.Fallo<InformacionDeLogotipo>(medidas is null ? error : error.ConExtensiones(medidas));
+    }
 
     private static (FormatoDeLogotipo Formato, int Ancho, int Alto)? Detectar(ReadOnlySpan<byte> bytes)
     {

@@ -18,7 +18,7 @@ public interface IAlmacenDeLogotipos
     /// <summary>
     /// Valida y guarda el logotipo con la clave <see cref="ClavesDeLogotipo"/> (hash del contenido) y el <c>Content-Type</c> que
     /// corresponde al formato detectado, nunca el declarado por quien lo sube. Guardar dos veces el mismo contenido es idempotente.
-    /// Errores: <c>logotipo_invalido</c> y <c>logotipo_demasiado_grande</c>; en ambos no se guarda nada.
+    /// Errores: <c>logotipo_formato_invalido</c>, <c>logotipo_dimensiones_invalidas</c>, <c>logotipo_proporcion_invalida</c> y <c>logotipo_demasiado_grande</c>; en todos no se guarda nada.
     /// </summary>
     Task<Resultado<LogotipoGuardado>> GuardarAsync(Guid institucionId, ReadOnlyMemory<byte> contenido, CancellationToken cancelacion);
 

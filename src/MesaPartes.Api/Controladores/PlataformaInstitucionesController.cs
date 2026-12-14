@@ -20,7 +20,8 @@ namespace MesaPartes.Api.Controladores;
 [Route("plataforma")]
 [Authorize(Policy = Politicas.SesionActiva)]
 [Authorize(Roles = Roles.Superadministrador)]
-public sealed class PlataformaInstitucionesController(IInstituciones instituciones) : ControllerBase
+public sealed partial class PlataformaInstitucionesController(IInstituciones instituciones, ILogger<PlataformaInstitucionesController> registro)
+    : ControllerBase
 {
     /// <summary>Tope del cuerpo de la subida del logotipo: 1 MB del archivo más el encuadre multipart (el límite exacto lo aplica el dominio).</summary>
     private const long LimiteDeLaSubida = 3L * 1024 * 1024;
@@ -83,15 +84,29 @@ public sealed class PlataformaInstitucionesController(IInstituciones institucion
         // El tamaño se decide antes de leer el archivo; el formato, por su firma de bytes (nunca por el nombre ni el Content-Type).
         if (archivo.Length > Logotipo.TamanoMaximo)
         {
-            return RespuestasDeError.De(ErrorDeDominio.ContenidoDemasiadoGrande(Logotipo.CodigoDemasiadoGrande, "El logotipo no puede superar 1 MB."));
+            AvisarLogotipoRechazado(Logotipo.CodigoDemasiadoGrande, null, null, archivo.Length);
+            return RespuestasDeError.De(ErrorDeDominio.ContenidoDemasiadoGrande(Logotipo.CodigoDemasiadoGrande, Logotipo.MensajeDemasiadoGrande));
         }
 
         await using var flujo = archivo.OpenReadStream();
         using var memoria = new MemoryStream((int)archivo.Length);
         await flujo.CopyToAsync(memoria, cancelacion);
         var resultado = await instituciones.ReemplazarLogotipoAsync(institucionId, memoria.ToArray(), Actor, cancelacion);
+        if (resultado.EsFallo && resultado.Error!.Codigo.StartsWith("logotipo_", StringComparison.Ordinal))
+        {
+            // Solo la regla, las dimensiones y el tamaño: nunca el contenido ni el nombre del archivo (R-230).
+            var extensiones = resultado.Error.Extensiones;
+            AvisarLogotipoRechazado(resultado.Error.Codigo, Medida(extensiones, "ancho"), Medida(extensiones, "alto"), memoria.Length);
+        }
+
         return resultado.EsFallo ? RespuestasDeError.De(resultado.Error!) : Ok(resultado.Valor);
     }
+
+    private static int? Medida(IReadOnlyDictionary<string, object>? extensiones, string nombre)
+        => extensiones is not null && extensiones.TryGetValue(nombre, out var valor) && valor is int entero ? entero : null;
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Logotipo rechazado por la regla {Regla} (ancho {Ancho}, alto {Alto}, tamaño {Tamano} bytes).")]
+    private partial void AvisarLogotipoRechazado(string regla, int? ancho, int? alto, long tamano);
 
     [HttpPost("instituciones/{institucionId:guid}/administrador/reenviar-invitacion")]
     public async Task<IActionResult> ReenviarInvitacionDelAdministrador(

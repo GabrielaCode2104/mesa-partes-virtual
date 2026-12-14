@@ -384,7 +384,7 @@ public class ServicioDeInstitucionesTests
         var svg = await _servicio.ReemplazarLogotipoAsync(institucion.Id, "<svg/>"u8.ToArray(), ElActor, TestContext.Current.CancellationToken);
         var grande = await _servicio.ReemplazarLogotipoAsync(institucion.Id, LogotipoDePrueba.Png(100, 100, 1_048_576), ElActor, TestContext.Current.CancellationToken);
 
-        Assert.Equal("logotipo_invalido", svg.Error!.Codigo);
+        Assert.Equal("logotipo_formato_invalido", svg.Error!.Codigo);
         Assert.Equal("logotipo_demasiado_grande", grande.Error!.Codigo);
         Assert.Equal(vigente, institucion.LogotipoClave);
         Assert.Equal(guardadosAntes, _repositorio.Guardados);
