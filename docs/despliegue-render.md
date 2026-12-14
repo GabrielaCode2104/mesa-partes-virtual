@@ -157,7 +157,10 @@ La API envía cada SMS a `+51` seguido de los 9 dígitos del celular, desde el n
 1. Compruebe que el DNS de `mesadepartesvirtual.win` tiene el comodín `*` y el certificado comodín activo (T088).
 2. Desde `web/`, construya la aplicación (`npm run build`). Desde `web/worker/`, registre el secreto con `npx wrangler secret put ORIGIN_SECRET` (pegue el mismo valor de `Worker__SecretoOrigen`) y despliegue con `npx wrangler deploy --var BACKEND_URL:https://<servicio>.onrender.com`.
 3. `wrangler.toml` no declara rutas. En el panel, *Workers & Pages* → `mesa-partes-virtual` → *Settings* → *Domains & Routes*, agregue la ruta `*.mesadepartesvirtual.win/*` de la zona `mesadepartesvirtual.win`.
-4. Compruebe `https://<subdominio-de-una-institucion>.mesadepartesvirtual.win/api/institucion/actual`: debe responder la institución, o `404 institucion_no_encontrada` si todavía no hay ninguna.
+4. **Convivencia con el laboratorio de la raíz (P160).** El dominio raíz y `www.mesadepartesvirtual.win` alojan un laboratorio anterior en Somee que debe seguir funcionando. La ruta comodín no coincide con el dominio raíz, pero sí con `www` y `static`. En *Websites* → `mesadepartesvirtual.win` → *Workers Routes*, agregue `www.mesadepartesvirtual.win/*` y `static.mesadepartesvirtual.win/*` con *Worker: None*. Cloudflare aplica la ruta más específica, así que el laboratorio y los logotipos de R2 no pasan por el Worker.
+5. En el dominio personalizado `static.mesadepartesvirtual.win` del bucket `mpv-logotipos` (R2 → *Settings* → *Custom Domains*), fije *Minimum TLS* en 1.2.
+6. `wrangler.toml` fija `workers_dev = false` y `preview_urls = false` (T462): el Worker solo responde por el dominio propio. Al desplegar con esa configuración, la dirección `mesa-partes-virtual.<cuenta>.workers.dev` y las de vista previa dejan de responder. Si el Worker se desplegó antes de este cambio, vuelva a desplegarlo con el comando del paso 2 y compruebe en *Settings* → *Domains & Routes* que `workers.dev` y *Preview URLs* figuran desactivados.
+7. Compruebe `https://<subdominio-de-una-institucion>.mesadepartesvirtual.win/api/institucion/actual`: debe responder la institución, o `404 institucion_no_encontrada` si todavía no hay ninguna.
 
 ## 5. Límites conocidos
 

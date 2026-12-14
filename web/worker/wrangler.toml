@@ -3,6 +3,10 @@
 name = "mesa-partes-virtual"
 main = "src/index.ts"
 compatibility_date = "2026-11-01"
+# El único acceso es el dominio propio (P160, T462, research.md R-227 del módulo 2): sin dirección *.workers.dev ni direcciones
+# de vista previa, que ejecutarían este mismo código con ORIGIN_SECRET fuera del dominio de la plataforma.
+workers_dev = false
+preview_urls = false
 
 [assets]
 directory = "../dist"
