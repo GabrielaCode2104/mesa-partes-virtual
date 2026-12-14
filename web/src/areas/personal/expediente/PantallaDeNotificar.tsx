@@ -241,7 +241,7 @@ function HorarioDeNotificacion({ prevista }: { prevista: NotificacionPrevista })
           : `Está fuera del horario de atención. Se depositará ahora, pero surte efecto el ${efecto} (Ley 31736).`}
       </p>
       <p className="mt-2 text-sm text-tinta-suave">
-        El administrado tiene 5 días hábiles para confirmar la recepción. Su lectura se registra automáticamente.
+        El administrado no necesita confirmar nada y dispone de 5 días hábiles para abrir la notificación. Su lectura se registra automáticamente.
       </p>
     </Seccion>
   )

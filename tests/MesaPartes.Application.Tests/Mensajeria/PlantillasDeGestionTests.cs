@@ -65,6 +65,17 @@ public sealed class PlantillasDeGestionTests
 
     // T444 (enmienda 23, FR-249, FR-251, FR-305): el aviso de la respuesta dice el número y cuándo surte efecto, sin el resultado.
 
+    // T506 (FR-251): el administrado no confirma nada; los cinco días hábiles son para abrir la notificación.
+    [Fact]
+    public void El_correo_de_la_respuesta_dice_que_no_necesita_confirmar_nada_y_que_dispone_de_cinco_dias_habiles_para_abrirla()
+    {
+        var mensaje = PlantillasDeMensajes.Renderizar(PlantillasDeGestion.RespuestaNotificada, CanalDeMensaje.Correo, ConFechaDeEfecto);
+
+        Assert.Contains("No necesita confirmar nada", mensaje.Texto, StringComparison.Ordinal);
+        Assert.Contains("dispone de cinco días hábiles para abrirla", mensaje.Texto, StringComparison.Ordinal);
+        Assert.DoesNotContain("confirmar que la recibió", mensaje.Texto, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void La_plantilla_de_la_respuesta_exige_el_numero_y_la_fecha_de_efecto()
     {

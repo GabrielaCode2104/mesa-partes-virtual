@@ -90,7 +90,7 @@ describe('PantallaDeNotificacionRecibida (pantalla 47)', () => {
         ['Depositada', '04/12/2026 a las 11:42 a. m.'],
         ['Surte efecto', '04/12/2026 a las 11:42 a. m.'],
         ['Su lectura', 'Registrada el 04/12/2026 a las 12:05 p. m.'],
-        ['Plazo para confirmar la recepción', '5 días hábiles, hasta el 11/12/2026. Quedan 5 días hábiles.'],
+        ['Plazo para abrir la notificación', '5 días hábiles, hasta el 11/12/2026. Quedan 5 días hábiles.'],
         ['Avisos', 'Correo enviado · SMS enviado'],
       ])
       expect(document.body.textContent ?? '').not.toMatch(/[A-Za-zÁÉÍÓÚáéíóúñ»]:\s/)
@@ -100,7 +100,7 @@ describe('PantallaDeNotificacionRecibida (pantalla 47)', () => {
       mostrar(() => respuesta({ diasHabilesRestantes: 1 }))
 
       const constancia = await screen.findByRole('region', { name: 'Constancia de notificación' })
-      expect(datosDe(constancia)).toContainEqual(['Plazo para confirmar la recepción', '5 días hábiles, hasta el 11/12/2026. Queda 1 día hábil.'])
+      expect(datosDe(constancia)).toContainEqual(['Plazo para abrir la notificación', '5 días hábiles, hasta el 11/12/2026. Queda 1 día hábil.'])
     })
 
     it('sin celular los avisos solo mencionan el correo', async () => {

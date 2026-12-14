@@ -25,12 +25,20 @@ export function archivosDeProduccion(carpeta: string, raiz: string = carpeta): s
 
 /** Textos del código (cadenas, plantillas y texto de JSX) que usan dos puntos o punto y coma dentro de una oración. */
 export function textosConPuntuacionProhibida(codigo: string, nombreDeArchivo: string): string[] {
+  return textosDelCodigo(codigo, nombreDeArchivo).filter((texto) => PUNTUACION_PROHIBIDA.test(texto))
+}
+
+/**
+ * Todos los textos del código (cadenas, plantillas con las expresiones marcadas y texto de JSX), con los espacios normalizados.
+ * Sirve a las pruebas que vigilan lo que lee una persona (T372 puntuación, T506 tratamiento de usted).
+ */
+export function textosDelCodigo(codigo: string, nombreDeArchivo: string): string[] {
   const archivo = ts.createSourceFile(nombreDeArchivo, codigo, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
   const encontrados: string[] = []
 
   const revisar = (texto: string): void => {
     const limpio = texto.replace(/\s+/g, ' ').trim()
-    if (PUNTUACION_PROHIBIDA.test(limpio)) encontrados.push(limpio)
+    if (limpio !== '') encontrados.push(limpio)
   }
 
   const visitar = (nodo: ts.Node): void => {

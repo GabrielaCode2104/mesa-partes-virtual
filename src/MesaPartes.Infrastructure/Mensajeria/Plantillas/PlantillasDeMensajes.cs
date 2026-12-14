@@ -148,8 +148,8 @@ public static class PlantillasDeMensajes
                     ? $"Mesa de Partes Virtual: la respuesta de su expediente {parametros["numero"]} está en su casilla. La notificación " +
                       $"surte efecto el {AlFinalDeLaOracion(parametros["surte_efecto"])}"
                     : $"La respuesta de su expediente {parametros["numero"]} está en su casilla. La notificación surte efecto el " +
-                      $"{AlFinalDeLaOracion(parametros["surte_efecto"])} Desde esa fecha tiene cinco días hábiles para confirmar que la recibió. Basta con " +
-                      "abrirla en su casilla."),
+                      $"{AlFinalDeLaOracion(parametros["surte_efecto"])} No necesita confirmar nada. Desde esa fecha dispone de cinco días hábiles " +
+                      "para abrirla en su casilla."),
             _ => throw new ArgumentException($"La plantilla '{plantilla}' no existe.", nameof(plantilla)),
         };
     }

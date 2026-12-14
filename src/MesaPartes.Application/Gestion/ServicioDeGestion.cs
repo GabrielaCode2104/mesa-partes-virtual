@@ -278,7 +278,7 @@ public sealed class ServicioDeGestion(
         if (!esDireccion)
         {
             return Resultado.Fallo<AdjuntoVista>(ErrorDeDominio.Prohibido(
-                "sin_permiso", "El documento resultado lo sube el área de Dirección o el director."));
+                "sin_permiso", "El documento resultado lo adjunta el área de Dirección o el director."));
         }
 
         var documento = ReglasDeDocumentos.Validar(contenido.Span);

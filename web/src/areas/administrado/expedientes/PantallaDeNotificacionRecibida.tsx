@@ -152,7 +152,7 @@ function ConstanciaDeNotificacion({ notificacion }: { notificacion: Notificacion
   }
   if (notificacion.plazoConfirmacionHasta !== undefined) {
     const restantes = notificacion.diasHabilesRestantes === undefined ? '' : ` ${diasRestantes(notificacion.diasHabilesRestantes)}`
-    filas.push(['Plazo para confirmar la recepción', `5 días hábiles, hasta el ${fechaDeLima(notificacion.plazoConfirmacionHasta)}.${restantes}`])
+    filas.push(['Plazo para abrir la notificación', `5 días hábiles, hasta el ${fechaDeLima(notificacion.plazoConfirmacionHasta)}.${restantes}`])
   }
   const avisos = [
     notificacion.avisoCorreo === undefined ? undefined : `Correo ${ESTADOS_DEL_AVISO[notificacion.avisoCorreo] ?? notificacion.avisoCorreo}`,

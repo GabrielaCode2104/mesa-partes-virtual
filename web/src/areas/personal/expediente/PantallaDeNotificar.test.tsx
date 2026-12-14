@@ -118,7 +118,8 @@ describe('PantallaDeNotificar (pantalla 59)', () => {
       expect(horario).toHaveTextContent(
         'Está dentro del horario de atención. La notificación surte efecto de inmediato, el 04/12/2026 a las 11:40 a. m.',
       )
-      expect(horario).toHaveTextContent('El administrado tiene 5 días hábiles para confirmar la recepción. Su lectura se registra automáticamente.')
+      // T506 (FR-251): no confirma nada; los cinco días hábiles son para abrir la notificación.
+      expect(horario).toHaveTextContent('El administrado no necesita confirmar nada y dispone de 5 días hábiles para abrir la notificación. Su lectura se registra automáticamente.')
     })
 
     it('T505: ninguna frase termina en «a. m..» ni en «p. m..»', async () => {
