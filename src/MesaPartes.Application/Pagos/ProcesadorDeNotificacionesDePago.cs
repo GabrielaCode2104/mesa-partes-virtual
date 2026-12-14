@@ -86,6 +86,50 @@ public sealed class ProcesadorDeNotificacionesDePago(
             return ResultadoDeNotificacion.ProveedorNoDisponible;
         }
 
+        return await AplicarLaOrdenAsync(orden, ordenId, requestId, ahora, cancelacion);
+    }
+
+    /// <summary>
+    /// «Actualizar estado» (T508, FR-321): la misma consulta y el mismo procesamiento idempotente que el webhook, iniciados por el
+    /// servidor a pedido del administrado. El identificador del mensaje sale del estado que informa Mercado Pago, así que repetir la
+    /// consulta sin que cambie la orden es una repetición exacta y no aplica nada dos veces.
+    /// </summary>
+    public async Task<ResultadoDeNotificacion> ReconsultarAsync(string ordenId, CancellationToken cancelacion)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(ordenId);
+        var ahora = reloj.AhoraUtc;
+        var credenciales = await repositorio.CredencialesAsync(cancelacion);
+        if (credenciales?.AccessTokenEnClaro is not { Length: > 0 } token)
+        {
+            return ResultadoDeNotificacion.Ignorada;
+        }
+
+        OrdenConsultada? orden;
+        try
+        {
+            orden = await pasarela.ConsultarOrdenAsync(token, ordenId, cancelacion);
+        }
+        catch (PasarelaNoDisponibleException)
+        {
+            return ResultadoDeNotificacion.ProveedorNoDisponible;
+        }
+
+        var requestId = $"reconsulta:{orden?.Status}/{orden?.StatusDetail}";
+        if (await repositorio.EventoRegistradoAsync(ordenId, requestId, cancelacion))
+        {
+            return ResultadoDeNotificacion.Duplicada;
+        }
+
+        return await AplicarLaOrdenAsync(orden, ordenId, requestId, ahora, cancelacion);
+    }
+
+    /// <summary>
+    /// Pasos 3 y 4 del webhook, comunes con «Actualizar estado»: comprueba referencia, orden, monto y moneda y, en una transacción con
+    /// el pago bloqueado, aplica la transición condicionada y sus efectos.
+    /// </summary>
+    private async Task<ResultadoDeNotificacion> AplicarLaOrdenAsync(
+        OrdenConsultada? orden, string ordenId, string requestId, DateTimeOffset ahora, CancellationToken cancelacion)
+    {
         if (orden is null || !ReferenciaDeExpediente.TryLeer(orden.ExternalReference, out var pagoId))
         {
             return await RegistrarSinCambiosAsync(ordenId, requestId, ResultadoDeEventoDePago.Ignorado, ResultadoDeNotificacion.Ignorada, ahora, cancelacion);

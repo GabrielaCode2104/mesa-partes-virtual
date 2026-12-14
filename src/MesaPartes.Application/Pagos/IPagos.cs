@@ -114,6 +114,23 @@ public interface IPagos
 public interface IProcesadorDeNotificacionesDePago
 {
     Task<ResultadoDeNotificacion> ProcesarAsync(NotificacionDePago notificacion, CancellationToken cancelacion);
+
+    /// <summary>
+    /// «Actualizar estado» (T508, FR-321): consulta la orden a Mercado Pago de servidor a servidor con la credencial de la institución
+    /// y aplica el resultado por el mismo procesamiento idempotente del webhook, sin firma porque nadie externo la envía. Devuelve
+    /// <see cref="ResultadoDeNotificacion.ProveedorNoDisponible"/> si Mercado Pago no responde, sin cambiar nada.
+    /// </summary>
+    Task<ResultadoDeNotificacion> ReconsultarAsync(string ordenId, CancellationToken cancelacion);
+}
+
+/// <summary>Caso de uso del administrado: pedir que se consulte a Mercado Pago el estado de su pago (T508, FR-321).</summary>
+public interface IReconsultaDePago
+{
+    /// <summary>
+    /// Consulta y aplica el estado de la orden del último intento si sigue pendiente; devuelve el estado guardado después. Falla con
+    /// <c>no_encontrado</c> si el expediente no es de la persona y con <c>pago_no_disponible</c> (503) si Mercado Pago no responde.
+    /// </summary>
+    Task<Resultado<EstadoDelPagoVista>> ReconsultarAsync(Guid solicitanteId, Guid expedienteId, CancellationToken cancelacion);
 }
 
 /// <summary>Credenciales de Mercado Pago de la institución (FR-223).</summary>

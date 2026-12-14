@@ -19,9 +19,14 @@ const APROBADO = {
   pagoAprobado: { monto: '15.00', aprobadoEn: '2026-12-03T20:27:00Z', medio: 'yape', numeroOperacion: '123456789' },
 }
 
-function mostrar(estados: unknown[], opciones: { limiteMs?: number; expediente?: object; avisosPorSms?: boolean } = {}) {
+function mostrar(
+  estados: unknown[],
+  opciones: { limiteMs?: number; expediente?: object; avisosPorSms?: boolean; reconsulta?: () => Response } = {},
+) {
   let vez = 0
   const api = simularApi({
+    // «Actualizar estado» (T508): por defecto el servidor repite el estado guardado.
+    'POST /expedientes/e1/pagos/reconsultar': opciones.reconsulta ?? (() => Response.json(estados[Math.min(vez, estados.length - 1)])),
     [EXPEDIENTE]: () => Response.json(opciones.expediente ?? { ...BASE, estado: 'pendiente_pago' }),
     [ESTADO]: () => Response.json(estados[Math.min(vez++, estados.length - 1)]),
     'GET /institucion/actual': () =>
@@ -53,8 +58,12 @@ afterEach(() => {
 const A_LAS_3_27 = new Date('2026-12-03T20:27:00Z')
 
 /** Pantalla con los valores reales (consulta cada 3 s y límite de 60 s) y un botón que la vuelve a abrir con la misma caché. */
-function mostrarConRelojSimulado(estado: () => Response | Promise<Response>) {
-  const api = simularApi({ [EXPEDIENTE]: () => Response.json({ ...BASE, estado: 'pendiente_pago' }), [ESTADO]: estado })
+function mostrarConRelojSimulado(estado: () => Response | Promise<Response>, reconsulta: () => Response | Promise<Response> = () => Response.json(PENDIENTE)) {
+  const api = simularApi({
+    [EXPEDIENTE]: () => Response.json({ ...BASE, estado: 'pendiente_pago' }),
+    [ESTADO]: estado,
+    'POST /expedientes/e1/pagos/reconsultar': reconsulta,
+  })
   function DosVisitas() {
     const [visita, setVisita] = useState(1)
     return (
@@ -129,11 +138,11 @@ describe('PantallaDeRetornoDelPago: tiempo máximo por reloj (T367)', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     vi.setSystemTime(A_LAS_3_27)
     const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    let vez = 0
     let responder: (() => void) | undefined
-    // La consulta del clic (la segunda) espera a que la prueba la deje responder.
-    mostrarConRelojSimulado(() =>
-      vez++ === 1 ? new Promise<Response>((resolver) => (responder = () => resolver(Response.json(PENDIENTE)))) : Response.json(PENDIENTE),
+    // La reconsulta del clic espera a que la prueba la deje responder.
+    mostrarConRelojSimulado(
+      () => Response.json(PENDIENTE),
+      () => new Promise<Response>((resolver) => (responder = () => resolver(Response.json(PENDIENTE)))),
     )
     await screen.findByRole('heading', { level: 1, name: 'Estamos confirmando su pago' })
 
@@ -235,16 +244,55 @@ describe('PantallaDeRetornoDelPago (pantallas 42 y 43)', () => {
     expect(enlace.className).not.toContain('border-tinta-sepia')
   })
 
-  it('«Actualizar estado» vuelve a consultar el servidor', async () => {
+  it('«Actualizar estado» pide al servidor que consulte de nuevo (T508)', async () => {
     const usuario = userEvent.setup()
     const api = mostrar([PENDIENTE], { limiteMs: 30 })
 
     await screen.findByRole('heading', { level: 1, name: 'Su pago aún no se confirma' })
-    const antes = api.veces(ESTADO)
     await usuario.click(screen.getByRole('button', { name: 'Actualizar estado' }))
 
-    await screen.findByRole('heading', { level: 1, name: /Su pago aún no se confirma|Estamos confirmando su pago/ })
-    expect(api.veces(ESTADO)).toBeGreaterThan(antes)
+    await screen.findByText(/Última consulta a las/)
+    expect(api.veces('POST /expedientes/e1/pagos/reconsultar')).toBe(1)
+  })
+
+  describe('«Actualizar estado» consulta a Mercado Pago por el servidor (T508, FR-321)', () => {
+    const RECONSULTAR = 'POST /expedientes/e1/pagos/reconsultar'
+
+    it('pide la reconsulta al servidor y muestra el resultado que devuelve, sin mirar la dirección de retorno', async () => {
+      const usuario = userEvent.setup()
+      const api = mostrar([PENDIENTE], { limiteMs: 30, reconsulta: () => Response.json(APROBADO) })
+
+      await screen.findByRole('heading', { level: 1, name: 'Su pago aún no se confirma' })
+      await usuario.click(screen.getByRole('button', { name: 'Actualizar estado' }))
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'Recibimos su pago' })).toBeInTheDocument()
+      expect(api.veces(RECONSULTAR)).toBe(1)
+    })
+
+    it('si Mercado Pago no responde avisa que no cambió nada, mantiene la pantalla y deja volver a intentar', async () => {
+      const usuario = userEvent.setup()
+      mostrar([PENDIENTE], {
+        limiteMs: 30,
+        reconsulta: () =>
+          Response.json({ codigo: 'pago_no_disponible', titulo: 'No disponible', detalle: 'x', estado: 503 }, { status: 503, headers: { 'Content-Type': 'application/problem+json' } }),
+      })
+
+      await screen.findByRole('heading', { level: 1, name: 'Su pago aún no se confirma' })
+      await usuario.click(screen.getByRole('button', { name: 'Actualizar estado' }))
+
+      expect(await screen.findByText(/No pudimos consultar el estado del pago en Mercado Pago\. No se cambió nada\./)).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 1, name: 'Su pago aún no se confirma' })).toBeInTheDocument()
+    })
+
+    it('ofrece «Volver a intentar el pago», que lleva a la pantalla de pago del mismo expediente sin crear otro', async () => {
+      mostrar([PENDIENTE], { limiteMs: 30 })
+
+      await screen.findByRole('heading', { level: 1, name: 'Su pago aún no se confirma' })
+
+      const volver = screen.getByRole('link', { name: 'Volver a intentar el pago' })
+      expect(volver).toHaveAttribute('href', '/expedientes/e1/pagar')
+      expect(volver.className).not.toContain('bg-lacre')
+    })
   })
 
   it('si tarda, pide no pagar otra vez y ofrece ir al expediente', async () => {

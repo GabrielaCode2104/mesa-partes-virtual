@@ -33,6 +33,15 @@ export function iniciarPago(expedienteId: string, cliente: ClienteDeLaApi = clie
   return resolver(cliente.POST('/expedientes/{expedienteId}/pagos', { params: { path: { expedienteId } } }))
 }
 
+/**
+ * «Actualizar estado» (T508, FR-321): el servidor consulta a Mercado Pago con la credencial de la institución y aplica el resultado
+ * por el mismo procesamiento idempotente del webhook. No lleva cuerpo: el navegador no aporta ningún dato del pago. Responde 429 si se
+ * pide más de una vez cada 5 segundos y 503 `pago_no_disponible` si Mercado Pago no responde.
+ */
+export function reconsultarPago(expedienteId: string, cliente: ClienteDeLaApi = clienteDeApi): Promise<EstadoDePago> {
+  return resolver(cliente.POST('/expedientes/{expedienteId}/pagos/reconsultar', { params: { path: { expedienteId } } }))
+}
+
 /** Estado de las credenciales de la institución: nunca trae el token ni el secreto, solo el final del token. */
 export function useCredencialesDePago(cliente: ClienteDeLaApi = clienteDeApi) {
   return useQuery({

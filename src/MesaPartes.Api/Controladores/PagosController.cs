@@ -4,6 +4,7 @@ using MesaPartes.Api.Contratos;
 using MesaPartes.Application.Pagos;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace MesaPartes.Api.Controladores;
 
@@ -14,7 +15,7 @@ namespace MesaPartes.Api.Controladores;
 [ApiController]
 [Route("expedientes/{expedienteId:guid}/pagos")]
 [Authorize(Policy = Politicas.AdministradoConCasilla)]
-public sealed class PagosController(IPagos pagos) : ControllerBase
+public sealed class PagosController(IPagos pagos, IReconsultaDePago reconsulta) : ControllerBase
 {
     private Guid UsuarioId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
@@ -32,6 +33,19 @@ public sealed class PagosController(IPagos pagos) : ControllerBase
         }
 
         return resultado.Valor.Reutilizado ? Ok(resultado.Valor) : Created($"/expedientes/{expedienteId}/pagos/estado", resultado.Valor);
+    }
+
+    /// <summary>
+    /// <c>reconsultarPago</c> («Actualizar estado», T508, FR-321): consulta a Mercado Pago de servidor a servidor y aplica el resultado
+    /// por el procesamiento idempotente del webhook. Una consulta cada 5 segundos (<c>429</c>); si Mercado Pago no responde, <c>503</c>
+    /// <c>pago_no_disponible</c> sin cambiar nada. Sin cuerpo: el navegador no aporta ningún dato del pago.
+    /// </summary>
+    [HttpPost("reconsultar")]
+    [EnableRateLimiting(PoliticasDeLimite.ReconsultaDePago)]
+    public async Task<IActionResult> Reconsultar(Guid expedienteId, CancellationToken cancelacion)
+    {
+        var resultado = await reconsulta.ReconsultarAsync(UsuarioId, expedienteId, cancelacion);
+        return resultado.EsFallo ? RespuestasDeError.De(resultado.Error!) : Ok(resultado.Valor);
     }
 
     /// <summary><c>obtenerEstadoDelPago</c>: solo lee lo guardado; nunca confirma un pago por lo que trae el navegador (FR-220).</summary>

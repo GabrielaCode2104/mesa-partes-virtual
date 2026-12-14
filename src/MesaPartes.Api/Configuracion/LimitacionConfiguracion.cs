@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Claims;
 using System.Threading.RateLimiting;
 using MesaPartes.Application.Puertos;
 using Microsoft.AspNetCore.RateLimiting;
@@ -39,6 +40,7 @@ public static class PoliticasDeLimite
     public const string Codigos = "limite_codigos";
     public const string BusquedaDeAdministrados = "limite_busqueda_administrados";
     public const string NotificacionesDePago = "limite_notificaciones_pago";
+    public const string ReconsultaDePago = "limite_reconsulta_pago";
 }
 
 /// <summary>
@@ -65,6 +67,7 @@ public static class LimitacionConfiguracion
                 PoliticasDeLimite.BusquedaDeAdministrados, contexto => Ventana(contexto, "busqueda_administrados", limites.BusquedaDeAdministradosPorMinuto));
             opciones.AddPolicy(
                 PoliticasDeLimite.NotificacionesDePago, contexto => Ventana(contexto, "notificaciones_pago", limites.NotificacionesDePagoPorMinuto));
+            opciones.AddPolicy(PoliticasDeLimite.ReconsultaDePago, ReconsultaDePago);
             opciones.OnRejected = async (contexto, cancelacion) =>
             {
                 if (contexto.Lease.TryGetMetadata(MetadataName.RetryAfter, out var espera))
@@ -82,6 +85,24 @@ public static class LimitacionConfiguracion
             };
         });
         return servicios;
+    }
+
+    /// <summary>
+    /// «Actualizar estado» del pago (T508, FR-321): una consulta cada 5 segundos por persona y expediente. La ventana es fija y no se
+    /// configura, porque es la regla del contrato y no un ajuste operativo. Cada consulta cuesta una llamada a Mercado Pago.
+    /// </summary>
+    private static RateLimitPartition<string> ReconsultaDePago(HttpContext contexto)
+    {
+        var persona = contexto.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? contexto.Connection.RemoteIpAddress?.ToString() ?? "sin-ip";
+        return RateLimitPartition.GetFixedWindowLimiter(
+            $"{PoliticasDeLimite.ReconsultaDePago}|{persona}|{contexto.Request.Path}",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 1,
+                Window = TimeSpan.FromSeconds(5),
+                QueueLimit = 0,
+                AutoReplenishment = true,
+            });
     }
 
     /// <summary>La partición es la IP de origen y la institución de la solicitud: una institución no agota el cupo de otra.</summary>

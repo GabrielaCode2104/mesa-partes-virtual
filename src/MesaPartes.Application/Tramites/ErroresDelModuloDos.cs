@@ -60,6 +60,8 @@ public static class ErroresDelModuloDos
         TramiteDuplicado,
         ErrorDeDominio.ServicioNoDisponible("pasarela_no_disponible", // P120
             "No pudimos comunicarnos con Mercado Pago. No se realizó ningún cobro. Intente de nuevo en unos minutos."),
+        ErrorDeDominio.ServicioNoDisponible("pago_no_disponible", // T508 (enmienda 32, FR-321): «Actualizar estado» no pudo consultar
+            "No pudimos consultar el estado del pago en Mercado Pago. No se cambió nada. Inténtelo de nuevo en unos minutos."),
         ErrorDeDominio.Conflicto("borrador_ya_enviado", // T371 (enmienda 9, FR-285); la API agrega expedienteId y numero
             "Este trámite ya fue presentado. Revise su seguimiento con el número de expediente."),
         ErrorDeDominio.Conflicto("documento_alterado", // T445 (enmienda 23, FR-304): la huella recalculada no coincide con la firma

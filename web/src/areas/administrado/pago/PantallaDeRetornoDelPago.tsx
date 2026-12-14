@@ -5,12 +5,13 @@
  * 3 segundos, también con la pestaña en segundo plano. A los 60 segundos medidos con el reloj desde que se abre (no por cantidad de
  * consultas) pide no pagar otra vez y ofrece ir al expediente; cada visita empieza su propia cuenta (T367, FR-281).
  */
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CircleAlert, CircleCheck, Clock } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { clienteDeApi, resolver } from '../../../api/cliente'
-import { claveDelEstadoDelPago } from '../../../api/pagos'
+import { ErrorDeApi, mensajeParaCodigo } from '../../../api/errores'
+import { claveDelEstadoDelPago, reconsultarPago } from '../../../api/pagos'
 import { fechaYHoraDeLima, finDeOracion, horaDeLima } from '../../../api/formatoDeFechas'
 import { useMiExpediente } from '../../../api/presentacion'
 import { AnchoDePantalla, Aviso, Boton, Sello } from '../../../componentes'
@@ -108,12 +109,25 @@ export function PantallaDeRetornoDelPago({
     },
     refetchIntervalInBackground: true,
   })
-  const manual = useActualizacionManual(estado.refetch, pausaEntreClicsMs)
+  const clienteDeConsultas = useQueryClient()
+  // T508 (FR-321): «Actualizar estado» pide al servidor que consulte a Mercado Pago y deja su respuesta como el estado de la pantalla.
+  // Si Mercado Pago no responde, el estado no cambia y se avisa debajo del botón.
+  const [falloDeLaConsulta, setFalloDeLaConsulta] = useState<string | null>(null)
+  const reconsultar = async () => {
+    setFalloDeLaConsulta(null)
+    try {
+      clienteDeConsultas.setQueryData(claveDelEstadoDelPago(expedienteId), await reconsultarPago(expedienteId, cliente))
+    } catch (fallo) {
+      setFalloDeLaConsulta(fallo instanceof ErrorDeApi ? fallo.codigo : '')
+    }
+  }
+  const manual = useActualizacionManual(reconsultar, pausaEntreClicsMs)
   const actualizar = (
     <div className="flex w-full flex-col items-center gap-1">
       <Boton variante="secundario" anchoCompleto cargando={manual.consultando} disabled={manual.enPausa} onClick={() => void manual.actualizar()}>
         {manual.consultando ? 'Consultando…' : 'Actualizar estado'}
       </Boton>
+      {falloDeLaConsulta === null ? null : <Aviso tono="error">{mensajeParaCodigo(falloDeLaConsulta === '' ? undefined : falloDeLaConsulta)}</Aviso>}
       {manual.ultima === null || manual.consultando ? null : (
         <p className="text-sm text-tinta-suave">{`Última consulta a las ${horaDeLima(manual.ultima)}`}</p>
       )}
@@ -255,6 +269,10 @@ export function PantallaDeRetornoDelPago({
           <Link to={alExpediente}>Ir a mi expediente</Link>
         </Boton>
         {actualizar}
+        {/* T508: la pantalla de pago reutiliza la orden vigente, así que volver a ella no crea otra ni cobra dos veces (FR-277). */}
+        <Boton asChild variante="secundario" anchoCompleto>
+          <Link to={rutaDelPago(expedienteId)}>Volver a intentar el pago</Link>
+        </Boton>
       </div>
     )
   }

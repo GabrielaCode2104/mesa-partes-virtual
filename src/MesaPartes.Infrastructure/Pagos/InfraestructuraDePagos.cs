@@ -54,6 +54,7 @@ public static class InfraestructuraDePagos
             configuracion["Plataforma:Esquema"] ?? "https",
             configuracion.GetValue<int?>("Plataforma:Puerto")));
         servicios.TryAddScoped<IPagos, ServicioDePagos>();
+        servicios.TryAddScoped<IReconsultaDePago, ReconsultaDePago>();
         servicios.TryAddScoped<IProcesadorDeNotificacionesDePago, ProcesadorDeNotificacionesDePago>();
         servicios.TryAddScoped<ICredencialesDePago, ServicioDeCredencialesDePago>();
         return servicios;
