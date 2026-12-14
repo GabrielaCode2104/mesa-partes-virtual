@@ -212,6 +212,154 @@ public sealed class AdaptadoresRealesTests
         AfirmarSinSecretosNiDatos(error.ToString());
     }
 
+    // ---------- Causa del rechazo de Twilio (enmienda 29): solo el código numérico y el estado HTTP ----------
+
+    private const string CuerpoDeErrorDeTwilio =
+        """{"code":21608,"message":"The number +51987654321 is unverified. Trial accounts cannot send messages to unverified numbers","more_info":"https://www.twilio.com/docs/errors/21608","status":400}""";
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest)]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    public async Task Si_Twilio_rechaza_el_SMS_se_registra_solo_el_codigo_de_error_y_el_estado_HTTP(HttpStatusCode estado)
+    {
+        var registro = new RegistroEnMemoria();
+        var servidor = new ServidorFalso(_ => ServidorFalso.Json(estado, CuerpoDeErrorDeTwilio));
+
+        var error = await Assert.ThrowsAsync<EnvioNoAceptadoException>(
+            () => servidor.Twilio(registro: registro).EnviarAsync(UnSms(), Cancelacion));
+
+        var todo = string.Join('\n', registro.Lineas);
+        var codigoHttp = ((int)estado).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Contains($"Estado={codigoHttp}", todo, StringComparison.Ordinal);
+        Assert.Contains("CodigoDeTwilio=21608", todo, StringComparison.Ordinal);
+        Assert.Contains("21608", error.Message, StringComparison.Ordinal);
+        Assert.Contains(codigoHttp, error.Message, StringComparison.Ordinal);
+        AfirmarSoloElCodigoYElEstado(todo);
+        AfirmarSoloElCodigoYElEstado(error.ToString());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("<html><body>Bad Gateway +51987654321</body></html>")]
+    [InlineData("""{"message":"The number +51987654321 is unverified"}""")]
+    [InlineData("""{"code":"21608","message":"+51987654321"}""")]
+    [InlineData("""{"code":21608.5,"message":"+51987654321"}""")]
+    [InlineData("""{"code":-5,"message":"+51987654321"}""")]
+    [InlineData("""{"code":99999999999,"message":"+51987654321"}""")]
+    [InlineData("""{"code":null}""")]
+    [InlineData("""[21608]""")]
+    public async Task Si_el_cuerpo_de_Twilio_no_trae_un_codigo_numerico_valido_se_registra_solo_el_estado(string cuerpo)
+    {
+        var registro = new RegistroEnMemoria();
+        var servidor = new ServidorFalso(_ => ServidorFalso.Json(HttpStatusCode.BadRequest, cuerpo));
+
+        var error = await Assert.ThrowsAsync<EnvioNoAceptadoException>(
+            () => servidor.Twilio(registro: registro).EnviarAsync(UnSms(), Cancelacion));
+
+        var todo = string.Join('\n', registro.Lineas);
+        Assert.Contains("Estado=400", todo, StringComparison.Ordinal);
+        Assert.DoesNotContain("CodigoDeTwilio=21608", todo, StringComparison.Ordinal);
+        Assert.Contains("HTTP 400", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("21608", error.Message, StringComparison.Ordinal);
+        AfirmarSoloElCodigoYElEstado(todo);
+        AfirmarSoloElCodigoYElEstado(error.ToString());
+    }
+
+    [Fact]
+    public async Task Un_cuerpo_de_error_enorme_se_lee_con_tope_y_no_se_registra()
+    {
+        var registro = new RegistroEnMemoria();
+        var enorme = "{\"code\":21211,\"message\":\"" + new string('x', 5_000_000) + "\"}";
+        var servidor = new ServidorFalso(_ => ServidorFalso.Json(HttpStatusCode.BadRequest, enorme));
+
+        await Assert.ThrowsAsync<EnvioNoAceptadoException>(() => servidor.Twilio(registro: registro).EnviarAsync(UnSms(), Cancelacion));
+
+        var todo = string.Join('\n', registro.Lineas);
+        Assert.DoesNotContain("xxxxxxxxxx", todo, StringComparison.Ordinal);
+        Assert.True(todo.Length < 2_000, $"El registro es demasiado largo ({todo.Length} caracteres).");
+    }
+
+    [Fact]
+    public async Task Un_SMS_aceptado_no_registra_ningun_rechazo()
+    {
+        var registro = new RegistroEnMemoria();
+        var servidor = new ServidorFalso(_ => ServidorFalso.Json(HttpStatusCode.Created, """{"sid":"SM0000","status":"queued"}"""));
+
+        await servidor.Twilio(registro: registro).EnviarAsync(UnSms(), Cancelacion);
+
+        Assert.Empty(registro.Lineas);
+    }
+
+    [Fact]
+    public async Task Si_Twilio_no_responde_no_se_inventa_un_codigo_de_twilio()
+    {
+        var registro = new RegistroEnMemoria();
+        var servidor = new ServidorFalso(_ => throw new HttpRequestException($"Fallo de red al enviar a {Celular}"));
+
+        await Assert.ThrowsAsync<EnvioNoAceptadoException>(() => servidor.Twilio(registro: registro).EnviarAsync(UnSms(), Cancelacion));
+
+        Assert.DoesNotContain("CodigoDeTwilio", string.Join('\n', registro.Lineas), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task El_cliente_registrado_registra_el_codigo_de_error_de_Twilio_con_el_estado_y_nada_mas()
+    {
+        var registro = new RegistroEnMemoria();
+        var servidor = new ServidorFalso(p => p.Url.Contains("twilio", StringComparison.Ordinal)
+            ? ServidorFalso.Json(HttpStatusCode.BadRequest, CuerpoDeErrorDeTwilio)
+            : ServidorFalso.Json(HttpStatusCode.OK, "{}"));
+        await using var proveedor = RegistrarConServidor(servidor, registro);
+
+        using var alcance = proveedor.CreateScope();
+        await Assert.ThrowsAsync<EnvioNoAceptadoException>(
+            () => alcance.ServiceProvider.GetRequiredService<IEnviadorDeSms>().EnviarAsync(UnSms(), Cancelacion));
+
+        var lineaDelAdaptador = Assert.Single(registro.Lineas, l => l.Contains("CodigoDeTwilio=21608", StringComparison.Ordinal));
+        Assert.Contains("Estado=400", lineaDelAdaptador, StringComparison.Ordinal);
+        AfirmarSoloElCodigoYElEstado(lineaDelAdaptador);
+    }
+
+    // ---------- Reintentos: el manejador "Twilio-standard" es el propio del cliente y nunca reenvía un POST ----------
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest)]
+    [InlineData(HttpStatusCode.RequestTimeout)]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    [InlineData(HttpStatusCode.BadGateway)]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    public async Task El_cliente_registrado_de_Twilio_envia_el_POST_una_sola_vez_con_cualquier_estado(HttpStatusCode estado)
+    {
+        var registro = new RegistroEnMemoria();
+        var servidor = new ServidorFalso(_ => ServidorFalso.Json(estado, CuerpoDeErrorDeTwilio));
+        await using var proveedor = RegistrarConServidor(servidor, registro);
+
+        using var alcance = proveedor.CreateScope();
+        await Assert.ThrowsAsync<EnvioNoAceptadoException>(
+            () => alcance.ServiceProvider.GetRequiredService<IEnviadorDeSms>().EnviarAsync(UnSms(), Cancelacion));
+
+        Assert.Single(servidor.Peticiones);
+        // Polly deja una línea («Execution attempt») por cada intento evaluado de cada manejador de reintentos de la cadena. Una sola
+        // línea, la del intento 0 y sin manejarse, significa un solo manejador (el propio, no el de ServiceDefaults) y ningún reenvío.
+        var intento = Assert.Single(registro.Lineas, l => l.Contains("Twilio-standard//Standard-Retry", StringComparison.Ordinal));
+        Assert.Contains("Attempt: '0'", intento, StringComparison.Ordinal);
+        Assert.Contains("Handled: 'False'", intento, StringComparison.Ordinal);
+    }
+
+    private static void AfirmarSoloElCodigoYElEstado(string texto)
+    {
+        foreach (var prohibido in new[]
+        {
+            Celular, "51987654321", "unverified", "Trial accounts", "more_info", "twilio.com/docs", CuentaSid, ClaveDeApiSid, SecretoDeApi,
+            Codigo,
+        })
+        {
+            Assert.DoesNotContain(prohibido, texto, StringComparison.Ordinal);
+        }
+    }
+
     // ---------- Clientes registrados: sin reintentos propios y sin registros con datos ----------
 
     [Fact]
@@ -570,9 +718,13 @@ public sealed class AdaptadoresRealesTests
             => new(new HttpClient(this, disposeHandler: false) { BaseAddress = new Uri(EnviadorDeCorreoResend.DireccionBase) },
                 new OpcionesDeResend(ClaveResend, Remitente));
 
-        public EnviadorDeSmsTwilio Twilio(OpcionesDeTwilio? opciones = null)
-            => new(new HttpClient(this, disposeHandler: false) { BaseAddress = new Uri(EnviadorDeSmsTwilio.DireccionBase) },
-                opciones ?? new OpcionesDeTwilio(CuentaSid, ClaveDeApiSid, SecretoDeApi, ServicioSid));
+        public EnviadorDeSmsTwilio Twilio(OpcionesDeTwilio? opciones = null, RegistroEnMemoria? registro = null)
+        {
+            using var fabrica = LoggerFactory.Create(l => l.AddProvider(registro ?? new RegistroEnMemoria()).SetMinimumLevel(LogLevel.Trace));
+            return new(new HttpClient(this, disposeHandler: false) { BaseAddress = new Uri(EnviadorDeSmsTwilio.DireccionBase) },
+                opciones ?? new OpcionesDeTwilio(CuentaSid, ClaveDeApiSid, SecretoDeApi, ServicioSid),
+                fabrica.CreateLogger<EnviadorDeSmsTwilio>());
+        }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {

@@ -1,8 +1,10 @@
 using System.Net.Http.Headers;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using MesaPartes.Application.Mensajeria;
 using MesaPartes.Application.Puertos;
+using Microsoft.Extensions.Logging;
 
 namespace MesaPartes.Infrastructure.Mensajeria.Twilio;
 
@@ -25,7 +27,7 @@ public sealed record OpcionesDeTwilio(
 /// intento: si Twilio no acepta el
 /// mensaje, lanza <see cref="EnvioNoAceptadoException"/> y el reintento es el de la bandeja de salida (R-08).
 /// </summary>
-public sealed partial class EnviadorDeSmsTwilio(HttpClient http, OpcionesDeTwilio opciones) : IEnviadorDeSms
+public sealed partial class EnviadorDeSmsTwilio(HttpClient http, OpcionesDeTwilio opciones, ILogger<EnviadorDeSmsTwilio> registro) : IEnviadorDeSms
 {
     /// <summary>Nombre del cliente HTTP con su propia política de resiliencia.</summary>
     public const string NombreDelCliente = "Twilio";
@@ -68,8 +70,71 @@ public sealed partial class EnviadorDeSmsTwilio(HttpClient http, OpcionesDeTwili
         };
         var basica = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{opciones.ClaveDeApiSid}:{opciones.SecretoDeApi}"));
         peticion.Headers.Authorization = new AuthenticationHeaderValue("Basic", basica);
-        await EnvioHttp.EnviarAsync(http, peticion, "Twilio", cancelacion);
+        try
+        {
+            await EnvioHttp.EnviarAsync(http, peticion, "Twilio", cancelacion, LeerCodigoDeErrorAsync);
+        }
+        catch (EnvioNoAceptadoException ex) when (ex.EstadoHttp is { } estado)
+        {
+            // Solo el estado HTTP y el código numérico de Twilio (R-231): nunca el celular, el texto ni el cuerpo de la respuesta.
+            if (ex.CodigoDelProveedor is { } codigo)
+            {
+                AvisarRechazoConCodigo(estado, codigo);
+            }
+            else
+            {
+                AvisarRechazoSinCodigo(estado);
+            }
+
+            throw;
+        }
     }
+
+    /// <summary>Tope de lectura del cuerpo de un error: el de Twilio mide unos cientos de bytes.</summary>
+    private const int TopeDelCuerpoDeError = 16 * 1024;
+
+    /// <summary>
+    /// Del cuerpo de un error de Twilio (<c>{"code":21608,"message":…,"more_info":…,"status":400}</c>) toma solo <c>code</c>, y solo si
+    /// es un entero positivo de hasta 6 dígitos. El resto del cuerpo se descarta sin registrarlo: el texto repite el celular.
+    /// </summary>
+    internal static async Task<int?> LeerCodigoDeErrorAsync(HttpResponseMessage respuesta, CancellationToken cancelacion)
+    {
+        await using var flujo = await respuesta.Content.ReadAsStreamAsync(cancelacion);
+        var memoria = new byte[TopeDelCuerpoDeError];
+        var leidos = 0;
+        while (leidos < memoria.Length)
+        {
+            var bloque = await flujo.ReadAsync(memoria.AsMemory(leidos), cancelacion);
+            if (bloque == 0)
+            {
+                break;
+            }
+
+            leidos += bloque;
+        }
+
+        try
+        {
+            using var documento = JsonDocument.Parse(memoria.AsMemory(0, leidos));
+            return documento.RootElement is { ValueKind: JsonValueKind.Object } raiz
+                && raiz.TryGetProperty("code", out var codigo)
+                && codigo is { ValueKind: JsonValueKind.Number }
+                && codigo.TryGetInt32(out var valor)
+                && valor is >= 1 and <= 999_999
+                ? valor
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null; // no es JSON o quedó cortado por el tope
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Twilio no aceptó el SMS (HTTP {Estado}, código de error de Twilio {CodigoDeTwilio}).")]
+    private partial void AvisarRechazoConCodigo(int estado, int codigoDeTwilio);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Twilio no aceptó el SMS (HTTP {Estado}) y su respuesta no trae un código de error numérico.")]
+    private partial void AvisarRechazoSinCodigo(int estado);
 
     /// <summary>El número remitente (<c>From</c>) si está configurado; si no, el <i>Messaging Service</i>. Nunca los dos (R-229).</summary>
     private KeyValuePair<string, string> Remitente()
