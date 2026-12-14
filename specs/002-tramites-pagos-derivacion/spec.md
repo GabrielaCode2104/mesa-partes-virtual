@@ -235,6 +235,13 @@ La persona responsable recorrió el módulo 2 en Chrome el 03/12/2026 y dejó 25
 - Registro. Al rechazar un logotipo, la API registra solo la regla (el código), las dimensiones y el tamaño en bytes; nunca el contenido ni el nombre del archivo. Un fallo inesperado ya responde `500 error_interno` y se registra con el tipo de excepción (`ManejoDeErroresMiddleware`); no se confunde con un formato inválido.
 - Alcance. No hay requerimientos funcionales nuevos; FR-006 del módulo 1 suma el ajuste en el navegador y los códigos por causa. Las tareas son T466 a T468 (tasks.md, enmienda 28).
 
+### Sesión 2026-12-13 (enmienda 29: el rechazo de Twilio se registra con su código de error)
+
+- Motivo. En producción, al activar una cuenta de personal, el correo llegó y el SMS no. Los registros de Render solo traían líneas de Polly con `Result: '400'` y Twilio no mostraba el mensaje, de modo que no había forma de saber la causa: el adaptador nombraba solo el estado HTTP y el trabajo de envío registraba solo el tipo de la excepción. La cuenta de Twilio es de prueba y su *Debugger* y los permisos geográficos exigen cuenta de pago.
+- Decisión (pedida por la persona responsable el 2026-12-13). Cuando Twilio rechaza un SMS, la API registra el **estado HTTP** y el **código numérico de error** de Twilio (el campo `code` de su respuesta, si es un entero válido) y nada más: ni el celular, ni el texto del mensaje, ni el `message` o el `more_info` de Twilio, ni el cuerpo completo (FR-035). Sin código válido se registra solo el estado. El mismo dato viaja en el mensaje de `EnvioNoAceptadoException`. Resend no cambia.
+- Reintentos. La línea `Twilio-standard//Standard-Retry … Handled: 'False', Attempt: '0'` es la telemetría del manejador propio del cliente (el de ServiceDefaults ya se quita), que evalúa el primer intento y no reintenta ningún `POST`. No cambia ninguna decisión; una prueba lo fija (R-231).
+- Alcance. No hay requerimientos funcionales nuevos; precisa R-228 en lo que toca a los fallos del SMS. La tarea es T469 (tasks.md, enmienda 29).
+
 ### Historia de usuario 1 - El administrador de la institución configura su catálogo TUPA y el público lo consulta (Prioridad: P1)
 
 El administrador de la institución crea, edita, activa y desactiva los trámites de su TUPA: nombre, descripción, requisitos (lista, con indicación de qué documento adjuntar), costo en soles (0 si es gratuito), plazo de atención en días hábiles, área responsable y ruta sugerida. Cualquier persona ve en la portada de la institución los trámites activos, sin iniciar sesión. Una semilla de demostración carga el TUPA de ejemplo de un colegio.

@@ -822,6 +822,14 @@ La decisión está en `spec.md`, sesión 2026-12-13 (enmienda 28), en `plan.md` 
 
 **Punto de control de la enmienda 28**: pruebas afectadas en verde (Domain, Application, integración del logotipo y web), solución compilada sin advertencias y la vista previa comprobada con una imagen vertical, una horizontal y una de más de 1024 px.
 
+### Enmienda 29: el rechazo de Twilio se registra con su código de error (P163)
+
+La decisión está en `spec.md`, sesión 2026-12-13 (enmienda 29), en `plan.md` (riesgos) y en `research.md`, R-231. Cada tarea con código empieza con sus pruebas vistas en rojo. Se corren solo las pruebas afectadas.
+
+- [ ] T469 [US2] (P163) Registrar la causa del rechazo de Twilio. Primero, pruebas en rojo: con `400`, `401`, `403` y `429`, el adaptador registra un aviso con el estado HTTP y el `code` numérico del cuerpo de Twilio y nada más (ni el celular, ni `message`, ni `more_info`, ni la cuenta, la clave o el secreto, ni el código de verificación), y el mensaje de `EnvioNoAceptadoException` trae el mismo código; un cuerpo sin JSON, sin `code`, con `code` como cadena, decimal, negativo, nulo, enorme o dentro de una lista registra solo el estado; un cuerpo de 5 MB se lee con tope y no se registra; un SMS aceptado y un fallo de red no registran ningún código; el cliente registrado por inyección de dependencias también lo registra; y con los estados 400, 408, 429, 500, 502 y 503 el `POST` sale una sola vez y el registro trae una única línea `Twilio-standard//Standard-Retry` con `Attempt: '0'` y `Handled: 'False'`. Después, `EnvioNoAceptadoException` con `EstadoHttp` y `CodigoDelProveedor`, `EnvioHttp.EnviarAsync` con la lectura opcional del código y `EnviadorDeSmsTwilio` con su registrador y la lectura de `code` con tope de 16 KB. Cubre: FR-013 y FR-035, R-231. Archivos: `src/MesaPartes.Infrastructure/Mensajeria/EnvioNoAceptadoException.cs`, `src/MesaPartes.Infrastructure/Mensajeria/Twilio/EnviadorDeSmsTwilio.cs` y `tests/MesaPartes.Application.Tests/Mensajeria/AdaptadoresRealesTests.cs`.
+
+**Punto de control de la enmienda 29**: pruebas afectadas en verde, solución compilada sin advertencias y, ya desplegado, un SMS rechazado deja en los registros de Render el estado y el código de error de Twilio.
+
 ---
 
 ## Dependencias entre cortes y entre tareas
