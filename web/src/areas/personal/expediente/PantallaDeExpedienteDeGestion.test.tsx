@@ -143,7 +143,7 @@ describe('PantallaDeExpedienteDeGestion (pantalla 55)', () => {
       expect.stringContaining('Secretaría'),
       expect.stringContaining('Dirección'),
     ])
-    expect(within(pasos[0]!).getByText('Hecho')).toBeInTheDocument()
+    expect(within(pasos[0]!).getByText('Completado')).toBeInTheDocument() // T492 (FR-314)
     expect(within(pasos[1]!).getByText('En curso')).toBeInTheDocument()
     expect(within(pasos[2]!).getByText('Pendiente')).toBeInTheDocument()
     expect(pasos[1]).toHaveAttribute('aria-current', 'step')

@@ -323,7 +323,10 @@ public sealed class RepositorioDeGestion(MesaPartesDbContext db) : IRepositorioD
         var relacion = beneficiario?.Relacion ?? RelacionConElBeneficiario.Propio;
         var ruta = tramite.Ruta.OrderBy(p => p.Orden).Select(p => new PasoDeRutaVista(
             p.AreaId, areas.GetValueOrDefault(p.AreaId, string.Empty), p.Accion,
-            p.Orden < expediente.PasoRutaActual ? "hecho" : p.Orden == expediente.PasoRutaActual ? "actual" : "pendiente")).ToList();
+            HojaDeRutaDeGestion.EstadoDelPaso(p.Orden, expediente.PasoRutaActual, expediente.Estado))).ToList();
+
+        // Enmienda 32 (FR-314): el origen que se muestra es el real; los movimientos guardados no se tocan (FR-230).
+        var origenes = HojaDeRutaDeGestion.OrigenesReales(movimientos, tramite.Ruta.OrderBy(p => p.Orden).FirstOrDefault()?.AreaId);
         var requisitos = VerificacionDeRequisitos.ClavesQueCorresponden(tramite, relacion).Select(clave =>
         {
             if (clave == ClaveDeVerificacion.RelacionEstudiante)
@@ -346,9 +349,9 @@ public sealed class RepositorioDeGestion(MesaPartesDbContext db) : IRepositorioD
             expediente.PresentadoEn, expediente.VenceEn, expediente.PlazoSuspendido,
             expediente.PlazoSuspendido ? expediente.DiasRestantesSuspension : null,
             ruta, requisitos,
-            [.. movimientos.Select(m => new MovimientoDeGestionVista(
+            [.. movimientos.Select((m, i) => new MovimientoDeGestionVista(
                 m.Secuencia, m.Accion, m.OcurridoEn, Actor(m, actores),
-                m.AreaOrigenId is { } origen ? areas.GetValueOrDefault(origen) : null,
+                origenes[i] is { } origen ? areas.GetValueOrDefault(origen) : null,
                 m.AreaDestinoId is { } destino ? areas.GetValueOrDefault(destino) : null,
                 m.EstadoAnterior, m.EstadoNuevo ?? EstadoNuevoAnterior(m, expediente), m.Comentario, m.EsDesvio))],
             [.. adjuntos.Select(a => new AdjuntoVista(

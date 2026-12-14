@@ -45,7 +45,7 @@ type ClienteDeLaApi = typeof clienteDeApi
 const RELACIONES: Record<string, string> = { propio: 'Trámite propio', padre: 'Padre', madre: 'Madre', apoderado: 'Apoderado' }
 const SITUACIONES: Record<string, string> = { estudiante: 'Estudiante', exalumno: 'Exalumno' }
 
-const TEXTOS_DEL_PASO: Record<string, string> = { hecho: 'Hecho', actual: 'En curso', pendiente: 'Pendiente' }
+const TEXTOS_DEL_PASO: Record<string, string> = { hecho: 'Completado', actual: 'En curso', pendiente: 'Pendiente' }
 
 export interface PropiedadesDelExpedienteDeGestion {
   cliente?: ClienteDeLaApi
