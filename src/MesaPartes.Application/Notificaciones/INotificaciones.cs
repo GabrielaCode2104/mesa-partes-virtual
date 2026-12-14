@@ -14,7 +14,7 @@ public sealed record NotificacionVista(
     Guid Id, string Tipo, string Titulo, string NumeroExpediente, Guid ExpedienteId, Guid? ConstanciaId, DateTimeOffset DepositadaEn,
     DateTimeOffset SurteEfectoEn, DateTimeOffset? PrimeraLecturaEn, DateTimeOffset? PlazoConfirmacionHasta,
     string? Resultado = null, string? MotivoDenegacion = null, AdjuntoVista? Adjunto = null, int? DiasHabilesRestantes = null,
-    string? AvisoCorreo = null, string? AvisoSms = null);
+    string? AvisoCorreo = null, string? AvisoSms = null, string TramiteNombre = "", string? DocumentoNombre = null);
 
 /// <summary>Una página de notificaciones del titular y cuántas tiene sin leer en total (<c>listarNotificaciones</c>).</summary>
 public sealed record NotificacionesDeLaCasilla(IReadOnlyList<NotificacionVista> Notificaciones, int SinLeer);
@@ -28,7 +28,7 @@ public sealed record RespuestaEnCasilla(string Resultado, string? Motivo, Adjunt
 /// </summary>
 public sealed record NotificacionEnCasilla(
     NotificacionDeCasilla Notificacion, string NumeroExpediente, Guid? ConstanciaId, RespuestaEnCasilla? Respuesta = null,
-    EstadoDeMensaje? Correo = null, EstadoDeMensaje? Sms = null);
+    EstadoDeMensaje? Correo = null, EstadoDeMensaje? Sms = null, string TramiteNombre = "");
 
 /// <summary>
 /// Casos de uso del titular sobre las notificaciones de su casilla (FR-249, FR-294, PA-12). La notificación de otro titular o de

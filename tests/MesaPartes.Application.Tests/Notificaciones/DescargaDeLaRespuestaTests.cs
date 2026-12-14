@@ -99,6 +99,55 @@ public sealed class DescargaDeLaRespuestaTests
         Assert.True(descarga.EsExito, descarga.Error?.Codigo);
     }
 
+    // T497 (FR-316, FR-317): el titular recibe el entregable con la hoja de firma y no el original.
+
+    private static readonly byte[] PdfEntregable = Encoding.ASCII.GetBytes("%PDF-1.7\nentregable con hoja de firma\n%%EOF");
+
+    private void Entregar(Adjunto respuesta)
+    {
+        var notificacion = Guid.NewGuid();
+        var clave = $"instituciones/{Institucion:D}/expedientes/{_expediente.Id:D}/{notificacion:D}";
+        _repositorio.DocumentosNotificados[_expediente.Id] = respuesta.Id;
+        _repositorio.Entregables[_expediente.Id] = new EntregableDeRespuesta(notificacion, clave);
+        _almacen.Objetos[clave] = PdfEntregable;
+    }
+
+    [Fact]
+    public async Task El_titular_descarga_el_entregable_de_la_respuesta_notificada_y_no_el_original()
+    {
+        var respuesta = Respuesta();
+        Entregar(respuesta);
+
+        var descarga = await DescargarAsync(_titular, [Roles.Administrado], respuesta);
+
+        Assert.True(descarga.EsExito, descarga.Error?.Codigo);
+        Assert.Equal(PdfEntregable, descarga.Valor.Contenido);
+        Assert.Equal("Certificado.pdf", descarga.Valor.NombreDeArchivo);
+    }
+
+    [Fact]
+    public async Task El_personal_sigue_descargando_el_original_aunque_haya_entregable()
+    {
+        var respuesta = Respuesta();
+        Entregar(respuesta);
+
+        var descarga = await DescargarAsync(Guid.NewGuid(), [Roles.MesaDePartes], respuesta);
+
+        Assert.True(descarga.EsExito, descarga.Error?.Codigo);
+        Assert.Equal(Pdf, descarga.Valor.Contenido);
+    }
+
+    [Fact]
+    public async Task Una_respuesta_notificada_antes_del_entregable_se_descarga_como_el_original()
+    {
+        var respuesta = Respuesta();
+        _repositorio.DocumentosNotificados[_expediente.Id] = respuesta.Id;
+
+        var descarga = await DescargarAsync(_titular, [Roles.Administrado], respuesta);
+
+        Assert.Equal(Pdf, descarga.Valor.Contenido);
+    }
+
     [Fact]
     public async Task El_titular_sigue_descargando_sus_propios_documentos()
     {

@@ -236,6 +236,17 @@ public sealed class RepositorioDeExpedientes(MesaPartesDbContext db) : Applicati
             .Select(n => n.AdjuntoId)
             .SingleOrDefaultAsync(cancelacion);
 
+    /// <summary>El PDF entregable de la respuesta notificada (T497); nulo si no se notificó o no tiene entregable.</summary>
+    public async Task<Application.Expedientes.EntregableDeRespuesta?> EntregableNotificadoAsync(Guid expedienteId, CancellationToken cancelacion)
+    {
+        var entregable = await db.Set<Domain.Notificaciones.NotificacionDeCasilla>().AsNoTracking()
+            .Where(n => n.ExpedienteId == expedienteId && n.Tipo == Domain.Notificaciones.TipoDeNotificacion.Respuesta
+                && n.EntregableClaveObjeto != null)
+            .Select(n => new { n.Id, Clave = n.EntregableClaveObjeto! })
+            .SingleOrDefaultAsync(cancelacion);
+        return entregable is null ? null : new Application.Expedientes.EntregableDeRespuesta(entregable.Id, entregable.Clave);
+    }
+
     /// <summary>Notificaciones de la institución activa por identificador, para las constancias de notificación (enmienda 20).</summary>
     public async Task<IReadOnlyDictionary<Guid, Domain.Notificaciones.NotificacionDeCasilla>> NotificacionesAsync(
         IReadOnlyCollection<Guid> notificacionIds, CancellationToken cancelacion)

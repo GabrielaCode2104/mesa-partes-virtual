@@ -308,6 +308,8 @@ describe('PantallaDeCasilla (pantalla 4)', () => {
       ...OBSERVACION_SIN_LEER,
       tipo: 'respuesta',
       titulo: 'Respuesta del expediente 2026-000001',
+      tramiteNombre: 'Certificado de estudios',
+      documentoNombre: 'Certificado_2026-000001.pdf',
       resultado: 'aprobado',
       plazoConfirmacionHasta: '2026-12-08T13:00:00Z',
       diasHabilesRestantes: 5,
@@ -315,12 +317,79 @@ describe('PantallaDeCasilla (pantalla 4)', () => {
     const api = mostrar({ [NOTIFICACIONES]: () => Response.json({ notificaciones: [respuesta], sinLeer: 1 }) })
 
     await usuario.click(await screen.findByRole('tab', { name: /Avisos/ }))
-    await usuario.click(await screen.findByRole('button', { name: 'Abrir la respuesta del expediente 2026-000001' }))
+    await usuario.click(await screen.findByRole('button', { name: 'Abrir la respuesta de Certificado de estudios, expediente 2026-000001' }))
 
     await waitFor(() => expect(screen.getByTestId('ruta')).toHaveTextContent('/casilla/notificaciones/n1'))
     expect(api.veces(ABRIR)).toBe(0)
-    // La lista de la casilla no adelanta el resultado: se lee al abrir la notificación.
-    expect(document.body).not.toHaveTextContent(/aprobad|denegad/i)
+  })
+
+  // ---------- T497 (enmienda 32, FR-317): la tarjeta de la respuesta ----------
+
+  const RESPUESTA_APROBADA = {
+    ...OBSERVACION_SIN_LEER,
+    tipo: 'respuesta',
+    titulo: 'Respuesta del expediente 2026-000001',
+    tramiteNombre: 'Certificado de estudios',
+    documentoNombre: 'Certificado_2026-000001.pdf',
+    resultado: 'aprobado',
+    depositadaEn: '2026-12-02T15:00:00Z',
+  }
+
+  it('T497: la tarjeta de la respuesta se titula con el trámite y muestra el resultado, el documento y la fecha', async () => {
+    const usuario = userEvent.setup()
+    mostrar({ [NOTIFICACIONES]: () => Response.json({ notificaciones: [RESPUESTA_APROBADA], sinLeer: 1 }) })
+
+    await usuario.click(await screen.findByRole('tab', { name: /Avisos/ }))
+
+    const tarjeta = within(await screen.findByRole('list', { name: 'Sus avisos' })).getByRole('listitem')
+    expect(within(tarjeta).getByText('Certificado de estudios', { selector: 'p' })).toBeInTheDocument()
+    expect(tarjeta).toHaveTextContent('Aprobado')
+    expect(tarjeta).toHaveTextContent('Certificado_2026-000001.pdf')
+    expect(tarjeta).toHaveTextContent('Depositada el 02/12/2026')
+    expect(tarjeta).not.toHaveTextContent('Respuesta del expediente')
+  })
+
+  it('T497: una respuesta denegada muestra Denegado', async () => {
+    const usuario = userEvent.setup()
+    const denegada = { ...RESPUESTA_APROBADA, resultado: 'denegado', motivoDenegacion: 'Falta regularizar las notas.' }
+    mostrar({ [NOTIFICACIONES]: () => Response.json({ notificaciones: [denegada], sinLeer: 1 }) })
+
+    await usuario.click(await screen.findByRole('tab', { name: /Avisos/ }))
+
+    const tarjeta = within(await screen.findByRole('list', { name: 'Sus avisos' })).getByRole('listitem')
+    expect(tarjeta).toHaveTextContent('Denegado')
+    expect(tarjeta).not.toHaveTextContent('Aprobado')
+  })
+
+  it('T497: dos respuestas de expedientes distintos ya no se llaman igual', async () => {
+    const usuario = userEvent.setup()
+    const otra = {
+      ...RESPUESTA_APROBADA,
+      id: 'n2',
+      numeroExpediente: '2026-000002',
+      expedienteId: 'e2',
+      tramiteNombre: 'Constancia de matrícula',
+      documentoNombre: 'Constancia_2026-000002.pdf',
+    }
+    mostrar({ [NOTIFICACIONES]: () => Response.json({ notificaciones: [RESPUESTA_APROBADA, otra], sinLeer: 2 }) })
+
+    await usuario.click(await screen.findByRole('tab', { name: /Avisos/ }))
+
+    const tarjetas = within(await screen.findByRole('list', { name: 'Sus avisos' })).getAllByRole('listitem')
+    expect(tarjetas[0]).toHaveTextContent('Certificado de estudios')
+    expect(tarjetas[1]).toHaveTextContent('Constancia de matrícula')
+    expect(screen.getByRole('button', { name: 'Abrir la respuesta de Certificado de estudios, expediente 2026-000001' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Abrir la respuesta de Constancia de matrícula, expediente 2026-000002' })).toBeInTheDocument()
+  })
+
+  it('T497: sin el nombre del trámite la tarjeta de la respuesta usa el título que envía el servidor', async () => {
+    const usuario = userEvent.setup()
+    const sinNombre = { ...RESPUESTA_APROBADA, tramiteNombre: undefined }
+    mostrar({ [NOTIFICACIONES]: () => Response.json({ notificaciones: [sinNombre], sinLeer: 1 }) })
+
+    await usuario.click(await screen.findByRole('tab', { name: /Avisos/ }))
+
+    expect(await screen.findByRole('button', { name: 'Abrir la respuesta del expediente 2026-000001' })).toBeInTheDocument()
   })
 
   // ---------- T366 (enmienda 9, FR-280): pestaña Documentos ----------

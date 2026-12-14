@@ -61,6 +61,8 @@ public sealed class RespuestaEnCasillaTests(AccesorioPostgres postgres) : IAsync
         Assert.Equal("respuesta", respuesta.GetProperty("tipo").GetString());
         Assert.Equal($"Respuesta del expediente {numero}", respuesta.GetProperty("titulo").GetString());
         Assert.Equal(expediente, respuesta.GetProperty("expedienteId").GetGuid());
+        Assert.False(string.IsNullOrWhiteSpace(respuesta.GetProperty("tramiteNombre").GetString())); // T497 (FR-317)
+        Assert.Equal("respuesta.pdf", respuesta.GetProperty("documentoNombre").GetString());
         Assert.Equal("aprobado", respuesta.GetProperty("resultado").GetString());
         Assert.False(respuesta.TryGetProperty("motivoDenegacion", out _));
         var adjunto = respuesta.GetProperty("adjunto");
@@ -144,7 +146,13 @@ public sealed class RespuestaEnCasillaTests(AccesorioPostgres postgres) : IAsync
         var despues = await DescargarAsync(expediente, documento);
 
         Assert.Equal(HttpStatusCode.OK, despues.StatusCode);
-        Assert.Equal(Certificado, await despues.Content.ReadAsByteArrayAsync(Ct));
+
+        // T497: el titular recibe el entregable (las páginas del original más la hoja de firma), no el original.
+        var contenido = await despues.Content.ReadAsByteArrayAsync(Ct);
+        Assert.NotEqual(Certificado, contenido);
+        using var flujo = new MemoryStream(contenido);
+        using var entregable = PdfSharp.Pdf.IO.PdfReader.Open(flujo, PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
+        Assert.Equal(2, entregable.PageCount);
     }
 
     [Fact]

@@ -173,6 +173,15 @@ public sealed class ServicioDeMisExpedientes(
         }
 
         var contenido = adjunto is null ? null : await almacen.LeerAsync(contexto.InstitucionId, adjunto.Id, adjunto.ClaveObjeto, cancelacion);
+
+        // T497 (FR-316): el titular recibe el entregable con la hoja de firma y no el original; el personal sigue viendo el original.
+        // Una respuesta notificada antes de T496 no tiene entregable y se entrega como estaba.
+        if (adjunto is { Rol: Domain.Documentos.RolDeAdjunto.Respuesta } && rolDelPersonal is null && contenido is not null
+            && await repositorio.EntregableNotificadoAsync(expedienteId, cancelacion) is { } entregable)
+        {
+            contenido = await almacen.LeerAsync(contexto.InstitucionId, entregable.NotificacionId, entregable.ClaveObjeto, cancelacion);
+        }
+
         if (adjunto is null || contenido is null)
         {
             return Resultado.Fallo<DocumentoDescargado>(DocumentoNoExiste);

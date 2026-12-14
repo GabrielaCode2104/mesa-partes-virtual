@@ -44,6 +44,9 @@ public sealed record ConstanciaDeExpediente(Constancia Constancia, Expediente Ex
 /// <summary>Documento descifrado listo para descargar.</summary>
 public sealed record DocumentoDescargado(byte[] Contenido, string TipoDeContenido, string NombreDeArchivo);
 
+/// <summary>El entregable guardado de una respuesta notificada: el id de la notificación (dato asociado del cifrado) y su clave.</summary>
+public sealed record EntregableDeRespuesta(Guid NotificacionId, string ClaveObjeto);
+
 /// <summary>
 /// Casos de uso del administrado sobre sus expedientes (FR-211, FR-214, FR-215, FR-233, FR-244). Un expediente de otro solicitante
 /// o de otra institución es <c>no_encontrado</c>, sin revelar si existe.
@@ -106,6 +109,12 @@ public interface IRepositorioDeExpedientes
     /// la respuesta todavía no se notificó (enmienda 23).
     /// </summary>
     Task<Guid?> DocumentoNotificadoAsync(Guid expedienteId, CancellationToken cancelacion);
+
+    /// <summary>
+    /// El PDF entregable de la respuesta notificada (T496, T497); nulo si no se notificó o se notificó antes de que existiera el
+    /// entregable, caso en el que el titular recibe el documento original.
+    /// </summary>
+    Task<EntregableDeRespuesta?> EntregableNotificadoAsync(Guid expedienteId, CancellationToken cancelacion);
 
     /// <summary>La observación pendiente del expediente, con el motivo descifrado; nula si no hay (T288).</summary>
     Task<Observacion?> ObservacionPendienteAsync(Guid expedienteId, CancellationToken cancelacion);

@@ -129,7 +129,8 @@ public sealed class NotificacionesTests
             Institucion, expediente, Guid.NewGuid(), documento.Id, NumeroDeExpediente.Crear(2026, 7),
             new DateTimeOffset(2026, 9, 4, 23, 40, 0, TimeSpan.Zero), Horario, new HashSet<DateOnly>()).Valor;
         _repositorio.Notificaciones.Add((titular, new NotificacionEnCasilla(
-            notificacion, "2026-000007", Guid.NewGuid(), new RespuestaEnCasilla(resultado, motivo, documento), correo, sms)));
+            notificacion, "2026-000007", Guid.NewGuid(), new RespuestaEnCasilla(resultado, motivo, documento), correo, sms,
+            TramiteNombre: "Certificado de estudios")));
         return notificacion;
     }
 
@@ -153,6 +154,32 @@ public sealed class NotificacionesTests
         Assert.Equal(2, vista.DiasHabilesRestantes); // jueves 10/09: quedan el viernes 11 y el lunes 14
         Assert.Equal("enviado", vista.AvisoCorreo);
         Assert.Equal("pendiente", vista.AvisoSms);
+    }
+
+    [Fact]
+    public async Task La_respuesta_trae_el_nombre_del_tramite_y_el_del_documento_para_la_tarjeta()
+    {
+        DepositarRespuesta(_titular, "aprobado", null, null, null);
+
+        var vista = Assert.Single((await _notificaciones.ListarAsync(_titular, null, 1, Ct)).Notificaciones);
+
+        Assert.Equal("Certificado de estudios", vista.TramiteNombre);
+        Assert.Equal("Certificado_2026-000007.pdf", vista.DocumentoNombre);
+    }
+
+    [Fact]
+    public async Task La_observacion_trae_el_nombre_del_tramite_y_no_trae_nombre_de_documento()
+    {
+        var observacion = NotificacionDeCasilla.DeObservacion(
+            Institucion, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), NumeroDeExpediente.Crear(2026, 8), Ahora, Horario,
+            new HashSet<DateOnly>()).Valor;
+        _repositorio.Notificaciones.Add((_titular, new NotificacionEnCasilla(
+            observacion, "2026-000008", null, TramiteNombre: "Constancia de matrícula")));
+
+        var vista = Assert.Single((await _notificaciones.ListarAsync(_titular, null, 1, Ct)).Notificaciones);
+
+        Assert.Equal("Constancia de matrícula", vista.TramiteNombre);
+        Assert.Null(vista.DocumentoNombre);
     }
 
     [Fact]

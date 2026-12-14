@@ -71,6 +71,12 @@ internal sealed class RepositorioDeExpedientesFalso : IRepositorioDeExpedientes
     public Task<Guid?> DocumentoNotificadoAsync(Guid expedienteId, CancellationToken cancelacion)
         => Task.FromResult(DocumentosNotificados.TryGetValue(expedienteId, out var adjunto) ? (Guid?)adjunto : null);
 
+    /// <summary>El entregable de la respuesta notificada de cada expediente (T497).</summary>
+    public Dictionary<Guid, EntregableDeRespuesta> Entregables { get; } = [];
+
+    public Task<EntregableDeRespuesta?> EntregableNotificadoAsync(Guid expedienteId, CancellationToken cancelacion)
+        => Task.FromResult(Entregables.TryGetValue(expedienteId, out var entregable) ? entregable : null);
+
     /// <summary>Observaciones visibles; las pruebas de subsanación comparten la lista del repositorio de gestión (T288).</summary>
     public List<Observacion> Observaciones { get; set; } = [];
 

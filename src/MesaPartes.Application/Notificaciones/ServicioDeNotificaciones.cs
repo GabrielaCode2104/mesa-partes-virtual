@@ -87,7 +87,9 @@ public sealed class ServicioDeNotificaciones(
             Adjunto: respuesta is null ? null : DelDocumento(respuesta.Documento),
             DiasHabilesRestantes: diasRestantes,
             AvisoCorreo: AvisosDeNotificacion.Estado(encontrada.Correo),
-            AvisoSms: AvisosDeNotificacion.Estado(encontrada.Sms));
+            AvisoSms: AvisosDeNotificacion.Estado(encontrada.Sms),
+            TramiteNombre: encontrada.TramiteNombre,
+            DocumentoNombre: respuesta?.Documento.NombreOriginalEnClaro);
     }
 
     private static AdjuntoVista DelDocumento(Adjunto documento)

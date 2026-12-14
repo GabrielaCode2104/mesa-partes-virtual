@@ -65,7 +65,8 @@ public sealed class RepositorioDeNotificaciones(MesaPartesDbContext db) : IRepos
             .Select(n => new
             {
                 Notificacion = n,
-                Numero = db.Set<Expediente>().Where(e => e.Id == n.ExpedienteId).Select(e => new { e.Anio, e.Numero }).Single(),
+                Numero = db.Set<Expediente>().Where(e => e.Id == n.ExpedienteId)
+                    .Select(e => new { e.Anio, e.Numero, e.TramiteCongelado }).Single(),
                 ConstanciaId = db.Set<Constancia>()
                     .Where(c => c.Tipo == TipoDeConstancia.Notificacion && c.ReferenciaId == n.Id)
                     .Select(c => (Guid?)c.Id)
@@ -79,7 +80,8 @@ public sealed class RepositorioDeNotificaciones(MesaPartesDbContext db) : IRepos
         return [.. filas.Select(f => new NotificacionEnCasilla(
             f.Notificacion, NumeroDeExpediente.Crear(f.Numero.Anio, f.Numero.Numero).ToString(), f.ConstanciaId,
             respuestas.GetValueOrDefault(f.Notificacion.Id),
-            EstadoDeLosAvisos.De(estados, f.Notificacion.MensajeCorreoId), EstadoDeLosAvisos.De(estados, f.Notificacion.MensajeSmsId)))];
+            EstadoDeLosAvisos.De(estados, f.Notificacion.MensajeCorreoId), EstadoDeLosAvisos.De(estados, f.Notificacion.MensajeSmsId),
+            f.Numero.TramiteCongelado.Nombre))];
     }
 
     /// <summary>

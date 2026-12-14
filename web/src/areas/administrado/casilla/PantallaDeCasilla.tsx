@@ -211,14 +211,29 @@ function Avisos({ cliente }: { cliente: typeof clienteDeApi }) {
         </Aviso>
       ) : null}
       <ul aria-label="Sus avisos" className="flex flex-col gap-2">
-        {consulta.data.notificaciones.map((notificacion) => (
+        {consulta.data.notificaciones.map((notificacion) => {
+          // T497 (FR-317): la respuesta se titula con el trámite, así dos respuestas de expedientes distintos no se llaman igual.
+          const respuestaDelTramite = notificacion.tipo === 'respuesta' && notificacion.tramiteNombre ? notificacion.tramiteNombre : undefined
+          const titulo = respuestaDelTramite ?? notificacion.titulo
+          const nombreDelBoton = respuestaDelTramite
+            ? `Abrir la respuesta de ${respuestaDelTramite}, expediente ${notificacion.numeroExpediente ?? ''}`
+            : `Abrir la ${notificacion.titulo.charAt(0).toLowerCase()}${notificacion.titulo.slice(1)}`
+          return (
           <li key={notificacion.id} className="flex flex-col gap-1 rounded-tarjeta border border-filete bg-papel-claro px-3 py-3">
             <div className="flex items-start justify-between gap-2">
-              <p className="font-titulo text-lg">{notificacion.titulo}</p>
+              <p className="font-titulo text-lg">{titulo}</p>
               {notificacion.primeraLecturaEn === undefined ? <Sello tono="aviso">Sin leer</Sello> : null}
             </div>
+            {respuestaDelTramite && notificacion.resultado ? (
+              <p className="text-base font-semibold">{notificacion.resultado === 'aprobado' ? 'Aprobado' : 'Denegado'}</p>
+            ) : null}
+            {respuestaDelTramite && notificacion.documentoNombre ? <p className="text-base">{notificacion.documentoNombre}</p> : null}
             {notificacion.numeroExpediente ? <p className="text-base">{`Expediente ${notificacion.numeroExpediente}`}</p> : null}
-            <p className="text-sm text-tinta-suave">{`Depositada el ${fechaYHoraDeLima(notificacion.depositadaEn)}`}</p>
+            <p className="text-sm text-tinta-suave">
+              {respuestaDelTramite
+                ? `Depositada el ${fechaDeLima(notificacion.depositadaEn)}`
+                : `Depositada el ${fechaYHoraDeLima(notificacion.depositadaEn)}`}
+            </p>
             {notificacion.surteEfectoEn === undefined ? null : (
               <p className="text-sm text-tinta-suave">{`Surte efecto el ${fechaYHoraDeLima(notificacion.surteEfectoEn)}`}</p>
             )}
@@ -229,13 +244,14 @@ function Avisos({ cliente }: { cliente: typeof clienteDeApi }) {
               variante="secundario"
               className="self-start"
               disabled={abrir.isPending}
-              aria-label={`Abrir la ${notificacion.titulo.charAt(0).toLowerCase()}${notificacion.titulo.slice(1)}`}
+              aria-label={nombreDelBoton}
               onClick={() => abrirNotificacion(notificacion)}
             >
               Abrir
             </Boton>
           </li>
-        ))}
+          )
+        })}
       </ul>
     </div>
   )
