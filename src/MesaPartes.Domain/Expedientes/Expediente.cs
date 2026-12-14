@@ -648,6 +648,13 @@ public sealed class Expediente : IPerteneceAInstitucion
             return Invalido("El tipo de devolución no es válido. Elija corrección o complemento.");
         }
 
+        // Enmienda 32 (FR-318): firmada la respuesta no se devuelve; no cambia nada, ni el expediente ni la firma.
+        if (Estado == EstadoDeExpediente.Resuelto)
+        {
+            return Resultado.Fallo<CambioDeGestion>(ErrorDeDominio.Conflicto(
+                "respuesta_ya_firmada", "La respuesta ya está firmada y no puede devolverse. Recargue el expediente para ver su estado."));
+        }
+
         if (tipo == TipoDeDevolucion.Complemento && actor.Rol != Roles.Director)
         {
             return SinPermiso("Solo el director pide un complemento antes de firmar.");

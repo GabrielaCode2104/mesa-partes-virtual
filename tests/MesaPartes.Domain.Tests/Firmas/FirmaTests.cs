@@ -1,3 +1,4 @@
+using MesaPartes.Domain.Compartido;
 using MesaPartes.Domain.Documentos;
 using MesaPartes.Domain.Expedientes;
 using MesaPartes.Domain.Firmas;
@@ -303,28 +304,25 @@ public class FirmaTests
     }
 
     [Fact]
-    public void Devolver_un_resuelto_para_corregir_vuelve_a_la_atencion_de_la_misma_persona_y_conserva_la_firma_anterior()
+    public void Devolver_un_resuelto_responde_respuesta_ya_firmada_y_no_cambia_nada()
     {
         var expediente = Presentar();
         var responsable = ParaAprobacion(expediente);
         var anterior = expediente.Resolver(Director(), ResultadoDeFirma.Aprobado, null, Documento(expediente, Certificado), 6, Lima(4, 10))
             .Valor.Firma!;
-        var huellaAnterior = anterior.Sha256;
+        var version = expediente.Version;
 
-        var devuelto = expediente.Devolver(responsable, "El certificado tiene un error en el grado.", [], 7, Lima(4, 11));
+        foreach (var actor in new[] { responsable, Director() })
+        {
+            var devuelto = expediente.Devolver(actor, "El certificado tiene un error en el grado.", [], 7, Lima(4, 11));
 
-        Assert.True(devuelto.EsExito);
-        Assert.Equal(EstadoDeExpediente.EnAtencion, expediente.Estado);
-        Assert.Equal(Secretaria, expediente.AreaActualId);
-        Assert.Equal(responsable.Id, expediente.PersonaAsignadaId);
+            Assert.True(devuelto.EsFallo);
+            Assert.Equal("respuesta_ya_firmada", devuelto.Error!.Codigo);
+            Assert.Equal(TipoDeError.Conflicto, devuelto.Error.Tipo);
+        }
 
-        Assert.True(expediente.EnviarAAprobacion(responsable, true, 8, Lima(4, 12)).EsExito);
-        var nueva = expediente.Resolver(Director(), ResultadoDeFirma.Aprobado, null, Documento(expediente, CertificadoCorregido), 9,
-            Lima(4, 13)).Valor.Firma!;
-
-        Assert.NotEqual(anterior.Id, nueva.Id);
-        Assert.Equal(ReglasDeDocumentos.Huella(CertificadoCorregido), nueva.Sha256);
-        Assert.Equal(huellaAnterior, anterior.Sha256);
+        Assert.Equal(EstadoDeExpediente.Resuelto, expediente.Estado);
+        Assert.Equal(version, expediente.Version);
         Assert.Equal(Lima(4, 10), anterior.FirmadoEn);
     }
 

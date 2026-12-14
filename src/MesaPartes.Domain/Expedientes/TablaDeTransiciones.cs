@@ -98,8 +98,7 @@ public static class TablaDeTransiciones
 
         filas.AddRange(Notificadores.Select(rol =>
             new Transicion(EstadoDeExpediente.Resuelto, AccionDeTransicion.Notificar, rol, [EstadoDeExpediente.Notificado])));
-        filas.AddRange(Personal.Select(rol =>
-            new Transicion(EstadoDeExpediente.Resuelto, AccionDeTransicion.Devolver, rol, [EstadoDeExpediente.EnAtencion])));
+        // Enmienda 32 (FR-318): un expediente resuelto ya no se devuelve; la respuesta firmada no se corrige ni se vuelve a firmar.
         filas.AddRange(Personal.Select(rol =>
             new Transicion(EstadoDeExpediente.Notificado, AccionDeTransicion.Archivar, rol, [EstadoDeExpediente.Archivado])));
         return filas;

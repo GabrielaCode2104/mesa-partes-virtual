@@ -68,7 +68,7 @@ public sealed class ResolverEndpointTests(AccesorioPostgres postgres) : IAsyncLi
         Assert.Equal(Huella(Certificado), firma.GetProperty("sha256").GetString());
         Assert.True(firma.GetProperty("documentoIntegro").GetBoolean());
         Assert.Equal(Huella(Certificado), firma.GetProperty("sha256Actual").GetString());
-        Assert.Equal(["devolver"], cuerpo.GetProperty("accionesPermitidas").EnumerateArray().Select(a => a.GetString()));
+        Assert.Empty(cuerpo.GetProperty("accionesPermitidas").EnumerateArray()); // T490: tras firmar ya no se devuelve
         Assert.Equal("resuelto", cuerpo.GetProperty("movimientos").EnumerateArray().Last().GetProperty("accion").GetString());
 
         Assert.Equal(1, await _escenario.ContarAsync($"SELECT count(*) FROM firmas WHERE expediente_id = '{expediente}' AND firmante_id = '{_director.Id}'"));
@@ -217,25 +217,18 @@ public sealed class ResolverEndpointTests(AccesorioPostgres postgres) : IAsyncLi
     // ---------- devolver y volver a firmar ----------
 
     [Fact]
-    public async Task Devolver_un_resuelto_conserva_la_firma_y_la_nueva_decision_firma_el_documento_corregido()
+    public async Task Devolver_un_resuelto_responde_409_respuesta_ya_firmada_y_conserva_la_unica_firma()
     {
         var (expediente, version) = await ParaAprobacionAsync();
         await ResolverAsync(expediente, new { versionEsperada = version, resultado = "aprobado" });
 
         var devuelto = await _siembra.AccionAsync(expediente, "devolver",
             new { versionEsperada = version + 1, motivo = "El certificado tiene un error en el grado." }, _siembra.CookieDeResponsable);
-        Assert.Equal(HttpStatusCode.OK, devuelto.StatusCode);
-        var cuerpo = await EscenarioDeInvitaciones.JsonAsync(devuelto);
-        Assert.Equal("en_atencion", cuerpo.GetProperty("estado").GetString());
-        Assert.False(cuerpo.TryGetProperty("firma", out _));
 
-        var nuevaVersion = await AdjuntarYEnviarAsync(expediente, Corregido, cuerpo.GetProperty("version").GetInt32());
-        var otra = await ResolverAsync(expediente, new { versionEsperada = nuevaVersion, resultado = "aprobado" });
-
-        Assert.Equal(HttpStatusCode.OK, otra.StatusCode);
-        Assert.Equal(Huella(Corregido), (await EscenarioDeInvitaciones.JsonAsync(otra)).GetProperty("firma").GetProperty("sha256").GetString());
-        Assert.Equal(2, await _escenario.ContarAsync($"SELECT count(*) FROM firmas WHERE expediente_id = '{expediente}'"));
-        Assert.Equal(1, await _escenario.ContarAsync($"SELECT count(*) FROM firmas WHERE expediente_id = '{expediente}' AND sha256 = '{Huella(Certificado)}'"));
+        Assert.Equal(HttpStatusCode.Conflict, devuelto.StatusCode);
+        Assert.Equal("respuesta_ya_firmada", (await EscenarioDeInvitaciones.JsonAsync(devuelto)).GetProperty("codigo").GetString());
+        Assert.Equal("resuelto", (await ObtenerAsync(expediente)).GetProperty("estado").GetString());
+        Assert.Equal(1, await _escenario.ContarAsync($"SELECT count(*) FROM firmas WHERE expediente_id = '{expediente}'"));
     }
 
     [Fact]

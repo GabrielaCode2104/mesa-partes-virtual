@@ -59,7 +59,6 @@ public class TablaDeTransicionesTests
 
         foreach (var rol in Personal)
         {
-            tabla[(EstadoDeExpediente.Resuelto, AccionDeTransicion.Devolver, rol)] = [EstadoDeExpediente.EnAtencion];
             tabla[(EstadoDeExpediente.Notificado, AccionDeTransicion.Archivar, rol)] = [EstadoDeExpediente.Archivado];
         }
 

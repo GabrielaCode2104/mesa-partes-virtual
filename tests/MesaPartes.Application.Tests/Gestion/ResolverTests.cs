@@ -140,7 +140,7 @@ public sealed class ResolverTests
     }
 
     [Fact]
-    public async Task La_vista_del_expediente_resuelto_trae_la_firma_verificada_y_el_director_solo_puede_devolver()
+    public async Task La_vista_del_expediente_resuelto_trae_la_firma_verificada_y_ya_no_se_puede_devolver()
     {
         await ParaAprobacionAsync();
 
@@ -154,7 +154,7 @@ public sealed class ResolverTests
         Assert.Equal(ReglasDeDocumentos.Huella(Certificado), firma.Sha256);
         Assert.True(firma.DocumentoIntegro);
         Assert.Equal(firma.Sha256, firma.Sha256Actual);
-        Assert.Equal([AccionDeTransicion.Devolver], vista.AccionesPermitidas);
+        Assert.Empty(vista.AccionesPermitidas); // T490 (FR-318): firmada la respuesta, el director ya no devuelve
         Assert.DoesNotContain(CatalogoDeAcciones.FirmaAlteracionDetectada, Acciones());
     }
 
@@ -358,29 +358,40 @@ public sealed class ResolverTests
     }
 
     [Fact]
-    public async Task Devolver_un_resuelto_para_corregir_vuelve_a_la_misma_persona_conserva_la_firma_y_la_nueva_decision_firma_otra_vez()
+    public async Task Devolver_un_resuelto_responde_respuesta_ya_firmada_y_no_cambia_el_expediente_ni_la_firma()
     {
         await ParaAprobacionAsync();
         await ResolverAsync(ResultadoDeFirma.Aprobado);
         var anterior = Assert.Single(_repositorio.Firmas);
+        var version = _expediente.Version;
+        var movimientos = _repositorio.Movimientos.Count;
 
-        var devuelto = await _gestion.DevolverAsync(_responsable.Id, _responsable.Rol, _expediente.Id,
-            new EntradaConMotivo(_expediente.Version, "El certificado tiene un error en el grado."), Ct);
+        foreach (var actor in new[] { _responsable, _director })
+        {
+            var devuelto = await _gestion.DevolverAsync(actor.Id, actor.Rol, _expediente.Id,
+                new EntradaConMotivo(_expediente.Version, "El certificado tiene un error en el grado."), Ct);
 
-        Assert.True(devuelto.EsExito, devuelto.Error?.Codigo);
-        Assert.Equal(EstadoDeExpediente.EnAtencion, _expediente.Estado);
-        Assert.Equal(AreaSecretaria, _expediente.AreaActualId);
-        Assert.Equal(_responsable.Id, _expediente.PersonaAsignadaId);
-        Assert.Null(devuelto.Valor.Firma);
+            Assert.Equal("respuesta_ya_firmada", devuelto.Error!.Codigo);
+            Assert.Equal(TipoDeError.Conflicto, devuelto.Error.Tipo);
+        }
+
+        Assert.Equal(EstadoDeExpediente.Resuelto, _expediente.Estado);
+        Assert.Equal(version, _expediente.Version);
+        Assert.Equal(movimientos, _repositorio.Movimientos.Count);
         Assert.Same(anterior, Assert.Single(_repositorio.Firmas));
+    }
 
-        await AdjuntarYEnviarAsync(CertificadoCorregido);
-        var otra = await ResolverAsync(ResultadoDeFirma.Aprobado);
+    [Fact]
+    public async Task Antes_de_firmar_el_director_si_devuelve_con_motivo_y_sin_motivo_se_rechaza()
+    {
+        await ParaAprobacionAsync();
 
-        Assert.True(otra.EsExito, otra.Error?.Codigo);
-        Assert.Equal(2, _repositorio.Firmas.Count);
-        Assert.Equal(ReglasDeDocumentos.Huella(Certificado), anterior.Sha256);
-        Assert.Equal(ReglasDeDocumentos.Huella(CertificadoCorregido), otra.Valor.Firma!.Sha256);
-        Assert.True(otra.Valor.Firma.DocumentoIntegro);
+        var sinMotivo = await _gestion.DevolverAsync(_director.Id, _director.Rol, _expediente.Id, new EntradaConMotivo(_expediente.Version, " "), Ct);
+        var conMotivo = await _gestion.DevolverAsync(_director.Id, _director.Rol, _expediente.Id,
+            new EntradaConMotivo(_expediente.Version, "Falta el sello."), Ct);
+
+        Assert.Equal("validacion", sinMotivo.Error!.Codigo);
+        Assert.True(conMotivo.EsExito, conMotivo.Error?.Codigo);
+        Assert.Equal(EstadoDeExpediente.EnAtencion, _expediente.Estado);
     }
 }

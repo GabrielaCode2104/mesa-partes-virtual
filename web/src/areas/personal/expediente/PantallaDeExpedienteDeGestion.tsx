@@ -117,9 +117,9 @@ function Contenido({
     archivarNotificado: acciones.includes('archivar') && expediente.estado === 'notificado',
   }
   const hayAcciones = Object.values(ofrece).some(Boolean)
-  // Un resuelto vuelve al área que preparó la respuesta para corregirla y volver a firmarla (FR-302).
-  const corregirRespuesta = expediente.estado === 'resuelto'
-  const textoDeDevolver = corregirRespuesta ? 'Devolver para corregir la respuesta' : 'Devolver al área anterior'
+  // Enmienda 32 (FR-318): firmada la respuesta ya no se devuelve; el botón queda deshabilitado y dice por qué.
+  const respuestaFirmada = expediente.estado === 'resuelto'
+  const textoDeDevolver = 'Devolver al área anterior'
 
   /** Con la respuesta de la acción el expediente queda al día sin volver a pedirlo, y las bandejas ya se invalidaron. */
   function alTerminar(mensaje: string) {
@@ -343,7 +343,15 @@ function Contenido({
               Enviar a aprobación
             </Boton>
           ) : null}
-          {ofrece.devolver ? (
+          {respuestaFirmada ? (
+            <>
+              <Boton variante="secundario" disabled aria-describedby="razon-devolver">
+                {textoDeDevolver}
+              </Boton>
+              <p id="razon-devolver">La respuesta ya está firmada y no puede devolverse.</p>
+            </>
+          ) : null}
+          {ofrece.devolver && !respuestaFirmada ? (
             <Boton
               variante="secundario"
               onClick={() => {
@@ -390,7 +398,7 @@ function Contenido({
               { expedienteId: expediente.id, versionEsperada: expediente.version, motivo },
               {
                 onSuccess: alTerminar(
-                  `Devolvió el expediente ${expediente.numero} ${corregirRespuesta ? 'para corregir la respuesta' : 'al área anterior'}.`,
+                  `Devolvió el expediente ${expediente.numero} al área anterior.`,
                 ),
               },
             )

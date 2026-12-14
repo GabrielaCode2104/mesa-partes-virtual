@@ -164,14 +164,17 @@ public class NotificarYArchivarTests
     {
         var expediente = Presentar();
         var firma = Resuelto(expediente);
-        Assert.True(expediente.Devolver(ResponsableDe(Secretaria), "El certificado tiene un error.", [], 7, Lima(4, 11)).EsExito);
+
+        // T490: un resuelto ya no vuelve a atención por la vía de negocio; el estado se fuerza solo para probar la guarda de Notificar.
+        typeof(Expediente).GetProperty(nameof(Expediente.Estado))!.GetSetMethod(true)!.Invoke(expediente, [EstadoDeExpediente.EnAtencion]);
+        var estado = expediente.Estado;
         var version = expediente.Version;
 
         var cambio = Notificar(expediente, Mesa(), firma, Lima(7, 10), secuencia: 8);
 
         Assert.True(cambio.EsFallo);
         Assert.Equal("transicion_no_permitida", cambio.Error!.Codigo);
-        SinCambios(expediente, EstadoDeExpediente.EnAtencion, version);
+        SinCambios(expediente, estado, version);
     }
 
     [Fact]

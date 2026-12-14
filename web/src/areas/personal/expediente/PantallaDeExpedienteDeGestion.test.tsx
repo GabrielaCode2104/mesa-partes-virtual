@@ -355,30 +355,18 @@ describe('PantallaDeExpedienteDeGestion (pantalla 55)', () => {
     const enlace = await screen.findByRole('link', { name: 'Notificar al administrado' })
     expect(enlace).toHaveAttribute('href', '/institucion/expedientes/e1/notificar')
     expect(enlace).not.toHaveAttribute('target')
-    expect(screen.getByRole('button', { name: 'Devolver para corregir la respuesta' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Devolver al área anterior' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Devolver para corregir la respuesta' })).not.toBeInTheDocument()
   })
 
-  it('resuelto, quien no puede notificar no ve el enlace pero sí puede devolver para corregir la respuesta', async () => {
-    mostrar(() => expedienteResuelto({ accionesPermitidas: ['devolver'] }))
+  // T490 (enmienda 32, FR-318): firmada la respuesta ya no se devuelve; el botón queda deshabilitado y dice por qué.
+  it('resuelto, «Devolver al área anterior» está deshabilitado y explica que la respuesta ya está firmada', async () => {
+    mostrar(() => expedienteResuelto({ accionesPermitidas: [] }))
 
-    expect(await screen.findByRole('button', { name: 'Devolver para corregir la respuesta' })).toBeInTheDocument()
+    const boton = await screen.findByRole('button', { name: 'Devolver al área anterior' })
+    expect(boton).toBeDisabled()
+    expect(boton).toHaveAccessibleDescription('La respuesta ya está firmada y no puede devolverse.')
+    expect(screen.queryByRole('button', { name: 'Devolver para corregir la respuesta' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Notificar al administrado' })).not.toBeInTheDocument()
-  })
-
-  it('devolver un resuelto pide el motivo, lo envía con la versión y avisa que vuelve para corregir la respuesta (FR-302)', async () => {
-    const usuario = userEvent.setup()
-    const api = mostrar(() => expedienteParaNotificar(), {
-      [DEVOLVER]: () => Response.json(EN_ATENCION({ version: 7, accionesPermitidas: [] })),
-    })
-
-    await usuario.click(await screen.findByRole('button', { name: 'Devolver para corregir la respuesta' }))
-    const dialogo = screen.getByRole('dialog', { name: 'Devolver para corregir la respuesta' })
-    await usuario.type(within(dialogo).getByLabelText('Motivo'), 'Falta el sello de la institución.')
-    await usuario.click(within(dialogo).getByRole('button', { name: 'Devolver' }))
-
-    expect(await screen.findByText('Devolvió el expediente 2026-000007 para corregir la respuesta.')).toBeInTheDocument()
-    expect(await api.cuerpoDe(DEVOLVER)).toEqual({ versionEsperada: 6, motivo: 'Falta el sello de la institución.' })
   })
 
   it('notificado, ve «Ver la notificación» y «Archivar el expediente»', async () => {
