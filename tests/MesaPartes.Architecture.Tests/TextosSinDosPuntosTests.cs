@@ -5,7 +5,9 @@ namespace MesaPartes.Architecture.Tests;
 /// <summary>
 /// T372, RNF-29 a (observación 10): ningún texto que ve una persona usa dos puntos ni punto y coma dentro de una oración. Revisa los
 /// mensajes de la API (errores de dominio y de aplicación), las plantillas de correo y SMS y la página del simulador de pago.
-/// Valen las horas (3:27), las direcciones que siguen a los dos puntos y los rótulos (el texto termina en «:»).
+/// Valen las horas (3:27) y los rótulos (el texto termina en «:»). Desde la enmienda 31 (T482) ya no valen los dos puntos antes de
+/// una dirección: el enlace va sin dos puntos delante. El texto ya renderizado de cada plantilla se revisa aparte, en
+/// <c>PlantillasSinDosPuntosTests</c> de Application.Tests, porque un texto armado con varias cadenas escapa a este barrido.
 /// No se revisan los comentarios, las excepciones, los registros de diagnóstico ni la salida de los comandos de consola.
 /// </summary>
 public sealed partial class TextosSinDosPuntosTests
@@ -22,10 +24,6 @@ public sealed partial class TextosSinDosPuntosTests
     /// <summary>Dos puntos seguidos de más texto o punto y coma seguido de más texto (no cuenta el «;» final de un texto).</summary>
     [GeneratedRegex(@";\s+\S|:\s+\S")]
     private static partial Regex Puntuacion();
-
-    /// <summary>Dos puntos que preceden a una dirección (enlace) que se inserta en el texto.</summary>
-    [GeneratedRegex(@":\s+\{\}\s*$")]
-    private static partial Regex DireccionAlFinal();
 
     /// <summary>Tipo de contenido de una respuesta HTTP (<c>text/html; charset=utf-8</c>), que no es un texto para una persona.</summary>
     [GeneratedRegex(@"^[\w.+-]+/[\w.+-]+;\s*charset=[\w-]+$")]
@@ -102,8 +100,6 @@ public sealed partial class TextosSinDosPuntosTests
         // Cada elemento HTML es un texto aparte, así «Elija el resultado:» antes de una lista es un rótulo.
         return HtmlEtiqueta().Split(sinRotulo)
             .Select(segmento => segmento.Trim())
-            // Los dos puntos que preceden a una dirección insertada al final del texto (un enlace) valen.
-            .Select(segmento => DireccionAlFinal().Replace(segmento, string.Empty))
             .Any(segmento => Puntuacion().IsMatch(segmento));
     }
 

@@ -40,6 +40,9 @@ public static class PlantillasDeMensajes
         [Application.Gestion.PlantillasDeGestion.RespuestaNotificada] = ["numero", "surte_efecto"], // T444, sin el resultado ni el motivo
     };
 
+    /// <summary>Cada plantilla con los parámetros que exige; sirve para revisar el texto renderizado de todas (T482).</summary>
+    public static IReadOnlyDictionary<string, string[]> ParametrosDeCadaPlantilla => ParametrosObligatorios;
+
     /// <summary>Indica si la plantilla existe.</summary>
     public static bool Existe(string plantilla) => ParametrosObligatorios.ContainsKey(plantilla);
 
@@ -60,6 +63,10 @@ public static class PlantillasDeMensajes
         }
     }
 
+    /// <summary>Cierra una oración con punto sin duplicarlo cuando el texto ya termina en uno, como «8:00 a. m.» (T482).</summary>
+    private static string AlFinalDeLaOracion(string? texto)
+        => texto is null ? string.Empty : texto.EndsWith('.') ? texto : texto + ".";
+
     /// <summary>Renderiza la plantilla para un canal.</summary>
     public static MensajeRenderizado Renderizar(string plantilla, CanalDeMensaje canal, IReadOnlyDictionary<string, string> parametros)
     {
@@ -77,15 +84,15 @@ public static class PlantillasDeMensajes
             Invitacion => new MensajeRenderizado(
                 $"Invitación a {parametros["institucion"]}",
                 esSms
-                    ? $"Mesa de Partes Virtual: {parametros["institucion"]} le invita a activar su cuenta: {parametros["enlace"]}"
+                    ? $"Mesa de Partes Virtual: {parametros["institucion"]} le invita a activar su cuenta. Ingrese a este enlace {parametros["enlace"]}"
                     : $"{parametros["institucion"]} le invita a activar su cuenta en Mesa de Partes Virtual. " +
-                      $"Ingrese a este enlace en las próximas {parametros["horas"]} horas: {parametros["enlace"]}"),
+                      $"Tiene las próximas {parametros["horas"]} horas para activarla. Ingrese a este enlace {parametros["enlace"]}"),
             RestablecerContrasena => new MensajeRenderizado(
                 "Restablezca su contraseña",
                 esSms
-                    ? $"Mesa de Partes Virtual: restablezca su contraseña aquí: {parametros["enlace"]}"
-                    : $"Para restablecer su contraseña ingrese a este enlace en los próximos {parametros["minutos"]} minutos: " +
-                      $"{parametros["enlace"]}. Si usted no lo solicitó, ignore este mensaje."),
+                    ? $"Mesa de Partes Virtual: restablezca su contraseña desde este enlace {parametros["enlace"]}"
+                    : $"Para restablecer su contraseña, ingrese a este enlace {parametros["enlace"]} dentro de los próximos " +
+                      $"{parametros["minutos"]} minutos. Si usted no lo solicitó, ignore este mensaje."),
             ContrasenaCambiada => new MensajeRenderizado(
                 "Se cambió su contraseña",
                 esSms
@@ -126,12 +133,12 @@ public static class PlantillasDeMensajes
                 (esSms, parametros.TryGetValue("surte_efecto", out var efecto)) switch
                 {
                     (true, true) => $"Mesa de Partes Virtual: su expediente {parametros["numero"]} tiene una observación. Revísela en su " +
-                                    $"casilla. La notificación surte efecto el {efecto}.",
+                                    $"casilla. La notificación surte efecto el {AlFinalDeLaOracion(efecto)}",
                     (true, false) => $"Mesa de Partes Virtual: su expediente {parametros["numero"]} tiene una observación. Revísela en su casilla.",
                     (false, var conEfecto) =>
                         $"Mesa de partes revisó su expediente {parametros["numero"]} y encontró algo por corregir. Ingrese a su casilla " +
                         "para ver la observación y subsanarla dentro del plazo indicado. " +
-                        (conEfecto ? $"La notificación surte efecto el {efecto}. El plazo para subsanar corre desde esa fecha. " : string.Empty) +
+                        (conEfecto ? $"La notificación surte efecto el {AlFinalDeLaOracion(efecto)} El plazo para subsanar corre desde esa fecha. " : string.Empty) +
                         "Mientras tanto, el plazo de atención de su trámite queda suspendido.",
                 }),
             // Enmienda 23 (FR-249, FR-251, FR-305): la respuesta está en la casilla; nunca dice si se aprobó o se denegó.
@@ -139,9 +146,9 @@ public static class PlantillasDeMensajes
                 $"Respuesta de su expediente {parametros["numero"]}",
                 esSms
                     ? $"Mesa de Partes Virtual: la respuesta de su expediente {parametros["numero"]} está en su casilla. La notificación " +
-                      $"surte efecto el {parametros["surte_efecto"]}."
+                      $"surte efecto el {AlFinalDeLaOracion(parametros["surte_efecto"])}"
                     : $"La respuesta de su expediente {parametros["numero"]} está en su casilla. La notificación surte efecto el " +
-                      $"{parametros["surte_efecto"]}. Desde esa fecha tiene cinco días hábiles para confirmar que la recibió. Basta con " +
+                      $"{AlFinalDeLaOracion(parametros["surte_efecto"])} Desde esa fecha tiene cinco días hábiles para confirmar que la recibió. Basta con " +
                       "abrirla en su casilla."),
             _ => throw new ArgumentException($"La plantilla '{plantilla}' no existe.", nameof(plantilla)),
         };
