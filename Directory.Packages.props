@@ -1,18 +1,17 @@
 <Project>
-
   <!-- Versiones centralizadas de paquetes NuGet (T008). Cada paquete se agrega aquí solo tras su tarea [APROBACIÓN]. -->
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
-
   <!-- T010: Aspire 13 (AppHost). -->
   <ItemGroup>
     <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="13.6.5" />
     <PackageVersion Include="Aspire.Hosting.Redis" Version="13.6.5" />
     <PackageVersion Include="Aspire.Hosting.JavaScript" Version="13.6.5" />
+    <PackageVersion Include="PDFsharp" Version="6.2.4" />
+    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="8.0.2" />
   </ItemGroup>
-
   <!-- T011: paquetes de pruebas (xUnit v3, integración, Testcontainers, arquitectura y cobertura). -->
   <ItemGroup>
     <PackageVersion Include="xunit.v3" Version="4.0.3" />
@@ -23,7 +22,6 @@
     <PackageVersion Include="NetArchTest.Rules" Version="1.3.2" />
     <PackageVersion Include="coverlet.collector" Version="10.1.1" />
   </ItemGroup>
-
   <!-- T010: ServiceDefaults (OpenTelemetry básico, descubrimiento de servicios y resiliencia). -->
   <ItemGroup>
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="10.11.1" />
@@ -49,7 +47,6 @@
     <PackageVersion Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="10.0.15" />
     <PackageVersion Include="StackExchange.Redis" Version="3.4.35" />
   </ItemGroup>
-
   <!-- Aprobados de antemano (T045, T050, T056, T078): última versión estable compatible con .NET 10. Licencias en docs/licencias.md. -->
   <ItemGroup>
     <PackageVersion Include="Hangfire.Core" Version="1.8.25" />
@@ -69,10 +66,8 @@
   <ItemGroup>
     <PackageVersion Include="Microsoft.Extensions.Identity.Core" Version="10.0.16" />
   </ItemGroup>
-
   <!-- T387 (enmienda 11, research R-224): constancias en PDF, solo en Infrastructure. Community License v3.0 con condiciones en docs/licencias.md. -->
   <ItemGroup>
     <PackageVersion Include="QuestPDF" Version="2026.9.2" />
   </ItemGroup>
-
 </Project>

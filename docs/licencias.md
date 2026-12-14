@@ -36,6 +36,15 @@ La licencia se verificó leyendo el `.nuspec` (y, cuando es un archivo, su `LICE
 
 **Decisión de T078 (P024): sin paquetes para imágenes.** No se aceptan logotipos SVG. Los logotipos son PNG, JPEG o WebP, identificados por su firma de bytes, y sus dimensiones se leen del encabezado con código propio; por eso no se instala ninguna biblioteca de imágenes (se evitan las de licencia comercial) ni de saneamiento de SVG.
 
+## T494: unión de PDF (enmienda 32, research R-234)
+
+Aprobados e instalados por la persona responsable. La licencia de PDFsharp se verificó en el `.nuspec` del paquete en la caché local de NuGet (expresión `MIT`); la 6.5.0 figura como AGPL y no se usa.
+
+| Paquete | Versión | Licencia | Uso |
+|---|---|---|---|
+| PDFsharp | 6.2.4 | MIT | Unir el PDF original con la hoja de firma del entregable (T496). Solo en Infrastructure. |
+| System.Security.Cryptography.Pkcs | 8.0.2 | MIT | Referencia directa que anula la 8.0.1 que arrastra PDFsharp, con vulnerabilidades conocidas (GHSA-2fmv-rv2c-59x7 y GHSA-846f-f764-76mx) corregidas en 8.0.2. Solo en Infrastructure. |
+
 Hangfire se usa bajo LGPL-3.0 como biblioteca sin modificar (enlace dinámico por NuGet); no se adquiere ni se usa la edición comercial.
 
 ## T387: constancias en PDF y pruebas de extremo a extremo (enmienda 11, research R-224 y R-225)
