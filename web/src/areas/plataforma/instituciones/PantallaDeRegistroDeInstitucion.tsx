@@ -7,7 +7,7 @@
  */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router'
 import { z } from 'zod'
@@ -18,7 +18,8 @@ import { DOMINIO_BASE } from '../../../configuracion'
 import { RUTAS } from '../../../rutas/areas'
 import { iniciales } from '../../comun/portada/PantallaDePortada'
 import { CamposDeIdentidad, esquemaDeIdentidad } from './CamposDeIdentidad'
-import { errorDelLogotipo, subirLogotipo } from './logotipo'
+import { subirLogotipo } from './logotipo'
+import { useLogotipoElegido } from './useLogotipoElegido'
 import type { EstadoDeLaListaDeInstituciones } from './PantallaDeListaDeInstituciones'
 
 const FORMATO_DE_SUBDOMINIO = /^[a-z0-9]([a-z0-9-]{1,28}[a-z0-9])$/
@@ -52,31 +53,16 @@ export function PantallaDeRegistroDeInstitucion({ cliente = clienteDeApi }: Prop
     defaultValues: { tipo: 'publica', colorInstitucional: '#1f4e79' },
   })
   const navegar = useNavigate()
-  const [archivo, setArchivo] = useState<File | null>(null)
-  const [errorDeLogotipo, setErrorDeLogotipo] = useState<string | undefined>()
+  // El navegador ajusta el logotipo (512 × 512 px) y lo que se sube es esa versión, la misma de la vista previa (T468, P162).
+  const logotipo = useLogotipoElegido()
+  const archivo = logotipo.archivo
+  const vistaDelLogotipo = logotipo.vista
   const [disponibilidad, setDisponibilidad] = useState<Disponibilidad>('sin_comprobar')
-  const [vistaDelLogotipo, setVistaDelLogotipo] = useState<string | null>(null)
   const nombre = watch('nombre')
   const subdominio = watch('subdominio')
   const color = watch('colorInstitucional')
   // La dirección solo se muestra cuando el subdominio escrito es válido: con uno a medias o malo no se arma ninguna.
   const subdominioValido = FORMATO_DE_SUBDOMINIO.test(subdominio ?? '')
-
-  useEffect(() => {
-    if (archivo === null || typeof URL.createObjectURL !== 'function') {
-      setVistaDelLogotipo(null)
-      return undefined
-    }
-    const direccion = URL.createObjectURL(archivo)
-    setVistaDelLogotipo(direccion)
-    return () => URL.revokeObjectURL(direccion)
-  }, [archivo])
-
-  function elegirLogotipo(elegido: File | null) {
-    const error = elegido === null ? undefined : errorDelLogotipo(elegido)
-    setErrorDeLogotipo(error)
-    setArchivo(error === undefined ? elegido : null)
-  }
 
   async function comprobarSubdominio(valor: string) {
     if (valor === '') {
@@ -159,8 +145,10 @@ export function PantallaDeRegistroDeInstitucion({ cliente = clienteDeApi }: Prop
           registrar={(campo) => register(campo)}
           errores={{ nombre: formState.errors.nombre?.message, colorInstitucional: formState.errors.colorInstitucional?.message }}
           color={color}
-          errorDeLogotipo={errorDeLogotipo}
-          alElegirLogotipo={elegirLogotipo}
+          errorDeLogotipo={logotipo.error}
+          alElegirLogotipo={logotipo.elegir}
+          vistaDelLogotipo={vistaDelLogotipo}
+          ajustandoElLogotipo={logotipo.ajustando}
         />
 
         <div className="flex flex-col gap-1.5">
@@ -197,7 +185,7 @@ export function PantallaDeRegistroDeInstitucion({ cliente = clienteDeApi }: Prop
         </div>
 
         <div className="flex flex-wrap gap-3">
-          <Boton type="submit" cargando={registrar.isPending}>
+          <Boton type="submit" cargando={registrar.isPending} disabled={logotipo.ajustando}>
             Registrar e invitar
           </Boton>
           <Boton asChild variante="secundario">

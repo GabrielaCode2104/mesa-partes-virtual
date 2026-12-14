@@ -1,8 +1,36 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { problema, renderizar, simularApi } from '../../../pruebas/ayudas'
+import { ErrorDeAjusteDeLogotipo, ajustarLogotipo } from './ajusteDeLogotipo'
 import { PantallaDeRegistroDeInstitucion } from './PantallaDeRegistroDeInstitucion'
+
+// jsdom no tiene `canvas`: el ajuste se prueba en ajusteDeLogotipo.test.ts; aquí se comprueba cómo lo usa la pantalla (T468).
+vi.mock('./ajusteDeLogotipo', async (original) => ({
+  ...(await original<typeof import('./ajusteDeLogotipo')>()),
+  ajustarLogotipo: vi.fn(async () => ({
+    archivo: new File([new Uint8Array([9, 9, 9])], 'logotipo.png', { type: 'image/png' }),
+    tipo: 'image/png',
+    ancho: 512,
+    alto: 512,
+  })),
+}))
+
+const crearDireccion = vi.fn(() => 'blob:vista-ajustada')
+const liberarDireccion = vi.fn()
+
+beforeEach(() => {
+  crearDireccion.mockClear()
+  liberarDireccion.mockClear()
+  vi.mocked(ajustarLogotipo).mockClear()
+  Object.defineProperty(URL, 'createObjectURL', { value: crearDireccion, configurable: true, writable: true })
+  Object.defineProperty(URL, 'revokeObjectURL', { value: liberarDireccion, configurable: true, writable: true })
+})
+
+afterEach(() => {
+  Reflect.deleteProperty(URL, 'createObjectURL')
+  Reflect.deleteProperty(URL, 'revokeObjectURL')
+})
 
 const ID = '3fa85f64-5717-4562-b3fc-2c963f66afa6'
 const REGISTRAR = 'POST /plataforma/instituciones'
@@ -217,36 +245,106 @@ describe('PantallaDeRegistroDeInstitucion: registrar', () => {
     expect(await api.cuerpoDe(REGISTRAR)).toMatchObject({ tipo: 'privada' })
   })
 
-  it('después de registrar sube el logotipo como archivo, en un cuerpo multipart', async () => {
+  it('después de registrar sube el logotipo ya ajustado (no el original) como archivo, en un cuerpo multipart', async () => {
     const api = mostrar({ [LOGOTIPO]: () => Response.json(REGISTRADA) })
     const usuario = userEvent.setup()
-    const logotipo = new File([new Uint8Array([137, 80, 78, 71])], 'logo.png', { type: 'image/png' })
+    const original = new File([new Uint8Array([137, 80, 78, 71])], 'logo.png', { type: 'image/png' })
     // En jsdom el `File` no se puede releer dentro de una solicitud de Node: se observa el campo que se adjunta.
     const adjuntar = vi.spyOn(FormData.prototype, 'append')
 
     await completar(usuario)
-    await usuario.upload(screen.getByLabelText('Logotipo'), logotipo)
+    await usuario.upload(screen.getByLabelText('Logotipo'), original)
+    await screen.findByAltText('Vista previa del logotipo ajustado')
     await usuario.click(registrar())
 
     await waitFor(() => expect(api.veces(LOGOTIPO)).toBe(1))
     expect(api.solicitudDe(LOGOTIPO).headers.get('content-type')).toMatch(/^multipart\/form-data; boundary=/)
-    expect(adjuntar).toHaveBeenCalledWith('archivo', logotipo)
+    const ajustado = (await vi.mocked(ajustarLogotipo).mock.results[0]?.value) as { archivo: File }
+    expect(vi.mocked(ajustarLogotipo)).toHaveBeenCalledWith(original)
+    // Por identidad: en jsdom todos los `File` se parecen entre sí para la igualdad estructural.
+    const subido = adjuntar.mock.calls.find(([campo]) => campo === 'archivo')?.[1]
+    expect(subido).toBe(ajustado.archivo)
+    expect(subido).not.toBe(original)
     adjuntar.mockRestore()
   })
 
-  it('un logotipo mayor de 1 MB o de otro formato se rechaza antes de enviarlo', async () => {
+  it('muestra la vista previa del logotipo ya ajustado antes de guardar y avisa de la medida', async () => {
+    mostrar()
+    const usuario = userEvent.setup()
+
+    await usuario.upload(screen.getByLabelText('Logotipo'), new File([new Uint8Array([1, 2, 3])], 'logo.png', { type: 'image/png' }))
+
+    const vista = await screen.findByAltText('Vista previa del logotipo ajustado')
+    expect(vista).toHaveAttribute('src', 'blob:vista-ajustada')
+    expect(screen.getByText(/512 × 512 píxeles/)).toBeInTheDocument()
+  })
+
+  it('libera la vista previa anterior al elegir otro archivo', async () => {
+    mostrar()
+    const usuario = userEvent.setup()
+
+    await usuario.upload(screen.getByLabelText('Logotipo'), new File([new Uint8Array([1])], 'uno.png', { type: 'image/png' }))
+    await screen.findByAltText('Vista previa del logotipo ajustado')
+    await usuario.upload(screen.getByLabelText('Logotipo'), new File([new Uint8Array([2])], 'dos.png', { type: 'image/png' }))
+
+    await waitFor(() => expect(liberarDireccion).toHaveBeenCalledWith('blob:vista-ajustada'))
+  })
+
+  it('una imagen de más de 1 MB ya no se rechaza: el navegador la ajusta', async () => {
+    mostrar()
+    const usuario = userEvent.setup()
+    const grande = new File([new Uint8Array(5_000_000)], 'foto.jpg', { type: 'image/jpeg' })
+
+    await usuario.upload(screen.getByLabelText('Logotipo'), grande)
+
+    expect(await screen.findByAltText('Vista previa del logotipo ajustado')).toBeInTheDocument()
+    expect(vi.mocked(ajustarLogotipo)).toHaveBeenCalledWith(grande)
+    expect(screen.queryByText(/supera el tamaño permitido/)).not.toBeInTheDocument()
+  })
+
+  it('un archivo de otro formato se rechaza antes de ajustarlo', async () => {
     mostrar()
     const usuario = userEvent.setup({ applyAccept: false })
 
-    await usuario.upload(screen.getByLabelText('Logotipo'), new File([new Uint8Array(1_048_577)], 'grande.png', { type: 'image/png' }))
-    expect(await screen.findByText('El logotipo supera el tamaño permitido de 1 MB.')).toBeInTheDocument()
-
     await usuario.upload(screen.getByLabelText('Logotipo'), new File(['<svg></svg>'], 'logo.svg', { type: 'image/svg+xml' }))
+
     expect(await screen.findByText('El logotipo debe ser una imagen PNG, JPEG o WebP.')).toBeInTheDocument()
+    expect(vi.mocked(ajustarLogotipo)).not.toHaveBeenCalled()
+    expect(screen.queryByAltText('Vista previa del logotipo ajustado')).not.toBeInTheDocument()
+  })
+
+  it('una imagen que el navegador no puede leer muestra su error, no deja vista previa y no sube nada', async () => {
+    vi.mocked(ajustarLogotipo).mockRejectedValueOnce(
+      new ErrorDeAjusteDeLogotipo('No pudimos leer la imagen. Elija un archivo PNG, JPEG o WebP en buen estado.'),
+    )
+    const api = mostrar({ [LOGOTIPO]: () => Response.json(REGISTRADA) })
+    const usuario = userEvent.setup()
+
+    await completar(usuario)
+    await usuario.upload(screen.getByLabelText('Logotipo'), new File([new Uint8Array([1, 2])], 'rota.png', { type: 'image/png' }))
+
+    expect(await screen.findByText('No pudimos leer la imagen. Elija un archivo PNG, JPEG o WebP en buen estado.')).toBeInTheDocument()
+    expect(screen.queryByAltText('Vista previa del logotipo ajustado')).not.toBeInTheDocument()
+    await usuario.click(registrar())
+    await waitFor(() => expect(api.veces(REGISTRAR)).toBe(1))
+    expect(api.veces(LOGOTIPO)).toBe(0)
+  })
+
+  it('mientras se ajusta la imagen no se puede registrar, para no perder el logotipo', async () => {
+    let terminar: (valor: Awaited<ReturnType<typeof ajustarLogotipo>>) => void = () => undefined
+    vi.mocked(ajustarLogotipo).mockImplementationOnce(() => new Promise((resolver) => (terminar = resolver)))
+    mostrar()
+    const usuario = userEvent.setup()
+
+    await usuario.upload(screen.getByLabelText('Logotipo'), new File([new Uint8Array([1])], 'logo.png', { type: 'image/png' }))
+
+    expect(registrar()).toBeDisabled()
+    terminar({ archivo: new File([new Uint8Array([9])], 'logotipo.png', { type: 'image/png' }), tipo: 'image/png', ancho: 512, alto: 512 })
+    await waitFor(() => expect(registrar()).toBeEnabled())
   })
 
   it('si el logotipo falla, la institución ya quedó registrada: vuelve a la lista sin duplicarla', async () => {
-    const api = mostrar({ [LOGOTIPO]: () => problema(422, 'logotipo_invalido') })
+    const api = mostrar({ [LOGOTIPO]: () => problema(422, 'logotipo_dimensiones_invalidas') })
     const usuario = userEvent.setup()
 
     await completar(usuario)

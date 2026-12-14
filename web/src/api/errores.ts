@@ -47,7 +47,10 @@ export const MENSAJES_POR_CODIGO: Readonly<Record<string, string>> = {
   institucion_con_administrador: 'Esta institución ya tiene un administrador. No hace falta reenviar la invitación.',
   subdominio_en_uso: 'Esa dirección ya está en uso. Elija otra.',
   subdominio_reservado: 'Esa dirección está reservada. Elija otra.',
-  logotipo_invalido: 'El logotipo debe ser una imagen PNG, JPEG o WebP válida. Elija otro archivo.',
+  // Causas del rechazo del logotipo por el servidor (enmienda 28, P162); el navegador ya lo ajusta, esta es la segunda barrera.
+  logotipo_formato_invalido: 'El logotipo debe ser una imagen PNG, JPEG o WebP. No se aceptan otros formatos, como SVG. Elija otro archivo.',
+  logotipo_dimensiones_invalidas: 'El logotipo debe medir como máximo 1024 × 1024 píxeles. Elija una imagen más pequeña.',
+  logotipo_proporcion_invalida: 'El logotipo debe ser cuadrado o casi cuadrado, con una proporción de hasta 5 a 4. Elija otra imagen.',
   logotipo_demasiado_grande: 'El logotipo supera el tamaño permitido de 1 MB. Elija una imagen más liviana.',
   contraste_insuficiente: 'El color elegido tiene poco contraste con el fondo. Elija uno más oscuro.',
 

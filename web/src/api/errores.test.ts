@@ -35,7 +35,9 @@ const CODIGOS_DEL_CONTRATO = [
   'invitacion_invalida',
   'invitacion_no_corresponde',
   'logotipo_demasiado_grande',
-  'logotipo_invalido',
+  'logotipo_dimensiones_invalidas',
+  'logotipo_formato_invalido',
+  'logotipo_proporcion_invalida',
   'origen_no_disponible',
   'no_autenticado',
   'no_encontrado',
@@ -63,6 +65,23 @@ describe('mensajes por código', () => {
   it('los códigos del Worker llevan los mensajes que fija el contrato (P056)', () => {
     expect(mensajeParaCodigo('worker_no_configurado')).toBe('El servicio no está disponible por ahora. Inténtelo de nuevo en unos minutos.')
     expect(mensajeParaCodigo('origen_no_disponible')).toBe('No pudimos comunicarnos con el servicio. Inténtelo de nuevo en unos minutos.')
+  })
+
+  it('cada causa del rechazo del logotipo tiene su mensaje en usted, con las cifras permitidas', () => {
+    expect(mensajeParaCodigo('logotipo_formato_invalido')).toBe(
+      'El logotipo debe ser una imagen PNG, JPEG o WebP. No se aceptan otros formatos, como SVG. Elija otro archivo.',
+    )
+    expect(mensajeParaCodigo('logotipo_dimensiones_invalidas')).toBe(
+      'El logotipo debe medir como máximo 1024 × 1024 píxeles. Elija una imagen más pequeña.',
+    )
+    expect(mensajeParaCodigo('logotipo_proporcion_invalida')).toBe(
+      'El logotipo debe ser cuadrado o casi cuadrado, con una proporción de hasta 5 a 4. Elija otra imagen.',
+    )
+    expect(mensajeParaCodigo('logotipo_demasiado_grande')).toContain('1 MB')
+  })
+
+  it('el código antiguo logotipo_invalido ya no existe en el contrato', () => {
+    expect(mensajeParaCodigo('logotipo_invalido')).toBe(MENSAJE_GENERICO)
   })
 
   it('un código desconocido o ausente usa el mensaje genérico', () => {

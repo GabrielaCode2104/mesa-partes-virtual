@@ -28,7 +28,7 @@ export class ErrorDeAjusteDeLogotipo extends Error {
   }
 }
 
-const MENSAJE_ILEGIBLE = 'No pudimos leer la imagen. Elija un archivo PNG, JPEG o WebP en buen estado.'
+export const MENSAJE_ILEGIBLE ='No pudimos leer la imagen. Elija un archivo PNG, JPEG o WebP en buen estado.'
 const MENSAJE_PESADA = 'La imagen sigue siendo demasiado pesada después del ajuste. Elija una imagen más sencilla.'
 
 export interface ImagenDecodificada {

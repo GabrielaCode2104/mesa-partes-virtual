@@ -31,9 +31,21 @@ export interface PropiedadesDeCamposDeIdentidad {
   color: string
   errorDeLogotipo?: string | undefined
   alElegirLogotipo: (archivo: File | null) => void
+  /** Vista previa del logotipo ya ajustado (la versión que se sube), o nulo si no hay. */
+  vistaDelLogotipo?: string | null | undefined
+  /** El navegador todavía está ajustando la imagen elegida. */
+  ajustandoElLogotipo?: boolean | undefined
 }
 
-export function CamposDeIdentidad({ registrar, errores, color, errorDeLogotipo, alElegirLogotipo }: PropiedadesDeCamposDeIdentidad) {
+export function CamposDeIdentidad({
+  registrar,
+  errores,
+  color,
+  errorDeLogotipo,
+  alElegirLogotipo,
+  vistaDelLogotipo = null,
+  ajustandoElLogotipo = false,
+}: PropiedadesDeCamposDeIdentidad) {
   const suficiente = contrasteSuficiente(color)
 
   return (
@@ -52,12 +64,29 @@ export function CamposDeIdentidad({ registrar, errores, color, errorDeLogotipo, 
       </fieldset>
       <CampoDeFormulario
         etiqueta="Logotipo"
-        ayuda="PNG, JPEG o WebP, máximo 1 MB. No se aceptan archivos SVG."
+        ayuda="PNG, JPEG o WebP de cualquier tamaño. El navegador lo ajusta solo, no hace falta prepararlo. No se aceptan archivos SVG."
         type="file"
         accept={TIPOS_DE_LOGOTIPO.join(',')}
         error={errorDeLogotipo}
         onChange={(evento) => alElegirLogotipo(evento.target.files?.[0] ?? null)}
       />
+      {ajustandoElLogotipo ? (
+        <p role="status" className="text-sm text-tinta-suave">
+          Ajustando la imagen…
+        </p>
+      ) : null}
+      {vistaDelLogotipo !== null ? (
+        <figure className="flex flex-col items-start gap-2">
+          <img
+            src={vistaDelLogotipo}
+            alt="Vista previa del logotipo ajustado"
+            className="size-32 rounded-tarjeta border border-filete"
+          />
+          <figcaption className="text-sm text-tinta-suave">
+            Así se guardará, centrado en un cuadrado de 512 × 512 píxeles con el fondo de la plataforma.
+          </figcaption>
+        </figure>
+      ) : null}
       <CampoDeFormulario
         etiqueta="Color institucional"
         ayuda={

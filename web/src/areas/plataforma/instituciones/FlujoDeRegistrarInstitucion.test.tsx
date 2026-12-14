@@ -2,10 +2,31 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { problema, simularApi } from '../../../pruebas/ayudas'
 import { PantallaDeListaDeInstituciones } from './PantallaDeListaDeInstituciones'
 import { PantallaDeRegistroDeInstitucion } from './PantallaDeRegistroDeInstitucion'
+
+// jsdom no tiene `canvas`: el ajuste se prueba en ajusteDeLogotipo.test.ts (T468).
+vi.mock('./ajusteDeLogotipo', async (original) => ({
+  ...(await original<typeof import('./ajusteDeLogotipo')>()),
+  ajustarLogotipo: vi.fn(async () => ({
+    archivo: new File([new Uint8Array([9, 9, 9])], 'logotipo.png', { type: 'image/png' }),
+    tipo: 'image/png',
+    ancho: 512,
+    alto: 512,
+  })),
+}))
+
+beforeEach(() => {
+  Object.defineProperty(URL, 'createObjectURL', { value: vi.fn(() => 'blob:vista-ajustada'), configurable: true, writable: true })
+  Object.defineProperty(URL, 'revokeObjectURL', { value: vi.fn(), configurable: true, writable: true })
+})
+
+afterEach(() => {
+  Reflect.deleteProperty(URL, 'createObjectURL')
+  Reflect.deleteProperty(URL, 'revokeObjectURL')
+})
 
 const ID = '3fa85f64-5717-4562-b3fc-2c963f66afa6'
 const REGISTRADA = { id: ID, nombre: 'I.E. Demo Los Andes', tipo: 'publica', subdominio: 'losandes', estado: 'activa', colorInstitucional: '#1f4e79' }
@@ -62,13 +83,14 @@ describe('flujo de registrar una institución (RNF-27, enmienda 6)', () => {
   })
 
   it('si el logotipo falla, la lista muestra el éxito y el aviso del logotipo, sin registrar dos veces', async () => {
-    const { api, enrutador } = mostrar({ [`PUT /plataforma/instituciones/${ID}/logotipo`]: () => problema(422, 'logotipo_invalido') })
+    const { api, enrutador } = mostrar({ [`PUT /plataforma/instituciones/${ID}/logotipo`]: () => problema(422, 'logotipo_dimensiones_invalidas') })
 
     await registrar(true)
 
     await waitFor(() => expect(enrutador.state.location.pathname).toBe('/plataforma'))
     expect(await screen.findByText('Institución registrada. Enviamos la invitación al primer administrador.')).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent('no se pudo subir el logotipo')
+    expect(screen.getByRole('alert')).toHaveTextContent('1024 × 1024')
     expect(api.veces('POST /plataforma/instituciones')).toBe(1)
   })
 })

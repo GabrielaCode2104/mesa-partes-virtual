@@ -1,8 +1,31 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { problema, renderizar, simularApi } from '../../../pruebas/ayudas'
+import { ajustarLogotipo } from './ajusteDeLogotipo'
 import { PantallaDeListaDeInstituciones } from './PantallaDeListaDeInstituciones'
+
+// jsdom no tiene `canvas`: el ajuste se prueba en ajusteDeLogotipo.test.ts; aquí se comprueba cómo lo usa el diálogo (T468).
+vi.mock('./ajusteDeLogotipo', async (original) => ({
+  ...(await original<typeof import('./ajusteDeLogotipo')>()),
+  ajustarLogotipo: vi.fn(async () => ({
+    archivo: new File([new Uint8Array([9, 9, 9])], 'logotipo.webp', { type: 'image/webp' }),
+    tipo: 'image/webp',
+    ancho: 512,
+    alto: 512,
+  })),
+}))
+
+beforeEach(() => {
+  vi.mocked(ajustarLogotipo).mockClear()
+  Object.defineProperty(URL, 'createObjectURL', { value: vi.fn(() => 'blob:vista-ajustada'), configurable: true, writable: true })
+  Object.defineProperty(URL, 'revokeObjectURL', { value: vi.fn(), configurable: true, writable: true })
+})
+
+afterEach(() => {
+  Reflect.deleteProperty(URL, 'createObjectURL')
+  Reflect.deleteProperty(URL, 'revokeObjectURL')
+})
 
 const ID1 = '11111111-1111-4111-8111-111111111111'
 const ID2 = '22222222-2222-4222-8222-222222222222'
@@ -289,20 +312,25 @@ describe('PantallaDeListaDeInstituciones: editar', () => {
     expect(api.veces(LOGOTIPO)).toBe(0)
   })
 
-  it('reemplaza el logotipo con un archivo, solo si se elige uno', async () => {
+  it('reemplaza el logotipo con el archivo ya ajustado, solo si se elige uno, y muestra su vista previa antes de guardar', async () => {
     const api = mostrar({ [EDITAR]: () => Response.json(LOS_ANDES), [LOGOTIPO]: () => Response.json(LOS_ANDES) })
     const usuario = userEvent.setup()
     const dialogo = await abrir(usuario)
-    const logotipo = new File([new Uint8Array([1, 2, 3])], 'nuevo.webp', { type: 'image/webp' })
+    const original = new File([new Uint8Array([1, 2, 3])], 'nuevo.webp', { type: 'image/webp' })
     // En jsdom el `File` no se puede releer dentro de una solicitud de Node: se observa el campo que se adjunta.
     const adjuntar = vi.spyOn(FormData.prototype, 'append')
 
-    await usuario.upload(within(dialogo).getByLabelText('Logotipo'), logotipo)
+    await usuario.upload(within(dialogo).getByLabelText('Logotipo'), original)
+    expect(await within(dialogo).findByAltText('Vista previa del logotipo ajustado')).toHaveAttribute('src', 'blob:vista-ajustada')
     await usuario.click(within(dialogo).getByRole('button', { name: 'Guardar cambios' }))
 
     await screen.findByRole('status')
     expect(api.solicitudDe(LOGOTIPO).headers.get('content-type')).toMatch(/^multipart\/form-data; boundary=/)
-    expect(adjuntar).toHaveBeenCalledWith('archivo', logotipo)
+    const ajustado = (await vi.mocked(ajustarLogotipo).mock.results[0]?.value) as { archivo: File }
+    // Por identidad: en jsdom todos los `File` se parecen entre sí para la igualdad estructural.
+    const subido = adjuntar.mock.calls.find(([campo]) => campo === 'archivo')?.[1]
+    expect(subido).toBe(ajustado.archivo)
+    expect(subido).not.toBe(original)
     adjuntar.mockRestore()
   })
 

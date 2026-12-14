@@ -6,7 +6,6 @@
  */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
-import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { clienteDeApi, resolver } from '../../../api/cliente'
@@ -14,7 +13,8 @@ import { ErrorDeApi, mensajeParaCodigo } from '../../../api/errores'
 import type { components } from '../../../api/esquema'
 import { Aviso, Boton, CampoDeFormulario, Dialogo } from '../../../componentes'
 import { CamposDeIdentidad, esquemaDeIdentidad, type DatosDeIdentidad } from './CamposDeIdentidad'
-import { errorDelLogotipo, subirLogotipo } from './logotipo'
+import { subirLogotipo } from './logotipo'
+import { useLogotipoElegido } from './useLogotipoElegido'
 
 export type InstitucionDePlataforma = components['schemas']['InstitucionPlataforma']
 
@@ -127,8 +127,9 @@ export function DialogoDeEdicion({ institucion, cliente, alTerminar, alCerrar }:
       colorInstitucional: institucion.colorInstitucional.toLowerCase(),
     },
   })
-  const [archivo, setArchivo] = useState<File | null>(null)
-  const [errorDeLogotipo, setErrorDeLogotipo] = useState<string | undefined>()
+  // El navegador ajusta el logotipo (512 × 512 px) y lo que se sube es esa versión, la misma de la vista previa (T468, P162).
+  const logotipo = useLogotipoElegido()
+  const archivo = logotipo.archivo
   const guardar = useMutation({
     mutationFn: async (datos: DatosDeIdentidad) => {
       await resolver(
@@ -144,12 +145,6 @@ export function DialogoDeEdicion({ institucion, cliente, alTerminar, alCerrar }:
     onSuccess: () => alTerminar('Cambios guardados.'),
   })
 
-  function elegirLogotipo(elegido: File | null) {
-    const error = elegido === null ? undefined : errorDelLogotipo(elegido)
-    setErrorDeLogotipo(error)
-    setArchivo(error === undefined ? elegido : null)
-  }
-
   return (
     <Dialogo titulo={`Editar ${institucion.nombre}`} alCerrar={alCerrar}>
       <form noValidate onSubmit={handleSubmit((datos) => guardar.mutate(datos))} className="flex flex-col gap-4">
@@ -158,14 +153,16 @@ export function DialogoDeEdicion({ institucion, cliente, alTerminar, alCerrar }:
           registrar={(campo) => register(campo)}
           errores={{ nombre: formState.errors.nombre?.message, colorInstitucional: formState.errors.colorInstitucional?.message }}
           color={watch('colorInstitucional')}
-          errorDeLogotipo={errorDeLogotipo}
-          alElegirLogotipo={elegirLogotipo}
+          errorDeLogotipo={logotipo.error}
+          alElegirLogotipo={logotipo.elegir}
+          vistaDelLogotipo={logotipo.vista}
+          ajustandoElLogotipo={logotipo.ajustando}
         />
         <div className="flex flex-wrap justify-end gap-3">
           <Boton variante="secundario" onClick={alCerrar}>
             Cancelar
           </Boton>
-          <Boton type="submit" cargando={guardar.isPending}>
+          <Boton type="submit" cargando={guardar.isPending} disabled={logotipo.ajustando}>
             Guardar cambios
           </Boton>
         </div>

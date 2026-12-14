@@ -855,7 +855,9 @@ export interface paths {
          * @description FR-001 y FR-003. Se usa después de registrar la institución (pantalla 8 del prototipo) y para
          *     reemplazarlo luego (en esta entrega solo lo hace el superadministrador; FR-047 diferido). PNG, JPEG o WebP, máximo 1 MB. El
          *     formato se identifica por la firma de bytes del archivo, no por su extensión ni por el `Content-Type`; no se
-         *     aceptan SVG (FR-006).
+         *     aceptan SVG (FR-006). Enmienda 28 del módulo 2 (P162): el navegador ya envía el logotipo ajustado (PNG, o WebP si el
+         *     PNG pasa de 1 MB, de 512 × 512 px); el servidor valida igual como segunda barrera y responde con un código por causa.
+         *     Al rechazar registra solo la regla, las dimensiones y el tamaño.
          */
         put: operations["reemplazarLogotipoInstitucion"];
         post?: never;
@@ -2980,7 +2982,11 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problema"];
                 };
             };
-            /** @description Formato no permitido (`logotipo_invalido`) */
+            /**
+             * @description Logotipo rechazado. El campo `codigo` indica la causa: `logotipo_formato_invalido` (firma no reconocida o
+             *     encabezado dañado), `logotipo_dimensiones_invalidas` (más de 1024 px de lado) o `logotipo_proporcion_invalida`
+             *     (más de 5:4). Las dos últimas agregan las extensiones `ancho`, `alto` y `tamano` (en bytes).
+             */
             422: {
                 headers: {
                     [name: string]: unknown;
