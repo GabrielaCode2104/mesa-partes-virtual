@@ -634,6 +634,39 @@ paths:
                 $ref: '#/components/schemas/EstadoDePago'
         '404':
           $ref: '#/components/responses/NoEncontrado'
+  /expedientes/{expedienteId}/pagos/reconsultar:
+    post:
+      tags: [Pagos]
+      summary: Actualizar el estado del pago consultando a Mercado Pago
+      description: |
+        Enmienda 32 (FR-321, R-234). Consulta a Mercado Pago de servidor a servidor con la credencial de la
+        institución y aplica el resultado por el mismo procesamiento idempotente del webhook. Lo que trae el
+        navegador nunca confirma nada (FR-220). Una consulta cada 5 segundos (`429 demasiadas_solicitudes`). Si
+        Mercado Pago no responde, `503 pago_no_disponible` y no cambia nada.
+      operationId: reconsultarPago
+      parameters:
+        - $ref: '#/components/parameters/ExpedienteId'
+      responses:
+        '200':
+          description: Estado después de consultar
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EstadoDePago'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '429':
+          description: Demasiadas consultas (`demasiadas_solicitudes`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '503':
+          description: Mercado Pago no responde (`pago_no_disponible`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
   /pagos/notificaciones/mercadopago:
     post:
       tags: [Pagos]
@@ -793,7 +826,12 @@ paths:
           required: true
           schema:
             type: string
-            enum: [en_revision, observados, derivados, en_atencion, para_aprobacion, en_tramite, por_notificar, notificados]
+            enum: [en_revision, observados, derivados, en_atencion, para_aprobacion, en_tramite, por_notificar, notificados, seguimiento]
+          description: |
+            Enmienda 32 (FR-315). `seguimiento` es de solo lectura y está disponible para todo el personal con bandeja:
+            lista los expedientes abiertos (ni notificados ni archivados) que pasaron por el área de la persona (o por la
+            persona, si no tiene área), con `areaActual` («Ahora en») y el estado. Siempre filtra por la institución
+            activa. Para mesa de partes `en_tramite` queda como alias.
         - $ref: '#/components/parameters/Pagina'
       responses:
         '200':
@@ -1032,11 +1070,137 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problema'
+  /gestion/expedientes/{expedienteId}/dar-visto-bueno-y-derivar:
+    post:
+      tags: [Gestión]
+      summary: Dar visto bueno y derivar al siguiente paso
+      description: |
+        Enmienda 32 (FR-313, FR-314). Solo en un paso de acción `revisar_visto_bueno`, por el responsable del área
+        actual. Registra el visto bueno en la hoja de ruta (nombre, cargo, fecha y hora, sin valor de firma) y deriva
+        en la misma transacción. Sin `areaDestinoId` deriva al siguiente paso de la ruta sugerida, que no es un desvío
+        y no pide motivo. Con otro destino es un desvío y exige `motivo` (FR-236). `403 sin_permiso` si no es el
+        responsable del área actual y `409 conflicto_de_estado` si el paso no es de visto bueno.
+      operationId: darVistoBuenoYDerivar
+      parameters:
+        - $ref: '#/components/parameters/ExpedienteId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [versionEsperada]
+              additionalProperties: false
+              properties:
+                versionEsperada:
+                  type: integer
+                areaDestinoId:
+                  type: string
+                  format: uuid
+                indicacion:
+                  type: string
+                  maxLength: 500
+                motivo:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+      responses:
+        '200':
+          description: Expediente derivado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpedienteDeGestion'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '409':
+          $ref: '#/components/responses/ConflictoDeEstado'
+        '422':
+          description: Falta el motivo de un desvío (`validacion`) o el destino no tiene personal (`area_sin_personal`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /gestion/expedientes/{expedienteId}/documentos-internos:
+    post:
+      tags: [Gestión]
+      summary: Adjuntar un documento complementario interno
+      description: |
+        Enmienda 32 (FR-309, FR-311). Cualquier oficina que tenga el expediente (estados en revisión, derivado, en
+        atención o para aprobación). PDF, JPG o PNG con las validaciones de FR-209, cifrado de FR-214 y los límites
+        de 10 archivos y 20 MB para los internos de cada expediente. No se entrega al administrado.
+      operationId: adjuntarDocumentoInterno
+      parameters:
+        - $ref: '#/components/parameters/ExpedienteId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [archivo]
+              properties:
+                archivo:
+                  type: string
+                  format: binary
+                versionEsperada:
+                  type: integer
+      responses:
+        '201':
+          description: Documento interno guardado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Adjunto'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '409':
+          $ref: '#/components/responses/ConflictoDeEstado'
+        '415':
+          description: Formato no permitido (`archivo_no_permitido`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+  /gestion/expedientes/{expedienteId}/documentos/{documentoId}/contenido:
+    get:
+      tags: [Gestión]
+      summary: Abrir un documento del legajo
+      description: |
+        Enmienda 32 (FR-308, FR-310, R-234). Descifra y entrega cualquier documento del legajo (del administrado,
+        interno o resultado) a quien puede ver el legajo, con `Content-Disposition: attachment` y
+        `X-Content-Type-Options: nosniff`. `403 sin_permiso` si no tiene acceso al legajo y `404 no_encontrado` solo
+        si el documento no existe en la institución activa. Reemplaza el uso del personal de la ruta del administrado.
+      operationId: abrirDocumentoDelLegajo
+      parameters:
+        - $ref: '#/components/parameters/ExpedienteId'
+        - name: documentoId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Contenido del documento
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
   /gestion/expedientes/{expedienteId}/devolver:
     post:
       tags: [Gestión]
       summary: Devolver al área anterior
-      description: FR-234. Motivo obligatorio; también para corregir un expediente ya firmado (se conserva la firma anterior).
+      description: |
+        FR-234. Motivo obligatorio. Enmienda 32 (FR-312, FR-318): `tipo` distingue «Devolver al área anterior»
+        (`correccion`) de «Pedir complemento» (`complemento`) del director, que queda marcado en la hoja de ruta.
+        Antes de la firma se permite. Después de la firma responde `409 respuesta_ya_firmada` y no cambia nada
+        (reemplaza la devolución de un resuelto para corregirlo).
       operationId: devolverExpediente
       parameters:
         - $ref: '#/components/parameters/ExpedienteId'
@@ -1045,7 +1209,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ConMotivo'
+              $ref: '#/components/schemas/Devolucion'
       responses:
         '200':
           description: Expediente devuelto
@@ -1054,7 +1218,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/ExpedienteDeGestion'
         '409':
-          $ref: '#/components/responses/ConflictoDeEstado'
+          description: Estado no permitido o respuesta ya firmada (`respuesta_ya_firmada`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
   /gestion/expedientes/{expedienteId}/resolver:
     post:
       tags: [Gestión]
@@ -1626,6 +1794,12 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problema'
+    SinPermiso:
+      description: La persona no tiene permiso para esta acción o para este recurso (`sin_permiso`)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
     NoEncontrado:
       description: Recurso inexistente o de otra institución (`no_encontrado`); no se distingue entre ambos casos
       content:
@@ -1732,7 +1906,11 @@ components:
           format: uuid
         accion:
           type: string
-          enum: [revisar_requisitos, atender, aprobar_firmar, notificar]
+          enum: [revisar_requisitos, revisar_visto_bueno, aprobar_firmar, notificar]
+          description: |
+            Enmienda 32 (P166, FR-313). `revisar_visto_bueno` («Revisar y dar visto bueno») reemplaza a `atender`;
+            una migración convierte los pasos ya guardados. Solo existe una firma por expediente, la del paso
+            `aprobar_firmar`.
     TramiteEntrada:
       type: object
       required: [nombre, descripcion, costo, plazoDiasHabiles, areaId, requisitos, ruta, activo]
@@ -1942,7 +2120,10 @@ components:
           format: uuid
         rol:
           type: string
-          enum: [requisito, subsanacion, respuesta]
+          enum: [requisito, subsanacion, respuesta, interno]
+          description: |
+            Enmienda 32 (FR-309). Del administrado (`requisito`, `subsanacion`), documento resultado (`respuesta`) e
+            interno de una oficina (`interno`, no se entrega al administrado).
         requisitoId:
           type: string
           format: uuid
@@ -2179,6 +2360,9 @@ components:
         tipo:
           type: string
           enum: [presentacion, pago, notificacion]
+        etiquetaDeFirma:
+          $ref: '#/components/schemas/EtiquetaDeFirma'
+          description: Enmienda 32, agregado 2 (FR-326). Solo en la constancia de `notificacion` de una respuesta.
         numeroExpediente:
           type: string
         expedienteId:
@@ -2238,6 +2422,12 @@ components:
           description: Enmienda 20 (FR-294). `observacion` es la observación del expediente notificada en la casilla.
         titulo:
           type: string
+        tramiteNombre:
+          type: string
+          description: Enmienda 32 (FR-317). Nombre del trámite, con el que se titula la tarjeta de la casilla.
+        documentoNombre:
+          type: string
+          description: Enmienda 32 (FR-317). Nombre del documento resultado entregado (solo en `respuesta`).
         numeroExpediente:
           type: string
         expedienteId:
@@ -2393,10 +2583,116 @@ components:
         numero:
           type: string
           pattern: '^[0-9]{4}-[0-9]{6}$'
+    EtiquetaDeFirma:
+      type: object
+      description: |
+        Enmienda 32, agregado 2 (FR-326). Etiqueta de la única firma del expediente, la del director sobre el
+        documento resultado. Nombre y cargo se **congelan** al firmar con los de la cuenta del firmante y no cambian si
+        la cuenta cambia después. Aparece igual en el documento entregado, la constancia de notificación de la
+        respuesta, la hoja de ruta (evento «Firmado») y la pantalla del director tras firmar.
+      required: [texto, firmante, cargo, area, firmadoEn, resultado, sha256, codigoDeVerificacion, leyenda]
+      properties:
+        texto:
+          type: string
+          example: 'Firmado electrónicamente por Ana Pérez Rojas, Director, Dirección'
+        firmante:
+          type: string
+        cargo:
+          type: string
+          description: «Director» cuando firma el director.
+        area:
+          type: string
+        firmadoEn:
+          type: string
+          format: date-time
+        fechaYHora:
+          type: string
+          example: '07/09/2026 8:00 a. m.'
+          description: Ya formateada con `FormatoDeFechas` (dd/mm/aaaa y a. m. o p. m., hora de Lima).
+        resultado:
+          type: string
+          enum: [aprobado, denegado]
+        sha256:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          description: SHA-256 del documento original.
+        codigoDeVerificacion:
+          type: string
+        leyenda:
+          type: string
+          example: Firma electrónica simple. No es firma digital con certificado acreditado
+    EtiquetaDeVistoBueno:
+      type: object
+      description: |
+        Enmienda 32, agregado 2 (FR-326). Visto bueno de una oficina intermedia, etiquetado distinto de la firma
+        («Visto bueno de [nombre], [cargo], [área]»). No es firma y no lleva huella ni código.
+      required: [texto, nombre, cargo, area, otorgadoEn]
+      properties:
+        texto:
+          type: string
+          example: 'Visto bueno de Luis Soto, Responsable de área, Secretaría académica'
+        nombre:
+          type: string
+        cargo:
+          type: string
+        area:
+          type: string
+        otorgadoEn:
+          type: string
+          format: date-time
+    Devolucion:
+      type: object
+      required: [versionEsperada, motivo]
+      additionalProperties: false
+      properties:
+        versionEsperada:
+          type: integer
+        motivo:
+          type: string
+          minLength: 3
+          maxLength: 500
+        tipo:
+          type: string
+          enum: [correccion, complemento]
+          default: correccion
+          description: '`complemento` es «Pedir complemento» del director (FR-312).'
+    Legajo:
+      type: object
+      description: |
+        Enmienda 32 (FR-308, FR-309). Los documentos del expediente agrupados por tipo. Los internos y el resultado
+        no se entregan al administrado. Solo lo trae el expediente de gestión.
+      required: [documentosDelAdministrado, documentosInternos]
+      properties:
+        documentosDelAdministrado:
+          type: array
+          items:
+            $ref: '#/components/schemas/Adjunto'
+        documentosInternos:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Adjunto'
+              - type: object
+                properties:
+                  area:
+                    type: string
+                  subidoPor:
+                    type: string
+        documentoResultado:
+          $ref: '#/components/schemas/Adjunto'
     Movimiento:
       type: object
       required: [secuencia, accion, creadoEn, estadoNuevo]
       properties:
+        etiquetaDeFirma:
+          $ref: '#/components/schemas/EtiquetaDeFirma'
+          description: Solo en el evento «Firmado» (agregado 2 de la enmienda 32).
+        vistoBueno:
+          $ref: '#/components/schemas/EtiquetaDeVistoBueno'
+          description: Solo en el movimiento de «Dar visto bueno y derivar» (FR-313).
+        tipoDevolucion:
+          type: string
+          enum: [correccion, complemento]
         secuencia:
           type: integer
         accion:
@@ -2543,9 +2839,13 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Adjunto'
+        legajo:
+          $ref: '#/components/schemas/Legajo'
         firma:
           type: object
           properties:
+            etiqueta:
+              $ref: '#/components/schemas/EtiquetaDeFirma'
             firmante:
               type: string
             firmadoEn:

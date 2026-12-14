@@ -36,6 +36,7 @@ Este documento resuelve las incógnitas técnicas del plan del módulo 2. Cada d
 - R-230 **Enmienda 28 (P162)**: el navegador ajusta el logotipo (512 × 512 px) antes de subirlo y el servidor informa cada causa de rechazo por separado
 - R-231 **Enmienda 29 (P163)**: el rechazo de Twilio se registra con su código numérico de error y el estado HTTP (precisa R-228 en lo que toca a los fallos del SMS)
 - R-232 **Enmienda 30 (P164)**: canal SMS configurable, códigos de verificación solo por correo, celular de contacto opcional y reglas de la web generadas de la misma lista que el dominio (vigente sobre R-06 y R-08 del módulo 1 y sobre R-228 en lo que toca al SMS)
+- R-234 **Enmienda 32 (P166)**: diagnósticos de solo lectura (404 del personal y cierre de sesión), biblioteca de PDF para el entregable firmado (PDFsharp 6.2.4 MIT más QuestPDF), tipos de documento, legajo, flujo por instancias y decisiones de la enmienda; se lee antes de R-233 en el archivo
 - R-233 **Enmienda 31 (P165)**: los fallos del almacenamiento de documentos se registran con estado, código y bucket y responden `503 almacenamiento_no_disponible`; textos legales v1 sin celular, un formateador de fechas por capa, contrato estricto del primer administrador y correos sin dos puntos (precisa R-205 y R-232)
 
 ---
@@ -711,6 +712,59 @@ Alternativas descartadas: un endpoint o una semilla (R-19 los descarta), cambiar
 **Diseño futuro (no se implementa).** Al encender el canal de forma permanente: (1) el registro con celular de contacto agrega el código del celular (canal `sms`, propósito `registro`) en la misma pantalla que el del correo; (2) una cuenta con celular sin verificar lo verifica desde *Mi cuenta* con su contraseña y un código por SMS (propósito nuevo `verificacion_celular`); (3) agregar o cambiar el celular sigue el camino de FR-041; (4) solo un celular verificado recibe avisos por SMS; (5) el personal y los superadministradores no tienen celular; (6) se publican textos legales nuevos que mencionen las alertas por SMS.
 
 **Alternativas descartadas.** Pagar Twilio ahora (decisión de costo de la persona responsable). Mantener el celular obligatorio y sin verificar (pide un dato que no se usa, contra la proporcionalidad de la Ley 29733). Enviar avisos por SMS a un celular sin verificar con el canal encendido (un número mal escrito avisaría a un tercero). Ignorar en silencio `celular` y `codigoCelular` en las solicitudes (un dato del cliente nunca se descarta sin error). Borrar el adaptador de Twilio (el canal debe poder encenderse sin código nuevo). Servir la lista de reservados desde la API solo para el texto (un endpoint más para un dato estático; la prueba de arquitectura basta).
+
+## R-234 Enmienda 32 (P166): recorrido completo en producción, legajo, flujo por instancias, entregable firmado y diagnósticos
+
+Esta sección no cambia código. Registra dos diagnósticos de solo lectura (404 del personal y cierre de sesión), la investigación de la librería de PDF y las decisiones de diseño de la enmienda.
+
+### Diagnóstico 1 (T484): `404 no_encontrado` del personal en `GET /expedientes/{id}/adjuntos/{id}/contenido`
+
+**Solo lectura.** No se cambia código, datos ni configuración, no se leen secretos ni contenido de documentos y no se imprimen datos personales. Se corre contra una copia local o contra el registro de producción ya redactado.
+
+**Síntoma.** El responsable de Secretaría académica, con el expediente ya tomado, recibe 404 al abrir un adjunto del administrado. El documento de respuesta sí abre.
+
+**Candidatas, en el orden en que se revisan.**
+
+1. **Permiso por rol o por área.** `ServicioDeMisExpedientes.PersonalConAcceso` es `[MesaDePartes, Director]`, con el comentario «mientras llega la regla por bandeja (corte 4)». Un responsable de área no está en la lista, así que `puede` es falso, el adjunto no se busca y la respuesta es `DocumentoNoExiste` (404, a propósito para no revelar que existe). **Es la causa más probable y ya se vio en el código, pero no está confirmada con una reproducción.** El documento de respuesta abre porque lo sirve otra ruta de gestión.
+2. **Aislamiento por institución (RLS).** Comprobar que la sesión del personal fija `app.institucion_actual` antes de la consulta de `AdjuntoAsync` y que la fila del adjunto tiene la misma `institucion_id`.
+3. **Clave del almacenamiento.** Comprobar que `ClaveObjeto` del adjunto existe en el bucket con el prefijo esperado y que `LeerAsync(institucionId, adjuntoId, clave)` no devuelve nulo. Hay un camino distinto para los adjuntos de borrador y los de expediente.
+
+**Procedimiento.** (1) Una prueba de integración de solo lectura que crea un expediente con un adjunto y lo pide con cada rol (administrado dueño, mesa de partes, responsable de área con el expediente tomado, director, administrador) y anota el estado y el código. (2) Si el responsable de área recibe 404 y mesa de partes 200, la causa es la 1. (3) Si el 404 persiste con un rol permitido, se revisa en el registro de producción, que ya trae estado, código y bucket desde T478, si hay `NoSuchKey` (causa 3). (4) Si la consulta no devuelve la fila con la sesión del personal, es RLS (causa 2). El resultado se anota aquí antes de T485.
+
+**Decisión de diseño, independiente de la causa.** El personal lee los documentos del legajo con una ruta propia de gestión (`GET /gestion/expedientes/{id}/documentos/{documentoId}/contenido`) cuyos permisos son los del legajo (FR-308, FR-310). La ruta del administrado queda solo para el solicitante. Así no hay que abrir la regla de la ruta del administrado al personal.
+
+### Diagnóstico 2 (T509, diferible): cierre de sesión tras una ausencia corta
+
+**Solo lectura.** Candidata A, el tiempo de inactividad de la cookie (`ExpireTimeSpan`, `SlidingExpiration`) configurado muy corto, comprobable leyendo la configuración y el registro de la fecha de caducidad de la cookie emitida. Candidata B, las claves de Data Protection guardadas en memoria. Render gratuito duerme el servicio tras unos 15 minutos sin tráfico, al despertar genera claves nuevas y la cookie anterior ya no se puede descifrar, así que la persona vuelve a la pantalla de ingreso. Se distingue porque en B el registro muestra «The key … was not found in the key ring» y la cookie aún no había caducado. **Diseño propuesto.** Administrado 60 minutos de inactividad y personal 30. Aviso 2 minutos antes con «Seguir conectado» (renueva con una llamada autenticada). Regreso a la pantalla anterior tras ingresar con una ruta relativa interna validada. Si la causa es B, las claves se guardan en PostgreSQL con `PersistKeysToDbContext` (paquete MIT que requiere aprobación de la persona responsable) y protegidas con la clave maestra existente.
+
+### Investigación 3 (T494): biblioteca para el PDF entregable firmado
+
+**Necesidad.** Tomar un PDF de cualquier origen (subido por Dirección) y devolver el mismo PDF con una página de firma al final, sin tocar el original. Es **unir páginas existentes**, que QuestPDF (ya aprobado en R-224) **no hace**, porque solo crea documentos nuevos. Licencia permitida y costo cero.
+
+| Opción | Licencia | Costo | Une un PDF existente | Observaciones |
+|---|---|---|---|---|
+| PDFsharp 6.2.4 (`PDFsharp`) | MIT | Cero | Sí (`PdfReader.Open` en modo importación y `AddPage`) | Puramente .NET. **La 6.5.0 figura con AGPL-3.0**, por eso se fija la 6.2.4 (R-224) y se confirma la licencia al instalar. No lee PDF cifrados ni con ciertas estructuras |
+| PdfPig (`UglyToad.PdfPig`) | Apache-2.0 | Cero | Parcial (`PdfDocumentBuilder.AddPage` copia páginas, con limitaciones) | Pensada para leer y extraer. Menos madura para copiar páginas con recursos |
+| iText Core | AGPL-3.0 o comercial | Cero solo con AGPL | Sí | Descartada por la AGPL (R-224) |
+| QuestPDF solo | Comunitaria | Cero | No | Sirve para dibujar la hoja de firma, no para unir |
+
+**Recomendación.** PDFsharp 6.2.4 para unir, más QuestPDF (ya aprobado, R-224) para dibujar la hoja de firma como un PDF de una página con sus fuentes incluidas. Así no hace falta una resolución de fuentes en Linux con PDFsharp. Ambas van detrás de un puerto de Application (`IGeneradorDeEntregable`) y el adaptador en Infrastructure. **El paquete nuevo lo aprueba la persona responsable y lo instala ella** (T494, [MANUAL]). Su licencia se anota en `docs/licencias.md`.
+
+**Casos límite.** (1) Al subir el documento resultado se comprueba que PDFsharp puede abrirlo. Si no, `422 pdf_no_procesable` con un mensaje en usted, y no se guarda. (2) El original se guarda intacto con su SHA-256 y NO se reescribe. (3) El entregable es otro objeto cifrado con huella propia (`entregable_sha256`). (4) Se genera al notificar, después de recalcular la huella del original (FR-304). Si falla, `503` y no se deposita nada. (5) El código de verificación es el de la constancia de notificación (FR-244) y la leyenda dice «Firma electrónica simple. No es una firma digital con certificado acreditado». (6) Metadatos con título e idioma `es-PE`.
+
+### Decisiones de diseño
+
+- **Tipos de documento.** Se reutiliza `adjuntos.rol` con un valor nuevo `interno` (la restricción `ck_adjuntos_rol` se amplía con una migración). `requisito` y `subsanacion` son del administrado y `respuesta` es el documento resultado. No hay tabla nueva.
+- **Legajo.** Es una proyección de lectura de `ExpedienteDeGestion`, sin tabla. La autorización por «en su poder, ya pasó por él o paso pendiente» se calcula con los movimientos y la ruta del expediente.
+- **Acción de la ruta.** `atender` se renombra `revisar_visto_bueno` (migración del dato y del enum del contrato). El visto bueno es un movimiento de la hoja de ruta con nombre, cargo, fecha y hora y sin valor de firma, en la misma transacción que la derivación.
+- **Después de la firma.** El expediente se mueve al área de mesa de partes con estado `resuelto` para notificar, lo que reemplaza que se quede en el área que preparó la respuesta (FR-302). Notifican solo mesa de partes (FR-303 se reduce).
+- **Origen de los movimientos.** Inmutables (FR-230). Se corrige al escribir y, al leer los antiguos con origen igual al destino, se toma el destino del movimiento anterior.
+- **Seguimiento.** Consulta de solo lectura por movimientos donde el área o la persona figura y estado distinto de notificado y archivado, con índice por `(institucion_id, area_id)` de movimientos. Siempre con el filtro de institución.
+- **Pago.** `POST /expedientes/{id}/pagos/reconsultar` consulta a Mercado Pago de servidor a servidor con la credencial de la institución y aplica el resultado por el procesamiento idempotente del webhook (mismo `PagoProcesado`). Limitado a una vez cada 5 segundos. Si Mercado Pago no responde, `503 pago_no_disponible` y no cambia nada.
+- **Botones.** Un solo componente compartido en la web con tres variantes. Ver plan.md.
+- **Alternativas descartadas.** Un tipo de documento en una tabla aparte (duplica el cifrado y la lectura). Mantener la devolución de lo firmado (contradice una sola firma por expediente). Notificar desde el área que prepara la respuesta (mezcla la firma con la notificación).
+
+**Alcance diferido.** El chatbot no se diseña. La razón es que no figura en la rúbrica del curso y no hay tiempo.
 
 ## R-233 Enmienda 31 (P165): fallos del almacenamiento de documentos, textos legales v1, fechas, contrato estricto y correos sin dos puntos
 

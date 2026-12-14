@@ -243,6 +243,25 @@ Las 24 pantallas nuevas del lienzo versión 37 y su correspondencia con el dise�
 - La pantalla 41 (lienzo versión 37) anuncia «Puede pagar con tarjeta o Yape» (FR-216, R-221).
 - Enmienda 23 (prototipos de `docs/prototipos/cortes5a7`, P149): las pantallas 58 y 59 leen `firma.sha256Actual`, `notificacionPrevista` y `notificacion` de `obtenerExpedienteDeGestion`, y la bandeja agrega las vistas `por_notificar` y `notificados` (FR-302 a FR-306). No se implementan «Reintentar el SMS ahora», «adjuntado por» ni la frase del reembolso en la notificación denegada. «Devolver a Dirección, para corregir la respuesta» se escribe «Devolver para corregir la respuesta». Mandan RNF-31 y las reglas de texto sobre el dibujo (sin dos puntos en medio, fechas dd/mm/aaaa, horas con a. m. y p. m.). El estado de los avisos se lee de `mensajes_salientes` por `mensaje_correo_id` y `mensaje_sms_id`, así que el módulo 1 no conoce las notificaciones (regla de arquitectura 7).
 
+## Enmienda 32: legajo, flujo por instancias, entregable firmado y botones (P166)
+
+Decisiones en `spec.md` (sesión 2026-12-14, enmienda 32, FR-308 a FR-325 y RNF-32), `research.md` (R-234) y los contratos. Sin cambios de arquitectura en capas.
+
+- **Domain.** `RolDeAdjunto.Interno`. La acción de ruta `revisar_visto_bueno` (antes `atender`). El visto bueno como movimiento sin valor de firma. Reglas de quién ve el legajo y de cuándo se devuelve (nunca después de firmar).
+- **Application.** Casos de uso de legajo, documentos internos, dar visto bueno y derivar, seguimiento, reconsulta de pago y generación del entregable detrás del puerto `IGeneradorDeEntregable`. Sin MediatR ni AutoMapper.
+- **Infrastructure.** Adaptador del entregable con PDFsharp 6.2.4 (MIT) para unir y QuestPDF (R-224) para la hoja de firma, **sujeto a la aprobación de la persona responsable (T494)**. Migraciones: rol `interno`, acción `revisar_visto_bueno`, huella del entregable e índice de movimientos para el seguimiento.
+- **Api.** Rutas nuevas bajo `/gestion/expedientes/{id}` para documentos del legajo, documentos internos, `dar-visto-bueno-y-derivar` y la vista `seguimiento`, y `POST /expedientes/{id}/pagos/reconsultar`.
+- **Componente de botón compartido (RNF-32, FR-325).** Se amplía `web/src/componentes/Boton.tsx`, que ya garantiza 44 px, foco visible y `cargando`. Variantes `principal` (relleno), `secundario` (con borde) y `devolucion` (con borde y color de advertencia, nueva). Propiedad `razonDeshabilitado`, un texto cercano enlazado con `aria-describedby` que se muestra cuando el botón está deshabilitado. `cargando` deshabilita el botón y evita el doble clic. `asChild` permite que un enlace de navegación (por ejemplo «Abrir» hacia el expediente) tome el aspecto de botón sin dejar de ser un enlace accesible. Un componente `EnlaceDeNavegacion` es la única forma de un enlace subrayado y solo sirve para navegar (Volver a mi bandeja, Volver al expediente). Una prueba de arquitectura de la web prohíbe un `<a>` o `<Link>` con subrayado fuera de ese componente y de los textos corridos, y otra comprueba un solo botón `principal` por pantalla.
+- **Alcance del Bloque 3 (diferible).** Sesión por inactividad con aviso (FR-323) y «Mi cuenta» del superadministrador (FR-324). Si se difieren, no bloquean la entrega.
+
+| Riesgo de la enmienda 32 | Impacto | Mitigación |
+|---|---|---|
+| El paquete de PDF no se aprueba o su licencia cambia (PDFsharp 6.5.0 figura como AGPL) | Alto: sin entregable firmado | Fijar 6.2.4, confirmar la licencia al instalar (T494) y dejar el puerto para cambiar de biblioteca |
+| Un PDF subido por Dirección no se puede unir (cifrado o dañado) | Medio | Rechazarlo al subir con `422 pdf_no_procesable`, antes de firmar |
+| El visto bueno se confunde con una firma | Alto (valor probatorio) | Se guarda sin hash de documento ni valor de firma y la interfaz lo llama «visto bueno» |
+| Renombrar la acción `atender` rompe rutas ya guardadas y el contrato generado | Medio | Migración del dato, esquemas del cliente regenerados y prueba de conformidad con el contrato |
+| La reconsulta de pago abre un camino distinto al webhook | Alto (principio IV) | Mismo procesamiento idempotente, credencial de la institución y límite de una consulta cada 5 segundos |
+
 ## Enlaces con token (correo y SMS)
 
 Este módulo **no introduce enlaces con token**. Los avisos por correo y SMS (observación, aviso del tercer día, pago recibido, respuesta depositada, recordatorios) llevan un enlace a una ruta fija de la interfaz que exige sesión (por ejemplo `/casilla/notificaciones`), sin token ni dato personal en la ruta ni en la consulta (RNF-12, FR-035). La única dirección que recibe un parámetro en la consulta es el webhook de Mercado Pago (`data.id`, identificador de pago) y su seguridad es la firma.
