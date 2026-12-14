@@ -36,6 +36,7 @@ Este documento resuelve las incógnitas técnicas del plan del módulo 2. Cada d
 - R-230 **Enmienda 28 (P162)**: el navegador ajusta el logotipo (512 × 512 px) antes de subirlo y el servidor informa cada causa de rechazo por separado
 - R-231 **Enmienda 29 (P163)**: el rechazo de Twilio se registra con su código numérico de error y el estado HTTP (precisa R-228 en lo que toca a los fallos del SMS)
 - R-232 **Enmienda 30 (P164)**: canal SMS configurable, códigos de verificación solo por correo, celular de contacto opcional y reglas de la web generadas de la misma lista que el dominio (vigente sobre R-06 y R-08 del módulo 1 y sobre R-228 en lo que toca al SMS)
+- R-233 **Enmienda 31 (P165)**: los fallos del almacenamiento de documentos se registran con estado, código y bucket y responden `503 almacenamiento_no_disponible`; textos legales v1 sin celular, un formateador de fechas por capa, contrato estricto del primer administrador y correos sin dos puntos (precisa R-205 y R-232)
 
 ---
 
@@ -710,3 +711,21 @@ Alternativas descartadas: un endpoint o una semilla (R-19 los descarta), cambiar
 **Diseño futuro (no se implementa).** Al encender el canal de forma permanente: (1) el registro con celular de contacto agrega el código del celular (canal `sms`, propósito `registro`) en la misma pantalla que el del correo; (2) una cuenta con celular sin verificar lo verifica desde *Mi cuenta* con su contraseña y un código por SMS (propósito nuevo `verificacion_celular`); (3) agregar o cambiar el celular sigue el camino de FR-041; (4) solo un celular verificado recibe avisos por SMS; (5) el personal y los superadministradores no tienen celular; (6) se publican textos legales nuevos que mencionen las alertas por SMS.
 
 **Alternativas descartadas.** Pagar Twilio ahora (decisión de costo de la persona responsable). Mantener el celular obligatorio y sin verificar (pide un dato que no se usa, contra la proporcionalidad de la Ley 29733). Enviar avisos por SMS a un celular sin verificar con el canal encendido (un número mal escrito avisaría a un tercero). Ignorar en silencio `celular` y `codigoCelular` en las solicitudes (un dato del cliente nunca se descarta sin error). Borrar el adaptador de Twilio (el canal debe poder encenderse sin código nuevo). Servir la lista de reservados desde la API solo para el texto (un endpoint más para un dato estático; la prueba de arquitectura basta).
+
+## R-233 Enmienda 31 (P165): fallos del almacenamiento de documentos, textos legales v1, fechas, contrato estricto y correos sin dos puntos
+
+**Hallazgo (adjuntos).** `POST /presentaciones/borradores/{id}/adjuntos` respondió `500 error_interno` en producción por una `AmazonS3Exception`. El manejo de errores registra solo el tipo de la excepción (T066), así que no había causa. El adaptador de R2 de los documentos no capturaba nada.
+
+**Decisión.** El adaptador captura `AmazonS3Exception` en guardar, leer (salvo `404`, que sigue siendo «no existe») y eliminar, registra solo `StatusCode`, `ErrorCode` y el bucket, y lanza `AlmacenamientoNoDisponibleException`. La API la responde `503 almacenamiento_no_disponible` con un mensaje en usted y sin dos puntos. Nunca se registra la clave del objeto, las claves de acceso, una URL firmada, el mensaje del servicio ni el cuerpo.
+
+**Revisión de los encabezados que envía el SDK a R2 (hecha el 2026-12-14, sin cambiar el comportamiento).** Se capturó la solicitud real de `PutObject` del adaptador de documentos con el cliente de `CrearClienteS3`. No envía cifrado del lado del servidor, ACL, etiquetas ni suma de comprobación (`RequestChecksumCalculation = WHEN_REQUIRED` lo evita). Sí envía `X-Amz-Content-SHA256: STREAMING-AWS4-HMAC-SHA256-PAYLOAD`, `Content-Encoding: aws-chunked`, `X-Amz-Decoded-Content-Length` y `Expect: 100-continue`, es decir, firma por bloques del contenido. El adaptador de logotipos, en cambio, fija `DisablePayloadSigning = true`, lo que evita ese encuadre. Es el sospechoso principal, pero no está confirmado contra R2: la causa solo se sabe con el `ErrorCode` que ahora queda en el registro. Si coincide, el cambio es una línea (`DisablePayloadSigning = true` en `GuardarAsync`) y se hace en otra tarea con su prueba.
+
+**Textos legales v1.** La enmienda 30 dejó la versión 1 intacta («una versión publicada no se modifica»). La persona responsable decide el 2026-12-14 corregirla en su lugar porque es provisional y se debe quitar el celular como medio de verificación o aviso. Una migración (que corre con `--migrar`, con el dueño de la tabla, ya que la aplicación no puede escribir `textos_legales`) actualiza `contenido` y `contenido_hash` de los tres textos por identificador. Las aceptaciones guardan la referencia al texto, no su contenido, así que siguen válidas.
+
+**Fechas.** Existe un formateador en la web (`formatoDeFechas.ts`, T373). En el servidor había dos copias con 24 horas (`dd/MM/yyyy H:mm`) en los avisos de la casilla y en el recálculo de plazos. Se unifican en `FormatoDeFechas` de Application. El resumen del horario de la web escribía «14:00 a 17:00» y pasa a «2:00 p. m. a 5:00 p. m.».
+
+**Contrato estricto.** Se aplica `JsonUnmappedMemberHandling.Disallow` a los tres cuerpos del primer administrador, igual que en R-232 para la activación y la verificación.
+
+**Dos puntos.** La prueba de arquitectura (T372) dejaba pasar los dos puntos antes de una dirección y un texto armado con dos cadenas (el primero terminaba en «:» y parecía un rótulo). Se quita esa excepción y se agrega una prueba sobre el texto renderizado de cada plantilla.
+
+**Alternativas descartadas.** Publicar los textos legales como versión 2 (la 2 es de los definitivos de T096 y los usuarios ya aceptaron la 1 en pruebas). Cambiar a ciegas el firmado del contenido en R2 (no se confirmó la causa). Quitar «a las» de la web (está en la spec y en más de veinte pruebas, RNF-29 b).

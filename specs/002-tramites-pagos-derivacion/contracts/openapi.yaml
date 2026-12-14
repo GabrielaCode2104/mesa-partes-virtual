@@ -42,6 +42,10 @@ info:
     las credenciales; no se cobró ni se guardó nada y se puede reintentar. Mensaje en español (RNF-16): «No pudimos
     comunicarnos con Mercado Pago. No se realizó ningún cobro. Intente de nuevo en unos minutos.»
 
+    `almacenamiento_no_disponible` (`503`, enmienda 31): el servicio de almacenamiento de documentos rechazó la
+    operación o no respondió; no se guardó nada y se puede reintentar. Mensaje en español (RNF-16): «No pudimos
+    guardar o leer el documento en este momento. Inténtelo de nuevo en unos minutos.»
+
     `tramite_duplicado` (`409`): ya existe un trámite con ese nombre en la institución, sin distinguir
     mayúsculas. Mensaje en español (RNF-16): «Ya existe un trámite con ese nombre en la institución. Elija otro
     nombre.»
@@ -216,6 +220,12 @@ paths:
                 $ref: '#/components/schemas/Problema'
         '404':
           $ref: '#/components/responses/NoEncontrado'
+        '503':
+          description: El almacenamiento de documentos no está disponible (`almacenamiento_no_disponible`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
   /presentaciones/borradores/{borradorId}/adjuntos/{adjuntoId}:
     delete:
       tags: [Presentación]
