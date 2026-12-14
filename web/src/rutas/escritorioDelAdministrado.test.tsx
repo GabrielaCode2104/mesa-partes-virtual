@@ -35,10 +35,10 @@ function simularVentana(ancho: number) {
   )
 }
 
-function mostrar(diseno: 'celular' | 'catalogo', ancho: number | undefined, tieneCasilla = true) {
+function mostrar(diseno: 'celular' | 'catalogo', ancho: number | undefined, tieneCasilla = true, nombre = INSTITUCION.nombre) {
   if (ancho !== undefined) simularVentana(ancho)
   const api = simularApi({
-    'GET /institucion/actual': () => Response.json(INSTITUCION),
+    'GET /institucion/actual': () => Response.json({ ...INSTITUCION, nombre }),
     'GET /cuenta': () => Response.json({ roles: ['administrado'], tieneCasilla }),
   })
   const elemento =
@@ -66,6 +66,17 @@ describe('escritorio del administrado, desde 1024 px (RNF-30)', () => {
     const navegacion = await within(encabezado).findByRole('navigation', { name: 'Navegación principal' })
     expect(within(navegacion).getAllByRole('link').map((enlace) => enlace.textContent)).toEqual(['Casilla', 'Trámites', 'Mi cuenta'])
     expect(within(navegacion).getByRole('link', { name: 'Casilla' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  // T507 (FR-319 d): el nombre con tildes y Ñ llega al encabezado de la casilla tal como lo guardó la institución.
+  it.each(['celular', 'catalogo'] as const)('el encabezado de «%s» conserva las tildes y la Ñ del nombre de la institución', async (diseno) => {
+    const nombre = 'I.E. Ñandú Señora de la Asunción – Año Único'
+    mostrar(diseno, 1280, true, nombre)
+    await screen.findByText('Contenido')
+
+    const encabezado = await screen.findByRole('banner')
+    expect(await within(encabezado).findByText(nombre)).toHaveAttribute('title', nombre)
+    expect(encabezado.textContent).not.toMatch(/[�]|Ã|Â/)
   })
 
   it('no hay barra de navegación inferior: la única navegación está en el encabezado', async () => {

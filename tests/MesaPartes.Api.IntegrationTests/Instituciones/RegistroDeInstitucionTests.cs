@@ -59,6 +59,24 @@ public sealed class RegistroDeInstitucionTests(AccesorioPostgres postgres) : IAs
         Assert.Equal("Colegio Nuevo", (await EscenarioDeInvitaciones.JsonAsync(identidad)).GetProperty("nombre").GetString());
     }
 
+    // T507 (FR-319 d): el nombre con tildes y Ñ llega igual a la casilla, tanto al registrarlo como al leer la identidad pública.
+    [Fact]
+    public async Task El_nombre_de_la_institucion_conserva_las_tildes_y_la_enie_de_ida_y_vuelta()
+    {
+        const string nombre = "I.E. Ñandú Señora de la Asunción – Año Único";
+
+        var (id, registrada) = await RegistrarAsync(ApoyoDeInstituciones.NuevaInstitucion(subdominio: "nandu", nombre: nombre));
+
+        Assert.Equal(nombre, registrada.GetProperty("nombre").GetString());
+        var identidad = await _escenario.PedirAsync(HttpMethod.Get, "/institucion/actual", "nandu");
+        Assert.Equal(HttpStatusCode.OK, identidad.StatusCode);
+        // Los bytes de la respuesta son UTF-8 y declaran su charset, así que ningún cliente puede leerlos mal.
+        Assert.Equal("utf-8", identidad.Content.Headers.ContentType?.CharSet);
+        var bytes = await identidad.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(nombre, JsonDocument.Parse(bytes).RootElement.GetProperty("nombre").GetString());
+        Assert.Equal(1, await _escenario.ContarAsync($"SELECT count(*) FROM instituciones WHERE id = '{id}' AND nombre = '{nombre}'"));
+    }
+
     [Fact]
     public async Task El_registro_queda_en_la_auditoria_de_plataforma_sin_datos_personales()
     {
