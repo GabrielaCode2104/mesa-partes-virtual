@@ -82,7 +82,9 @@ describe('PantallaDeRegistroDeInstitucion: el formulario', () => {
 
     expect(screen.queryByLabelText(/DNI/i)).not.toBeInTheDocument()
     expect(screen.queryByLabelText(/celular/i)).not.toBeInTheDocument()
-    expect(screen.getByText(/completa su DNI y su celular al aceptar la invitación/)).toBeInTheDocument()
+    // Enmienda 30: el personal ya no informa celular.
+    expect(screen.getByText('Solo nombre y correo. La persona completa su DNI al aceptar la invitación.')).toBeInTheDocument()
+    expect(screen.queryByText(/su celular/)).not.toBeInTheDocument()
   })
 
   it('no envía un formulario incompleto y señala los campos', async () => {

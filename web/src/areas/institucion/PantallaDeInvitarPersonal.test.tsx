@@ -135,4 +135,14 @@ describe('PantallaDeInvitarPersonal', () => {
 
     expect(await screen.findByText('La persona recibe un correo con un enlace de un solo uso.')).toBeInTheDocument()
   })
+
+  it('dice que la persona completa solo su DNI y verifica su correo, sin celular (enmienda 30)', async () => {
+    mostrar()
+
+    expect(
+      await screen.findByText('La persona activa su cuenta con el enlace que recibe por correo y completa su DNI al aceptar.'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Si aún no tiene cuenta, crea su contraseña y verifica su correo.')).toBeInTheDocument()
+    expect(screen.queryByText(/celular/i)).not.toBeInTheDocument()
+  })
 })

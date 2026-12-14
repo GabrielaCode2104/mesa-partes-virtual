@@ -46,7 +46,7 @@ const SESION_ACTIVA = { estado: 'activa', nombres: 'Carlos Huamaní Rojas', role
 
 /** Pantalla 19 (T126, FR-028, FR-048; ampliación P049): activar una invitación de personal con una cuenta existente. */
 describe('PantallaDeActivacionDeInvitacion: persona con cuenta existente', () => {
-  it('sin sesión pide iniciar sesión, no pide DNI ni celular y no llama a activar', async () => {
+  it('sin sesión pide iniciar sesión, no pide el DNI y no llama a activar', async () => {
     const api = mostrar()
 
     expect(await screen.findByText('INVITACIÓN PARA UNA CUENTA EXISTENTE')).toBeInTheDocument()
@@ -65,11 +65,12 @@ describe('PantallaDeActivacionDeInvitacion: persona con cuenta existente', () =>
     expect(screen.queryByRole('button', { name: 'Activar perfil de personal' })).not.toBeInTheDocument()
   })
 
-  it('con la sesión de la cuenta ofrece activar el perfil y no pide DNI ni celular', async () => {
+  it('con la sesión de la cuenta ofrece activar el perfil, no pide el DNI y no menciona el celular (enmienda 30)', async () => {
     mostrar({ [SESION]: () => Response.json(SESION_ACTIVA) })
 
     expect(await screen.findByRole('button', { name: 'Activar perfil de personal' })).toBeEnabled()
-    expect(screen.getByText(/No le pediremos DNI ni celular, y su casilla y sus datos no cambian\./)).toBeInTheDocument()
+    expect(screen.getByText(/No le pediremos su DNI, y su casilla y sus datos no cambian\./)).toBeInTheDocument()
+    expect(screen.queryByText(/celular/i)).not.toBeInTheDocument()
     expect(screen.getByText(/Sesión iniciada con la cuenta de c••••@gmail\.com/)).toBeInTheDocument()
     expect(screen.getByText(/El segundo factor es obligatorio para el personal/)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Iniciar sesión' })).not.toBeInTheDocument()

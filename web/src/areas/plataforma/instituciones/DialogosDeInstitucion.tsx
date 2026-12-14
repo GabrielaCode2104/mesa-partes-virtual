@@ -71,7 +71,7 @@ type DatosDelReenvio = z.infer<typeof esquemaDelReenvio>
 
 /**
  * Reenvía la invitación del primer administrador (T147, T143, FR-001): sirve cuando la invitación no llegó, venció o se envió a
- * un correo equivocado. Pide solo nombres y correo, nunca el DNI ni el celular; si la institución ya tiene administrador o
+ * un correo equivocado. Pide solo nombres y correo, nunca el DNI (el personal no informa celular, enmienda 30); si la institución ya tiene administrador o
  * está desactivada, la API responde con su código y el mensaje se muestra dentro del diálogo.
  */
 export function DialogoDeReenvioDeInvitacion({ institucion, cliente, alTerminar, alCerrar }: PropiedadesDeLaInstitucion) {
@@ -93,7 +93,7 @@ export function DialogoDeReenvioDeInvitacion({ institucion, cliente, alTerminar,
         <p className="font-titulo text-lg">{institucion.nombre}</p>
         <p className="text-base leading-relaxed text-tinta-suave">
           Use esta acción si la invitación no llegó, venció o se envió a un correo equivocado. Las invitaciones anteriores dejan de
-          servir. Solo se piden nombres y correo. La persona completa su DNI y su celular al aceptar la invitación.
+          servir. Solo se piden nombres y correo. La persona completa su DNI al aceptar la invitación.
         </p>
         <MensajeDeError error={reenviar.error} />
         <CampoDeFormulario etiqueta="Nombres y apellidos" autoComplete="off" error={formState.errors.nombres?.message} {...register('nombres')} />

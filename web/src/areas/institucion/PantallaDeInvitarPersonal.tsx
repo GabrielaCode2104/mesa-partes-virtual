@@ -85,7 +85,7 @@ export function PantallaDeInvitarPersonal({ cliente = clienteDeApi }: Propiedade
           <p className="text-xs font-semibold tracking-[0.15em] text-tinta-tenue">PERSONAL · NUEVA INVITACIÓN</p>
           <h1 className="mt-1.5 font-titulo text-2xl leading-snug">Invitar personal</h1>
           <p className="mt-2 text-base text-tinta-suave">
-            La persona activa su cuenta con el enlace que recibe por correo y completa su DNI y su celular al aceptar.
+            La persona activa su cuenta con el enlace que recibe por correo y completa su DNI al aceptar.
           </p>
         </div>
         {invitar.isError ? <Aviso tono="error">{mensajeDe(invitar.error)}</Aviso> : null}
@@ -162,7 +162,7 @@ export function PantallaDeInvitarPersonal({ cliente = clienteDeApi }: Propiedade
         <p className="text-xs font-semibold tracking-[0.15em] text-tinta-tenue">QUÉ OCURRE DESPUÉS</p>
         <ul className="flex list-disc flex-col gap-2.5 rounded-tarjeta bg-papel-viejo py-4 pr-4 pl-9 text-base leading-relaxed">
           <li>La persona recibe un correo con un enlace de un solo uso.</li>
-          <li>Si aún no tiene cuenta, crea su contraseña y verifica su correo y su celular.</li>
+          <li>Si aún no tiene cuenta, crea su contraseña y verifica su correo.</li>
           <li>Si ya tiene cuenta como administrado, se agrega el perfil de personal sin duplicar su cuenta.</li>
           <li>Debe configurar la verificación en dos pasos antes de usar cualquier función.</li>
         </ul>

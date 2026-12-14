@@ -1,8 +1,8 @@
 /*
  * Pantalla 8: registrar una institución con su primer administrador (T086, FR-001, FR-002, FR-006). Vista previa del
  * encabezado, comprobación de la disponibilidad del subdominio al salir del campo y subida del logotipo después de
- * registrar. El primer administrador se designa solo con nombres y correo: su DNI y su celular los completa la persona
- * al activar la invitación, así que la plataforma nunca los conoce. Al registrar se vuelve a la lista (pantalla 14) con el
+ * registrar. El primer administrador se designa solo con nombres y correo: su DNI lo completa la persona al activar la
+ * invitación, así que la plataforma nunca lo conoce (sin celular desde la enmienda 30). Al registrar se vuelve a la lista (pantalla 14) con el
  * mensaje de éxito y, si falló, el aviso del logotipo (RNF-27, enmienda 6 del módulo 2).
  */
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -176,7 +176,7 @@ export function PantallaDeRegistroDeInstitucion({ cliente = clienteDeApi }: Prop
         <div>
           <h2 className="font-titulo text-lg">Primer administrador de la institución</h2>
           <p className="mt-1 text-base text-tinta-suave">
-            Solo nombre y correo. La persona completa su DNI y su celular al aceptar la invitación.
+            Solo nombre y correo. La persona completa su DNI al aceptar la invitación.
           </p>
         </div>
         <div className="grid items-end gap-4 sm:grid-cols-2">

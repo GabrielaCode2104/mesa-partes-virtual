@@ -3,9 +3,10 @@
  * 17 y 18 de T072). El token llega en el fragmento de la dirección (`/invitacion#token=...`): se lee una sola vez, se
  * borra de la barra de direcciones y solo viaja en el cuerpo de las solicitudes; nunca se guarda ni va en la dirección.
  *
- * Paso 1: DNI y celular, con el envío de un código al correo de la invitación y otro por SMS. Paso 2: ambos códigos y la
- * contraseña. Después la persona configura su segundo factor (obligatorio para el personal). La persona que ya tiene
- * cuenta (pantalla 19, T126) inicia sesión y activa el perfil con solo el token: ver `ActivacionConCuentaExistente`.
+ * Paso 1: el DNI, con el envío de un código al correo de la invitación. Paso 2: ese código y la contraseña. Después la
+ * persona configura su segundo factor (obligatorio para el personal). La persona que ya tiene cuenta (pantalla 19, T126)
+ * inicia sesión y activa el perfil con solo el token: ver `ActivacionConCuentaExistente`. Enmienda 30 (T474, R-232): el
+ * personal y los superadministradores ya no informan celular ni reciben un código por SMS.
  */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery } from '@tanstack/react-query'
@@ -37,7 +38,6 @@ const ROLES: Record<Invitacion['rol'], string> = {
 
 const esquemaDeDatos = z.object({
   dni: z.string().regex(/^[0-9]{8}$/, 'El DNI debe tener 8 dígitos.'),
-  celular: z.string().regex(/^9[0-9]{8}$/, 'El celular debe tener 9 dígitos y empezar con 9.'),
 })
 type DatosPersonales = z.infer<typeof esquemaDeDatos>
 
@@ -54,11 +54,11 @@ const contrasenaValida = z
 const coincide = (datos: { contrasena: string; repetir: string }) => datos.contrasena === datos.repetir
 const noCoincide = { path: ['repetir'], message: 'Las contraseñas no coinciden.' }
 
-const esquemaDeCodigos = z
-  .object({ codigoCorreo: seisDigitos, codigoCelular: seisDigitos, contrasena: contrasenaValida, repetir: z.string() })
+const esquemaDeCodigo = z
+  .object({ codigoCorreo: seisDigitos, contrasena: contrasenaValida, repetir: z.string() })
   .refine(coincide, noCoincide)
 
-/** Superadministrador (acceso de plataforma): DNI, celular y contraseña en un solo paso, sin códigos de verificación. */
+/** Superadministrador (acceso de plataforma): DNI y contraseña en un solo paso, sin código de verificación. */
 const esquemaDePlataforma = esquemaDeDatos.extend({ contrasena: contrasenaValida, repetir: z.string() }).refine(coincide, noCoincide)
 
 export interface PropiedadesDeLaActivacion {
@@ -215,7 +215,7 @@ function ResumenDeLaInvitacion({ invitacion }: { invitacion: Invitacion }) {
  * persona debe tener la sesión activa de esa misma cuenta (contraseña y, si lo tiene, segundo factor): sin ella se le pide
  * iniciar sesión; el token queda guardado solo de forma temporal en `sessionStorage` (`invitacionPendiente.ts`, 30 minutos, T160)
  * y `destinoTrasSesion` la trae de vuelta sola a esta pantalla, sin abrir el enlace otra vez. Con la sesión, `POST /invitaciones/activar` lleva
- * solo el token: no se piden DNI, celular ni códigos y la casilla y los datos de la cuenta no cambian. Si el correo de la
+ * solo el token: no se piden el DNI ni el código y la casilla y los datos de la cuenta no cambian. Si el correo de la
  * invitación no es el de la cuenta, la API responde `invitacion_no_corresponde` y el intento queda en la auditoría.
  */
 function ActivacionConCuentaExistente({
@@ -306,8 +306,8 @@ function ActivacionConCuentaExistente({
     <>
       <Aviso tono="exito">
         <p>
-          Sesión iniciada con la cuenta de {invitacion.correoEnmascarado}. No le pediremos DNI ni celular, y su casilla y sus datos
-          no cambian.
+          Sesión iniciada con la cuenta de {invitacion.correoEnmascarado}. No le pediremos su DNI, y su casilla y sus datos no
+          cambian.
         </p>
       </Aviso>
       {activar.error instanceof ErrorDeApi ? <Aviso tono="error">{activar.error.message}</Aviso> : null}
@@ -322,7 +322,7 @@ function ActivacionConCuentaExistente({
 }
 
 /**
- * Activación de un superadministrador (FR-043): DNI, celular y contraseña, sin códigos de verificación; después debe
+ * Activación de un superadministrador (FR-043): DNI y contraseña, sin código de verificación; después debe
  * configurar su segundo factor, obligatorio, antes de acceder a cualquier función.
  */
 function ActivacionDePlataforma({ cliente, token, alInvalidarse }: { cliente: typeof clienteDeApi; token: string; alInvalidarse: (error: ErrorDeApi) => void }) {
@@ -332,7 +332,7 @@ function ActivacionDePlataforma({ cliente, token, alInvalidarse }: { cliente: ty
     mutationFn: (valores: z.output<typeof esquemaDePlataforma>) =>
       resolver(
         cliente.POST('/invitaciones/activar', {
-          body: { token, dni: valores.dni, celular: valores.celular, contrasena: valores.contrasena },
+          body: { token, dni: valores.dni, contrasena: valores.contrasena },
         }),
       ),
     onSuccess: (sesion) => {
@@ -356,15 +356,6 @@ function ActivacionDePlataforma({ cliente, token, alInvalidarse }: { cliente: ty
         maxLength={8}
         error={formState.errors.dni?.message}
         {...register('dni')}
-      />
-      <CampoDeFormulario
-        etiqueta="Celular"
-        ayuda="9 dígitos, empieza con 9."
-        inputMode="numeric"
-        autoComplete="tel-national"
-        maxLength={9}
-        error={formState.errors.celular?.message}
-        {...register('celular')}
       />
       <CampoDeContrasena
         etiqueta="Cree una contraseña"
@@ -408,7 +399,7 @@ function PasoDeDatos({
   })
   const enviar = useMutation({
     mutationFn: (datos: DatosPersonales) =>
-      resolver(cliente.POST('/invitaciones/codigos', { body: { token, dni: datos.dni, celular: datos.celular } })),
+      resolver(cliente.POST('/invitaciones/codigos', { body: { token, dni: datos.dni } })),
     onSuccess: (envio, datos) => alEnviar(datos, envio),
     onError: (error) => {
       if (error instanceof ErrorDeApi && error.codigo === 'invitacion_invalida') {
@@ -440,32 +431,21 @@ function PasoDeDatos({
           ) : null}
         </Aviso>
       ) : null}
-      <div data-fila="datos" className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-end lg:gap-4">
-        <CampoDeFormulario
-          etiqueta="DNI"
-          ayuda="8 dígitos."
-          inputMode="numeric"
-          autoComplete="off"
-          maxLength={8}
-          error={formState.errors.dni?.message}
-          {...register('dni')}
-        />
-        <CampoDeFormulario
-          etiqueta="Celular"
-          ayuda="9 dígitos, empieza con 9."
-          inputMode="numeric"
-          autoComplete="tel-national"
-          maxLength={9}
-          error={formState.errors.celular?.message}
-          {...register('celular')}
-        />
-      </div>
+      <CampoDeFormulario
+        etiqueta="DNI"
+        ayuda="8 dígitos."
+        inputMode="numeric"
+        autoComplete="off"
+        maxLength={8}
+        error={formState.errors.dni?.message}
+        {...register('dni')}
+      />
       <p className="text-base leading-relaxed text-tinta-suave">
-        Enviaremos un código a su correo y otro por SMS a su celular. Su DNI y su celular solo los conoce la institución.
+        Enviaremos un código a su correo. Su DNI solo lo conoce la institución.
       </p>
       <div className="flex flex-col lg:flex-row lg:justify-end lg:border-t lg:border-filete lg:pt-5">
         <Boton type="submit" anchoCompleto cargando={enviar.isPending}>
-          Enviar códigos de verificación
+          Enviar código de verificación
         </Boton>
       </div>
     </form>
@@ -473,7 +453,7 @@ function PasoDeDatos({
 }
 
 function textoDeEspera(segundos: number): string {
-  return `Podrá reenviar los códigos en ${segundos} ${segundos === 1 ? 'segundo' : 'segundos'}.`
+  return `Podrá reenviar el código en ${segundos} ${segundos === 1 ? 'segundo' : 'segundos'}.`
 }
 
 function PasoDeCodigos({
@@ -491,7 +471,7 @@ function PasoDeCodigos({
   alCambiarDatos: () => void
 }) {
   const navegar = useNavigate()
-  const { register, handleSubmit, formState } = useForm({ resolver: zodResolver(esquemaDeCodigos) })
+  const { register, handleSubmit, formState } = useForm({ resolver: zodResolver(esquemaDeCodigo) })
   const [habilitaEn, setHabilitaEn] = useState(() => Date.now() + envio.reenviarEnSegundos * 1000)
   const [ahora, setAhora] = useState(() => Date.now())
 
@@ -518,7 +498,7 @@ function PasoDeCodigos({
   }
 
   const reenviar = useMutation({
-    mutationFn: () => resolver(cliente.POST('/invitaciones/codigos', { body: { token, dni: datos.dni, celular: datos.celular } })),
+    mutationFn: () => resolver(cliente.POST('/invitaciones/codigos', { body: { token, dni: datos.dni } })),
     onSuccess: (nuevo) => {
       const ahoraMismo = Date.now()
       setAhora(ahoraMismo)
@@ -528,17 +508,10 @@ function PasoDeCodigos({
     onError: alFallar,
   })
   const activar = useMutation({
-    mutationFn: (valores: z.output<typeof esquemaDeCodigos>) =>
+    mutationFn: (valores: z.output<typeof esquemaDeCodigo>) =>
       resolver(
         cliente.POST('/invitaciones/activar', {
-          body: {
-            token,
-            dni: datos.dni,
-            celular: datos.celular,
-            contrasena: valores.contrasena,
-            codigoCorreo: valores.codigoCorreo,
-            codigoCelular: valores.codigoCelular,
-          },
+          body: { token, dni: datos.dni, contrasena: valores.contrasena, codigoCorreo: valores.codigoCorreo },
         }),
       ),
     onSuccess: (sesion) => {
@@ -551,33 +524,22 @@ function PasoDeCodigos({
   return (
     <form noValidate onSubmit={handleSubmit((valores) => activar.mutate(valores))} className="flex flex-col gap-4">
       <p className="text-base leading-relaxed text-tinta-suave">
-        Enviamos un código a {envio.correoEnmascarado} y otro por SMS al {envio.celularEnmascarado}.
+        {`Enviamos un código de 6 dígitos a ${envio.correoEnmascarado}. Vence en 10 minutos.`}
       </p>
       {error instanceof ErrorDeApi ? <Aviso tono="error">{error.message}</Aviso> : null}
-      <div className="grid grid-cols-2 items-end gap-3">
-        <CampoDeFormulario
-          etiqueta="Código del correo"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          maxLength={7}
-          error={formState.errors.codigoCorreo?.message}
-          className="text-center text-xl tracking-[0.3em]"
-          {...register('codigoCorreo')}
-        />
-        <CampoDeFormulario
-          etiqueta="Código del celular"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          maxLength={7}
-          error={formState.errors.codigoCelular?.message}
-          className="text-center text-xl tracking-[0.3em]"
-          {...register('codigoCelular')}
-        />
-      </div>
+      <CampoDeFormulario
+        etiqueta="Código del correo"
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        maxLength={7}
+        error={formState.errors.codigoCorreo?.message}
+        className="text-center text-xl tracking-[0.3em]"
+        {...register('codigoCorreo')}
+      />
       <div className="flex flex-col items-start gap-1">
-        <p className="text-sm text-tinta-tenue">{restante > 0 ? textoDeEspera(restante) : 'Ya puede pedir los códigos de nuevo.'}</p>
+        <p className="text-sm text-tinta-tenue">{restante > 0 ? textoDeEspera(restante) : 'Ya puede pedir el código de nuevo.'}</p>
         <Boton type="button" variante="secundario" disabled={restante > 0} cargando={reenviar.isPending} onClick={() => reenviar.mutate()}>
-          Reenviar códigos
+          Reenviar el código
         </Boton>
       </div>
       <CampoDeContrasena
@@ -604,7 +566,7 @@ function PasoDeCodigos({
         onClick={alCambiarDatos}
         className="min-h-11 text-base text-lacre underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta-sepia"
       >
-        Cambiar DNI o celular
+        Cambiar DNI
       </button>
     </form>
   )

@@ -388,6 +388,9 @@ describe('PantallaDeListaDeInstituciones: reenviar la invitación del primer adm
     expect(within(dialogo).getByLabelText('Correo electrónico')).toBeInTheDocument()
     expect(within(dialogo).queryByLabelText(/DNI|Celular/)).toBeNull()
     expect(dialogo).toHaveTextContent('Instituto Demo Wari')
+    // Enmienda 30: la persona completa solo su DNI al aceptar, sin celular.
+    expect(dialogo).toHaveTextContent('La persona completa su DNI al aceptar la invitación.')
+    expect(dialogo).not.toHaveTextContent(/celular/i)
   })
 
   it('valida los campos antes de enviar', async () => {

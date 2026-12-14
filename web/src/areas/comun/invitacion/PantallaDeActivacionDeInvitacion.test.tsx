@@ -19,7 +19,7 @@ const INVITACION: Invitacion = {
   requiereDatosPersonales: true,
   requiereSesion: false,
 }
-const CODIGOS_ENVIADOS = { correoEnmascarado: 'l••••@losandes.edu.pe', celularEnmascarado: '••• ••• 321', reenviarEnSegundos: 45 }
+const CODIGOS_ENVIADOS = { correoEnmascarado: 'l••••@losandes.edu.pe', reenviarEnSegundos: 45 }
 
 beforeEach(() => {
   window.history.replaceState(null, '', '/invitacion#token=abc123')
@@ -41,15 +41,13 @@ function mostrar(respuestas: Parameters<typeof simularApi>[0] = {}, estricto = f
 
 async function pasarAlPasoDeCodigos(usuario = userEvent.setup()) {
   await usuario.type(await screen.findByLabelText('DNI'), '45879123')
-  await usuario.type(screen.getByLabelText('Celular'), '987654321')
-  await usuario.click(screen.getByRole('button', { name: 'Enviar códigos de verificación' }))
+  await usuario.click(screen.getByRole('button', { name: 'Enviar código de verificación' }))
   await screen.findByLabelText('Código del correo')
   return usuario
 }
 
 async function completarCodigos(usuario: ReturnType<typeof userEvent.setup>, contrasena = 'cuaderno verde 2026') {
   await usuario.type(screen.getByLabelText('Código del correo'), '482913')
-  await usuario.type(screen.getByLabelText('Código del celular'), '650377')
   await usuario.type(screen.getByLabelText('Cree una contraseña'), contrasena)
   await usuario.type(screen.getByLabelText('Repita la contraseña'), contrasena)
 }
@@ -110,21 +108,10 @@ describe('PantallaDeActivacionDeInvitacion: la invitación', () => {
       ])
     })
 
-    it('el DNI y el celular van en dos columnas alineadas por abajo', async () => {
+    it('«Enviar código de verificación» mide su texto en escritorio y va a la derecha', async () => {
       mostrar()
 
-      const dni = await screen.findByLabelText('DNI')
-      const celular = screen.getByLabelText('Celular')
-      const fila = dni.closest('[data-fila="datos"]')
-      expect(fila).not.toBeNull()
-      expect(fila).toContainElement(celular)
-      expect(fila).toHaveClass('lg:grid-cols-2', 'lg:items-end')
-    })
-
-    it('«Enviar códigos de verificación» mide su texto en escritorio y va a la derecha', async () => {
-      mostrar()
-
-      const boton = await screen.findByRole('button', { name: 'Enviar códigos de verificación' })
+      const boton = await screen.findByRole('button', { name: 'Enviar código de verificación' })
       expect(boton).toHaveClass('lg:w-auto')
       expect(boton.parentElement).toHaveClass('lg:justify-end')
     })
@@ -145,7 +132,7 @@ describe('PantallaDeActivacionDeInvitacion: la invitación', () => {
     expect(screen.getByText(/La invitación no es válida o ya venció/)).toBeInTheDocument()
   })
 
-  it('si el correo ya tiene cuenta, pide iniciar sesión y no pide DNI ni celular', async () => {
+  it('si el correo ya tiene cuenta, pide iniciar sesión y no pide el DNI', async () => {
     mostrar({ [CONSULTAR]: () => Response.json({ ...INVITACION, requiereDatosPersonales: false, requiereSesion: true }) })
 
     expect(await screen.findByRole('link', { name: 'Iniciar sesión' })).toHaveAttribute('href', '/ingresar')
@@ -169,7 +156,6 @@ describe('PantallaDeActivacionDeInvitacion: superadministrador en el acceso de p
 
   async function completarFormulario(usuario: ReturnType<typeof userEvent.setup>, contrasena = 'cuaderno verde 2026') {
     await usuario.type(await screen.findByLabelText('DNI'), '70000001')
-    await usuario.type(screen.getByLabelText('Celular'), '987000001')
     await usuario.type(screen.getByLabelText('Cree una contraseña'), contrasena)
     await usuario.type(screen.getByLabelText('Repita la contraseña'), contrasena)
   }
@@ -192,11 +178,12 @@ describe('PantallaDeActivacionDeInvitacion: superadministrador en el acceso de p
     expect(screen.getByRole('region', { name: 'Datos de la invitación' })).toHaveTextContent('Plataforma Mesa de Partes Virtual')
   })
 
-  it('pide DNI, celular y contraseña en un solo paso, sin códigos de verificación', async () => {
+  it('pide DNI y contraseña en un solo paso, sin celular ni códigos de verificación (enmienda 30)', async () => {
     const api = mostrarDePlataforma()
 
     await screen.findByLabelText('DNI')
-    expect(screen.getByLabelText('Celular')).toBeInTheDocument()
+    expect(screen.queryByLabelText(/Celular/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/celular|SMS/i)).not.toBeInTheDocument()
     expect(screen.getByLabelText('Cree una contraseña')).toHaveAttribute('type', 'password')
     expect(screen.getByLabelText('Repita la contraseña')).toBeInTheDocument()
     expect(screen.queryByLabelText('Código del correo')).not.toBeInTheDocument()
@@ -210,24 +197,22 @@ describe('PantallaDeActivacionDeInvitacion: superadministrador en el acceso de p
     expect(await screen.findByText(/verificación en dos pasos, obligatoria/)).toBeInTheDocument()
   })
 
-  it('valida el DNI, el celular y la contraseña antes de llamar a la API', async () => {
+  it('valida el DNI y la contraseña antes de llamar a la API', async () => {
     const api = mostrarDePlataforma()
     const usuario = userEvent.setup()
 
     await usuario.type(await screen.findByLabelText('DNI'), '123')
-    await usuario.type(screen.getByLabelText('Celular'), '812345')
     await usuario.type(screen.getByLabelText('Cree una contraseña'), 'corta')
     await usuario.type(screen.getByLabelText('Repita la contraseña'), 'otra')
     await usuario.click(screen.getByRole('button', { name: 'Activar mi cuenta' }))
 
     expect(await screen.findByText('El DNI debe tener 8 dígitos.')).toBeInTheDocument()
-    expect(screen.getByText('El celular debe tener 9 dígitos y empezar con 9.')).toBeInTheDocument()
     expect(screen.getByText('La contraseña debe tener al menos 12 caracteres.')).toBeInTheDocument()
     expect(screen.getByText('Las contraseñas no coinciden.')).toBeInTheDocument()
     expect(api.veces(ACTIVAR)).toBe(0)
   })
 
-  it('activa con el token, el DNI, el celular y la contraseña y lleva a configurar el segundo factor', async () => {
+  it('activa con el token, el DNI y la contraseña, sin celular, y lleva a configurar el segundo factor', async () => {
     const api = mostrarDePlataforma({
       [ACTIVAR]: () => Response.json({ estado: 'pendiente_configurar_segundo_factor', roles: ['superadministrador'] }, { status: 201 }),
     })
@@ -237,7 +222,7 @@ describe('PantallaDeActivacionDeInvitacion: superadministrador en el acceso de p
     await usuario.click(screen.getByRole('button', { name: 'Activar mi cuenta' }))
 
     expect(await screen.findByText('/seguridad/segundo-factor')).toBeInTheDocument()
-    expect(await api.cuerpoDe(ACTIVAR)).toEqual({ token: 'abc123', dni: '70000001', celular: '987000001', contrasena: 'cuaderno verde 2026' })
+    expect(await api.cuerpoDe(ACTIVAR)).toEqual({ token: 'abc123', dni: '70000001', contrasena: 'cuaderno verde 2026' })
     expect(api.veces(CODIGOS)).toBe(0)
   })
 
@@ -253,27 +238,34 @@ describe('PantallaDeActivacionDeInvitacion: superadministrador en el acceso de p
   })
 })
 
-describe('PantallaDeActivacionDeInvitacion: paso 1, DNI y celular', () => {
-  it('valida el DNI y el celular antes de llamar a la API', async () => {
+describe('PantallaDeActivacionDeInvitacion: paso 1, el DNI', () => {
+  it('pide solo el DNI y promete un código a su correo, sin celular (enmienda 30)', async () => {
+    mostrar()
+
+    await screen.findByLabelText('DNI')
+    expect(screen.queryByLabelText(/Celular/)).not.toBeInTheDocument()
+    expect(screen.getByText('Enviaremos un código a su correo. Su DNI solo lo conoce la institución.')).toBeInTheDocument()
+    expect(screen.queryByText(/celular|SMS/i)).not.toBeInTheDocument()
+  })
+
+  it('valida el DNI antes de llamar a la API', async () => {
     const api = mostrar()
     const usuario = userEvent.setup()
 
     await usuario.type(await screen.findByLabelText('DNI'), '123')
-    await usuario.type(screen.getByLabelText('Celular'), '812345')
-    await usuario.click(screen.getByRole('button', { name: 'Enviar códigos de verificación' }))
+    await usuario.click(screen.getByRole('button', { name: 'Enviar código de verificación' }))
 
     expect(await screen.findByText('El DNI debe tener 8 dígitos.')).toBeInTheDocument()
-    expect(screen.getByText('El celular debe tener 9 dígitos y empezar con 9.')).toBeInTheDocument()
     expect(api.veces(CODIGOS)).toBe(0)
   })
 
-  it('envía el token, el DNI y el celular, y pasa al paso de los códigos', async () => {
+  it('envía solo el token y el DNI y pasa al paso del código', async () => {
     const api = mostrar()
 
     await pasarAlPasoDeCodigos()
 
-    expect(await api.cuerpoDe(CODIGOS)).toEqual({ token: 'abc123', dni: '45879123', celular: '987654321' })
-    expect(screen.getByText(/Enviamos un código a l••••@losandes\.edu\.pe y otro por SMS al ••• ••• 321/)).toBeInTheDocument()
+    expect(await api.cuerpoDe(CODIGOS)).toEqual({ token: 'abc123', dni: '45879123' })
+    expect(screen.getByText('Enviamos un código de 6 dígitos a l••••@losandes.edu.pe. Vence en 10 minutos.')).toBeInTheDocument()
   })
 
   it('un DNI ya registrado se informa sin exponer datos y orienta a iniciar sesión o recuperar la contraseña', async () => {
@@ -281,8 +273,7 @@ describe('PantallaDeActivacionDeInvitacion: paso 1, DNI y celular', () => {
     const usuario = userEvent.setup()
 
     await usuario.type(await screen.findByLabelText('DNI'), '45879123')
-    await usuario.type(screen.getByLabelText('Celular'), '987654321')
-    await usuario.click(screen.getByRole('button', { name: 'Enviar códigos de verificación' }))
+    await usuario.click(screen.getByRole('button', { name: 'Enviar código de verificación' }))
 
     const aviso = await screen.findByRole('alert')
     expect(aviso).toHaveTextContent('Este DNI ya tiene una cuenta en esta institución. Inicie sesión con ella para activar su invitación')
@@ -291,31 +282,31 @@ describe('PantallaDeActivacionDeInvitacion: paso 1, DNI y celular', () => {
     expect(screen.getByRole('link', { name: 'Recuperar mi contraseña' })).toHaveAttribute('href', '/olvide-contrasena')
   })
 
-  it('mientras envía los códigos el botón queda ocupado', async () => {
+  it('mientras envía el código el botón queda ocupado', async () => {
     mostrar({ [CODIGOS]: () => new Promise<Response>(() => undefined) })
     const usuario = userEvent.setup()
 
     await usuario.type(await screen.findByLabelText('DNI'), '45879123')
-    await usuario.type(screen.getByLabelText('Celular'), '987654321')
-    await usuario.click(screen.getByRole('button', { name: 'Enviar códigos de verificación' }))
+    await usuario.click(screen.getByRole('button', { name: 'Enviar código de verificación' }))
 
-    expect(await screen.findByRole('button', { name: 'Enviar códigos de verificación' })).toHaveAttribute('aria-busy', 'true')
+    expect(await screen.findByRole('button', { name: 'Enviar código de verificación' })).toHaveAttribute('aria-busy', 'true')
   })
 })
 
-describe('PantallaDeActivacionDeInvitacion: paso 2, códigos y contraseña', () => {
-  it('todos los campos tienen etiqueta e indican las reglas de la contraseña', async () => {
+describe('PantallaDeActivacionDeInvitacion: paso 2, el código del correo y la contraseña', () => {
+  it('todos los campos tienen etiqueta, hay un solo código y se indican las reglas de la contraseña', async () => {
     mostrar()
     await pasarAlPasoDeCodigos()
 
     expect(screen.getByLabelText('Código del correo')).toHaveAttribute('inputmode', 'numeric')
-    expect(screen.getByLabelText('Código del celular')).toHaveAttribute('inputmode', 'numeric')
+    expect(screen.queryByLabelText(/Código del celular/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/celular|SMS/i)).not.toBeInTheDocument()
     expect(screen.getByLabelText('Cree una contraseña')).toHaveAttribute('type', 'password')
     expect(screen.getByText(/Entre 12 y 128 caracteres/)).toBeInTheDocument()
     expect(screen.getByText(/obligatoria para el personal/)).toBeInTheDocument()
   })
 
-  it('valida los códigos, el largo de la contraseña y que coincida', async () => {
+  it('valida el código, el largo de la contraseña y que coincida', async () => {
     const api = mostrar()
     const usuario = await pasarAlPasoDeCodigos()
 
@@ -324,13 +315,13 @@ describe('PantallaDeActivacionDeInvitacion: paso 2, códigos y contraseña', () 
     await usuario.type(screen.getByLabelText('Repita la contraseña'), 'otra')
     await usuario.click(screen.getByRole('button', { name: 'Activar mi cuenta' }))
 
-    expect(await screen.findAllByText('El código debe tener 6 dígitos.')).toHaveLength(2)
+    expect(await screen.findAllByText('El código debe tener 6 dígitos.')).toHaveLength(1)
     expect(screen.getByText('La contraseña debe tener al menos 12 caracteres.')).toBeInTheDocument()
     expect(screen.getByText('Las contraseñas no coinciden.')).toBeInTheDocument()
     expect(api.veces(ACTIVAR)).toBe(0)
   })
 
-  it('activa la cuenta con todos los datos y lleva a configurar el segundo factor', async () => {
+  it('activa la cuenta con el token, el DNI, la contraseña y el código del correo, sin celular, y lleva al segundo factor', async () => {
     const api = mostrar({
       [ACTIVAR]: () => Response.json({ estado: 'pendiente_configurar_segundo_factor', roles: ['mesa_partes'] }, { status: 201 }),
     })
@@ -343,10 +334,8 @@ describe('PantallaDeActivacionDeInvitacion: paso 2, códigos y contraseña', () 
     expect(await api.cuerpoDe(ACTIVAR)).toEqual({
       token: 'abc123',
       dni: '45879123',
-      celular: '987654321',
       contrasena: 'cuaderno verde 2026',
       codigoCorreo: '482913',
-      codigoCelular: '650377',
     })
   })
 
@@ -376,17 +365,16 @@ describe('PantallaDeActivacionDeInvitacion: paso 2, códigos y contraseña', () 
     expect(await screen.findByRole('heading', { name: 'Esta invitación ya no es válida' })).toBeInTheDocument()
   })
 
-  it('permite volver a corregir el DNI o el celular sin perder lo escrito', async () => {
+  it('permite volver a corregir el DNI sin perder lo escrito', async () => {
     mostrar()
     const usuario = await pasarAlPasoDeCodigos()
 
-    await usuario.click(screen.getByRole('button', { name: 'Cambiar DNI o celular' }))
+    await usuario.click(screen.getByRole('button', { name: 'Cambiar DNI' }))
 
     expect(screen.getByLabelText('DNI')).toHaveValue('45879123')
-    expect(screen.getByLabelText('Celular')).toHaveValue('987654321')
   })
 
-  describe('reenvío de los códigos', () => {
+  describe('reenvío del código', () => {
     beforeEach(() => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
     })
@@ -397,10 +385,10 @@ describe('PantallaDeActivacionDeInvitacion: paso 2, códigos y contraseña', () 
     it('se habilita al terminar la espera y envía los mismos datos de nuevo', async () => {
       const api = mostrar()
       const usuario = await pasarAlPasoDeCodigos(userEvent.setup({ advanceTimers: vi.advanceTimersByTime }))
-      const reenviar = screen.getByRole('button', { name: 'Reenviar códigos' })
+      const reenviar = screen.getByRole('button', { name: 'Reenviar el código' })
 
       expect(reenviar).toBeDisabled()
-      expect(screen.getByText('Podrá reenviar los códigos en 45 segundos.')).toBeInTheDocument()
+      expect(screen.getByText('Podrá reenviar el código en 45 segundos.')).toBeInTheDocument()
 
       await act(async () => {
         await vi.advanceTimersByTimeAsync(45_000)
@@ -408,9 +396,9 @@ describe('PantallaDeActivacionDeInvitacion: paso 2, códigos y contraseña', () 
       expect(reenviar).toBeEnabled()
 
       await usuario.click(reenviar)
-      expect(await screen.findByText('Podrá reenviar los códigos en 45 segundos.')).toBeInTheDocument()
+      expect(await screen.findByText('Podrá reenviar el código en 45 segundos.')).toBeInTheDocument()
       expect(api.veces(CODIGOS)).toBe(2)
-      expect(await api.cuerpoDe(CODIGOS, 1)).toEqual({ token: 'abc123', dni: '45879123', celular: '987654321' })
+      expect(await api.cuerpoDe(CODIGOS, 1)).toEqual({ token: 'abc123', dni: '45879123' })
     })
   })
 })
