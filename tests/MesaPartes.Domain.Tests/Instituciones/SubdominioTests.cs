@@ -65,6 +65,7 @@ public class SubdominioTests
     [InlineData("mail")]
     [InlineData("static")]
     [InlineData("status")]
+    [InlineData("correo")] // subdominio de envío de Resend (enmienda 27 del módulo 2, P161)
     public void Rechaza_cada_nombre_reservado(string reservado)
     {
         var resultado = Subdominio.Validar(reservado);
@@ -75,10 +76,10 @@ public class SubdominioTests
     }
 
     [Fact]
-    public void Los_nombres_reservados_son_exactamente_los_siete_de_FR_002()
+    public void Los_nombres_reservados_son_exactamente_los_ocho_de_FR_002()
     {
         Assert.Equal(
-            ["admin", "api", "app", "mail", "static", "status", "www"],
+            ["admin", "api", "app", "correo", "mail", "static", "status", "www"],
             Subdominio.NombresReservados.OrderBy(n => n, StringComparer.Ordinal));
     }
 

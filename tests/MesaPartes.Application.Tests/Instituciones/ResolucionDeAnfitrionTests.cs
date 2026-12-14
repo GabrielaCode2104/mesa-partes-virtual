@@ -59,7 +59,7 @@ public class ResolucionDeAnfitrionTests
     public void La_lista_de_nombres_reservados_es_la_de_FR_002()
     {
         Assert.Equal(
-            ["admin", "api", "app", "mail", "static", "status", "www"],
+            ["admin", "api", "app", "correo", "mail", "static", "status", "www"],
             AnalizadorDeAnfitrion.NombresReservados.OrderBy(n => n, StringComparer.Ordinal));
     }
 

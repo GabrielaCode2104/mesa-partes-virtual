@@ -104,6 +104,7 @@ public sealed class RegistroDeInstitucionTests(AccesorioPostgres postgres) : IAs
     [InlineData("mail")]
     [InlineData("static")]
     [InlineData("status")]
+    [InlineData("correo")]
     public async Task Un_subdominio_reservado_se_rechaza_con_422_subdominio_reservado(string reservado)
     {
         var respuesta = await Plataforma(HttpMethod.Post, "/plataforma/instituciones", ApoyoDeInstituciones.NuevaInstitucion(subdominio: reservado));

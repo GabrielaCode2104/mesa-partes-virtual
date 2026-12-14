@@ -17,10 +17,13 @@ public static partial class Subdominio
     /// <summary>Código del error para un subdominio reservado.</summary>
     public const string CodigoReservado = "subdominio_reservado";
 
-    /// <summary>Nombres que no pueden ser el subdominio de una institución (FR-002). <c>admin</c> es el acceso de la plataforma.</summary>
+    /// <summary>
+    /// Nombres que no pueden ser el subdominio de una institución (FR-002). <c>admin</c> es el acceso de la plataforma y
+    /// <c>correo</c>, el subdominio de envío verificado en Resend (enmienda 27 del módulo 2, P161).
+    /// </summary>
     public static readonly IReadOnlySet<string> NombresReservados = new HashSet<string>(StringComparer.Ordinal)
     {
-        "www", "api", "admin", "app", "mail", "static", "status",
+        "www", "api", "admin", "app", "mail", "static", "status", "correo",
     };
 
     /// <summary>Indica si el valor es un nombre reservado (sin distinguir mayúsculas).</summary>

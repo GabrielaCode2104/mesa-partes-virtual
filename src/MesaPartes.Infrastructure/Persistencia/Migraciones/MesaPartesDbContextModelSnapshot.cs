@@ -17,7 +17,7 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -1185,7 +1185,7 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
 
                             t.HasCheckConstraint("ck_instituciones_subdominio_formato", "subdominio ~ '^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$'");
 
-                            t.HasCheckConstraint("ck_instituciones_subdominio_no_reservado", "subdominio NOT IN ('admin', 'api', 'app', 'mail', 'static', 'status', 'www')");
+                            t.HasCheckConstraint("ck_instituciones_subdominio_no_reservado", "subdominio NOT IN ('admin', 'api', 'app', 'correo', 'mail', 'static', 'status', 'www')");
 
                             t.HasCheckConstraint("ck_instituciones_tipo", "tipo IN ('publica', 'privada')");
                         });

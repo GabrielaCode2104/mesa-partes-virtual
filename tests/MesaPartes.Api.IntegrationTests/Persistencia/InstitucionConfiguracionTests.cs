@@ -72,6 +72,7 @@ public sealed class InstitucionConfiguracionTests(AccesorioPostgres postgres) : 
     [InlineData("mail")]
     [InlineData("static")]
     [InlineData("status")]
+    [InlineData("correo")]
     public async Task La_base_rechaza_los_nombres_reservados_aunque_el_dominio_no_lo_hiciera(string reservado)
     {
         Assert.Equal("ck_instituciones_subdominio_no_reservado", await RestriccionQueFallaAsync(NuevaInstitucion(reservado)));
@@ -80,7 +81,7 @@ public sealed class InstitucionConfiguracionTests(AccesorioPostgres postgres) : 
     [Fact]
     public void La_restriccion_cubre_exactamente_los_nombres_reservados_de_la_aplicacion()
     {
-        Assert.Equal(7, AnalizadorDeAnfitrion.NombresReservados.Count);
+        Assert.Equal(8, AnalizadorDeAnfitrion.NombresReservados.Count);
     }
 
     [Theory]
