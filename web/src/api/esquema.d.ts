@@ -80,9 +80,11 @@ export interface paths {
         put?: never;
         /**
          * Iniciar el registro de un administrado
-         * @description FR-007 a FR-015 y FR-039. Valida los datos, registra una solicitud pendiente y envía un código por
-         *     correo y otro por SMS. No revela si el DNI o el correo ya existen más allá de lo necesario para
+         * @description FR-007 a FR-015 y FR-039. Valida los datos, registra una solicitud pendiente y envía un código al
+         *     correo. No revela si el DNI o el correo ya existen más allá de lo necesario para
          *     permitir iniciar sesión (FR-010, FR-038).
+         *     Enmienda 30 del módulo 2 (P164): ya no se envía un código por SMS y el celular de contacto es opcional,
+         *     con el canal SMS encendido o apagado.
          */
         post: operations["iniciarRegistro"];
         delete?: never;
@@ -101,8 +103,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Verificar correo y celular y abrir la casilla
-         * @description FR-009, FR-013, FR-014. Ambos códigos se envían en una misma solicitud.
+         * Verificar el correo y abrir la casilla
+         * @description FR-009, FR-013, FR-014. Enmienda 30 del módulo 2 (P164): solo el código del correo. Un cuerpo con una propiedad que el esquema no admite (por ejemplo, el antiguo `codigoCelular`) responde `422 validacion`.
          */
         post: operations["verificarRegistro"];
         delete?: never;
@@ -122,7 +124,7 @@ export interface paths {
         put?: never;
         /**
          * Reenviar el código de un canal
-         * @description Invalida el código anterior del canal; espera mínima de 45 segundos entre reenvíos.
+         * @description Invalida el código anterior del canal; espera mínima de 45 segundos entre reenvíos. Enmienda 30 del módulo 2 (P164): el único canal es `correo`; `sms` responde `422 validacion`.
          */
         post: operations["reenviarCodigoRegistro"];
         delete?: never;
@@ -422,15 +424,16 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Enviar los códigos de verificación de la activación
-         * @description FR-001, FR-009, FR-013 y FR-028. Paso intermedio de la activación: la persona informa su DNI y su
-         *     celular, el sistema los valida y envía un código al correo de la invitación y otro por SMS al
-         *     celular informado. Los códigos se ingresan después en `POST /invitaciones/activar`. El token va en
-         *     el cuerpo.
+         * Enviar el código de verificación de la activación
+         * @description FR-001, FR-009 y FR-028. Paso intermedio de la activación: la persona informa su DNI, el sistema lo
+         *     valida y envía un código al correo de la invitación. El código se ingresa después en
+         *     `POST /invitaciones/activar`. El token va en el cuerpo.
          *     Solo se usa cuando la persona aún no tiene cuenta en la institución (`requiereDatosPersonales`
-         *     es verdadero en la invitación). Sirve también para reenviar: el código anterior de cada canal
-         *     queda invalidado y se exige una espera mínima de 45 segundos entre envíos. Tiene límite de
-         *     solicitudes por invitación, por celular y por IP (máximo 5 envíos por hora por destino).
+         *     es verdadero en la invitación). Sirve también para reenviar: el código anterior queda invalidado y
+         *     se exige una espera mínima de 45 segundos entre envíos. Tiene límite de solicitudes por invitación,
+         *     por destino y por IP (máximo 5 envíos por hora por destino).
+         *     Enmienda 30 del módulo 2 (P164): ya no se pide el celular ni se envía un código por SMS. Un cuerpo con
+         *     una propiedad que el esquema no admite (por ejemplo, el antiguo `celular`) responde `422 validacion`.
          */
         post: operations["enviarCodigosDeInvitacion"];
         delete?: never;
@@ -453,14 +456,16 @@ export interface paths {
          * @description FR-001 y FR-028. El token va en el cuerpo, nunca en la ruta ni en la consulta.
          *
          *     **Persona sin cuenta en la institución** (sin sesión): primero llama a `POST /invitaciones/codigos`
-         *     con su DNI y su celular, y aquí informa los mismos datos junto con los dos códigos recibidos y crea
-         *     su contraseña; queda con una sesión que debe configurar el segundo factor.
+         *     con su DNI, y aquí informa el mismo DNI junto con el código del correo y crea su contraseña; queda con
+         *     una sesión que debe configurar el segundo factor. El superadministrador (acceso de plataforma) informa
+         *     solo DNI y contraseña, sin código (P026). Enmienda 30 del módulo 2 (P164): nadie informa celular ni
+         *     código del celular.
          *
          *     **Persona que ya tiene cuenta en la institución** (requiere sesión): el token de la invitación por
          *     sí solo no basta. La persona DEBE estar autenticada con esa misma cuenta (contraseña y, si lo tiene
          *     activo, segundo factor, es decir, una sesión en estado `activa`), y el correo de la invitación DEBE
          *     coincidir con el correo verificado de la cuenta. Con la sesión válida, solo se agrega el perfil de
-         *     personal y no se piden códigos, DNI ni celular. La cuenta y el perfil de personal exigen segundo
+         *     personal y no se piden códigos ni DNI. La cuenta y el perfil de personal exigen segundo
          *     factor (FR-022): si aún no lo tiene configurado, la sesión queda pendiente de configurarlo.
          */
         post: operations["activarInvitacion"];
@@ -773,7 +778,7 @@ export interface paths {
         /**
          * Registrar una institución y su primer administrador
          * @description FR-001 y FR-002. El primer administrador se designa con solo nombres y correo; recibe una invitación
-         *     y completa su DNI y celular al activar. El logotipo se sube después con
+         *     y completa su DNI al activar (sin celular, enmienda 30 del módulo 2). El logotipo se sube después con
          *     `PUT /plataforma/instituciones/{institucionId}/logotipo`.
          */
         post: operations["registrarInstitucion"];
@@ -977,15 +982,18 @@ export interface components {
             }[];
         };
         Dni: string;
-        /** @description Celular peruano de 9 dígitos */
+        /** @description Celular peruano de 9 dígitos que empieza con 9. Enmienda 30 del módulo 2 (P164): solo lo usa el registro del administrado como celular de contacto opcional, que no se verifica. */
         Celular: string;
         CodigoVerificacion: string;
         /** Format: password */
         Contrasena: string;
         ColorHex: string;
         Subdominio: string;
-        /** @enum {string} */
-        Canal: "correo" | "sms";
+        /**
+         * @description Enmienda 30 del módulo 2 (P164). Solo el correo; el canal `sms` volverá con la verificación del celular.
+         * @enum {string}
+         */
+        Canal: "correo";
         /** @enum {string} */
         TipoInstitucion: "publica" | "privada";
         /** @enum {string} */
@@ -1024,7 +1032,7 @@ export interface components {
              */
             logotipoUrl?: string;
             colorInstitucional: components["schemas"]["ColorHex"];
-            /** @description Enmienda 9 del módulo 2 (FR-287). Verdadero si el despliegue activa los avisos por SMS (`Mensajeria:AvisosPorSms`, falso por defecto). Hoy no hay ajuste por institución. Los textos de avisos para el administrado mencionan el SMS solo si es verdadero. Los códigos de verificación del registro no cambian. */
+            /** @description Enmienda 9 del módulo 2 (FR-287). Verdadero si el despliegue activa los avisos por SMS. Hoy no hay ajuste por institución. Los textos de avisos para el administrado mencionan el SMS solo si es verdadero. Enmienda 30 del módulo 2 (P164): verdadero solo con el canal SMS encendido (`Mensajeria:CanalSms = Encendido`, apagado por defecto); `Mensajeria:AvisosPorSms` desaparece. */
             avisosPorSms?: boolean;
             /** @description Horario de atención (P081): los mismos tramos de `GET /admin/horario`. Es información pública, sin datos personales. Ausente o vacío si la institución no tiene horario configurado; la portada entonces no muestra el renglón de atención. */
             horario?: {
@@ -1034,32 +1042,33 @@ export interface components {
                 horaCierre: string;
             }[];
         };
+        /** @description Enmienda 30 del módulo 2 (P164). `celular` es el celular de contacto opcional; ausente, nulo o vacío es válido. */
         IniciarRegistro: {
             dni: components["schemas"]["Dni"];
             nombres: string;
             /** Format: email */
             correo: string;
-            celular: components["schemas"]["Celular"];
+            celular?: components["schemas"]["Celular"];
             contrasena: components["schemas"]["Contrasena"];
             aceptaciones: components["schemas"]["Aceptaciones"];
         };
+        /** @description Enmienda 30 del módulo 2 (P164). `celular` es el celular de contacto opcional; ausente, nulo o vacío es válido. */
         ValidarDatosDeRegistro: {
             dni: components["schemas"]["Dni"];
             nombres: string;
             /** Format: email */
             correo: string;
-            celular: components["schemas"]["Celular"];
+            celular?: components["schemas"]["Celular"];
         };
+        /** @description Enmienda 30 del módulo 2 (P164). Sin `celularEnmascarado`, porque solo se envía el código del correo. */
         RegistroIniciado: {
             /** Format: uuid */
             registroId: string;
             correoEnmascarado: string;
-            celularEnmascarado: string;
             reenviarEnSegundos: number;
         };
         VerificarRegistro: {
             codigoCorreo: components["schemas"]["CodigoVerificacion"];
-            codigoCelular: components["schemas"]["CodigoVerificacion"];
         };
         EsperaReenvio: {
             reenviarEnSegundos: number;
@@ -1086,8 +1095,10 @@ export interface components {
             /** @description Verdadero si la persona tiene una casilla de administrado en estado activa en la institución (P081). La interfaz muestra la pestaña Casilla solo en ese caso. */
             tieneCasilla?: boolean;
             correoEnmascarado: string;
-            celularEnmascarado: string;
+            /** @description Enmienda 30 del módulo 2 (P164). Celular de contacto enmascarado; nulo si la cuenta no tiene celular (el personal y los superadministradores nunca lo tienen, y en el administrado es opcional). */
+            celularEnmascarado?: string | null;
             correoVerificado?: boolean;
+            /** @description Enmienda 30 del módulo 2 (P164). Falso para un celular de contacto nuevo, que no se verifica. */
             celularVerificado?: boolean;
             /** Format: date-time */
             contrasenaCambiadaEn?: string;
@@ -1124,7 +1135,7 @@ export interface components {
              */
             areaNombre?: string | null;
             correoEnmascarado: string;
-            /** @description Verdadero si la persona aún no tiene cuenta y debe informar DNI y celular */
+            /** @description Verdadero si la persona aún no tiene cuenta y debe informar su DNI (enmienda 30 del módulo 2, P164, sin celular) */
             requiereDatosPersonales: boolean;
             /**
              * @description Verdadero si el correo de la invitación coincide con el de una cuenta existente de la institución:
@@ -1140,24 +1151,22 @@ export interface components {
         SolicitarCodigosDeInvitacion: {
             token: string;
             dni: components["schemas"]["Dni"];
-            celular: components["schemas"]["Celular"];
         };
         CodigosDeInvitacionEnviados: {
             correoEnmascarado: string;
-            celularEnmascarado: string;
             reenviarEnSegundos: number;
         };
         /**
-         * @description Persona sin cuenta: `dni`, `celular`, `contrasena`, `codigoCorreo` y `codigoCelular` son obligatorios.
+         * @description Persona sin cuenta en una institución: `dni`, `contrasena` y `codigoCorreo` son obligatorios.
+         *     Superadministrador (acceso de plataforma): `dni` y `contrasena`, sin código.
          *     Persona con cuenta existente: solo `token`, con una sesión activa de esa cuenta.
+         *     Enmienda 30 del módulo 2 (P164): sin `celular` ni `codigoCelular`.
          */
         ActivarInvitacion: {
             token: string;
             dni?: components["schemas"]["Dni"];
-            celular?: components["schemas"]["Celular"];
             contrasena?: components["schemas"]["Contrasena"];
             codigoCorreo?: components["schemas"]["CodigoVerificacion"];
-            codigoCelular?: components["schemas"]["CodigoVerificacion"];
         };
         AreaEntrada: {
             nombre: string;
@@ -1258,14 +1267,14 @@ export interface components {
             tipo: components["schemas"]["TipoInstitucion"];
             subdominio: components["schemas"]["Subdominio"];
             colorInstitucional: components["schemas"]["ColorHex"];
-            /** @description Solo nombres y correo; el DNI y el celular los completa la persona al activar */
+            /** @description Solo nombres y correo; el DNI lo completa la persona al activar (sin celular, enmienda 30 del módulo 2) */
             primerAdministrador: {
                 nombres: string;
                 /** Format: email */
                 correo: string;
             };
         };
-        /** @description Solo nombres y correo; el DNI y el celular los completa la persona al activar */
+        /** @description Solo nombres y correo; el DNI lo completa la persona al activar (sin celular, enmienda 30 del módulo 2) */
         ReenviarInvitacionAdministrador: {
             nombres: string;
             /** Format: email */
@@ -2075,7 +2084,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Códigos enviados al correo de la invitación y al celular informado */
+            /** @description Código enviado al correo de la invitación */
             202: {
                 headers: {
                     [name: string]: unknown;
@@ -2102,7 +2111,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problema"];
                 };
             };
-            /** @description DNI o celular inválidos, o la invitación no requiere datos personales (`validacion`) */
+            /** @description DNI inválido, propiedad no admitida o la invitación no requiere datos personales (`validacion`) */
             422: {
                 headers: {
                     [name: string]: unknown;

@@ -20,7 +20,9 @@ const TERMINOS = { id: '11111111-1111-4111-8111-111111111111', tipo: 'terminos_n
 const DATOS = { id: '22222222-2222-4222-8222-222222222222', tipo: 'datos_personales', version: 1, titulo: 'Tratamiento de datos personales', contenido: 'Contenido de la política.' }
 const DECLARACION = { id: '33333333-3333-4333-8333-333333333333', tipo: 'declaracion_jurada', version: 1, titulo: 'Declaración jurada', contenido: 'Contenido de la declaración.' }
 
-const INICIADO = { registroId: REGISTRO, correoEnmascarado: 'm••••@gmail.com', celularEnmascarado: '••• ••• 321', reenviarEnSegundos: 45 }
+const INICIADO = { registroId: REGISTRO, correoEnmascarado: 'm••••@gmail.com', reenviarEnSegundos: 45 }
+const CELULAR = 'Celular de contacto (opcional)'
+const CODIGO = 'Código del correo'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -43,11 +45,13 @@ async function esperarFormulario() {
   await screen.findByRole('heading', { level: 1, name: 'Abra su casilla electrónica' })
 }
 
-async function llenarDatos(usuario: ReturnType<typeof userEvent.setup>) {
+async function llenarDatos(usuario: ReturnType<typeof userEvent.setup>, celular = '987654321') {
   await usuario.type(await screen.findByLabelText('DNI'), '45879123')
   await usuario.type(screen.getByLabelText('Nombres y apellidos'), 'María Elena Quispe Huamán')
   await usuario.type(screen.getByLabelText('Correo electrónico'), 'maria.quispe@gmail.com')
-  await usuario.type(screen.getByLabelText('Celular'), '987654321')
+  if (celular !== '') {
+    await usuario.type(screen.getByLabelText(CELULAR), celular)
+  }
   await usuario.click(screen.getByRole('button', { name: 'Continuar' }))
 }
 
@@ -57,17 +61,17 @@ async function aceptarYElegirContrasena(usuario: ReturnType<typeof userEvent.set
   await usuario.click(screen.getByLabelText(/Declaro bajo juramento/))
   await usuario.type(screen.getByLabelText('Cree una contraseña'), contrasena)
   await usuario.type(screen.getByLabelText('Repita la contraseña'), contrasena)
-  await usuario.click(screen.getByRole('button', { name: 'Enviar códigos de verificación' }))
+  await usuario.click(screen.getByRole('button', { name: 'Enviar código de verificación' }))
 }
 
 async function hastaLosCodigos(usuario: ReturnType<typeof userEvent.setup>) {
   await llenarDatos(usuario)
   await aceptarYElegirContrasena(usuario)
-  await screen.findByRole('heading', { name: 'Confirme que el correo y el celular son suyos' })
+  await screen.findByRole('heading', { name: 'Confirme que el correo es suyo' })
 }
 
 describe('PantallaDeRegistro: paso 1, sus datos (pantalla 1)', () => {
-  it('pide DNI, nombres, correo y celular con su etiqueta y ofrece iniciar sesión', async () => {
+  it('pide DNI, nombres, correo y un celular de contacto opcional con su etiqueta y ofrece iniciar sesión', async () => {
     mostrar()
     await esperarFormulario()
 
@@ -76,8 +80,30 @@ describe('PantallaDeRegistro: paso 1, sus datos (pantalla 1)', () => {
     expect(screen.getByLabelText('DNI')).toHaveAttribute('inputmode', 'numeric')
     expect(screen.getByLabelText('Nombres y apellidos')).toBeInTheDocument()
     expect(screen.getByLabelText('Correo electrónico')).toHaveAttribute('type', 'email')
-    expect(screen.getByLabelText('Celular')).toHaveAttribute('inputmode', 'numeric')
+    expect(screen.getByLabelText(CELULAR)).toHaveAttribute('inputmode', 'numeric')
+    expect(screen.getByText('La institución podrá usarlo para comunicarse sobre su trámite.')).toBeInTheDocument()
+    expect(screen.queryByText(/recibirá un código/)).toBeNull()
     expect(screen.getByRole('link', { name: 'Ya tengo cuenta · Iniciar sesión' })).toHaveAttribute('href', '/ingresar')
+  })
+
+  it('sin celular de contacto los datos son válidos y el cuerpo no lleva celular (enmienda 30)', async () => {
+    const api = mostrar()
+
+    await llenarDatos(userEvent.setup(), '')
+
+    expect(await screen.findByText('PASO 2 DE 3 · ACEPTACIONES')).toBeInTheDocument()
+    expect(await api.cuerpoDe(VALIDAR)).toEqual({ dni: '45879123', nombres: 'María Elena Quispe Huamán', correo: 'maria.quispe@gmail.com' })
+  })
+
+  it('sin celular de contacto el registro tampoco lo envía', async () => {
+    const api = mostrar()
+    const usuario = userEvent.setup()
+
+    await llenarDatos(usuario, '')
+    await aceptarYElegirContrasena(usuario)
+
+    await screen.findByRole('heading', { name: 'Confirme que el correo es suyo' })
+    expect(await api.cuerpoDe(INICIAR)).not.toHaveProperty('celular')
   })
 
   it('valida el formato antes de pasar al paso siguiente y no llama a la API', async () => {
@@ -88,7 +114,7 @@ describe('PantallaDeRegistro: paso 1, sus datos (pantalla 1)', () => {
     await usuario.type(screen.getByLabelText('DNI'), '4587')
     await usuario.type(screen.getByLabelText('Nombres y apellidos'), 'Al')
     await usuario.type(screen.getByLabelText('Correo electrónico'), 'sin-arroba')
-    await usuario.type(screen.getByLabelText('Celular'), '812345678')
+    await usuario.type(screen.getByLabelText(CELULAR), '812345678')
     await usuario.click(screen.getByRole('button', { name: 'Continuar' }))
 
     expect(await screen.findByText('El DNI debe tener 8 dígitos.')).toBeInTheDocument()
@@ -215,6 +241,11 @@ describe('PantallaDeRegistro: paso 2, aceptaciones y contraseña (pantalla 2)', 
 
     expect(await screen.findByRole('heading', { name: 'Lea y acepte antes de continuar' })).toBeInTheDocument()
     expect(screen.getByLabelText(/Acepto recibir notificaciones/)).not.toBeChecked()
+    // Enmienda 30: las alertas van a su correo; el texto ya no promete alertas al celular.
+    expect(screen.getByLabelText(/Acepto recibir notificaciones/).closest('label')).toHaveTextContent(
+      'Acepto recibir notificaciones en mi casilla electrónica, con alertas a mi correo, conforme a la Ley 31736.',
+    )
+    expect(screen.getByText('Enviaremos un código a su correo.')).toBeInTheDocument()
     expect(screen.getByLabelText(/Autorizo el tratamiento de mis datos personales/)).not.toBeChecked()
     expect(screen.getByLabelText(/Declaro bajo juramento/)).not.toBeChecked()
     expect(screen.getByLabelText('Cree una contraseña')).toHaveAttribute('type', 'password')
@@ -241,7 +272,7 @@ describe('PantallaDeRegistro: paso 2, aceptaciones y contraseña (pantalla 2)', 
     await usuario.type(screen.getByLabelText('Cree una contraseña'), 'cuaderno verde 2026')
     await usuario.type(screen.getByLabelText('Repita la contraseña'), 'cuaderno verde 2026')
 
-    await usuario.click(screen.getByRole('button', { name: 'Enviar códigos de verificación' }))
+    await usuario.click(screen.getByRole('button', { name: 'Enviar código de verificación' }))
 
     expect(await screen.findByText('Debe aceptar el tratamiento de sus datos personales para continuar.')).toBeInTheDocument()
     expect(screen.getByText('Debe marcar la declaración jurada para continuar.')).toBeInTheDocument()
@@ -258,14 +289,14 @@ describe('PantallaDeRegistro: paso 2, aceptaciones y contraseña (pantalla 2)', 
     await usuario.type(screen.getByLabelText('Cree una contraseña'), 'corta')
     await usuario.type(screen.getByLabelText('Repita la contraseña'), 'otra')
 
-    await usuario.click(screen.getByRole('button', { name: 'Enviar códigos de verificación' }))
+    await usuario.click(screen.getByRole('button', { name: 'Enviar código de verificación' }))
 
     expect(await screen.findByText('La contraseña debe tener al menos 12 caracteres.')).toBeInTheDocument()
     expect(screen.getByText('Las contraseñas no coinciden.')).toBeInTheDocument()
     expect(api.veces(INICIAR)).toBe(0)
   })
 
-  it('envía los datos con las versiones vigentes de los tres textos y pasa a los códigos', async () => {
+  it('envía los datos con las versiones vigentes de los tres textos y pasa al código', async () => {
     const api = mostrar()
 
     await hastaLosCodigos(userEvent.setup())
@@ -286,7 +317,7 @@ describe('PantallaDeRegistro: paso 2, aceptaciones y contraseña (pantalla 2)', 
     ['correo_no_disponible', 409, 'Ese correo electrónico no está disponible.'],
     ['contrasena_insegura', 422, 'La contraseña es muy común o débil. Use una más larga y difícil de adivinar.'],
     ['aceptacion_requerida', 422, 'Falta marcar una o más declaraciones. Márquelas todas para continuar.'],
-  ])('muestra el error %s de la API sin pasar a los códigos', async (codigo, estado, mensaje) => {
+  ])('muestra el error %s de la API sin pasar al código', async (codigo, estado, mensaje) => {
     mostrar({ [INICIAR]: () => problema(estado, codigo) })
     const usuario = userEvent.setup()
     await llenarDatos(usuario)
@@ -294,7 +325,7 @@ describe('PantallaDeRegistro: paso 2, aceptaciones y contraseña (pantalla 2)', 
     await aceptarYElegirContrasena(usuario)
 
     expect(await screen.findByRole('alert')).toHaveTextContent(mensaje)
-    expect(screen.queryByRole('heading', { name: 'Confirme que el correo y el celular son suyos' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Confirme que el correo es suyo' })).toBeNull()
   })
 
   it('con un DNI ya registrado ofrece iniciar sesión', async () => {
@@ -320,39 +351,42 @@ describe('PantallaDeRegistro: paso 2, aceptaciones y contraseña (pantalla 2)', 
 })
 
 describe('PantallaDeRegistro: paso 3, verificación (pantalla 3)', () => {
-  it('pide los dos códigos en una misma pantalla con los destinos enmascarados', async () => {
+  it('pide un solo código, el del correo, con el correo enmascarado y sin nada del celular (enmienda 30)', async () => {
     mostrar()
 
     await hastaLosCodigos(userEvent.setup())
 
     expect(screen.getByText('PASO 3 DE 3 · VERIFICACIÓN')).toBeInTheDocument()
-    expect(screen.getByLabelText('Código enviado a m••••@gmail.com')).toHaveAttribute('autocomplete', 'one-time-code')
-    expect(screen.getByLabelText('Código enviado por SMS al ••• ••• 321')).toHaveAttribute('inputmode', 'numeric')
+    expect(screen.getByText('Le enviamos un código de 6 dígitos a m••••@gmail.com. Vence en 10 minutos.')).toBeInTheDocument()
+    expect(screen.getByLabelText(CODIGO)).toHaveAttribute('autocomplete', 'one-time-code')
+    expect(screen.getByLabelText(CODIGO)).toHaveAttribute('inputmode', 'numeric')
+    expect(screen.getAllByRole('textbox')).toHaveLength(1)
+    expect(screen.queryByText(/celular|SMS/i)).toBeNull()
+    expect(screen.queryByRole('button', { name: /celular/i })).toBeNull()
     expect(screen.getByRole('button', { name: 'Verificar y abrir mi casilla' })).toBeInTheDocument()
   })
 
-  it('envía ambos códigos en una sola solicitud y lleva a la casilla', async () => {
+  it('envía solo el código del correo y lleva a la casilla', async () => {
     const api = mostrar({ [VERIFICAR]: () => Response.json({ estado: 'activa', roles: ['administrado'] } satisfies SesionActual, { status: 201 }) })
     const usuario = userEvent.setup()
     await hastaLosCodigos(usuario)
 
-    await usuario.type(screen.getByLabelText('Código enviado a m••••@gmail.com'), '482915')
-    await usuario.type(screen.getByLabelText('Código enviado por SMS al ••• ••• 321'), '650 377')
+    await usuario.type(screen.getByLabelText(CODIGO), '482 915')
     await usuario.click(screen.getByRole('button', { name: 'Verificar y abrir mi casilla' }))
 
     expect(await screen.findByTestId('ruta')).toHaveTextContent('/casilla')
-    expect(await api.cuerpoDe(VERIFICAR)).toEqual({ codigoCorreo: '482915', codigoCelular: '650377' })
+    expect(await api.cuerpoDe(VERIFICAR)).toEqual({ codigoCorreo: '482915' })
   })
 
-  it('valida que cada código tenga 6 dígitos', async () => {
+  it('valida que el código tenga 6 dígitos', async () => {
     const api = mostrar()
     const usuario = userEvent.setup()
     await hastaLosCodigos(usuario)
 
-    await usuario.type(screen.getByLabelText('Código enviado a m••••@gmail.com'), '123')
+    await usuario.type(screen.getByLabelText(CODIGO), '123')
     await usuario.click(screen.getByRole('button', { name: 'Verificar y abrir mi casilla' }))
 
-    expect(await screen.findAllByText('El código debe tener 6 dígitos.')).toHaveLength(2)
+    expect(await screen.findAllByText('El código debe tener 6 dígitos.')).toHaveLength(1)
     expect(api.veces(VERIFICAR)).toBe(0)
   })
 
@@ -364,31 +398,33 @@ describe('PantallaDeRegistro: paso 3, verificación (pantalla 3)', () => {
     mostrar({ [VERIFICAR]: () => problema(422, codigo) })
     const usuario = userEvent.setup()
     await hastaLosCodigos(usuario)
-    await usuario.type(screen.getByLabelText('Código enviado a m••••@gmail.com'), '111111')
-    await usuario.type(screen.getByLabelText('Código enviado por SMS al ••• ••• 321'), '222222')
+    await usuario.type(screen.getByLabelText(CODIGO), '111111')
 
     await usuario.click(screen.getByRole('button', { name: 'Verificar y abrir mi casilla' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(mensaje)
-    expect(screen.getByLabelText('Código enviado a m••••@gmail.com')).toBeInTheDocument()
+    expect(screen.getByLabelText(CODIGO)).toBeInTheDocument()
   })
 
-  it('el reenvío de cada canal espera la cuenta regresiva y no repite los datos', async () => {
+  it('el reenvío va solo al correo, espera la cuenta regresiva y no repite los datos', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const api = mostrar({ [REENVIAR]: () => Response.json({ reenviarEnSegundos: 45 }, { status: 202 }) })
     const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     await hastaLosCodigos(usuario)
 
-    const porCorreo = screen.getByRole('button', { name: 'Reenviar código al correo' })
+    const porCorreo = screen.getByRole('button', { name: 'Reenviar el código' })
     expect(porCorreo).toBeDisabled()
-    expect(screen.getByText(/Podrá reenviar los códigos en 45 segundos/)).toBeInTheDocument()
+    expect(screen.getByText('¿No le llegó?')).toBeInTheDocument()
+    expect(screen.getByText(/Podrá reenviar el código en 45 segundos/)).toBeInTheDocument()
 
     await vi.advanceTimersByTimeAsync(45_000)
     expect(porCorreo).toBeEnabled()
+    expect(screen.getByText('Ya puede pedir el código de nuevo.')).toBeInTheDocument()
     await usuario.click(porCorreo)
 
-    expect(await screen.findByText(/Podrá reenviar los códigos en/)).toBeInTheDocument()
+    expect(await screen.findByText(/Podrá reenviar el código en/)).toBeInTheDocument()
     expect(await api.cuerpoDe(REENVIAR)).toEqual({ canal: 'correo' })
+    expect(api.veces(REENVIAR)).toBe(1)
     expect(api.veces(INICIAR)).toBe(1)
   })
 
@@ -396,8 +432,7 @@ describe('PantallaDeRegistro: paso 3, verificación (pantalla 3)', () => {
     mostrar({ [VERIFICAR]: () => new Promise<Response>(() => undefined) })
     const usuario = userEvent.setup()
     await hastaLosCodigos(usuario)
-    await usuario.type(screen.getByLabelText('Código enviado a m••••@gmail.com'), '111111')
-    await usuario.type(screen.getByLabelText('Código enviado por SMS al ••• ••• 321'), '222222')
+    await usuario.type(screen.getByLabelText(CODIGO), '111111')
 
     await usuario.click(screen.getByRole('button', { name: 'Verificar y abrir mi casilla' }))
 

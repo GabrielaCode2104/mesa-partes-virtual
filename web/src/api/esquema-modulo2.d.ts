@@ -603,7 +603,8 @@ export interface paths {
          * @description FR-231, FR-263. Devuelve el expediente al administrado para subsanar dentro del plazo configurable (por
          *     defecto 2 días hábiles según el TUO de la Ley 27444) y suspende el plazo de atención. Enmienda 20 (FR-294):
          *     en la misma transacción deposita la observación en la casilla del solicitante como notificación de tipo
-         *     `observacion`, emite su constancia de notificación y encola el correo y el SMS sin el motivo. La notificación
+         *     `observacion`, emite su constancia de notificación y encola el correo y el SMS sin el motivo (el SMS solo con el
+         *     canal SMS encendido y un celular verificado, enmienda 30, P164). La notificación
          *     surte efecto en el instante si es dentro del horario de un día hábil y, si no, a primera hora del siguiente día
          *     hábil (FR-250); el plazo de subsanación corre desde entonces.
          */
@@ -721,7 +722,8 @@ export interface paths {
         /**
          * Notificar la respuesta en la casilla
          * @description FR-248 a FR-250. Deposita la respuesta en la casilla del solicitante, emite la constancia de notificación y
-         *     publica los avisos de correo y SMS en la bandeja de salida. Fuera del horario, surte efecto a primera hora
+         *     publica los avisos de correo y SMS en la bandeja de salida (el SMS solo con el canal SMS encendido y un celular
+         *     verificado, enmienda 30, P164). Fuera del horario, surte efecto a primera hora
          *     del siguiente día hábil. Un aviso fallido no deshace el depósito. Enmienda 23 (FR-303, FR-304): solo mesa de
          *     partes o el responsable del área actual (`403 sin_permiso`); si el SHA-256 recalculado del documento no
          *     coincide con el de la firma, no notifica y responde `409 documento_alterado`.
@@ -1375,7 +1377,7 @@ export interface components {
             diasHabilesRestantes?: number;
             /**
              * @description Enmienda 20 y enmienda 23 (FR-306). Estado del aviso leído de la bandeja de salida (`mensajes_salientes`), igual
-             *     que `avisoSms`. `fallido` desde el primer intento fallido mientras no se envíe. `avisoSms` se omite sin celular.
+             *     que `avisoSms`. `fallido` desde el primer intento fallido mientras no se envíe. `avisoSms` se omite sin celular. Enmienda 30 (P164): también se omite con el canal SMS apagado o con un celular sin verificar.
              *     Los dos se omiten en las notificaciones de observación depositadas antes de la migración de T444, que no
              *     tienen mensajes asociados.
              * @enum {string}
@@ -1557,7 +1559,7 @@ export interface components {
                 /** @example m•••••@correo.com */
                 correoOculto: string;
                 /**
-                 * @description Se omite si el solicitante no tiene celular
+                 * @description Se omite si el solicitante no tiene celular. Enmienda 30 (P164): también se omite con el canal SMS apagado o con un celular sin verificar, porque entonces no hay aviso por SMS.
                  * @example 9•• ••• 123
                  */
                 celularOculto?: string;
@@ -1581,7 +1583,7 @@ export interface components {
                 /** @enum {string} */
                 avisoCorreo: "pendiente" | "enviado" | "fallido";
                 /**
-                 * @description Se omite si el solicitante no tiene celular
+                 * @description Se omite si la notificación no tiene SMS (sin celular, con el canal SMS apagado o con un celular sin verificar, enmienda 30, P164)
                  * @enum {string}
                  */
                 avisoSms?: "pendiente" | "enviado" | "fallido";

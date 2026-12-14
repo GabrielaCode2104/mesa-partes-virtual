@@ -1,8 +1,9 @@
 /*
  * Registro de un administrado en tres pasos (pantallas 1, 2 y 3 de T072, T098; FR-007 a FR-015, FR-037, FR-039). Una sola ruta
- * (`/registro`): 1) sus datos, 2) las tres aceptaciones y la contraseña, y 3) los códigos del correo y del celular en una misma
- * pantalla. Al terminar el paso 2 se envían los datos y los códigos (en desarrollo llegan al buzón de `/dev/mensajes`); el paso 3 los
- * verifica y abre la casilla. La contraseña vive solo en el formulario: no se guarda ni sale en la dirección.
+ * (`/registro`): 1) sus datos, 2) las tres aceptaciones y la contraseña, y 3) el código del correo. Al terminar el paso 2 se envían
+ * los datos y el código (en desarrollo llega al buzón de `/dev/mensajes`); el paso 3 lo verifica y abre la casilla. La contraseña vive
+ * solo en el formulario: no se guarda ni sale en la dirección. Enmienda 30 (T473, R-232): un solo código, el del correo, y el celular
+ * es de contacto, opcional y sin verificar.
  */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery } from '@tanstack/react-query'
@@ -26,9 +27,18 @@ const esquemaDeDatos = z.object({
   dni: z.string().regex(/^[0-9]{8}$/, 'El DNI debe tener 8 dígitos.'),
   nombres: z.string().trim().min(3, 'Escriba sus nombres y apellidos (al menos 3 caracteres).').max(150, 'Los nombres pueden tener hasta 150 caracteres.'),
   correo: z.string().trim().pipe(z.email('Escriba un correo electrónico válido.')),
-  celular: z.string().regex(/^9[0-9]{8}$/, 'El celular debe tener 9 dígitos y empezar con 9.'),
+  // Celular de contacto (enmienda 30): opcional; vacío es válido y, si se escribe, debe ser un celular peruano.
+  celular: z
+    .string()
+    .trim()
+    .refine((texto) => texto === '' || /^9[0-9]{8}$/.test(texto), 'El celular debe tener 9 dígitos y empezar con 9.'),
 })
 type DatosPersonales = z.infer<typeof esquemaDeDatos>
+
+/** Los datos para la API: sin celular de contacto no se envía la propiedad. */
+function datosParaLaApi({ celular, ...resto }: DatosPersonales) {
+  return celular === '' ? resto : { ...resto, celular }
+}
 
 const marcada = (mensaje: string) => z.boolean().refine((valor) => valor, mensaje)
 
@@ -46,7 +56,7 @@ const seisDigitos = z
   .string()
   .transform((texto) => texto.replaceAll(' ', ''))
   .pipe(z.string().regex(/^[0-9]{6}$/, 'El código debe tener 6 dígitos.'))
-const esquemaDeCodigos = z.object({ codigoCorreo: seisDigitos, codigoCelular: seisDigitos })
+const esquemaDeCodigo = z.object({ codigoCorreo: seisDigitos })
 
 export interface PropiedadesDelRegistro {
   cliente?: typeof clienteDeApi
@@ -188,7 +198,7 @@ function PasoDeDatos({
   })
   // Al presionar «Continuar» se comprueban el DNI y el correo, antes de pedir aceptaciones y contraseña (FR-049).
   const validar = useMutation({
-    mutationFn: (valores: DatosPersonales) => resolver(cliente.POST('/registro/validar-datos', { body: valores })),
+    mutationFn: (valores: DatosPersonales) => resolver(cliente.POST('/registro/validar-datos', { body: datosParaLaApi(valores) })),
     onSuccess: (_respuesta, valores) => alContinuar(valores),
   })
 
@@ -204,8 +214,8 @@ function PasoDeDatos({
       <CampoDeFormulario etiqueta="Nombres y apellidos" autoComplete="name" error={formState.errors.nombres?.message} {...register('nombres')} />
       <CampoDeFormulario etiqueta="Correo electrónico" type="email" autoComplete="email" error={formState.errors.correo?.message} {...register('correo')} />
       <CampoDeFormulario
-        etiqueta="Celular"
-        ayuda="Aquí recibirá un código y, más adelante, los avisos de sus notificaciones."
+        etiqueta="Celular de contacto (opcional)"
+        ayuda="La institución podrá usarlo para comunicarse sobre su trámite."
         inputMode="numeric"
         autoComplete="tel-national"
         maxLength={9}
@@ -255,10 +265,7 @@ function PasoDeAceptaciones({
       return resolver(
         cliente.POST('/registro', {
           body: {
-            dni: datos.dni,
-            nombres: datos.nombres,
-            correo: datos.correo,
-            celular: datos.celular,
+            ...datosParaLaApi(datos),
             contrasena: valores.contrasena,
             aceptaciones: {
               terminosNotificacionId: idDe('terminos_notificacion'),
@@ -293,7 +300,7 @@ function PasoDeAceptaciones({
           error={formState.errors.terminos?.message}
           enlace={{ etiqueta: 'Leer términos', alPulsar: () => setLeyendo(textoDe('terminos_notificacion')) }}
         >
-          Acepto recibir notificaciones en mi casilla electrónica, con alertas a mi correo y celular, conforme a la Ley 31736.
+          Acepto recibir notificaciones en mi casilla electrónica, con alertas a mi correo, conforme a la Ley 31736.
         </Aceptacion>
         <Aceptacion
           registro={register('datosPersonales')}
@@ -323,8 +330,9 @@ function PasoDeAceptaciones({
         error={formState.errors.repetir?.message}
         {...register('repetir')}
       />
+      <p className="text-base text-tinta-suave">Enviaremos un código a su correo.</p>
       <Boton type="submit" anchoCompleto cargando={iniciar.isPending} disabled={textos.data === undefined}>
-        Enviar códigos de verificación
+        Enviar código de verificación
       </Boton>
       {leyendo !== null ? (
         <Dialogo titulo={leyendo.titulo} alCerrar={() => setLeyendo(null)}>
@@ -381,7 +389,7 @@ function Aceptacion({
 // ---------- paso 3: verificación (pantalla 3) ----------
 
 function textoDeEspera(segundos: number): string {
-  return `Podrá reenviar los códigos en ${segundos} ${segundos === 1 ? 'segundo' : 'segundos'}.`
+  return `Podrá reenviar el código en ${segundos} ${segundos === 1 ? 'segundo' : 'segundos'}.`
 }
 
 function PasoDeVerificacion({
@@ -394,7 +402,7 @@ function PasoDeVerificacion({
   alVolver: () => void
 }) {
   const navegar = useNavigate()
-  const { register, handleSubmit, formState } = useForm({ resolver: zodResolver(esquemaDeCodigos) })
+  const { register, handleSubmit, formState } = useForm({ resolver: zodResolver(esquemaDeCodigo) })
   const [habilitaEn, setHabilitaEn] = useState(() => Date.now() + inicio.reenviarEnSegundos * 1000)
   const [ahora, setAhora] = useState(() => Date.now())
 
@@ -415,11 +423,11 @@ function PasoDeVerificacion({
   const restante = Math.max(0, Math.ceil((habilitaEn - ahora) / 1000))
 
   const verificar = useMutation({
-    mutationFn: (valores: z.output<typeof esquemaDeCodigos>) =>
+    mutationFn: (valores: z.output<typeof esquemaDeCodigo>) =>
       resolver(
         cliente.POST('/registro/{registroId}/verificar', {
           params: { path: { registroId: inicio.registroId } },
-          body: { codigoCorreo: valores.codigoCorreo, codigoCelular: valores.codigoCelular },
+          body: { codigoCorreo: valores.codigoCorreo },
         }),
       ),
     onSuccess: () => {
@@ -427,8 +435,10 @@ function PasoDeVerificacion({
     },
   })
   const reenviar = useMutation({
-    mutationFn: (canal: 'correo' | 'sms') =>
-      resolver(cliente.POST('/registro/{registroId}/reenviar', { params: { path: { registroId: inicio.registroId } }, body: { canal } })),
+    mutationFn: () =>
+      resolver(
+        cliente.POST('/registro/{registroId}/reenviar', { params: { path: { registroId: inicio.registroId } }, body: { canal: 'correo' } }),
+      ),
     onSuccess: (nuevo) => {
       const ahoraMismo = Date.now()
       setAhora(ahoraMismo)
@@ -441,11 +451,13 @@ function PasoDeVerificacion({
     <form noValidate onSubmit={handleSubmit((valores) => verificar.mutate(valores))} className="flex flex-col gap-4">
       <BotonDeVolver alVolver={alVolver} />
       <Progreso paso={3} titulo="VERIFICACIÓN" />
-      <h1 className="font-titulo text-xl leading-snug">Confirme que el correo y el celular son suyos</h1>
-      <p className="text-base leading-relaxed text-tinta-suave">Le enviamos un código de 6 dígitos a cada uno. Vencen en 10 minutos.</p>
+      <h1 className="font-titulo text-xl leading-snug">Confirme que el correo es suyo</h1>
+      <p className="text-base leading-relaxed text-tinta-suave">
+        {`Le enviamos un código de 6 dígitos a ${inicio.correoEnmascarado}. Vence en 10 minutos.`}
+      </p>
       {error instanceof ErrorDeApi ? <Aviso tono="error">{error.message}</Aviso> : null}
       <CampoDeFormulario
-        etiqueta={`Código enviado a ${inicio.correoEnmascarado}`}
+        etiqueta="Código del correo"
         inputMode="numeric"
         autoComplete="one-time-code"
         maxLength={7}
@@ -453,26 +465,12 @@ function PasoDeVerificacion({
         className="text-center text-2xl tracking-[0.3em]"
         {...register('codigoCorreo')}
       />
-      <CampoDeFormulario
-        etiqueta={`Código enviado por SMS al ${inicio.celularEnmascarado}`}
-        inputMode="numeric"
-        autoComplete="one-time-code"
-        maxLength={7}
-        error={formState.errors.codigoCelular?.message}
-        className="text-center text-2xl tracking-[0.3em]"
-        {...register('codigoCelular')}
-      />
       <div className="flex flex-col items-start gap-2">
-        <p className="text-base text-tinta-suave">¿No le llegaron?</p>
-        <p className="text-sm text-tinta-tenue">{restante > 0 ? textoDeEspera(restante) : 'Ya puede pedir los códigos de nuevo.'}</p>
-        <div className="flex flex-wrap gap-2">
-          <Boton type="button" variante="secundario" disabled={restante > 0} cargando={reenviar.isPending} onClick={() => reenviar.mutate('correo')}>
-            Reenviar código al correo
-          </Boton>
-          <Boton type="button" variante="secundario" disabled={restante > 0} cargando={reenviar.isPending} onClick={() => reenviar.mutate('sms')}>
-            Reenviar código al celular
-          </Boton>
-        </div>
+        <p className="text-base text-tinta-suave">¿No le llegó?</p>
+        <p className="text-sm text-tinta-tenue">{restante > 0 ? textoDeEspera(restante) : 'Ya puede pedir el código de nuevo.'}</p>
+        <Boton type="button" variante="secundario" disabled={restante > 0} cargando={reenviar.isPending} onClick={() => reenviar.mutate()}>
+          Reenviar el código
+        </Boton>
       </div>
       <Filete />
       <Boton type="submit" anchoCompleto cargando={verificar.isPending}>
