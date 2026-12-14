@@ -3,9 +3,11 @@ import {
   CODIGO_SIN_CONEXION,
   ErrorDeApi,
   MENSAJES_POR_CODIGO,
+  MENSAJE_DE_CAMPO_INVALIDO,
   MENSAJE_GENERICO,
   MENSAJE_SIN_CONEXION,
   aErrorDeApi,
+  aplicarErroresDeCampo,
   errorSinConexion,
   mensajeParaCodigo,
 } from './errores'
@@ -134,6 +136,34 @@ describe('aErrorDeApi', () => {
 
     expect(error.mensajeDelCampo('contrasena')).toBe(MENSAJES_POR_CODIGO['contrasena_insegura'])
     expect(error.mensajeDelCampo('dni')).toBeUndefined()
+  })
+
+  it('T504: aplicarErroresDeCampo marca los campos del formulario que conoce, con el foco solo en el primero', () => {
+    const marcados: { campo: string; mensaje: string | undefined; foco: boolean | undefined }[] = []
+    const marcar = (campo: string, error: { message?: string }, opciones?: { shouldFocus: boolean }) => {
+      marcados.push({ campo, mensaje: error.message, foco: opciones?.shouldFocus })
+    }
+    const error = new ErrorDeApi(422, 'validacion', [
+      { campo: 'primerAdministrador.correo', codigo: 'correo_no_disponible' },
+      { campo: 'desconocido', codigo: 'x' },
+      { campo: 'nombre', codigo: 'texto_raro' },
+    ])
+
+    expect(aplicarErroresDeCampo(error, marcar, ['nombre', 'correo'])).toBe(true)
+    expect(marcados).toEqual([
+      { campo: 'correo', mensaje: MENSAJES_POR_CODIGO['correo_no_disponible'], foco: true },
+      { campo: 'nombre', mensaje: MENSAJE_DE_CAMPO_INVALIDO, foco: false },
+    ])
+  })
+
+  it('T504: sin errores por campo conocidos no marca nada y deja el aviso general', () => {
+    const marcar = () => {
+      throw new Error('no debía marcar')
+    }
+
+    expect(aplicarErroresDeCampo(new ErrorDeApi(422, 'validacion'), marcar, ['nombre'])).toBe(false)
+    expect(aplicarErroresDeCampo(new Error('x'), marcar, ['nombre'])).toBe(false)
+    expect(aplicarErroresDeCampo(new ErrorDeApi(422, 'validacion', [{ campo: 'otro' }]), marcar, ['nombre'])).toBe(false)
   })
 
   it('un cuerpo que no es un Problema conserva solo el estado y usa el mensaje genérico', () => {

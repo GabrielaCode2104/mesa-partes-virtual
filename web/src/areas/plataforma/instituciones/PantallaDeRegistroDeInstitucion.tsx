@@ -12,7 +12,7 @@ import { useForm } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router'
 import { z } from 'zod'
 import { clienteDeApi, resolver } from '../../../api/cliente'
-import { ErrorDeApi, mensajeParaCodigo } from '../../../api/errores'
+import { ErrorDeApi, aplicarErroresDeCampo, mensajeParaCodigo } from '../../../api/errores'
 import { Aviso, Boton, CampoDeFormulario, Filete } from '../../../componentes'
 import { DOMINIO_BASE } from '../../../configuracion'
 import { SUBDOMINIO_LONGITUD_MAXIMA, SUBDOMINIO_LONGITUD_MINIMA } from '../../../reglasDelServidor'
@@ -47,12 +47,15 @@ const MENSAJE_DE_DISPONIBILIDAD: Record<Exclude<Disponibilidad, 'sin_comprobar' 
   error: 'No pudimos comprobar la disponibilidad. Inténtelo de nuevo.',
 }
 
+/** Campos del formulario a los que puede apuntar un error por campo de la API. */
+const CAMPOS_DEL_FORMULARIO = ['nombre', 'tipo', 'subdominio', 'colorInstitucional', 'nombres', 'correo'] as const
+
 export interface PropiedadesDelRegistro {
   cliente?: typeof clienteDeApi
 }
 
 export function PantallaDeRegistroDeInstitucion({ cliente = clienteDeApi }: PropiedadesDelRegistro) {
-  const { register, handleSubmit, watch, formState } = useForm<Datos>({
+  const { register, handleSubmit, watch, formState, setError } = useForm<Datos>({
     resolver: zodResolver(esquema),
     defaultValues: { tipo: 'publica', colorInstitucional: '#1f4e79' },
   })
@@ -62,6 +65,7 @@ export function PantallaDeRegistroDeInstitucion({ cliente = clienteDeApi }: Prop
   const archivo = logotipo.archivo
   const vistaDelLogotipo = logotipo.vista
   const [disponibilidad, setDisponibilidad] = useState<Disponibilidad>('sin_comprobar')
+  const [conCamposMarcados, setConCamposMarcados] = useState(false)
   const nombre = watch('nombre')
   const subdominio = watch('subdominio')
   const color = watch('colorInstitucional')
@@ -126,6 +130,8 @@ export function PantallaDeRegistroDeInstitucion({ cliente = clienteDeApi }: Prop
       }
       void navegar(RUTAS.plataforma.inicio, { state: estado })
     },
+    // T504: un 422 con errores por campo marca cada campo con su mensaje y lleva el foco al primero.
+    onError: (error) => setConCamposMarcados(aplicarErroresDeCampo(error, setError, CAMPOS_DEL_FORMULARIO)),
   })
 
   const mensajeDeDisponibilidad =
@@ -143,7 +149,7 @@ export function PantallaDeRegistroDeInstitucion({ cliente = clienteDeApi }: Prop
           <p className="text-xs font-semibold tracking-[0.15em] text-tinta-tenue">INSTITUCIONES · NUEVA</p>
           <h1 className="mt-1 font-titulo text-2xl">Registrar institución</h1>
         </div>
-        {registrar.error instanceof ErrorDeApi ? <Aviso tono="error">{registrar.error.message}</Aviso> : null}
+        {registrar.error instanceof ErrorDeApi && !conCamposMarcados ? <Aviso tono="error">{registrar.error.message}</Aviso> : null}
 
         <CamposDeIdentidad
           registrar={(campo) => register(campo)}

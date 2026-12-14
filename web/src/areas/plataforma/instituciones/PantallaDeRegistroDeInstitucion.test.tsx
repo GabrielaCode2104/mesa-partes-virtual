@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { mensajeParaCodigo } from '../../../api/errores'
 import { problema, renderizar, simularApi } from '../../../pruebas/ayudas'
 import { ErrorDeAjusteDeLogotipo, ajustarLogotipo } from './ajusteDeLogotipo'
 import { PantallaDeRegistroDeInstitucion } from './PantallaDeRegistroDeInstitucion'
@@ -234,6 +235,33 @@ describe('PantallaDeRegistroDeInstitucion: registrar', () => {
     expect(screen.getByTestId('ruta')).not.toHaveTextContent(/^\/plataforma$/)
     expect(screen.getByDisplayValue('I.E. Demo Los Andes')).toBeInTheDocument()
     expect(screen.getByDisplayValue('direccion@losandes.edu.pe')).toBeInTheDocument()
+  })
+
+  it('T504: un 422 validacion con errores por campo marca cada campo, pone el mensaje junto a él y lleva el foco al primero', async () => {
+    const cuerpo = {
+      type: 'about:blank',
+      title: 'validacion',
+      status: 422,
+      codigo: 'validacion',
+      errores: [
+        { campo: 'nombre', codigo: 'nombre_invalido' },
+        { campo: 'primerAdministrador.correo', codigo: 'correo_no_disponible' },
+      ],
+    }
+    mostrar({ [REGISTRAR]: () => new Response(JSON.stringify(cuerpo), { status: 422, headers: { 'Content-Type': 'application/problem+json' } }) })
+    const usuario = userEvent.setup()
+
+    await completar(usuario)
+    await usuario.click(registrar())
+
+    const nombre = await screen.findByLabelText('Nombre de la institución')
+    await waitFor(() => expect(nombre).toHaveAttribute('aria-invalid', 'true'))
+    expect(nombre).toHaveFocus()
+    expect(screen.getByLabelText('Correo electrónico')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText(mensajeParaCodigo('nombre_invalido'))).toBeInTheDocument()
+    expect(screen.getByText(mensajeParaCodigo('correo_no_disponible'))).toBeInTheDocument()
+    // No queda solo el aviso genérico de arriba.
+    expect(screen.queryByText(mensajeParaCodigo('validacion'))).toBeNull()
   })
 
   it('envía el tipo privada cuando se elige', async () => {

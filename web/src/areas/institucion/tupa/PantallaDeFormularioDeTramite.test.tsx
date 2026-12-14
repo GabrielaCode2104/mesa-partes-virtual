@@ -200,6 +200,32 @@ describe('PantallaDeFormularioDeTramite', () => {
     expect(await screen.findByText('Ya existe un trámite con ese nombre en la institución. Elija otro nombre.')).toBeInTheDocument()
   })
 
+  it('T504: un 422 validacion con errores por campo marca cada campo con su mensaje y lleva el foco al primero', async () => {
+    const usuario = userEvent.setup()
+    const cuerpo = {
+      type: 'about:blank',
+      title: 'validacion',
+      status: 422,
+      codigo: 'validacion',
+      errores: [
+        { campo: 'plazoDiasHabiles', codigo: 'plazo_invalido' },
+        { campo: 'costo', codigo: 'monto_negativo' },
+      ],
+    }
+    mostrar({ [CREAR]: () => new Response(JSON.stringify(cuerpo), { status: 422, headers: { 'Content-Type': 'application/problem+json' } }) })
+    await llenarLoBasico(usuario)
+
+    await usuario.click(screen.getByRole('button', { name: 'Guardar trámite' }))
+
+    const plazo = await screen.findByLabelText('Plazo (días hábiles)')
+    await waitFor(() => expect(plazo).toHaveAttribute('aria-invalid', 'true'))
+    expect(plazo).toHaveFocus()
+    expect(screen.getByLabelText('Costo (S/)')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText('El plazo no es válido. Escriba un número entero de días hábiles mayor que cero.')).toBeInTheDocument()
+    expect(screen.getByText('El costo no puede ser negativo. Escriba un costo de cero o más.')).toBeInTheDocument()
+    expect(screen.queryByText(/Algunos datos no son válidos/)).toBeNull()
+  })
+
   it('sin horario avisa que el trámite se guardará inactivo y cómo configurarlo', async () => {
     mostrar({ [HORARIO]: () => Response.json({ tramos: [] }) })
 

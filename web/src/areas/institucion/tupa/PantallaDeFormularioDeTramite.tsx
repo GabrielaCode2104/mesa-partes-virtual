@@ -8,7 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type SyntheticEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { clienteDeApi, resolver } from '../../../api/cliente'
-import { ErrorDeApi } from '../../../api/errores'
+import { ErrorDeApi, aplicarErroresDeCampo } from '../../../api/errores'
 import {
   CLAVE_DE_LOS_TRAMITES_DE_ADMINISTRACION,
   CLAVE_DE_LOS_TRAMITES_PUBLICOS,
@@ -51,6 +51,17 @@ interface Errores {
   requisito?: Record<number, { texto?: string; documento?: string }>
   ruta?: string
   paso?: Record<number, string>
+}
+
+/** Campos que la API puede rechazar en un 422 `validacion` (T504) y el campo de la pantalla al que corresponde cada uno. */
+const CAMPOS_DEL_SERVIDOR = ['nombre', 'descripcion', 'costo', 'plazoDiasHabiles', 'areaId'] as const
+type CampoDelServidor = (typeof CAMPOS_DEL_SERVIDOR)[number]
+const ID_DEL_CAMPO: Readonly<Record<CampoDelServidor, string>> = {
+  nombre: 'campo-nombre',
+  descripcion: 'campo-descripcion',
+  costo: 'campo-costo',
+  plazoDiasHabiles: 'campo-plazo',
+  areaId: 'campo-area',
 }
 
 const CAMPO_DE_SELECCION =
@@ -146,6 +157,7 @@ function Editor({ cliente, rotulo, tramite }: { cliente: typeof clienteDeApi; ro
   const [requisitos, setRequisitos] = useState(inicial.requisitos)
   const [ruta, setRuta] = useState(inicial.ruta)
   const [errores, setErrores] = useState<Errores>({})
+  const [erroresDelServidor, setErroresDelServidor] = useState<Partial<Record<CampoDelServidor, string>>>({})
 
   const areas = useQuery({ queryKey: CLAVE_DE_LAS_AREAS, queryFn: () => resolver(cliente.GET('/admin/areas')) })
   const horario = useHorarioDeLaInstitucion(cliente)
@@ -168,6 +180,21 @@ function Editor({ cliente, rotulo, tramite }: { cliente: typeof clienteDeApi; ro
         requisitosQueMencionanElDni: respuesta.advertencias.flatMap((a) => (a.requisitoIndice === undefined ? [] : [a.requisitoIndice])),
       }
       void navegar(RUTAS.institucion.tramites, { state: estado })
+    },
+    // T504: un 422 con errores por campo marca cada campo con su mensaje y lleva el foco al primero.
+    onError: (error) => {
+      const delServidor: Partial<Record<CampoDelServidor, string>> = {}
+      const hubo = aplicarErroresDeCampo<CampoDelServidor>(
+        error,
+        (campo, { message }, opciones) => {
+          delServidor[campo] = message
+          if (opciones?.shouldFocus === true) {
+            document.getElementById(ID_DEL_CAMPO[campo])?.focus()
+          }
+        },
+        CAMPOS_DEL_SERVIDOR,
+      )
+      setErroresDelServidor(hubo ? delServidor : {})
     },
   })
 
@@ -254,6 +281,7 @@ function Editor({ cliente, rotulo, tramite }: { cliente: typeof clienteDeApi; ro
   function enviar(evento: SyntheticEvent) {
     evento.preventDefault()
     guardar.reset()
+    setErroresDelServidor({})
     const { errores: nuevos, primerCampo, entrada } = validar()
     setErrores(nuevos)
     if (entrada === null) {
@@ -274,7 +302,7 @@ function Editor({ cliente, rotulo, tramite }: { cliente: typeof clienteDeApi; ro
         titulo={tramite === undefined ? `Nuevo trámite del ${rotulo}` : `Editar el trámite «${tramite.nombre}»`}
         descripcion="Los cambios de costo, plazo y requisitos solo valen para los expedientes que se presenten después de guardar."
       />
-      {guardar.isError && !nombreRepetido ? <Aviso tono="error">{mensajeDe(guardar.error)}</Aviso> : null}
+      {guardar.isError && !nombreRepetido && Object.keys(erroresDelServidor).length === 0 ? <Aviso tono="error">{mensajeDe(guardar.error)}</Aviso> : null}
       {sinHorario ? (
         <Aviso tono="nota">
           <p>
@@ -294,7 +322,7 @@ function Editor({ cliente, rotulo, tramite }: { cliente: typeof clienteDeApi; ro
           autoComplete="off"
           value={nombre}
           onChange={(evento) => setNombre(evento.target.value)}
-          error={errores.nombre ?? (nombreRepetido ? mensajeDe(guardar.error) : undefined)}
+          error={errores.nombre ?? erroresDelServidor.nombre ?? (nombreRepetido ? mensajeDe(guardar.error) : undefined)}
         />
         <CampoDeFormulario
           id="campo-descripcion"
@@ -303,7 +331,7 @@ function Editor({ cliente, rotulo, tramite }: { cliente: typeof clienteDeApi; ro
           autoComplete="off"
           value={descripcion}
           onChange={(evento) => setDescripcion(evento.target.value)}
-          error={errores.descripcion}
+          error={errores.descripcion ?? erroresDelServidor.descripcion}
         />
         {/* RNF-27: los campos de una misma fila se alinean por abajo, aunque solo uno tenga ayuda o error. */}
         <div data-testid="fila-costo-y-plazo" className="flex flex-wrap items-end gap-4">
@@ -315,7 +343,7 @@ function Editor({ cliente, rotulo, tramite }: { cliente: typeof clienteDeApi; ro
             autoComplete="off"
             value={costo}
             onChange={(evento) => setCosto(evento.target.value)}
-            error={errores.costo}
+            error={errores.costo ?? erroresDelServidor.costo}
           />
           <CampoDeFormulario
             id="campo-plazo"
@@ -325,7 +353,7 @@ function Editor({ cliente, rotulo, tramite }: { cliente: typeof clienteDeApi; ro
             autoComplete="off"
             value={plazo}
             onChange={(evento) => setPlazo(evento.target.value)}
-            error={errores.plazo}
+            error={errores.plazo ?? erroresDelServidor.plazoDiasHabiles}
           />
         </div>
         <div className="flex flex-col gap-1.5">

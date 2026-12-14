@@ -176,6 +176,36 @@ export class ErrorDeApi extends Error {
   }
 }
 
+/** Mensaje de un campo que la API rechazó con un código que la interfaz no traduce (RNF-16: dice qué hacer, sin códigos técnicos). */
+export const MENSAJE_DE_CAMPO_INVALIDO = 'Este dato no es válido. Revíselo y corríjalo.'
+
+/**
+ * Marca en el formulario cada campo que la API rechazó en un `422 validacion` (T504, FR-320, principio VII): el mensaje queda
+ * junto al campo, el campo queda inválido y el foco va al primero. Los errores de campos que el formulario no tiene se ignoran
+ * aquí y los atiende el aviso general. Devuelve si marcó algún campo; si no, quien llama muestra el aviso general.
+ */
+export function aplicarErroresDeCampo<Campo extends string>(
+  error: unknown,
+  marcar: (campo: Campo, error: { type: string; message: string }, opciones?: { shouldFocus: boolean }) => void,
+  camposDelFormulario: readonly Campo[],
+): boolean {
+  if (!(error instanceof ErrorDeApi)) {
+    return false
+  }
+  const marcados = new Set<Campo>()
+  for (const { campo: ruta, codigo } of error.errores) {
+    const nombre = ruta?.split('.').pop()?.toLowerCase()
+    const campo = camposDelFormulario.find((c) => c.toLowerCase() === nombre)
+    if (campo === undefined || marcados.has(campo)) {
+      continue
+    }
+    const mensaje = codigo !== undefined && Object.hasOwn(MENSAJES_POR_CODIGO, codigo) ? mensajeParaCodigo(codigo) : MENSAJE_DE_CAMPO_INVALIDO
+    marcar(campo, { type: 'servidor', message: mensaje }, { shouldFocus: marcados.size === 0 })
+    marcados.add(campo)
+  }
+  return marcados.size > 0
+}
+
 /** Código con el que se identifica un fallo de red (sin respuesta de la API). */
 export const CODIGO_SIN_CONEXION = 'sin_conexion'
 
