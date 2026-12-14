@@ -182,6 +182,46 @@ describe('PantallaDeResolver (pantalla 58)', () => {
     })
   })
 
+  describe('decisiones del director (T499, FR-312, FR-325)', () => {
+    it('ofrece «Firmar y resolver», «Devolver al área anterior» y «Pedir complemento», con un solo botón principal', async () => {
+      mostrar()
+
+      const firmar = await screen.findByRole('button', { name: 'Firmar y resolver' })
+      expect(firmar).toHaveClass('bg-lacre')
+      const devolver = screen.getByRole('button', { name: 'Devolver al área anterior' })
+      expect(devolver).toHaveClass('boton-devolucion')
+      expect(screen.getByRole('button', { name: 'Pedir complemento' })).not.toHaveClass('bg-lacre')
+    })
+
+    it('«Devolver al área anterior» exige el motivo y devuelve para corregir', async () => {
+      const usuario = userEvent.setup()
+      const api = mostrar()
+
+      await usuario.click(await screen.findByRole('button', { name: 'Devolver al área anterior' }))
+      const dialogo = within(await screen.findByRole('dialog', { name: 'Devolver al área anterior' }))
+      await usuario.click(dialogo.getByRole('button', { name: 'Devolver' }))
+      expect(await dialogo.findByText('Escriba el motivo con al menos 3 letras.')).toBeInTheDocument()
+      expect(api.veces(DEVOLVER)).toBe(0)
+
+      await usuario.type(dialogo.getByLabelText('Motivo'), 'Falta la nota de 5.º.')
+      await usuario.click(dialogo.getByRole('button', { name: 'Devolver' }))
+
+      expect(await api.cuerpoDe(DEVOLVER)).toEqual({ versionEsperada: 5, motivo: 'Falta la nota de 5.º.', tipo: 'correccion' })
+    })
+
+    it('«Pedir complemento» pide el motivo y lo envía como complemento', async () => {
+      const usuario = userEvent.setup()
+      const api = mostrar()
+
+      await usuario.click(await screen.findByRole('button', { name: 'Pedir complemento' }))
+      const dialogo = within(await screen.findByRole('dialog', { name: 'Pedir complemento' }))
+      await usuario.type(dialogo.getByLabelText('Motivo'), 'Falta el informe de Tesorería.')
+      await usuario.click(dialogo.getByRole('button', { name: 'Enviar el pedido' }))
+
+      expect(await api.cuerpoDe(DEVOLVER)).toEqual({ versionEsperada: 5, motivo: 'Falta el informe de Tesorería.', tipo: 'complemento' })
+    })
+  })
+
   describe('sin documento', () => {
     it('sin documento de respuesta no ofrece firmar y explica que hay que devolverlo al área que lo envió', async () => {
       mostrar(() => expedienteParaAprobacion({ adjuntos: [ADJUNTO_SOLICITUD] }))

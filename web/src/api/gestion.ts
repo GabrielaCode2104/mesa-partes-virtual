@@ -118,6 +118,28 @@ export function useDevolverExpediente(cliente: ClienteDeLaApi = clienteDeApi) {
   })
 }
 
+/**
+ * Da el visto bueno de la oficina y deriva al siguiente paso en una sola operación (T499, FR-313). Sin `areaDestinoId` deriva al
+ * siguiente paso de la ruta; con otro destino es un desvío y la API exige el `motivo`.
+ */
+export function useDarVistoBuenoYDerivar(cliente: ClienteDeLaApi = clienteDeApi) {
+  const consultas = useQueryClient()
+  return useMutation({
+    mutationFn: (entrada: { expedienteId: string; versionEsperada: number; areaDestinoId?: string; motivo?: string }) =>
+      resolver(
+        cliente.POST('/gestion/expedientes/{expedienteId}/dar-visto-bueno-y-derivar', {
+          params: { path: { expedienteId: entrada.expedienteId } },
+          body: {
+            versionEsperada: entrada.versionEsperada,
+            ...(entrada.areaDestinoId === undefined ? {} : { areaDestinoId: entrada.areaDestinoId }),
+            ...(entrada.motivo === undefined ? {} : { motivo: entrada.motivo }),
+          },
+        }),
+      ),
+    onSuccess: () => invalidarLasListas(consultas),
+  })
+}
+
 /** Envía el expediente en atención, con su respuesta ya guardada, a aprobación y firma (FR-239). */
 export function useEnviarAAprobacion(cliente: ClienteDeLaApi = clienteDeApi) {
   const consultas = useQueryClient()

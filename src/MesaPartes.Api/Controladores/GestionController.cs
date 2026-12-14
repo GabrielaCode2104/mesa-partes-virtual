@@ -85,7 +85,7 @@ public sealed class GestionController(IGestion gestion) : ControllerBase
         => solicitud?.VersionEsperada is not { } version
             ? RespuestasDeError.De(SinVersion)
             : Responder(await gestion.DarVistoBuenoYDerivarAsync(
-                UsuarioId, Rol, expedienteId, new EntradaVistoBuenoYDerivar(version, solicitud.AreaDestinoId, solicitud.MotivoDesvio), cancelacion));
+                UsuarioId, Rol, expedienteId, new EntradaVistoBuenoYDerivar(version, solicitud.AreaDestinoId, solicitud.Motivo), cancelacion));
 
     [HttpPost("expedientes/{expedienteId:guid}/observar")]
     public async Task<IActionResult> Observar(Guid expedienteId, [FromBody] ObservarSolicitud solicitud, CancellationToken cancelacion)

@@ -13,6 +13,7 @@ import {
   expedienteObservado,
   expedienteParaNotificar,
   expedienteResuelto,
+  rutaDeGestion,
 } from '../datosDePrueba'
 import { PantallaDeExpedienteDeGestion, type SubirRespuesta } from './PantallaDeExpedienteDeGestion'
 
@@ -35,7 +36,14 @@ function pdf(nombre = 'respuesta.pdf') {
 }
 
 const EN_ATENCION = (cambios: Record<string, unknown> = {}) =>
-  expedienteDerivado({ estado: 'en_atencion', version: 3, accionesPermitidas: ['devolver', 'enviar_a_aprobacion', 'derivar'], ...cambios })
+  // T499: la respuesta y «Enviar a aprobación» son del paso «Aprobar y firmar» (el de Dirección en la ruta de prueba).
+  expedienteDerivado({
+    estado: 'en_atencion',
+    version: 3,
+    ruta: rutaDeGestion(2),
+    accionesPermitidas: ['devolver', 'enviar_a_aprobacion', 'derivar'],
+    ...cambios,
+  })
 
 /** Pantalla 55 (T292, FR-228 a FR-240, FR-243, FR-266): expediente y hoja de ruta con acciones según el rol y el estado. */
 describe('PantallaDeExpedienteDeGestion (pantalla 55)', () => {

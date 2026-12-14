@@ -39,7 +39,7 @@ import {
   textoDelEstadoDeGestion,
   textoDelMovimiento,
 } from './comunes'
-import { LegajoDelExpediente } from './LegajoDelExpediente'
+import { DarVistoBueno } from './DarVistoBueno'import { LegajoDelExpediente } from './LegajoDelExpediente'
 
 export type { SubirRespuesta } from '../../../api/gestion'
 
@@ -115,6 +115,7 @@ function Contenido({
 
   const acciones = expediente.accionesPermitidas ?? []
   const respuesta = expediente.adjuntos.find((adjunto) => adjunto.rol === 'respuesta')
+  const accionDelPasoActual = expediente.ruta.find((paso) => paso.estado === 'actual')?.accion
   const archivable = acciones.includes('archivar_no_presentado') && expediente.observacion?.vencida === true
   const ofrece = {
     verificar: acciones.includes('verificar_y_derivar'),
@@ -124,7 +125,9 @@ function Contenido({
     verNotificacion: expediente.notificacion !== undefined,
     tomar: acciones.includes('tomar'),
     devolver: acciones.includes('devolver'),
-    enviar: acciones.includes('enviar_a_aprobacion'),
+    // T499 (FR-313, FR-314): el visto bueno es la acción de un paso de visto bueno y enviar a aprobación, la del paso aprobar y firmar.
+    vistoBueno: acciones.includes('derivar') && expediente.estado === 'en_atencion' && accionDelPasoActual === 'revisar_visto_bueno',
+    enviar: acciones.includes('enviar_a_aprobacion') && accionDelPasoActual === 'aprobar_firmar',
     archivar: archivable,
     archivarNotificado: acciones.includes('archivar') && expediente.estado === 'notificado',
   }
@@ -261,8 +264,7 @@ function Contenido({
                 <p className="text-base">{`De ${movimiento.desde} a ${movimiento.hacia}`}</p>
               ) : null}
               {movimiento.esDesvio === true ? <p className="text-base font-semibold text-lacre">Desvío de la ruta sugerida</p> : null}
-              {movimiento.comentario === undefined ? null : <p className="text-base">{movimiento.comentario}</p>}
-              {/* Enmienda 19 (FR-292): lo observado y los documentos con que se subsanó. */}
+              {movimiento.comentario === undefined ? null : <p className="text-base">{movimiento.comentario}</p>}              {/* Enmienda 19 (FR-292): lo observado y los documentos con que se subsanó. */}
               {movimiento.requisitosObservados === undefined || movimiento.requisitosObservados.length === 0 ? null : (
                 <ul aria-label="Requisitos observados" className="list-disc pl-5 text-base">
                   {movimiento.requisitosObservados.map((requisito) => (
@@ -357,6 +359,15 @@ function Contenido({
           </div>
         ) : null}
 
+        {ofrece.vistoBueno ? (
+          <DarVistoBueno
+            cliente={cliente}
+            expediente={expediente}
+            alTerminar={(mensaje, nuevo) => alTerminar(mensaje)(nuevo)}
+            alFallar={setError}
+          />
+        ) : null}
+
         <div className="flex flex-wrap gap-3">
           {ofrece.tomar ? (
             <Boton cargando={tomar.isPending} onClick={tomarElExpediente}>
@@ -369,16 +380,13 @@ function Contenido({
             </Boton>
           ) : null}
           {respuestaFirmada ? (
-            <>
-              <Boton variante="secundario" disabled aria-describedby="razon-devolver">
-                {textoDeDevolver}
-              </Boton>
-              <p id="razon-devolver">La respuesta ya está firmada y no puede devolverse.</p>
-            </>
+            <Boton variante="devolucion" razonDeshabilitado="La respuesta ya está firmada y no puede devolverse.">
+              {textoDeDevolver}
+            </Boton>
           ) : null}
           {ofrece.devolver && !respuestaFirmada ? (
             <Boton
-              variante="secundario"
+              variante="devolucion"
               onClick={() => {
                 devolver.reset()
                 setDialogo('devolver')

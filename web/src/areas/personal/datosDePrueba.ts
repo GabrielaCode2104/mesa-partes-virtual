@@ -111,6 +111,9 @@ const RUTA = (actual: 0 | 1 | 2) => [
   { areaId: AREA_DIRECCION, area: 'Dirección', accion: 'aprobar_firmar' },
 ].map((paso, indice) => ({ ...paso, estado: indice < actual ? 'hecho' : indice === actual ? 'actual' : 'pendiente' }))
 
+/** La ruta de prueba con el paso `actual` indicado: 0 mesa de partes, 1 visto bueno de Secretaría y 2 aprobar y firmar de Dirección. */
+export const rutaDeGestion = RUTA
+
 const PRESENTADO = {
   secuencia: 1,
   accion: 'presentado',

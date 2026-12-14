@@ -27,7 +27,6 @@ import { mensajeDe } from '../../institucion/comunes'
 import type { EstadoConAvisoDeGestion } from '../avisoDeGestion'
 import { DialogoDeMotivo } from '../DialogoDeMotivo'
 import { Cargando, enlaceDelDocumento, ErrorDeLaAccion, ErrorDelExpediente } from './comunes'
-
 type ClienteDeLaApi = typeof clienteDeApi
 type Decision = 'aprobado' | 'denegado'
 type FirmaDeGestion = NonNullable<ExpedienteDeGestion['firma']>
@@ -92,7 +91,8 @@ function Contenido({
   const [faltaDocumento, setFaltaDocumento] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [firmado, setFirmado] = useState<ExpedienteDeGestion | null>(null)
-  const [devolviendo, setDevolviendo] = useState(false)
+  // T499 (FR-312): «Devolver al área anterior» devuelve para corregir y «Pedir complemento» pide un documento más.
+  const [devolviendo, setDevolviendo] = useState<false | 'correccion' | 'complemento'>(false)
   const campoDelMotivo = useRef<HTMLTextAreaElement>(null)
   const tituloDelExito = useRef<HTMLHeadingElement>(null)
 
@@ -140,7 +140,9 @@ function Contenido({
     )
   }
 
+  // Sin documento firmable la devolución nombra el área que lo envió; con documento es «Devolver al área anterior» (T499).
   const textoDeDevolver = area === undefined ? 'Devolver al área anterior' : `Devolver a ${area}`
+  const textoDeDevolverAhora = respuesta === undefined || faltaDocumento ? textoDeDevolver : 'Devolver al área anterior'
 
   return (
     <div className="flex flex-col gap-6">
@@ -197,10 +199,10 @@ function Contenido({
           </Aviso>
           {acciones.includes('devolver') ? (
             <Boton
-              variante="secundario"
+              variante="devolucion"
               onClick={() => {
                 devolver.reset()
-                setDevolviendo(true)
+                setDevolviendo('correccion')
               }}
             >
               {textoDeDevolver}
@@ -261,22 +263,47 @@ function Contenido({
                 </Boton>
               </div>
             </form>
+            {acciones.includes('devolver') ? (
+              <div className="mt-4 flex flex-wrap gap-3 border-t border-filete pt-4">
+                <Boton
+                  variante="devolucion"
+                  onClick={() => {
+                    devolver.reset()
+                    setDevolviendo('correccion')
+                  }}
+                >
+                  Devolver al área anterior
+                </Boton>
+                <Boton
+                  variante="secundario"
+                  onClick={() => {
+                    devolver.reset()
+                    setDevolviendo('complemento')
+                  }}
+                >
+                  Pedir complemento
+                </Boton>
+              </div>
+            ) : null}
           </section>
         </div>
       )}
 
-      {devolviendo ? (
+      {devolviendo !== false ? (
         <DialogoDeMotivo
-          titulo={textoDeDevolver}
-          accion="Devolver"
+          titulo={devolviendo === 'complemento' ? 'Pedir complemento' : textoDeDevolverAhora}
+          accion={devolviendo === 'complemento' ? 'Enviar el pedido' : 'Devolver'}
           enviando={devolver.isPending}
           error={devolver.isError ? mensajeDe(devolver.error) : null}
           alConfirmar={(motivoDeDevolucion) =>
             devolver.mutate(
-              { expedienteId: expediente.id, versionEsperada: expediente.version, motivo: motivoDeDevolucion },
+              { expedienteId: expediente.id, versionEsperada: expediente.version, motivo: motivoDeDevolucion, tipo: devolviendo },
               {
                 onSuccess: () => {
-                  const aviso = `Devolvió el expediente ${expediente.numero} ${area === undefined ? 'al área anterior' : `a ${area}`}.`
+                  const aviso =
+                    devolviendo === 'complemento'
+                      ? `Pidió un complemento para el expediente ${expediente.numero} al área anterior.`
+                      : `Devolvió el expediente ${expediente.numero} ${area === undefined ? 'al área anterior' : `a ${area}`}.`
                   void navegar(RUTAS.institucion.bandeja, { state: { avisoDeGestion: aviso } satisfies EstadoConAvisoDeGestion })
                 },
               },
@@ -366,8 +393,7 @@ function FirmaComprobada({ firma }: { firma: FirmaDeGestion }) {
     <section aria-labelledby="titulo-firma" className="rounded-tarjeta border border-filete bg-papel-claro p-4">
       <h2 id="titulo-firma" className="font-titulo text-lg">
         Firma electrónica simple
-      </h2>
-      <dl className="mt-2 grid grid-cols-[max-content_1fr] gap-x-3.5 gap-y-2 text-base">
+      </h2>      <dl className="mt-2 grid grid-cols-[max-content_1fr] gap-x-3.5 gap-y-2 text-base">
         {filas.map(([etiqueta, valor]) => (
           <div key={etiqueta} className="contents">
             <dt className="text-tinta-suave">{etiqueta}</dt>
