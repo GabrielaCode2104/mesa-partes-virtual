@@ -6,7 +6,8 @@ namespace MesaPartes.Api.Contratos;
 /// <summary>
 /// Esquema <c>InstitucionPublica</c> de <c>GET /institucion/actual</c> (FR-004): la identidad y, desde P081, el horario de atención
 /// (información pública, sin datos personales), con los tramos ordenados por día y apertura. <c>AvisosPorSms</c> (T379, FR-287) dice si
-/// el despliegue activa los avisos por SMS (<c>Mensajeria:AvisosPorSms</c>); los textos para el administrado mencionan el SMS solo si es verdadero.
+/// el canal SMS está encendido (<c>Mensajeria:CanalSms</c>, enmienda 30, apagado por defecto); los textos para el administrado mencionan
+/// el SMS solo si es verdadero.
 /// </summary>
 public sealed record InstitucionPublicaRespuesta(
     string Nombre, string Tipo, string Subdominio, string? LogotipoUrl, string ColorInstitucional, bool AvisosPorSms,

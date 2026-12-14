@@ -47,6 +47,7 @@ public sealed class NotificarEndpointTests(AccesorioPostgres postgres) : IAsyncL
         {
             EscenarioDeInvitaciones.SubirLimites(c);
             c["Documentos:Almacen"] = "Memoria";
+            c["Mensajeria:CanalSms"] = "Encendido"; // enmienda 30: con el canal apagado no hay SMS (NotificarTests lo cubre)
         });
         _siembra = await SiembraDeGestion.CrearAsync(_escenario, _escenario.InstitucionA, "70");
         _director = await _escenario.CrearCuentaAsync("70000004", "director70@ejemplo.pe", conSegundoFactor: true,
@@ -125,6 +126,29 @@ public sealed class NotificarEndpointTests(AccesorioPostgres postgres) : IAsyncL
     }
 
     // ---------- los avisos ----------
+
+    [Fact]
+    public async Task Con_el_canal_encendido_un_celular_sin_verificar_no_recibe_el_SMS_ni_se_anuncia()
+    {
+        // Enmienda 30 (R-232): el celular de contacto nuevo no se verifica; un número mal escrito no debe avisar a un tercero.
+        await using (var ambito = _escenario.Ambito(_escenario.InstitucionA))
+        {
+            await ambito.ServiceProvider.GetRequiredService<MesaPartesDbContext>().Set<MesaPartes.Infrastructure.Identidad.Usuario>()
+                .Where(u => u.Id == _siembra.Administrada.Id)
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.CelularVerificado, false), Ct);
+        }
+
+        var (expediente, version) = await ResueltoAsync();
+        var prevista = (await _siembra.ExpedienteDeGestionAsync(expediente)).GetProperty("notificacionPrevista");
+        Assert.False(prevista.TryGetProperty("celularOculto", out _));
+
+        var respuesta = await NotificarAsync(expediente, version);
+
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        Assert.False((await EscenarioDeInvitaciones.JsonAsync(respuesta)).GetProperty("notificacion").TryGetProperty("avisoSms", out _));
+        var (_, smsId) = await MensajesDeLaRespuestaAsync(expediente);
+        Assert.Null(smsId);
+    }
 
     [Fact]
     public async Task Los_dos_avisos_quedan_en_la_bandeja_de_salida_con_el_numero_y_el_efecto_sin_el_resultado_ni_el_motivo()

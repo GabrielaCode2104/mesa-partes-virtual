@@ -37,6 +37,7 @@ public sealed class NotificacionesDeCasillaTests(AccesorioPostgres postgres) : I
         {
             EscenarioDeInvitaciones.SubirLimites(c);
             c["Documentos:Almacen"] = "Memoria";
+            c["Mensajeria:CanalSms"] = "Encendido"; // enmienda 30: las notificaciones de esta prueba tienen SMS
         });
         _siembra = await SiembraDeGestion.CrearAsync(_escenario, _escenario.InstitucionA, "70");
         _expediente = await _siembra.PresentarAsync();

@@ -31,8 +31,12 @@ public sealed class ServicioDeGestion(
     IRegistroDeAuditoria auditoria,
     IContextoDeInstitucion contexto,
     IReloj reloj,
-    IGeneradorDeCodigosDeConstancia codigos) : IGestion
+    IGeneradorDeCodigosDeConstancia codigos,
+    OpcionesDeMensajeria? mensajeria = null) : IGestion
 {
+    /// <summary>Estado del canal SMS (enmienda 30, R-232); sin opciones, apagado.</summary>
+    private readonly OpcionesDeMensajeria _mensajeria = mensajeria ?? OpcionesDeMensajeria.Apagado;
+
     private const string EntidadExpediente = "expediente";
     private const string EntidadAdjunto = "adjunto";
     private const string EntidadNotificacion = "notificacion";
@@ -542,7 +546,7 @@ public sealed class ServicioDeGestion(
 
         return new NotificacionPrevistaVista(
             DatosOcultos.Correo(datos.CorreoDelSolicitante),
-            string.IsNullOrWhiteSpace(datos.CelularDelSolicitante) ? null : DatosOcultos.Celular(datos.CelularDelSolicitante),
+            CelularParaAvisos(datos) is { } celular ? DatosOcultos.Celular(celular) : null,
             efecto.Valor, efecto.Valor == ahora);
     }
 
@@ -648,9 +652,10 @@ public sealed class ServicioDeGestion(
         Guid? correo = string.IsNullOrWhiteSpace(datos.CorreoDelSolicitante)
             ? null
             : bandeja.Encolar(CanalDeMensaje.Correo, PlantillasDeGestion.ExpedienteObservado, datos.CorreoDelSolicitante, parametros);
-        Guid? sms = cambio.Notificacion is null || string.IsNullOrWhiteSpace(datos.CelularDelSolicitante)
+        var celular = CelularParaAvisos(datos);
+        Guid? sms = cambio.Notificacion is null || celular is null
             ? null
-            : bandeja.Encolar(CanalDeMensaje.Sms, PlantillasDeGestion.ExpedienteObservado, datos.CelularDelSolicitante, parametros);
+            : bandeja.Encolar(CanalDeMensaje.Sms, PlantillasDeGestion.ExpedienteObservado, celular, parametros);
         cambio.Notificacion?.RegistrarAvisos(correo, sms);
     }
 
@@ -670,11 +675,19 @@ public sealed class ServicioDeGestion(
         Guid? correo = string.IsNullOrWhiteSpace(datos.CorreoDelSolicitante)
             ? null
             : bandeja.Encolar(CanalDeMensaje.Correo, PlantillasDeGestion.RespuestaNotificada, datos.CorreoDelSolicitante, parametros);
-        Guid? sms = string.IsNullOrWhiteSpace(datos.CelularDelSolicitante)
+        var celular = CelularParaAvisos(datos);
+        Guid? sms = celular is null
             ? null
-            : bandeja.Encolar(CanalDeMensaje.Sms, PlantillasDeGestion.RespuestaNotificada, datos.CelularDelSolicitante, parametros);
+            : bandeja.Encolar(CanalDeMensaje.Sms, PlantillasDeGestion.RespuestaNotificada, celular, parametros);
         notificacion.RegistrarAvisos(correo, sms);
     }
+
+    /// <summary>
+    /// El celular al que se avisa por SMS, o <c>null</c> si no hay SMS: con el canal apagado nunca (enmienda 30, R-232); con el
+    /// canal encendido, el que entrega el repositorio, que solo trae un celular verificado.
+    /// </summary>
+    private string? CelularParaAvisos(ExpedienteParaGestion datos)
+        => _mensajeria.SmsEncendido && !string.IsNullOrWhiteSpace(datos.CelularDelSolicitante) ? datos.CelularDelSolicitante : null;
 
     /// <summary>Fecha y hora de efecto en Lima para el texto de los avisos, por ejemplo <c>07/09/2026 8:00</c>.</summary>
     private static string SurteEfectoDelAviso(NotificacionDeCasilla notificacion)

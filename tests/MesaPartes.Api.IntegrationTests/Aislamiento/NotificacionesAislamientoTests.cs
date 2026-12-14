@@ -39,6 +39,7 @@ public sealed class NotificacionesAislamientoTests(AccesorioPostgres postgres) :
         {
             EscenarioDeInvitaciones.SubirLimites(c);
             c["Documentos:Almacen"] = "Memoria";
+            c["Mensajeria:CanalSms"] = "Encendido"; // enmienda 30: las notificaciones de esta prueba tienen SMS
         });
         _a = await SiembraDeGestion.CrearAsync(_escenario, _escenario.InstitucionA, "70");
         _b = await SiembraDeGestion.CrearAsync(_escenario, _escenario.InstitucionB, "80");
@@ -243,6 +244,7 @@ public sealed class NotificacionesDeRespuestaAislamientoTests(AccesorioPostgres 
         {
             EscenarioDeInvitaciones.SubirLimites(c);
             c["Documentos:Almacen"] = "Memoria";
+            c["Mensajeria:CanalSms"] = "Encendido"; // enmienda 30: las notificaciones de esta prueba tienen SMS
         });
         _a = await SiembraDeGestion.CrearAsync(_escenario, _escenario.InstitucionA, "70");
         _b = await SiembraDeGestion.CrearAsync(_escenario, _escenario.InstitucionB, "80");

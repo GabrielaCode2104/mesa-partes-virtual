@@ -67,7 +67,9 @@ public sealed class RepositorioDeGestion(MesaPartesDbContext db) : IRepositorioD
             .SingleOrDefaultAsync(cancelacion);
         return new ExpedienteParaGestion(
             expediente, solicitante?.NormalizedUserName, beneficiario?.DniIdx, beneficiario?.Relacion ?? RelacionConElBeneficiario.Propio,
-            solicitante?.Correo, casilla, solicitante?.Celular);
+            solicitante?.Correo, casilla,
+            // Enmienda 30 (R-232): el celular de contacto no se verifica; solo uno verificado recibe el SMS.
+            solicitante is { CelularVerificado: true } ? solicitante.Celular : null);
     }
 
     public async Task<IReadOnlyList<Movimiento>> HojaDeRutaAsync(Guid expedienteId, CancellationToken cancelacion)

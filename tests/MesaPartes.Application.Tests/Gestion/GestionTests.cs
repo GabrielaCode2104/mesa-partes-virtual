@@ -47,9 +47,7 @@ public sealed class GestionTests
 
     public GestionTests()
     {
-        _gestion = new ServicioDeGestion(
-            _repositorio, _almacen, new CalendarioFalso(), _bandeja, _auditoria, new ContextoDePresentacionFalso(Institucion), _reloj,
-            new GeneradorDeCodigosFalso());
+        _gestion = Gestion(OpcionesDeMensajeria.Encendido);
         _repositorio.Agregar(_mesa);
         _repositorio.Agregar(_responsable);
         _repositorio.Agregar(_director);
@@ -483,6 +481,24 @@ public sealed class GestionTests
 
         // T408: los avisos se publican después de guardar, como en la presentación y los pagos (IBandejaDeSalida).
         Assert.Equal(1, _bandeja.Publicaciones);
+    }
+
+    /// <summary>El servicio con el canal SMS indicado (enmienda 30) y los mismos dobles de la prueba.</summary>
+    private ServicioDeGestion Gestion(OpcionesDeMensajeria mensajeria)
+        => new(_repositorio, _almacen, new CalendarioFalso(), _bandeja, _auditoria, new ContextoDePresentacionFalso(Institucion), _reloj,
+            new GeneradorDeCodigosFalso(), mensajeria);
+
+    [Fact]
+    public async Task Con_el_canal_SMS_apagado_la_observacion_se_avisa_solo_por_correo_y_la_notificacion_queda_sin_SMS()
+    {
+        var resultado = await Gestion(OpcionesDeMensajeria.Apagado).ObservarAsync(
+            _mesa.Id, _mesa.Rol, _expediente.Id, new EntradaObservar(1, "La solicitud no está firmada.", [Solicitud]), Ct);
+
+        Assert.True(resultado.EsExito, resultado.Error?.Codigo);
+        Assert.Equal(CanalDeMensaje.Correo, Assert.Single(_bandeja.Mensajes).Canal);
+        var notificacion = Assert.Single(_repositorio.Notificaciones);
+        Assert.NotNull(notificacion.MensajeCorreoId);
+        Assert.Null(notificacion.MensajeSmsId);
     }
 
     [Fact]

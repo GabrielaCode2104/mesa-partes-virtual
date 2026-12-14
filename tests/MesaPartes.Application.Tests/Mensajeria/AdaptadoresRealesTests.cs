@@ -636,6 +636,148 @@ public sealed class AdaptadoresRealesTests
         Assert.IsType<EnviadorDeSmsFalso>(alcance.ServiceProvider.GetRequiredService<IEnviadorDeSms>());
     }
 
+    // ---------- T470 (enmienda 30, R-232): canal SMS configurable ----------
+
+    private static readonly string[] VariablesDeTwilio =
+    [
+        EnviadoresReales.ClaveCuentaSid, EnviadoresReales.ClaveClaveDeApiSid, EnviadoresReales.ClaveSecretoDeApi,
+        EnviadoresReales.ClaveServicioDeMensajeriaSid, EnviadoresReales.ClaveNumeroRemitente,
+    ];
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  ")]
+    [InlineData("Apagado")]
+    [InlineData("apagado")]
+    [InlineData("APAGADO")]
+    public void Sin_canal_o_con_el_canal_apagado_el_SMS_esta_apagado(string? valor)
+        => Assert.False(EnviadoresReales.LeerCanalSms(Configuracion((EnviadoresReales.ClaveCanalSms, valor))).SmsEncendido);
+
+    [Theory]
+    [InlineData("Encendido")]
+    [InlineData("encendido")]
+    [InlineData(" ENCENDIDO ")]
+    public void Con_el_canal_encendido_el_SMS_esta_encendido(string valor)
+        => Assert.True(EnviadoresReales.LeerCanalSms(Configuracion((EnviadoresReales.ClaveCanalSms, valor))).SmsEncendido);
+
+    [Theory]
+    [InlineData("true")]
+    [InlineData("Si")]
+    [InlineData("Twilio-secreto-9")]
+    public void Otro_valor_del_canal_detiene_el_arranque_nombrando_la_configuracion_y_los_dos_valores_sin_mostrar_el_leido(string valor)
+    {
+        var error = Assert.Throws<InvalidOperationException>(
+            () => EnviadoresReales.LeerCanalSms(Configuracion((EnviadoresReales.ClaveCanalSms, valor))));
+
+        Assert.Contains(EnviadoresReales.ClaveCanalSms, error.Message, StringComparison.Ordinal);
+        Assert.Contains("Encendido", error.Message, StringComparison.Ordinal);
+        Assert.Contains("Apagado", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(valor, error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Con_el_canal_apagado_los_enviadores_reales_no_piden_Twilio_y_el_SMS_es_el_del_canal_apagado()
+    {
+        var valores = ConfiguracionCompleta();
+        valores[EnviadoresReales.ClaveCanalSms] = "Apagado";
+        foreach (var clave in VariablesDeTwilio)
+        {
+            valores.Remove(clave);
+        }
+
+        using var proveedor = Registrar(valores);
+        using var alcance = proveedor.CreateScope();
+
+        Assert.IsType<EnviadorDeCorreoResend>(alcance.ServiceProvider.GetRequiredService<IEnviadorDeCorreo>());
+        Assert.IsType<EnviadorDeSmsApagado>(alcance.ServiceProvider.GetRequiredService<IEnviadorDeSms>());
+    }
+
+    [Fact]
+    public void Con_el_canal_apagado_una_variable_de_Twilio_mal_escrita_no_detiene_el_arranque_porque_no_se_lee()
+    {
+        var valores = ConfiguracionCompleta();
+        valores[EnviadoresReales.ClaveCanalSms] = "Apagado";
+        valores[EnviadoresReales.ClaveCuentaSid] = "SK-no-es-una-cuenta";
+        valores[EnviadoresReales.ClaveNumeroRemitente] = NumeroRemitente; // los dos remitentes a la vez tampoco importan
+
+        using var proveedor = Registrar(valores);
+        using var alcance = proveedor.CreateScope();
+
+        Assert.IsType<EnviadorDeSmsApagado>(alcance.ServiceProvider.GetRequiredService<IEnviadorDeSms>());
+    }
+
+    [Fact]
+    public void Con_el_canal_encendido_sin_Twilio_la_API_no_arranca_como_hasta_ahora()
+    {
+        var valores = ConfiguracionCompleta();
+        valores.Remove(EnviadoresReales.ClaveSecretoDeApi);
+
+        var error = Assert.Throws<InvalidOperationException>(() => new ServiceCollection().AgregarEnviadoresReales(Configuracion(valores)));
+
+        Assert.Contains(EnviadoresReales.ClaveSecretoDeApi, error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task El_enviador_del_canal_apagado_falla_sin_llamar_a_nadie_y_sin_el_destinatario_ni_el_texto()
+    {
+        var error = await Assert.ThrowsAsync<EnvioNoAceptadoException>(
+            () => new EnviadorDeSmsApagado().EnviarAsync(UnSms(), Cancelacion));
+
+        Assert.Contains("canal SMS está apagado", error.Message, StringComparison.Ordinal);
+        Assert.Null(error.EstadoHttp);
+        AfirmarSinSecretosNiDatos(error.Message);
+    }
+
+    [Fact]
+    public void En_Production_con_el_canal_apagado_la_composicion_arranca_sin_ninguna_variable_de_Twilio()
+    {
+        var valores = ConfiguracionDeProduccion();
+        valores.Remove(EnviadoresReales.ClaveCanalSms);
+        foreach (var clave in VariablesDeTwilio)
+        {
+            valores.Remove(clave);
+        }
+
+        var servicios = new ServiceCollection().AddLogging()
+            .AgregarInfraestructura(Configuracion(valores), esDesarrollo: false, "Production");
+
+        using var proveedor = servicios.BuildServiceProvider();
+        using var alcance = proveedor.CreateScope();
+        Assert.IsType<EnviadorDeCorreoResend>(alcance.ServiceProvider.GetRequiredService<IEnviadorDeCorreo>());
+        Assert.IsType<EnviadorDeSmsApagado>(alcance.ServiceProvider.GetRequiredService<IEnviadorDeSms>());
+        Assert.False(proveedor.GetRequiredService<OpcionesDeMensajeria>().SmsEncendido);
+    }
+
+    [Theory]
+    [InlineData("Production", "Encendido", true)]
+    [InlineData("Testing", "Encendido", true)]
+    [InlineData("Testing", null, false)]
+    public void La_composicion_entrega_a_los_casos_de_uso_el_estado_del_canal(string entorno, string? canal, bool encendido)
+    {
+        var valores = ConfiguracionDeProduccion();
+        valores[EnviadoresReales.ClaveCanalSms] = canal;
+
+        using var proveedor = new ServiceCollection().AddLogging()
+            .AgregarInfraestructura(Configuracion(valores), esDesarrollo: false, entorno).BuildServiceProvider();
+
+        Assert.Equal(encendido, proveedor.GetRequiredService<OpcionesDeMensajeria>().SmsEncendido);
+    }
+
+    [Theory]
+    [InlineData("Production")]
+    [InlineData("Testing")]
+    public void Un_canal_invalido_detiene_la_composicion_en_cualquier_entorno(string entorno)
+    {
+        var valores = ConfiguracionDeProduccion();
+        valores[EnviadoresReales.ClaveCanalSms] = "quizas";
+
+        var error = Assert.Throws<InvalidOperationException>(
+            () => new ServiceCollection().AgregarInfraestructura(Configuracion(valores), esDesarrollo: false, entorno));
+
+        Assert.Contains(EnviadoresReales.ClaveCanalSms, error.Message, StringComparison.Ordinal);
+    }
+
     // ---------- Apoyo ----------
 
     private static void AfirmarSinSecretosNiDatos(string texto)
@@ -646,8 +788,10 @@ public sealed class AdaptadoresRealesTests
         }
     }
 
+    /// <summary>Configuración completa con el canal SMS encendido (enmienda 30): así se exige y se registra Twilio.</summary>
     private static Dictionary<string, string?> ConfiguracionCompleta() => new()
     {
+        [EnviadoresReales.ClaveCanalSms] = "Encendido",
         ["Plataforma:DominioBase"] = "mesadepartesvirtual.win",
         ["Mensajeria:Correo:Remitente"] = Remitente,
         ["Mensajeria:Correo:Resend:ClaveDeApi"] = ClaveResend,

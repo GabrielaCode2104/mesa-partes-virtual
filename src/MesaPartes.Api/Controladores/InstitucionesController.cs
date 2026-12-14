@@ -1,6 +1,7 @@
 using MesaPartes.Api.Contratos;
 using MesaPartes.Application.Administracion;
 using MesaPartes.Application.Instituciones;
+using MesaPartes.Application.Mensajeria;
 using MesaPartes.Application.Puertos;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -15,7 +16,8 @@ namespace MesaPartes.Api.Controladores;
 [ApiController]
 [Route("institucion")]
 [AllowAnonymous]
-public sealed class InstitucionesController(IInstituciones instituciones, ICalendarioInstitucional calendario, IConfiguration configuracion) : ControllerBase
+public sealed class InstitucionesController(
+    IInstituciones instituciones, ICalendarioInstitucional calendario, OpcionesDeMensajeria mensajeria) : ControllerBase
 {
     [HttpGet("actual")]
     public async Task<IActionResult> Actual(CancellationToken cancelacion)
@@ -32,8 +34,9 @@ public sealed class InstitucionesController(IInstituciones instituciones, ICalen
         var horario = datos.Horario.Tramos
             .OrderBy(t => t.DiaSemana).ThenBy(t => t.Apertura)
             .Select(t => new TramoDeHorarioContrato(t.DiaSemana, ReglasDeHorario.Formatear(t.Apertura), ReglasDeHorario.Formatear(t.Cierre)));
-        // T379 (FR-287): hoy no hay ajuste por institución. Los avisos por SMS los activa el despliegue (falso por defecto).
-        var avisosPorSms = configuracion.GetValue<bool>("Mensajeria:AvisosPorSms");
+        // T379 (FR-287) y T470 (enmienda 30, R-232): hoy no hay ajuste por institución; los avisos por SMS existen solo con el canal
+        // SMS encendido (Mensajeria:CanalSms, apagado por defecto).
+        var avisosPorSms = mensajeria.SmsEncendido;
         return Ok(new InstitucionPublicaRespuesta(
             identidad.Nombre, identidad.Tipo, identidad.Subdominio, identidad.LogotipoUrl, identidad.ColorInstitucional, avisosPorSms, [.. horario]));
     }

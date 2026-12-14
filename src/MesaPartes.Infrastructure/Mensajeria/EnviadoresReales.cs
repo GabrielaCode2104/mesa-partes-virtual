@@ -1,5 +1,6 @@
 using System.Net.Mail;
 using System.Text.RegularExpressions;
+using MesaPartes.Application.Mensajeria;
 using MesaPartes.Application.Puertos;
 using MesaPartes.Infrastructure.Mensajeria.Resend;
 using MesaPartes.Infrastructure.Mensajeria.Twilio;
@@ -11,8 +12,9 @@ namespace MesaPartes.Infrastructure.Mensajeria;
 
 /// <summary>
 /// Selección por entorno y registro de los adaptadores reales de correo (Resend) y SMS (Twilio) (T102; enmienda 25, P157, R-228).
-/// Los adaptadores falsos solo existen en <c>Development</c> y <c>Testing</c>. En cualquier otro entorno se exigen Resend y Twilio
-/// y la API no arranca si falta su configuración; el mensaje nombra la configuración, nunca su valor (falla cerrada, como R-210).
+/// Los adaptadores falsos solo existen en <c>Development</c> y <c>Testing</c>. En cualquier otro entorno se exige Resend y, con el
+/// canal SMS encendido (<c>Mensajeria:CanalSms</c>, enmienda 30, R-232), también Twilio; la API no arranca si falta su
+/// configuración y el mensaje nombra la configuración, nunca su valor (falla cerrada, como R-210).
 /// </summary>
 /// <remarks>
 /// Nombres de configuración (en Render, variables de entorno con <c>__</c>): <c>Mensajeria:Correo:Remitente</c>,
@@ -23,6 +25,7 @@ namespace MesaPartes.Infrastructure.Mensajeria;
 public static partial class EnviadoresReales
 {
     public const string ClaveUsarAdaptadoresFalsos = "Mensajeria:UsarAdaptadoresFalsos";
+    public const string ClaveCanalSms = "Mensajeria:CanalSms";
     public const string ClaveRemitente = "Mensajeria:Correo:Remitente";
     public const string ClaveResend = "Mensajeria:Correo:Resend:ClaveDeApi";
     public const string ClaveCuentaSid = "Mensajeria:Sms:Twilio:CuentaSid";
@@ -35,6 +38,26 @@ public static partial class EnviadoresReales
     public static readonly TimeSpan TiempoDeEspera = TimeSpan.FromSeconds(10);
 
     private static readonly string[] EntornosDeLosFalsos = ["Development", "Testing"];
+
+    /// <summary>
+    /// Estado del canal SMS (enmienda 30, P164, R-232): <c>Mensajeria:CanalSms</c> vale <c>Encendido</c> o <c>Apagado</c>, sin
+    /// distinguir mayúsculas ni los espacios de los bordes. Ausente o vacío, apagado. Otro valor detiene el arranque en cualquier
+    /// entorno; el mensaje nombra la configuración y los dos valores permitidos, nunca el valor leído (falla cerrada).
+    /// </summary>
+    public static OpcionesDeMensajeria LeerCanalSms(IConfiguration configuracion)
+    {
+        ArgumentNullException.ThrowIfNull(configuracion);
+        var valor = configuracion[ClaveCanalSms]?.Trim();
+        if (string.IsNullOrEmpty(valor) || string.Equals(valor, "Apagado", StringComparison.OrdinalIgnoreCase))
+        {
+            return OpcionesDeMensajeria.Apagado;
+        }
+
+        return string.Equals(valor, "Encendido", StringComparison.OrdinalIgnoreCase)
+            ? OpcionesDeMensajeria.Encendido
+            : throw new InvalidOperationException(
+                $"La configuración {ClaveCanalSms} debe valer Encendido o Apagado (sin ella, el canal SMS está apagado). La API no arranca.");
+    }
 
     /// <summary>
     /// <c>true</c> en <c>Development</c> y <c>Testing</c>, siempre. En otro entorno, <c>false</c>; y si
@@ -58,7 +81,8 @@ public static partial class EnviadoresReales
     }
 
     /// <summary>
-    /// Valida la configuración y registra Resend y Twilio como <see cref="IEnviadorDeCorreo"/> e <see cref="IEnviadorDeSms"/>. Cada
+    /// Valida la configuración y registra Resend y Twilio como <see cref="IEnviadorDeCorreo"/> e <see cref="IEnviadorDeSms"/>. Con el
+    /// canal SMS apagado (enmienda 30, el valor por defecto) Twilio no se exige ni se registra: el SMS es <see cref="EnviadorDeSmsApagado"/>. Cada
     /// cliente HTTP usa el manejador estándar de resiliencia que ServiceDefaults agrega a todo cliente (se configura ese, sin
     /// apilar otro) con 10 segundos de espera y <b>sin reintentar</b> los <c>POST</c>, porque el único reintento es el de la
     /// bandeja de salida; y no escribe los registros de solicitud, porque la ruta de Twilio lleva el SID de la cuenta.
@@ -72,6 +96,17 @@ public static partial class EnviadoresReales
         var resend = new OpcionesDeResend(
             Requerida(configuracion, ClaveResend),
             RemitenteDelDominio(Requerida(configuracion, ClaveRemitente), dominioBase));
+        servicios.AddSingleton(resend);
+        ConResilienciaPropia(servicios.AddHttpClient<IEnviadorDeCorreo, EnviadorDeCorreoResend>(
+            EnviadorDeCorreoResend.NombreDelCliente, http => http.BaseAddress = new Uri(EnviadorDeCorreoResend.DireccionBase)));
+
+        // Enmienda 30 (R-232): con el canal SMS apagado no se leen las variables de Twilio ni se llama a nadie.
+        if (!LeerCanalSms(configuracion).SmsEncendido)
+        {
+            servicios.AddScoped<IEnviadorDeSms, EnviadorDeSmsApagado>();
+            return servicios;
+        }
+
         var (servicioDeMensajeriaSid, numeroRemitente) = RemitenteDeTwilio(configuracion);
         var twilio = new OpcionesDeTwilio(
             ConPrefijo(configuracion, ClaveCuentaSid, "AC"),
@@ -79,11 +114,7 @@ public static partial class EnviadoresReales
             Requerida(configuracion, ClaveSecretoDeApi),
             servicioDeMensajeriaSid,
             numeroRemitente);
-
-        servicios.AddSingleton(resend);
         servicios.AddSingleton(twilio);
-        ConResilienciaPropia(servicios.AddHttpClient<IEnviadorDeCorreo, EnviadorDeCorreoResend>(
-            EnviadorDeCorreoResend.NombreDelCliente, http => http.BaseAddress = new Uri(EnviadorDeCorreoResend.DireccionBase)));
         ConResilienciaPropia(servicios.AddHttpClient<IEnviadorDeSms, EnviadorDeSmsTwilio>(
             EnviadorDeSmsTwilio.NombreDelCliente, http => http.BaseAddress = new Uri(EnviadorDeSmsTwilio.DireccionBase)));
         return servicios;

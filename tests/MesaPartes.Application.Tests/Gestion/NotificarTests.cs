@@ -62,9 +62,7 @@ public sealed class NotificarTests
 
     public NotificarTests()
     {
-        _gestion = new ServicioDeGestion(
-            _repositorio, _almacen, new CalendarioFalso(), _bandeja, _auditoria, new ContextoDePresentacionFalso(Institucion), _reloj,
-            new GeneradorDeCodigosFalso());
+        _gestion = Gestion(OpcionesDeMensajeria.Encendido);
         foreach (var actor in new[] { _mesa, _responsable, _responsableDeTesoreria, _director, _directorDeSecretaria })
         {
             _repositorio.Agregar(actor);
@@ -193,6 +191,52 @@ public sealed class NotificarTests
                 || v.Contains("aprob", StringComparison.OrdinalIgnoreCase) || v.Contains("notas", StringComparison.OrdinalIgnoreCase)
                 || v.Contains("Rosa", StringComparison.Ordinal));
         });
+    }
+
+    /// <summary>El servicio con el canal SMS indicado (enmienda 30) y los mismos dobles de la prueba.</summary>
+    private ServicioDeGestion Gestion(OpcionesDeMensajeria mensajeria)
+        => new(_repositorio, _almacen, new CalendarioFalso(), _bandeja, _auditoria, new ContextoDePresentacionFalso(Institucion), _reloj,
+            new GeneradorDeCodigosFalso(), mensajeria);
+
+    [Fact]
+    public async Task Con_el_canal_SMS_apagado_la_respuesta_se_avisa_solo_por_correo_y_la_notificacion_queda_sin_SMS()
+    {
+        await ResueltoAsync();
+        var apagado = Gestion(OpcionesDeMensajeria.Apagado);
+
+        var resultado = await apagado.NotificarAsync(_mesa.Id, _mesa.Rol, _expediente.Id, _expediente.Version, Ct);
+
+        Assert.True(resultado.EsExito, resultado.Error?.Codigo);
+        var aviso = Assert.Single(Avisos());
+        Assert.Equal((CanalDeMensaje.Correo, "maria@ejemplo.pe"), (aviso.Canal, aviso.Destinatario));
+        var notificacion = Assert.Single(_repositorio.Notificaciones, n => n.Tipo == TipoDeNotificacion.Respuesta);
+        Assert.NotNull(notificacion.MensajeCorreoId);
+        Assert.Null(notificacion.MensajeSmsId);
+    }
+
+    [Fact]
+    public async Task Con_el_canal_SMS_apagado_la_notificacion_prevista_no_anuncia_un_SMS()
+    {
+        await ResueltoAsync();
+
+        var prevista = (await Gestion(OpcionesDeMensajeria.Apagado).ObtenerAsync(_mesa.Id, _mesa.Rol, _expediente.Id, Ct))
+            .Valor.NotificacionPrevista!;
+
+        Assert.Equal("m•••••@ejemplo.pe", prevista.CorreoOculto);
+        Assert.Null(prevista.CelularOculto);
+    }
+
+    [Fact]
+    public async Task Sin_opciones_el_canal_SMS_esta_apagado()
+    {
+        await ResueltoAsync();
+        var sinOpciones = new ServicioDeGestion(
+            _repositorio, _almacen, new CalendarioFalso(), _bandeja, _auditoria, new ContextoDePresentacionFalso(Institucion), _reloj,
+            new GeneradorDeCodigosFalso());
+
+        await sinOpciones.NotificarAsync(_mesa.Id, _mesa.Rol, _expediente.Id, _expediente.Version, Ct);
+
+        Assert.Equal(CanalDeMensaje.Correo, Assert.Single(Avisos()).Canal);
     }
 
     [Fact]

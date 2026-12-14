@@ -38,6 +38,7 @@ public sealed class RespuestaEnCasillaTests(AccesorioPostgres postgres) : IAsync
         {
             EscenarioDeInvitaciones.SubirLimites(c);
             c["Documentos:Almacen"] = "Memoria";
+            c["Mensajeria:CanalSms"] = "Encendido"; // enmienda 30: las notificaciones de esta prueba tienen SMS
         });
         _siembra = await SiembraDeGestion.CrearAsync(_escenario, _escenario.InstitucionA, "70");
         var director = await _escenario.CrearCuentaAsync("70000004", "director70@ejemplo.pe", conSegundoFactor: true,
