@@ -84,7 +84,7 @@ describe('PantallaDeBandeja (pantallas 52 a 54)', () => {
       await screen.findByRole('table')
       expect(screen.getByRole('link', { name: 'Abrir el expediente 2026-000007' })).toHaveAttribute('href', '/institucion/expedientes/id-2026-000007')
       expect(screen.getByRole('link', { name: 'Abrir el expediente 2026-000102' })).toHaveAttribute('href', '/institucion/expedientes/e102')
-      expect(filas().map((celdas) => celdas.at(-1))).toEqual(['Abrir', 'AbrirArchivar como no presentado'])
+      expect(filas().map((celdas) => celdas.at(-1))).toEqual(['Abrir expediente', 'Abrir expedienteArchivar como no presentado'])
       expect(screen.queryByText('Sin acciones')).not.toBeInTheDocument()
     })
 
@@ -96,7 +96,7 @@ describe('PantallaDeBandeja (pantallas 52 a 54)', () => {
 
       const revisar = await screen.findByRole('link', { name: 'Revisar y firmar el expediente 2026-000007' })
       expect(revisar).toHaveAttribute('href', '/institucion/expedientes/id-2026-000007/resolver')
-      expect(filas().map((celdas) => celdas.at(-1))).toEqual(['Revisar y firmar'])
+      expect(filas().map((celdas) => celdas.at(-1))).toEqual(['Revisar y firmar expediente'])
       expect(screen.getByRole('link', { name: '2026-000007' })).toHaveAttribute('href', '/institucion/expedientes/id-2026-000007')
 
       // En las otras vistas del director la fila sigue llevando «Abrir».
@@ -112,7 +112,7 @@ describe('PantallaDeBandeja (pantallas 52 a 54)', () => {
       })
 
       await screen.findByRole('table')
-      expect(filas().map((celdas) => celdas.at(-1))).toEqual(['Abrir', 'Abrir'])
+      expect(filas().map((celdas) => celdas.at(-1))).toEqual(['Abrir expediente', 'Abrir expediente'])
       expect(screen.queryByText('Sin acciones')).not.toBeInTheDocument()
     })
 
@@ -461,7 +461,7 @@ describe('PantallaDeBandeja (pantallas 52 a 54)', () => {
       expect(filas()[0]).toContain('Tesorería')
       expect(filas()[0]).toContain('Derivado')
       // Es de solo lectura: ni «Archivar» ni «Notificar» ni «Revisar y firmar»; solo abrir para ver.
-      expect(filas().map((celdas) => celdas.at(-1))).toEqual(['Abrir'])
+      expect(filas().map((celdas) => celdas.at(-1))).toEqual(['Abrir expediente'])
     })
 
     it('mesa de partes también ve «Seguimiento», entre «Observados» y «Por notificar»', async () => {
@@ -522,7 +522,7 @@ describe('PantallaDeBandeja (pantallas 52 a 54)', () => {
       expect(notificar).toHaveAttribute('href', '/institucion/expedientes/id-2026-000007/notificar')
       expect(notificar).not.toHaveAttribute('target')
       expect(vistaPedida(api, 1)).toBe('por_notificar')
-      expect(filas().map((celdas) => celdas.at(-1))).toEqual(['Notificar'])
+      expect(filas().map((celdas) => celdas.at(-1))).toEqual(['Notificar expediente'])
       expect(screen.getByRole('link', { name: '2026-000007' })).toHaveAttribute('href', '/institucion/expedientes/id-2026-000007')
     })
 
@@ -541,7 +541,7 @@ describe('PantallaDeBandeja (pantallas 52 a 54)', () => {
         '/institucion/expedientes/id-2026-000008',
       )
       expect(vistaPedida(api, 1)).toBe('notificados')
-      expect(filas().map((celdas) => celdas.at(-1))).toEqual(['Abrir'])
+      expect(filas().map((celdas) => celdas.at(-1))).toEqual(['Abrir expediente'])
     })
 
     it('sin expedientes cada pestaña nueva lo dice', async () => {

@@ -84,7 +84,7 @@ function GrupoDeDocumentos({
               </div>
               <Boton asChild variante="secundario">
                 <a href={enlaceDelDocumento(expedienteId, documento.id)} aria-label={`Descargar ${documento.nombre}`}>
-                  Descargar
+                  Descargar documento
                 </a>
               </Boton>
             </li>

@@ -115,7 +115,7 @@ function Contenido({ notificacion }: { notificacion: NotificacionDeCasilla }) {
               href={`${RUTA_BASE_DE_LA_API}/expedientes/${encodeURIComponent(expedienteId)}/adjuntos/${encodeURIComponent(adjunto.id)}/contenido`}
               aria-label={`Descargar ${adjunto.nombre}`}
             >
-              Descargar
+              Descargar documento
             </a>
           </Boton>
         </div>
@@ -134,9 +134,9 @@ function Contenido({ notificacion }: { notificacion: NotificacionDeCasilla }) {
       </Aviso>
 
       {notificacion.constanciaId === undefined ? null : (
-        <Link to={rutaDeLaConstancia(notificacion.constanciaId)} className={ENLACE}>
-          Ver la constancia de notificación
-        </Link>
+        <Boton asChild variante="secundario" className="self-start">
+          <Link to={rutaDeLaConstancia(notificacion.constanciaId)}>Ver la constancia de notificación</Link>
+        </Boton>
       )}
     </>
   )

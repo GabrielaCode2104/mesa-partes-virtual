@@ -141,8 +141,7 @@ export function PantallaDeSeguimiento({ cliente = clienteDeApi, expedienteId }: 
             </Boton>
           )}
         </section>
-      ) : null}
-      {expediente.estado === 'pendiente_pago' ? (
+      ) : expediente.estado === 'pendiente_pago' ? (
         // T274: pantalla 41; el monto lo toma el servidor del expediente. T364: con un pago en curso, la misma orden.
         <Boton asChild anchoCompleto>
           <Link to={rutaDelPago(expediente.id)}>{pagoEnCurso ? 'Continuar el pago' : 'Pagar ahora'}</Link>

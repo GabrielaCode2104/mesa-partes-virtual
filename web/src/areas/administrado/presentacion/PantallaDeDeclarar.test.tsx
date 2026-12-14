@@ -227,8 +227,10 @@ describe('PantallaDeDeclarar (pantalla 40)', () => {
     for (const nombre of ['Ver la constancia de presentación', 'Ir a mi casilla']) {
       const enlace = screen.getByRole('link', { name: nombre })
       expect(enlace.className).not.toContain('bg-lacre')
-      expect(enlace.className).not.toContain('border-tinta-sepia')
     }
+    // T502: ver la constancia es un botón secundario con contorno; ir a la casilla solo navega.
+    expect(screen.getByRole('link', { name: 'Ver la constancia de presentación' }).className).toContain('border-tinta-sepia')
+    expect(screen.getByRole('link', { name: 'Ir a mi casilla' }).className).not.toContain('border-tinta-sepia')
     expect(screen.getByRole('link', { name: 'Ir a mi casilla' })).toHaveAttribute('href', '/casilla')
     expect(screen.queryByRole('link', { name: 'Ver el seguimiento' })).not.toBeInTheDocument()
   })

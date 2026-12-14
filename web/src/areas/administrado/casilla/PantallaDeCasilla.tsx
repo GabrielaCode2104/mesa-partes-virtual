@@ -247,7 +247,7 @@ function Avisos({ cliente }: { cliente: typeof clienteDeApi }) {
               aria-label={nombreDelBoton}
               onClick={() => abrirNotificacion(notificacion)}
             >
-              Abrir
+              Abrir notificación
             </Boton>
           </li>
           )
@@ -297,13 +297,11 @@ function Documentos({ cliente }: { cliente: typeof clienteDeApi }) {
             <p className="text-base">{`Expediente ${constancia.numeroExpediente}`}</p>
             <p className="text-sm text-tinta-suave">{`Emitida el ${fechaDeLima(constancia.emitidaEn)}`}</p>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              <Link
-                to={rutaDeLaConstancia(constancia.id)}
-                aria-label={`Ver la ${titulo.toLowerCase()} del ${constancia.numeroExpediente}`}
-                className="inline-flex min-h-11 items-center text-base text-lacre underline"
-              >
-                Ver la constancia
-              </Link>
+              <Boton asChild variante="secundario">
+                <Link to={rutaDeLaConstancia(constancia.id)} aria-label={`Ver la ${titulo.toLowerCase()} del ${constancia.numeroExpediente}`}>
+                  Ver la constancia
+                </Link>
+              </Boton>
               {constancia.expedienteId ? (
                 <Link
                   to={rutaDelExpediente(constancia.expedienteId)}

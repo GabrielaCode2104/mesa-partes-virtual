@@ -125,9 +125,9 @@ export function PantallaDeDeclarar({ cliente = clienteDeApi, borradorId }: Propi
               </Boton>
             )}
             {presentado.constanciaId === undefined ? null : (
-              <Link to={rutaDeLaConstancia(presentado.constanciaId)} className={ENLACE_SECUNDARIO}>
-                Ver la constancia de presentación
-              </Link>
+              <Boton asChild variante="secundario">
+                <Link to={rutaDeLaConstancia(presentado.constanciaId)}>Ver la constancia de presentación</Link>
+              </Boton>
             )}
             {presentado.debePagar === true ? (
               <Link to={RUTAS.administrado.casilla} className={ENLACE_SECUNDARIO}>

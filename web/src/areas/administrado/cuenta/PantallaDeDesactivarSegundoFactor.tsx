@@ -102,9 +102,9 @@ export function PantallaDeDesactivarSegundoFactor({ cliente = clienteDeApi }: Pr
             <Link to={RUTAS.administrado.cuenta}>Volver a Mi cuenta</Link>
           </Boton>
         </Tarjeta>
-      ) : null}
-
-      {!desactivar.isSuccess && consulta.data?.segundoFactorObligatorio === true ? (
+      ) : (
+        <>
+      {consulta.data?.segundoFactorObligatorio === true ? (
         <Tarjeta titulo="No se puede desactivar" className="flex flex-col gap-3">
           <p className="text-base leading-relaxed">
             La verificación en dos pasos es obligatoria para su cuenta y no se puede desactivar.
@@ -115,7 +115,7 @@ export function PantallaDeDesactivarSegundoFactor({ cliente = clienteDeApi }: Pr
         </Tarjeta>
       ) : null}
 
-      {!desactivar.isSuccess && consulta.data?.segundoFactorObligatorio !== true && consulta.data?.segundoFactorActivo === false ? (
+      {consulta.data?.segundoFactorObligatorio !== true && consulta.data?.segundoFactorActivo === false ? (
         <Tarjeta titulo="Ya está desactivada" className="flex flex-col gap-3">
           <p className="text-base leading-relaxed">La verificación en dos pasos ya está desactivada en su cuenta. No hay nada que hacer.</p>
           <Boton asChild variante="secundario" anchoCompleto>
@@ -124,7 +124,7 @@ export function PantallaDeDesactivarSegundoFactor({ cliente = clienteDeApi }: Pr
         </Tarjeta>
       ) : null}
 
-      {!desactivar.isSuccess && consulta.data?.segundoFactorObligatorio !== true && consulta.data?.segundoFactorActivo === true ? (
+      {consulta.data?.segundoFactorObligatorio !== true && consulta.data?.segundoFactorActivo === true ? (
         <form noValidate onSubmit={handleSubmit((datos) => desactivar.mutate(datos))} className="flex flex-col gap-4">
           <Aviso tono="nota">
             <p>
@@ -156,6 +156,8 @@ export function PantallaDeDesactivarSegundoFactor({ cliente = clienteDeApi }: Pr
           </Boton>
         </form>
       ) : null}
+        </>
+      )}
     </div>
   )
 }

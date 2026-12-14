@@ -367,13 +367,11 @@ function TablaDeExpedientes({
               <td className="px-2 py-2">
                 {/* T425: cada fila lleva «Abrir» como en el prototipo, solo o junto a «Archivar como no presentado». */}
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                  <Link
-                    to={accion.ruta}
-                    aria-label={`${accion.texto} el expediente ${elemento.numero}`}
-                    className="inline-flex min-h-11 items-center text-lacre underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta-sepia lg:whitespace-nowrap"
-                  >
-                    {accion.texto}
-                  </Link>
+                  <Boton asChild variante="secundario">
+                    <Link to={accion.ruta} aria-label={`${accion.texto} el expediente ${elemento.numero}`}>
+                      {`${accion.texto} expediente`}
+                    </Link>
+                  </Boton>
                   {alArchivar !== undefined && elemento.subsanacionVencida === true && elemento.version !== undefined ? (
                     <Boton
                       variante="secundario"
@@ -425,13 +423,11 @@ function TablaDeSeguimiento({ elementos }: { elementos: readonly ElementoDeBande
               <td className="px-2 py-2">{elemento.areaActual ?? '—'}</td>
               <td className="px-2 py-2">{textoDelEstadoDeGestion(elemento.estado)}</td>
               <td className="px-2 py-2">
-                <Link
-                  to={rutaDelExpedienteDeGestion(elemento.id)}
-                  aria-label={`Abrir el expediente ${elemento.numero}`}
-                  className="inline-flex min-h-11 items-center text-lacre underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta-sepia lg:whitespace-nowrap"
-                >
-                  Abrir
-                </Link>
+                <Boton asChild variante="secundario">
+                  <Link to={rutaDelExpedienteDeGestion(elemento.id)} aria-label={`Abrir el expediente ${elemento.numero}`}>
+                    Abrir expediente
+                  </Link>
+                </Boton>
               </td>
             </tr>
           ))}

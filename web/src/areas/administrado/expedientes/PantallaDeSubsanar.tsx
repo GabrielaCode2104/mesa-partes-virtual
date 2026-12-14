@@ -86,9 +86,9 @@ function CampoDeCorreccion({ lugar, documentos, subida, ocupado, alElegir, alQui
           <p className="text-sm">{`Subiendo… ${subida.porcentaje} %`}</p>
         </div>
       )}
-      <label htmlFor={id} className="inline-flex min-h-11 w-fit cursor-pointer items-center text-base text-lacre underline has-[:focus-visible]:outline-2">
-        Adjuntar documento corregido
-      </label>
+      <Boton asChild variante="secundario" className="w-fit cursor-pointer has-[:focus-visible]:outline-2">
+        <label htmlFor={id}>Adjuntar documento corregido</label>
+      </Boton>
       <input
         id={id}
         type="file"
