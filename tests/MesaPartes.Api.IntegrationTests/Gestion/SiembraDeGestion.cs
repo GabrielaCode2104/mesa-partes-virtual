@@ -81,7 +81,8 @@ internal sealed class SiembraDeGestion
             ruta = new[]
             {
                 new { areaId = areaDeMesa, accion = "revisar_requisitos" },
-                new { areaId = siembra.AreaDeLaResponsable, accion = "revisar_visto_bueno" },
+                // T489: el documento resultado lo sube el área del paso «Aprobar y firmar»; aquí es la de la responsable.
+                new { areaId = siembra.AreaDeLaResponsable, accion = "aprobar_firmar" },
             },
         }, cookie);
         Assert.Equal(HttpStatusCode.Created, tramite.StatusCode);

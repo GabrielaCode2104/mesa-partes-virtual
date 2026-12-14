@@ -16,7 +16,7 @@ public sealed record ObservarSolicitud(int? VersionEsperada, string? Motivo, IRe
 public sealed record ConVersionSolicitud(int? VersionEsperada);
 
 /// <summary>Cuerpo de <c>devolver</c> y <c>archivar</c> (esquema <c>ConMotivo</c>).</summary>
-public sealed record ConMotivoSolicitud(int? VersionEsperada, string? Motivo);
+public sealed record ConMotivoSolicitud(int? VersionEsperada, string? Motivo, string? Tipo = null);
 
 /// <summary>
 /// Cuerpo de <c>POST /gestion/expedientes/{id}/resolver</c> (esquema <c>Resolver</c>, T304): la decisión del director y el motivo,

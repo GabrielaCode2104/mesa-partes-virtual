@@ -72,8 +72,9 @@ public sealed class NotificarTests
             [new NuevoRequisito("Solicitud dirigida al director", true, ModalidadDeRequisito.Adjuntar, "Solicitud", CondicionDeRequisito.Siempre)],
             [
                 new NuevoPaso(AreaMesa, AccionDePaso.RevisarRequisitos),
-                new NuevoPaso(AreaSecretaria, AccionDePaso.RevisarVistoBueno),
-                new NuevoPaso(AreaDireccion, AccionDePaso.AprobarFirmar),
+                // T489: el documento resultado lo sube el área del paso «Aprobar y firmar»; en este escenario es la de quien atiende.
+                new NuevoPaso(AreaSecretaria, AccionDePaso.AprobarFirmar),
+                new NuevoPaso(AreaDireccion, AccionDePaso.RevisarVistoBueno),
                 new NuevoPaso(AreaSecretaria, AccionDePaso.Notificar),
             ]).Valor;
         var horario = HorarioDeAtencion.Crear([.. Enumerable.Range(1, 5).Select(d => new TramoDeAtencion(d, new TimeOnly(8, 0), new TimeOnly(17, 0)))]).Valor;

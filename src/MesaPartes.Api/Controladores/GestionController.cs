@@ -144,7 +144,7 @@ public sealed class GestionController(IGestion gestion) : ControllerBase
     public async Task<IActionResult> Devolver(Guid expedienteId, [FromBody] ConMotivoSolicitud solicitud, CancellationToken cancelacion)
         => solicitud?.VersionEsperada is not { } version
             ? RespuestasDeError.De(SinVersion)
-            : Responder(await gestion.DevolverAsync(UsuarioId, Rol, expedienteId, new EntradaConMotivo(version, solicitud.Motivo), cancelacion));
+            : Responder(await gestion.DevolverAsync(UsuarioId, Rol, expedienteId, new EntradaConMotivo(version, solicitud.Motivo, solicitud.Tipo), cancelacion));
 
     /// <summary>
     /// Aprobar o denegar y firmar (T304; FR-246, FR-247): solo el director (<c>403 sin_permiso</c>), nunca sobre su propio expediente

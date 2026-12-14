@@ -36,12 +36,22 @@ public static class AccionDeMovimiento
     public const string Observado = "observado";
     public const string Subsanado = "subsanado";
     public const string Devuelto = "devuelto";
+
+    /// <summary>El director pide un complemento a una oficina antes de firmar (enmienda 32, FR-312).</summary>
+    public const string ComplementoSolicitado = "complemento_solicitado";
     public const string EnviadoAAprobacion = "enviado_a_aprobacion";
     public const string Resuelto = "resuelto";
     public const string Notificado = "notificado";
     public const string Archivado = "archivado";
     public const string PlazoSuspendido = "plazo_suspendido";
     public const string PlazoReanudado = "plazo_reanudado";
+}
+
+/// <summary>Tipos de devolución que acepta el contrato (esquema <c>Devolucion</c>, enmienda 32, FR-312).</summary>
+public static class TipoDeDevolucion
+{
+    public const string Correccion = "correccion";
+    public const string Complemento = "complemento";
 }
 
 /// <summary>
@@ -626,10 +636,22 @@ public sealed class Expediente : IPerteneceAInstitucion
     /// persona asignada); desde <c>para_aprobacion</c> o <c>resuelto</c>, a la atención de la misma persona.
     /// </summary>
     public Resultado<CambioDeGestion> Devolver(
-        ActorDeGestion actor, string? motivo, IReadOnlyList<Movimiento> hojaDeRuta, int secuencia, DateTimeOffset ahora)
+        ActorDeGestion actor, string? motivo, IReadOnlyList<Movimiento> hojaDeRuta, int secuencia, DateTimeOffset ahora,
+        string? tipo = null)
     {
         ArgumentNullException.ThrowIfNull(actor);
         ArgumentNullException.ThrowIfNull(hojaDeRuta);
+
+        // Enmienda 32 (FR-312): la devolución es «correccion» (por omisión) o «complemento», que solo pide el director.
+        if (tipo is not (null or TipoDeDevolucion.Correccion or TipoDeDevolucion.Complemento))
+        {
+            return Invalido("El tipo de devolución no es válido. Elija corrección o complemento.");
+        }
+
+        if (tipo == TipoDeDevolucion.Complemento && actor.Rol != Roles.Director)
+        {
+            return SinPermiso("Solo el director pide un complemento antes de firmar.");
+        }
 
         if (!TablaDeTransiciones.Permite(Estado, AccionDeTransicion.Devolver, actor.Rol))
         {
@@ -681,7 +703,9 @@ public sealed class Expediente : IPerteneceAInstitucion
 
         return Resultado.Exito(new CambioDeGestion(
         [
-            NuevoMovimiento(AccionDeMovimiento.Devuelto, actor.Id, actor.Rol, secuencia, ahora, anterior,
+            NuevoMovimiento(
+                tipo == TipoDeDevolucion.Complemento ? AccionDeMovimiento.ComplementoSolicitado : AccionDeMovimiento.Devuelto,
+                actor.Id, actor.Rol, secuencia, ahora, anterior,
                 comentario: motivo!.Trim(), areaOrigenId: areaOrigen, areaDestinoId: AreaActualId),
         ]));
     }

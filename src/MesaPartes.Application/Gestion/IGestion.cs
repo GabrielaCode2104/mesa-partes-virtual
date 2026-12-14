@@ -14,7 +14,7 @@ public sealed record EntradaVerificarYDerivar(
 public sealed record EntradaObservar(int VersionEsperada, string? Motivo, IReadOnlyList<string> RequisitosObservados);
 
 /// <summary>Entrada de <c>devolverExpediente</c> y <c>archivarExpediente</c> (esquema <c>ConMotivo</c>).</summary>
-public sealed record EntradaConMotivo(int VersionEsperada, string? Motivo);
+public sealed record EntradaConMotivo(int VersionEsperada, string? Motivo, string? Tipo = null);
 
 /// <summary>Entrada de <c>resolverExpediente</c> (esquema <c>Resolver</c>): <c>aprobado</c> o <c>denegado</c>, y el motivo al denegar.</summary>
 public sealed record EntradaResolver(int VersionEsperada, string? Resultado, string? Motivo);

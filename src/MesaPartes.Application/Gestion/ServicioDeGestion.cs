@@ -218,7 +218,7 @@ public sealed class ServicioDeGestion(
         return MoverAsync(usuarioId, rol, expedienteId, entrada.VersionEsperada, async (actor, datos, secuencia) =>
         {
             var hojaDeRuta = await repositorio.HojaDeRutaAsync(datos.Expediente.Id, cancelacion);
-            return datos.Expediente.Devolver(actor, entrada.Motivo, hojaDeRuta, secuencia, reloj.AhoraUtc);
+            return datos.Expediente.Devolver(actor, entrada.Motivo, hojaDeRuta, secuencia, reloj.AhoraUtc, entrada.Tipo);
         },
         _ => [CatalogoDeAcciones.ExpedienteDevuelto],
         cancelacion: cancelacion);
@@ -252,6 +252,15 @@ public sealed class ServicioDeGestion(
         {
             return Resultado.Fallo<AdjuntoVista>(ErrorDeDominio.Prohibido(
                 "sin_permiso", "Solo la persona que tomó el expediente puede adjuntar la respuesta."));
+        }
+
+        // Enmienda 32 (FR-312): el documento resultado lo emite Dirección, es decir el área del paso «Aprobar y firmar» o el director.
+        var esDireccion = actor.Rol == Roles.Director
+            || expediente.TramiteCongelado.Ruta.Any(p => p.Accion == Domain.Tramites.AccionDePaso.AprobarFirmar && p.AreaId == actor.AreaId);
+        if (!esDireccion)
+        {
+            return Resultado.Fallo<AdjuntoVista>(ErrorDeDominio.Prohibido(
+                "sin_permiso", "El documento resultado lo sube el área de Dirección o el director."));
         }
 
         var documento = ReglasDeDocumentos.Validar(contenido.Span);

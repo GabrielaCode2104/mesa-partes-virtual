@@ -76,8 +76,9 @@ public sealed class GestionEndpointsTests(AccesorioPostgres postgres) : IAsyncLi
             ruta = new[]
             {
                 new { areaId = areaDeMesa, accion = "revisar_requisitos" },
-                new { areaId = _areaDeLaResponsable, accion = "revisar_visto_bueno" },
-                new { areaId = direccion, accion = "aprobar_firmar" },
+                // T489: el documento resultado lo sube el área del paso «Aprobar y firmar»; aquí es la de la responsable.
+                new { areaId = _areaDeLaResponsable, accion = "aprobar_firmar" },
+                new { areaId = direccion, accion = "revisar_visto_bueno" },
             },
         }, cookieDeAdministrador);
         Assert.Equal(HttpStatusCode.Created, tramite.StatusCode);
