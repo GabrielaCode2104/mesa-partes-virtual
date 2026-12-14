@@ -68,6 +68,21 @@ public sealed class NotificacionDeCasilla : IPerteneceAInstitucion
     /// <summary>Mensaje SMS de la bandeja de salida que avisa de esta notificación; nulo si el solicitante no tiene celular.</summary>
     public Guid? MensajeSmsId { get; private set; }
 
+    /// <summary>Clave en el almacén del PDF entregable de la respuesta (T496, FR-316); nula si no tiene o es anterior a T496.</summary>
+    public string? EntregableClaveObjeto { get; private set; }
+
+    /// <summary>SHA-256 del PDF entregable, propia y distinta de la huella del original (T496, R-234).</summary>
+    public string? EntregableSha256 { get; private set; }
+
+    /// <summary>Anota el PDF entregable guardado, con su clave y su huella propia (T496).</summary>
+    public void RegistrarEntregable(string claveObjeto, string sha256)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(claveObjeto);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sha256);
+        EntregableClaveObjeto = claveObjeto;
+        EntregableSha256 = sha256;
+    }
+
     /// <summary>Anota los mensajes que avisan de la notificación, para leer su estado de la bandeja de salida (FR-306).</summary>
     public void RegistrarAvisos(Guid? mensajeCorreoId, Guid? mensajeSmsId)
     {

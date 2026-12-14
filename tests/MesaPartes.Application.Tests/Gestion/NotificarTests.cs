@@ -2,6 +2,7 @@ using System.Text;
 using MesaPartes.Application.Gestion;
 using MesaPartes.Application.Mensajeria;
 using MesaPartes.Application.Notificaciones;
+using MesaPartes.Application.Puertos;
 using MesaPartes.Application.Tests.Presentacion;
 using MesaPartes.Domain.Auditoria;
 using MesaPartes.Domain.Compartido;
@@ -50,6 +51,7 @@ public sealed class NotificarTests
     private readonly AlmacenDeDocumentosFalso _almacen = new();
     private readonly AuditoriaDePresentacionFalsa _auditoria = new();
     private readonly BandejaFalsa _bandeja = new();
+    private readonly GeneradorDeEntregableFalso _entregables = new();
     private readonly RelojDePresentacion _reloj = new(Ahora);
     private readonly ServicioDeGestion _gestion;
     private readonly ActorDeGestion _mesa = new(Guid.NewGuid(), Roles.MesaDePartes, AreaMesa, "idx-mesa");
@@ -197,7 +199,7 @@ public sealed class NotificarTests
     /// <summary>El servicio con el canal SMS indicado (enmienda 30) y los mismos dobles de la prueba.</summary>
     private ServicioDeGestion Gestion(OpcionesDeMensajeria mensajeria)
         => new(_repositorio, _almacen, new CalendarioFalso(), _bandeja, _auditoria, new ContextoDePresentacionFalso(Institucion), _reloj,
-            new GeneradorDeCodigosFalso(), mensajeria);
+            new GeneradorDeCodigosFalso(), mensajeria, _entregables);
 
     [Fact]
     public async Task Con_el_canal_SMS_apagado_la_respuesta_se_avisa_solo_por_correo_y_la_notificacion_queda_sin_SMS()
@@ -632,6 +634,76 @@ public sealed class NotificarTests
         Assert.Empty((await VistaAsync(_responsableDeTesoreria)).Valor.AccionesPermitidas);
     }
 
+    // T496 (FR-316, FR-326, R-234): el PDF entregable con la hoja de firma
+
+    [Fact]
+    public async Task Al_notificar_se_genera_el_entregable_con_el_original_y_la_etiqueta_de_la_firma_y_se_guarda_aparte_con_su_huella()
+    {
+        await ResueltoAsync();
+
+        var notificado = await NotificarAsync();
+
+        Assert.True(notificado.EsExito, notificado.Error?.Codigo);
+        var llamada = Assert.Single(_entregables.Llamadas);
+        Assert.Equal(Certificado, llamada.Original);
+        Assert.Equal(EtiquetasDeFirma.Firmada(Firma()), llamada.Etiqueta);
+        Assert.Equal("Respuesta del expediente 2026-000123", llamada.Titulo);
+        var notificacion = Assert.Single(_repositorio.Notificaciones, n => n.Tipo == TipoDeNotificacion.Respuesta);
+        Assert.False(string.IsNullOrEmpty(notificacion.EntregableClaveObjeto));
+        Assert.NotEqual(Respuesta().ClaveObjeto, notificacion.EntregableClaveObjeto);
+        var guardado = _almacen.Objetos[notificacion.EntregableClaveObjeto!];
+        Assert.Equal(_entregables.Resultado, guardado);
+        Assert.Equal(ReglasDeDocumentos.Huella(guardado), notificacion.EntregableSha256);
+        Assert.NotEqual(Firma().Sha256, notificacion.EntregableSha256);
+    }
+
+    [Fact]
+    public async Task El_original_conserva_su_contenido_y_su_huella_al_generar_el_entregable()
+    {
+        await ResueltoAsync();
+        var huella = Firma().Sha256;
+
+        await NotificarAsync();
+
+        Assert.Equal(Certificado, _almacen.Objetos[Respuesta().ClaveObjeto]);
+        Assert.Equal(huella, Respuesta().Sha256);
+        Assert.Equal(huella, Firma().Sha256);
+    }
+
+    [Fact]
+    public async Task Si_la_huella_del_original_no_coincide_no_se_genera_ningun_entregable()
+    {
+        await ResueltoAsync();
+        var version = _expediente.Version;
+        var objetos = _almacen.Objetos.Count;
+        byte[] alterado = [.. Certificado];
+        alterado[^2] ^= 0x01;
+        _almacen.Objetos[Respuesta().ClaveObjeto] = alterado;
+
+        var notificado = await NotificarAsync();
+
+        Assert.Equal("documento_alterado", notificado.Error!.Codigo);
+        Assert.Empty(_entregables.Llamadas);
+        Assert.Equal(objetos, _almacen.Objetos.Count);
+        SinNotificar(version, _bandeja.Publicaciones);
+    }
+
+    [Fact]
+    public async Task Si_falla_la_generacion_no_se_deposita_nada_ni_se_guarda_el_entregable()
+    {
+        await ResueltoAsync();
+        var version = _expediente.Version;
+        var publicaciones = _bandeja.Publicaciones;
+        var objetos = _almacen.Objetos.Count;
+        _entregables.Falla = true;
+
+        await Assert.ThrowsAsync<AlmacenamientoNoDisponibleException>(() => NotificarAsync());
+
+        Assert.Equal(objetos, _almacen.Objetos.Count);
+        SinNotificar(version, publicaciones);
+        Assert.Empty(Avisos());
+    }
+
     // La observación también enlaza sus avisos (FR-306)
 
     [Fact]
@@ -646,5 +718,26 @@ public sealed class NotificarTests
         var notificacion = Assert.Single(_repositorio.Notificaciones, n => n.Tipo == TipoDeNotificacion.Observacion);
         Assert.Equal(_bandeja.Ids[0], notificacion.MensajeCorreoId);
         Assert.Equal(_bandeja.Ids[1], notificacion.MensajeSmsId);
+    }
+}
+
+/// <summary>Generador del entregable de pruebas: guarda lo que recibió y devuelve un resultado fijo distinto del original.</summary>
+internal sealed class GeneradorDeEntregableFalso : IGeneradorDeEntregable
+{
+    public List<(byte[] Original, EtiquetaDeFirmaVista Etiqueta, string Titulo)> Llamadas { get; } = [];
+
+    public byte[] Resultado { get; } = Encoding.ASCII.GetBytes("%PDF-1.7\nentregable con hoja de firma\n%%EOF");
+
+    public bool Falla { get; set; }
+
+    public Task<byte[]> GenerarAsync(ReadOnlyMemory<byte> original, EtiquetaDeFirmaVista etiqueta, string titulo, CancellationToken cancelacion)
+    {
+        if (Falla)
+        {
+            throw new AlmacenamientoNoDisponibleException();
+        }
+
+        Llamadas.Add((original.ToArray(), etiqueta, titulo));
+        return Task.FromResult(Resultado);
     }
 }

@@ -56,6 +56,10 @@ public sealed class NotificacionDeCasillaConfiguracion : IEntityTypeConfiguratio
         builder.Property(n => n.MensajeCorreoId).HasColumnName("mensaje_correo_id");
         builder.Property(n => n.MensajeSmsId).HasColumnName("mensaje_sms_id");
 
+        // T496 (FR-316, R-234): el PDF entregable de la respuesta es otro objeto cifrado, con su clave y su huella propias.
+        builder.Property(n => n.EntregableClaveObjeto).HasColumnName("entregable_clave_objeto").HasMaxLength(300);
+        builder.Property(n => n.EntregableSha256).HasColumnName("entregable_sha256").HasMaxLength(64);
+
         // Enmienda 23 (FR-306): el estado de los avisos se lee de sus mensajes; las copias aviso_correo y aviso_sms ya no se guardan.
         builder.Ignore(n => n.AvisoCorreo);
         builder.Ignore(n => n.AvisoSms);

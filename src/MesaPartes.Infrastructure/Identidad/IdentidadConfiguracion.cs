@@ -87,6 +87,7 @@ public static class IdentidadConfiguracion
 
         // Módulo 2: gestión del expediente por el personal (T289).
         servicios.TryAddScoped<Application.Gestion.IRepositorioDeGestion, Persistencia.Expedientes.RepositorioDeGestion>();
+        servicios.TryAddSingleton<Application.Gestion.IGeneradorDeEntregable, Documentos.GeneradorDeEntregable>(); // T496
         servicios.TryAddScoped<Application.Gestion.IGestion, Application.Gestion.ServicioDeGestion>();
         servicios.TryAddScoped<Application.Expedientes.ISubsanacion, Application.Expedientes.ServicioDeSubsanacion>(); // T288
 

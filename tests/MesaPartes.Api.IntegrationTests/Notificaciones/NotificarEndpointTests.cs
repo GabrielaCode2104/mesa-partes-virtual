@@ -31,7 +31,7 @@ namespace MesaPartes.Api.IntegrationTests.Notificaciones;
 public sealed class NotificarEndpointTests(AccesorioPostgres postgres) : IAsyncLifetime
 {
     private const string Motivo = "Las notas de 5.º de primaria no están regularizadas.";
-    private static readonly byte[] Certificado = Encoding.ASCII.GetBytes("%PDF-1.7\ncertificado de estudios\n%%EOF");
+    private static readonly byte[] Certificado = PdfDePrueba.Certificado;
     private static readonly DateTimeOffset Apertura = new(2026, 12, 1, 13, 0, 0, TimeSpan.Zero);
 
     private EscenarioDeInvitaciones _escenario = null!;

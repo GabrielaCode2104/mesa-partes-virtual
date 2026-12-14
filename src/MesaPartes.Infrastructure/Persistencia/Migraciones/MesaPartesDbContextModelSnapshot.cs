@@ -1452,6 +1452,16 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("depositada_en");
 
+                    b.Property<string>("EntregableClaveObjeto")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("entregable_clave_objeto");
+
+                    b.Property<string>("EntregableSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("entregable_sha256");
+
                     b.Property<Guid>("ExpedienteId")
                         .HasColumnType("uuid")
                         .HasColumnName("expediente_id");

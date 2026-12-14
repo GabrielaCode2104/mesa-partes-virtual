@@ -32,7 +32,8 @@ public sealed class ServicioDeGestion(
     IContextoDeInstitucion contexto,
     IReloj reloj,
     IGeneradorDeCodigosDeConstancia codigos,
-    OpcionesDeMensajeria? mensajeria = null) : IGestion
+    OpcionesDeMensajeria? mensajeria = null,
+    IGeneradorDeEntregable? entregables = null) : IGestion
 {
     /// <summary>Estado del canal SMS (enmienda 30, R-232); sin opciones, apagado.</summary>
     private readonly OpcionesDeMensajeria _mensajeria = mensajeria ?? OpcionesDeMensajeria.Apagado;
@@ -542,9 +543,28 @@ public sealed class ServicioDeGestion(
 
             var casilla = datos.CasillaDelSolicitante
                 ?? throw new InvalidOperationException("El solicitante del expediente no tiene casilla en la institución.");
+            // T496 (FR-316): el entregable se genera después de comprobar el original y antes de cambiar nada; si falla, lanza
+            // y no se deposita nada. El original no se toca.
+            byte[]? entregable = null;
+            if (entregables is not null && EtiquetasDeFirma.Firmada(vigente.Firma) is { } etiqueta)
+            {
+                entregable = await entregables.GenerarAsync(
+                    contenido, etiqueta, $"Respuesta del expediente {expediente.NumeroVisible}", cancelacion);
+            }
+
             var calendarioDeLaInstitucion = await calendario.ObtenerAsync(cancelacion);
-            return expediente.Notificar(actor, vigente.Firma, casilla, calendarioDeLaInstitucion.Horario,
+            var notificado = expediente.Notificar(actor, vigente.Firma, casilla, calendarioDeLaInstitucion.Horario,
                 calendarioDeLaInstitucion.DiasInhabiles, secuencia, reloj.AhoraUtc);
+            if (entregable is not null && notificado.EsExito && notificado.Valor.Notificacion is { } deposito)
+            {
+                // Otro objeto cifrado, con su propia clave y huella, junto al original (R-234); las firmas anteriores a T495 no lo tienen.
+                // La clave sigue el formato de los documentos del expediente que acepta el almacén; el id es el de la notificación.
+                var clave = $"instituciones/{contexto.InstitucionId:D}/expedientes/{expediente.Id:D}/{deposito.Id:D}";
+                await almacen.GuardarAsync(contexto.InstitucionId, deposito.Id, clave, entregable, cancelacion);
+                deposito.RegistrarEntregable(clave, ReglasDeDocumentos.Huella(entregable));
+            }
+
+            return notificado;
         },
         _ => [CatalogoDeAcciones.ExpedienteNotificado],
         AvisarRespuesta,

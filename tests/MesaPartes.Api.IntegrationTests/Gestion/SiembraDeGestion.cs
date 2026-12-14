@@ -210,7 +210,7 @@ internal sealed class SiembraDeGestion
         var tomado = await AccionAsync(expediente, "tomar", new { versionEsperada = 2 }, CookieDeResponsable);
         Assert.Equal(HttpStatusCode.OK, tomado.StatusCode);
 
-        var archivo = new ByteArrayContent(respuesta ?? Pdf);
+        var archivo = new ByteArrayContent(respuesta ?? PdfDePrueba.Certificado);
         archivo.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
         var formulario = new MultipartFormDataContent { { archivo, "archivo", "respuesta.pdf" }, { new StringContent("3"), "versionEsperada" } };
         var adjunto = await SiembraDePresentacion.PedirConContenidoAsync(
