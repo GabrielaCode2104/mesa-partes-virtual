@@ -39,7 +39,8 @@ import {
   textoDelEstadoDeGestion,
   textoDelMovimiento,
 } from './comunes'
-import { DarVistoBueno } from './DarVistoBueno'import { LegajoDelExpediente } from './LegajoDelExpediente'
+import { DarVistoBueno } from './DarVistoBueno'
+import { LegajoDelExpediente } from './LegajoDelExpediente'
 
 export type { SubirRespuesta } from '../../../api/gestion'
 
