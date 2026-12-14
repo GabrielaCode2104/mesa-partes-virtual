@@ -44,7 +44,7 @@ interface ConfiguracionDeLaBandeja {
   puedeArchivar: boolean
 }
 
-/** T447 (enmienda 23, FR-303): lo resuelto por notificar y lo notificado, para mesa de partes y el responsable de área, no el director. */
+/** T447 (enmienda 23, FR-303), precisada en T491: lo resuelto por notificar y lo notificado, solo para mesa de partes. */
 const PESTANAS_DE_LA_RESPUESTA: readonly PestanaDeBandeja[] = [
   { vista: 'por_notificar', etiqueta: 'Por notificar', vacio: 'No hay expedientes por notificar.' },
   { vista: 'notificados', etiqueta: 'Notificados', vacio: 'No hay expedientes notificados.' },
@@ -69,7 +69,7 @@ const BANDEJAS: Record<'mesa_partes' | 'responsable_area' | 'director', Configur
   responsable_area: {
     titulo: 'Bandeja de su área',
     puedeArchivar: false,
-    pestanas: [...PESTANAS_DEL_AREA, ...PESTANAS_DE_LA_RESPUESTA],
+    pestanas: PESTANAS_DEL_AREA, // tras la firma el expediente vuelve a mesa de partes, que es la única que notifica (T491)
   },
   director: {
     titulo: 'Para aprobación y firma',

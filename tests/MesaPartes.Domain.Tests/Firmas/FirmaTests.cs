@@ -41,10 +41,10 @@ public class FirmaTests
     }
 
     [Fact]
-    public void Aprobar_firma_el_documento_vigente_y_el_expediente_queda_resuelto_en_el_area_que_preparo_la_respuesta()
+    public void Aprobar_firma_el_documento_vigente_y_el_expediente_queda_resuelto_de_vuelta_en_mesa_de_partes()
     {
         var expediente = Presentar();
-        var responsable = ParaAprobacion(expediente);
+        ParaAprobacion(expediente);
         var version = expediente.Version;
         var director = Director();
         var documento = Documento(expediente, Certificado);
@@ -54,8 +54,8 @@ public class FirmaTests
         Assert.True(cambio.EsExito);
         Assert.Equal(EstadoDeExpediente.Resuelto, expediente.Estado);
         Assert.Equal(version + 1, expediente.Version);
-        Assert.Equal(Secretaria, expediente.AreaActualId);
-        Assert.Equal(responsable.Id, expediente.PersonaAsignadaId);
+        Assert.Equal(MesaDePartes, expediente.AreaActualId); // T491 (FR-302): vuelve a mesa de partes solo para notificar
+        Assert.Null(expediente.PersonaAsignadaId);
 
         var firma = cambio.Valor.Firma;
         Assert.NotNull(firma);

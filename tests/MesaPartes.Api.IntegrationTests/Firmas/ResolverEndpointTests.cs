@@ -78,15 +78,16 @@ public sealed class ResolverEndpointTests(AccesorioPostgres postgres) : IAsyncLi
     }
 
     [Fact]
-    public async Task El_resuelto_se_queda_en_el_area_que_preparo_la_respuesta_con_la_misma_persona()
+    public async Task El_resuelto_vuelve_a_mesa_de_partes_sin_persona_asignada()
     {
         var (expediente, version) = await ParaAprobacionAsync();
 
         await ResolverAsync(expediente, new { versionEsperada = version, resultado = "aprobado" });
 
+        // T491 (FR-302): tras firmar el expediente vuelve a mesa de partes solo para notificar.
         Assert.Equal(1, await _escenario.ContarAsync(
             $"SELECT count(*) FROM expedientes WHERE id = '{expediente}' AND estado = 'resuelto' " +
-            $"AND area_actual_id = '{_siembra.AreaDeLaResponsable}' AND persona_asignada_id = '{_siembra.Responsable.Id}'"));
+            $"AND area_actual_id = '{_siembra.AreaDeMesa}' AND persona_asignada_id IS NULL"));
     }
 
     [Fact]

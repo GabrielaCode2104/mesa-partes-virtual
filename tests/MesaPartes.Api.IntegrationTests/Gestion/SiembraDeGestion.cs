@@ -37,6 +37,9 @@ internal sealed class SiembraDeGestion
 
     public Guid AreaDeLaResponsable { get; private set; }
 
+    /// <summary>Área de mesa de partes, el primer paso de la ruta, a la que vuelve el expediente al firmarse (T491).</summary>
+    public Guid AreaDeMesa { get; private set; }
+
     public CuentaDePrueba Mesa { get; private set; } = null!;
 
     public CuentaDePrueba Responsable { get; private set; } = null!;
@@ -60,6 +63,7 @@ internal sealed class SiembraDeGestion
         var area = await escenario.PedirAsync(HttpMethod.Post, "/admin/areas", siembra.Subdominio, new { nombre = "Mesa de partes", descripcion = "Recepción" }, cookie);
         Assert.Equal(HttpStatusCode.Created, area.StatusCode);
         var areaDeMesa = (await EscenarioDeInvitaciones.JsonAsync(area)).GetProperty("id").GetGuid();
+        siembra.AreaDeMesa = areaDeMesa;
 
         siembra.Responsable = await escenario.CrearCuentaAsync($"{prefijo}000002", $"responsable{prefijo}@ejemplo.pe", conSegundoFactor: true,
             rolDePersonal: Roles.ResponsableDeArea, institucion: institucion);

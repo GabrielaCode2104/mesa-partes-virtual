@@ -16,6 +16,12 @@ public sealed record EntradaObservar(int VersionEsperada, string? Motivo, IReadO
 /// <summary>Entrada de <c>devolverExpediente</c> y <c>archivarExpediente</c> (esquema <c>ConMotivo</c>).</summary>
 public sealed record EntradaConMotivo(int VersionEsperada, string? Motivo, string? Tipo = null);
 
+/// <summary>
+/// Cuerpo de <c>dar-visto-bueno-y-derivar</c> (enmienda 32, FR-313): sin <see cref="AreaDestinoId"/> deriva al siguiente paso de la
+/// ruta; con otro destino es un desvío y exige <see cref="MotivoDesvio"/>.
+/// </summary>
+public sealed record EntradaVistoBuenoYDerivar(int VersionEsperada, Guid? AreaDestinoId, string? MotivoDesvio);
+
 /// <summary>Entrada de <c>resolverExpediente</c> (esquema <c>Resolver</c>): <c>aprobado</c> o <c>denegado</c>, y el motivo al denegar.</summary>
 public sealed record EntradaResolver(int VersionEsperada, string? Resultado, string? Motivo);
 
@@ -153,6 +159,12 @@ public interface IGestion
     Task<Resultado<AdjuntoVista>> AdjuntarDocumentoInternoAsync(
         Guid usuarioId, string rol, Guid expedienteId, string? nombreOriginal, ReadOnlyMemory<byte> contenido, int? versionEsperada,
         CancellationToken cancelacion);
+
+    /// <summary>
+    /// Da el visto bueno de la oficina que tomó el expediente y lo deriva al siguiente paso en la misma operación (enmienda 32, FR-313).
+    /// </summary>
+    Task<Resultado<ExpedienteDeGestionVista>> DarVistoBuenoYDerivarAsync(
+        Guid usuarioId, string rol, Guid expedienteId, EntradaVistoBuenoYDerivar entrada, CancellationToken cancelacion);
 
     Task<Resultado<ExpedienteDeGestionVista>> EnviarAAprobacionAsync(
         Guid usuarioId, string rol, Guid expedienteId, int versionEsperada, CancellationToken cancelacion);

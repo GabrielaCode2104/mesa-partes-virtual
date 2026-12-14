@@ -9,6 +9,9 @@ public sealed record DestinoSolicitud(Guid? AreaId, Guid? PersonaId);
 public sealed record VerificarYDerivarSolicitud(
     int? VersionEsperada, IReadOnlyList<FilaDeVerificacion>? Verificaciones, DestinoSolicitud? Destino, string? Indicacion, string? MotivoDesvio);
 
+/// <summary>Cuerpo de <c>POST /gestion/expedientes/{id}/dar-visto-bueno-y-derivar</c> (enmienda 32, FR-313).</summary>
+public sealed record VistoBuenoYDerivarSolicitud(int? VersionEsperada, Guid? AreaDestinoId, string? MotivoDesvio);
+
 /// <summary>Cuerpo de <c>POST /gestion/expedientes/{id}/observar</c> (esquema <c>Observar</c>).</summary>
 public sealed record ObservarSolicitud(int? VersionEsperada, string? Motivo, IReadOnlyList<string>? RequisitosObservados);
 

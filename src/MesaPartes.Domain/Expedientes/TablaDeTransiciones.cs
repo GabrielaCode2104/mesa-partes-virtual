@@ -40,7 +40,8 @@ public static class TablaDeTransiciones
 {
     private static readonly string[] Personal = [Roles.MesaDePartes, Roles.ResponsableDeArea, Roles.Director];
 
-    private static readonly string[] Notificadores = [Roles.MesaDePartes, Roles.ResponsableDeArea];
+    // Enmienda 32 (FR-303): tras la firma el expediente vuelve a mesa de partes y solo ella notifica.
+    private static readonly string[] Notificadores = [Roles.MesaDePartes];
 
     /// <summary>Roles que atienden los estados <c>derivado</c> y <c>en_atencion</c>, siempre en su propia área.</summary>
     public static IReadOnlyList<string> AtiendenSuArea { get; } = [Roles.ResponsableDeArea, Roles.Director];

@@ -78,6 +78,15 @@ public sealed class GestionController(IGestion gestion) : ControllerBase
         return Responder(await gestion.VerificarYDerivarAsync(UsuarioId, Rol, expedienteId, entrada, cancelacion));
     }
 
+    /// <summary>Visto bueno de la oficina que tiene el expediente y derivación al siguiente paso (enmienda 32, FR-313, T491).</summary>
+    [HttpPost("expedientes/{expedienteId:guid}/dar-visto-bueno-y-derivar")]
+    public async Task<IActionResult> DarVistoBuenoYDerivar(
+        Guid expedienteId, [FromBody] VistoBuenoYDerivarSolicitud solicitud, CancellationToken cancelacion)
+        => solicitud?.VersionEsperada is not { } version
+            ? RespuestasDeError.De(SinVersion)
+            : Responder(await gestion.DarVistoBuenoYDerivarAsync(
+                UsuarioId, Rol, expedienteId, new EntradaVistoBuenoYDerivar(version, solicitud.AreaDestinoId, solicitud.MotivoDesvio), cancelacion));
+
     [HttpPost("expedientes/{expedienteId:guid}/observar")]
     public async Task<IActionResult> Observar(Guid expedienteId, [FromBody] ObservarSolicitud solicitud, CancellationToken cancelacion)
         => solicitud?.VersionEsperada is not { } version

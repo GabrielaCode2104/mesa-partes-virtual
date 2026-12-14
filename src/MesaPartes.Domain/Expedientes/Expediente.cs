@@ -4,6 +4,7 @@ using MesaPartes.Domain.Firmas;
 using MesaPartes.Domain.Notificaciones;
 using MesaPartes.Domain.Plazos;
 using MesaPartes.Domain.Seguridad;
+using MesaPartes.Domain.Tramites;
 
 namespace MesaPartes.Domain.Expedientes;
 
@@ -39,6 +40,9 @@ public static class AccionDeMovimiento
 
     /// <summary>El director pide un complemento a una oficina antes de firmar (enmienda 32, FR-312).</summary>
     public const string ComplementoSolicitado = "complemento_solicitado";
+
+    /// <summary>Visto bueno de una oficina antes de derivar al siguiente paso, sin valor de firma (enmienda 32, FR-313).</summary>
+    public const string VistoBuenoDado = "visto_bueno_dado";
     public const string EnviadoAAprobacion = "enviado_a_aprobacion";
     public const string Resuelto = "resuelto";
     public const string Notificado = "notificado";
@@ -599,6 +603,68 @@ public sealed class Expediente : IPerteneceAInstitucion
         ]));
     }
 
+    /// <summary>Quien tomó el expediente tiene el paso de visto bueno: da su visto bueno y deriva al siguiente paso (FR-313).</summary>
+    public Resultado<CambioDeGestion> DarVistoBuenoYDerivar(
+        ActorDeGestion actor, Guid? areaDestinoId, string? motivoDesvio, string etiquetaDelVistoBueno, int secuencia, DateTimeOffset ahora)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        ArgumentException.ThrowIfNullOrWhiteSpace(etiquetaDelVistoBueno);
+
+        if (!TablaDeTransiciones.Permite(Estado, AccionDeTransicion.Derivar, actor.Rol))
+        {
+            return TransicionNoPermitida();
+        }
+
+        if (actor.AreaId != AreaActualId || PersonaAsignadaId != actor.Id)
+        {
+            return SinPermiso("Solo la persona que tomó el expediente da su visto bueno.");
+        }
+
+        // Enmienda 32 (FR-313): el visto bueno es de las áreas con un paso «Revisar y dar visto bueno» en la ruta.
+        if (!TramiteCongelado.Ruta.Any(p => p.AreaId == AreaActualId && p.Accion == AccionDePaso.RevisarVistoBueno))
+        {
+            return TransicionNoPermitida();
+        }
+
+        var siguiente = TramiteCongelado.Ruta.FirstOrDefault(p => p.Orden == PasoRutaActual + 1);
+        var destino = areaDestinoId ?? siguiente?.AreaId;
+        if (destino is not { } areaDestino)
+        {
+            return Invalido("Elija el área a la que deriva el expediente.");
+        }
+
+        var esDesvio = siguiente is null || areaDestino != siguiente.AreaId;
+        if (esDesvio && !EsMotivoValido(motivoDesvio))
+        {
+            return Invalido("Explique por qué deriva a un área distinta de la ruta sugerida.");
+        }
+
+        if (esDesvio && ExcedeElLargoMaximo(motivoDesvio))
+        {
+            return Invalido($"El motivo del desvío puede tener hasta {LongitudMaximaDelComentario} caracteres. Acórtelo y vuelva a derivar.");
+        }
+
+        var anterior = Estado;
+        var areaOrigen = AreaActualId;
+        Estado = EstadoDeExpediente.Derivado;
+        AreaActualId = areaDestino;
+        PersonaAsignadaId = null;
+        if (!esDesvio)
+        {
+            PasoRutaActual = siguiente!.Orden;
+        }
+
+        Version++;
+
+        // El visto bueno no cambia el estado: su movimiento va de atención a atención y el cambio lo escribe la derivación.
+        var visto = NuevoMovimiento(AccionDeMovimiento.VistoBuenoDado, actor.Id, actor.Rol, secuencia, ahora, anterior,
+            estadoNuevo: anterior, comentario: etiquetaDelVistoBueno.Trim(), areaOrigenId: areaOrigen);
+        var derivado = NuevoMovimiento(AccionDeMovimiento.Derivado, actor.Id, actor.Rol, secuencia + 1, ahora, anterior,
+            comentario: esDesvio ? motivoDesvio!.Trim() : null, esDesvio: esDesvio, areaOrigenId: areaOrigen, areaDestinoId: areaDestino);
+
+        return Resultado.Exito(new CambioDeGestion([visto, derivado]));
+    }
+
     /// <summary>El responsable del área toma un expediente derivado a su área (o a él, si se derivó a una persona) y queda asignado.</summary>
     public Resultado<CambioDeGestion> Tomar(ActorDeGestion actor, int secuencia, DateTimeOffset ahora)
     {
@@ -733,6 +799,12 @@ public sealed class Expediente : IPerteneceAInstitucion
             return SinPermiso("Solo la persona que tomó el expediente puede enviarlo a aprobación.");
         }
 
+        // Enmienda 32 (FR-313): «Enviar a aprobación» solo existe en el área del paso «Aprobar y firmar».
+        if (!TramiteCongelado.Ruta.Any(p => p.AreaId == AreaActualId && p.Accion == AccionDePaso.AprobarFirmar))
+        {
+            return TransicionNoPermitida();
+        }
+
         if (!tieneDocumentoDeRespuesta)
         {
             return Resultado.Fallo<CambioDeGestion>(ErrorDeDominio.Validacion(
@@ -794,9 +866,12 @@ public sealed class Expediente : IPerteneceAInstitucion
 
         var firma = Firma.Registrar(InstitucionId, Id, documento, actor.Id, resultado, motivoRecortado, ahora);
 
-        // FR-302: el resuelto se queda en el área que preparó la respuesta, con la misma persona asignada.
+        // Enmienda 32 (FR-302, FR-303): firmada la respuesta el expediente vuelve a mesa de partes, el área del primer paso de la
+        // ruta, solo para notificar; ya no queda con la persona que preparó la respuesta.
         var anterior = Estado;
         Estado = EstadoDeExpediente.Resuelto;
+        AreaActualId = TramiteCongelado.Ruta.OrderBy(p => p.Orden).FirstOrDefault()?.AreaId ?? AreaActualId;
+        PersonaAsignadaId = null;
         Version++;
 
         return Resultado.Exito(new CambioDeGestion(

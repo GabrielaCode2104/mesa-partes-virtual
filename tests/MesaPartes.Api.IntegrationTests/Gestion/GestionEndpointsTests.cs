@@ -218,6 +218,25 @@ public sealed class GestionEndpointsTests(AccesorioPostgres postgres) : IAsyncLi
         Assert.Equal(HttpStatusCode.NotFound, inexistente.StatusCode);
     }
 
+    /// <summary>T491 (enmienda 32, FR-313): el visto bueno solo existe en un paso de visto bueno y pide la versión.</summary>
+    [Fact]
+    public async Task Dar_visto_bueno_en_el_paso_de_aprobar_y_firmar_responde_409_y_sin_version_responde_validacion()
+    {
+        var expediente = await PresentarAsync(_cookieDeRosa);
+        Assert.Equal(HttpStatusCode.OK, (await VerificarYDerivarAsync(expediente)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await _escenario.PedirAsync(
+            HttpMethod.Post, $"/gestion/expedientes/{expediente}/tomar", Sub, new { versionEsperada = 2 }, _cookieDeResponsable)).StatusCode);
+
+        var sinVersion = await _escenario.PedirAsync(
+            HttpMethod.Post, $"/gestion/expedientes/{expediente}/dar-visto-bueno-y-derivar", Sub, new { }, _cookieDeResponsable);
+        var enAprobarYFirmar = await _escenario.PedirAsync(
+            HttpMethod.Post, $"/gestion/expedientes/{expediente}/dar-visto-bueno-y-derivar", Sub, new { versionEsperada = 3 }, _cookieDeResponsable);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, sinVersion.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, enAprobarYFirmar.StatusCode);
+        Assert.Equal("transicion_no_permitida", (await EscenarioDeInvitaciones.JsonAsync(enAprobarYFirmar)).GetProperty("codigo").GetString());
+    }
+
     /// <summary>T488 (enmienda 32, FR-309, FR-311): documentos internos de la oficina que tiene el expediente.</summary>
     [Fact]
     public async Task La_oficina_que_tiene_el_expediente_adjunta_un_documento_interno_y_el_administrado_no_lo_abre()

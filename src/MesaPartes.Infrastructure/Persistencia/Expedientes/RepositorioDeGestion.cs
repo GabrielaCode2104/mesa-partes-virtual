@@ -49,6 +49,12 @@ public sealed class RepositorioDeGestion(MesaPartesDbContext db) : IRepositorioD
         return new ActorDeGestion(usuarioId, rol, perfil.AreaId, dniIdx);
     }
 
+    public async Task<string> NombreYCargoAsync(Guid usuarioId, string rol, CancellationToken cancelacion)
+    {
+        var nombres = await db.Set<Usuario>().AsNoTracking().Where(u => u.Id == usuarioId).Select(u => u.Nombres).SingleOrDefaultAsync(cancelacion);
+        return $"{nombres ?? string.Empty}, {EtiquetasDeRol.GetValueOrDefault(rol, rol)}";
+    }
+
     public async Task<ExpedienteParaGestion?> ExpedienteAsync(Guid expedienteId, CancellationToken cancelacion)
     {
         var expediente = await db.Set<Expediente>().SingleOrDefaultAsync(e => e.Id == expedienteId, cancelacion);

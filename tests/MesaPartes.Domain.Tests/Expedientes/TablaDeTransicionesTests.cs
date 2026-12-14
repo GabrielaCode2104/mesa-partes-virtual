@@ -17,7 +17,7 @@ public class TablaDeTransicionesTests
     private static readonly string[] Personal = [Roles.MesaDePartes, Roles.ResponsableDeArea, Roles.Director];
 
     // «Personal del área notificadora»: el área la comprueba Application; aquí, quien atiende expedientes en un área.
-    private static readonly string[] Notificadores = [Roles.MesaDePartes, Roles.ResponsableDeArea];
+    private static readonly string[] Notificadores = [Roles.MesaDePartes]; // T491 (FR-303): solo mesa de partes notifica
 
     /// <summary>Filas esperadas: (origen, acción, rol) y los destinos posibles.</summary>
     private static readonly Dictionary<(string Origen, string Accion, string Rol), string[]> Esperada = Construir();

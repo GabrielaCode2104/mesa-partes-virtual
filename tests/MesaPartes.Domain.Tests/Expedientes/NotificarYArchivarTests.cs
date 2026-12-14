@@ -64,7 +64,6 @@ public class NotificarYArchivarTests
         var expediente = Presentar();
         var firma = Resuelto(expediente);
         var version = expediente.Version;
-        var asignada = expediente.PersonaAsignadaId;
         var mesa = Mesa();
 
         var cambio = Notificar(expediente, mesa, firma, Lima(7, 10));
@@ -72,8 +71,8 @@ public class NotificarYArchivarTests
         Assert.True(cambio.EsExito);
         Assert.Equal(EstadoDeExpediente.Notificado, expediente.Estado);
         Assert.Equal(version + 1, expediente.Version);
-        Assert.Equal(Secretaria, expediente.AreaActualId);
-        Assert.Equal(asignada, expediente.PersonaAsignadaId);
+        Assert.Equal(MesaDePartes, expediente.AreaActualId);
+        Assert.Null(expediente.PersonaAsignadaId);
 
         var movimiento = Assert.Single(cambio.Valor.Movimientos);
         Assert.Equal(AccionDeMovimiento.Notificado, movimiento.Accion);
@@ -114,30 +113,20 @@ public class NotificarYArchivarTests
     }
 
     [Fact]
-    public void El_responsable_del_area_actual_notifica()
-    {
-        var expediente = Presentar();
-        var firma = Resuelto(expediente);
-        var responsable = ResponsableDe(Secretaria);
-
-        var cambio = Notificar(expediente, responsable, firma, Lima(7, 10));
-
-        Assert.True(cambio.EsExito);
-        Assert.Equal(EstadoDeExpediente.Notificado, expediente.Estado);
-        Assert.Equal(Roles.ResponsableDeArea, Assert.Single(cambio.Valor.Movimientos).ActorRol);
-    }
-
-    [Fact]
-    public void El_responsable_de_otra_area_recibe_sin_permiso_y_el_expediente_no_cambia()
+    public void El_responsable_de_area_no_notifica_ni_el_que_preparo_la_respuesta()
     {
         var expediente = Presentar();
         var firma = Resuelto(expediente);
         var version = expediente.Version;
 
-        var cambio = Notificar(expediente, ResponsableDe(Tesoreria), firma, Lima(7, 10));
+        foreach (var area in new[] { Secretaria, Tesoreria, MesaDePartes })
+        {
+            var cambio = Notificar(expediente, ResponsableDe(area), firma, Lima(7, 10));
 
-        Assert.True(cambio.EsFallo);
-        Assert.Equal("sin_permiso", cambio.Error!.Codigo);
+            Assert.True(cambio.EsFallo);
+            Assert.Equal("transicion_no_permitida", cambio.Error!.Codigo); // T491 (FR-303): solo mesa de partes notifica
+        }
+
         SinCambios(expediente, EstadoDeExpediente.Resuelto, version);
     }
 
@@ -251,7 +240,8 @@ public class NotificarYArchivarTests
     {
         var expediente = Notificado();
 
-        var cambio = expediente.Archivar(new ActorDeGestion(Guid.NewGuid(), rol, Secretaria, "idx"), "Trámite concluido.", 8, Lima(8, 9));
+        // Notificado, el expediente sigue en mesa de partes, que es el área actual.
+        var cambio = expediente.Archivar(new ActorDeGestion(Guid.NewGuid(), rol, MesaDePartes, "idx"), "Trámite concluido.", 8, Lima(8, 9));
 
         Assert.True(cambio.EsExito);
         Assert.Equal(EstadoDeExpediente.Archivado, expediente.Estado);

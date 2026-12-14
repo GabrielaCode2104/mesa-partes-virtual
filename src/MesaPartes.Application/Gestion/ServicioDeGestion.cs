@@ -63,14 +63,11 @@ public sealed class ServicioDeGestion(
         [(Roles.Director, "derivados")] = EstadoDeExpediente.Derivado, // enmienda 19 (FR-237), solo con área
         [(Roles.Director, "en_atencion")] = EstadoDeExpediente.EnAtencion,
 
-        // Enmienda 23 (FR-303): mesa de partes con toda la institución y el responsable de área solo con la suya.
+        // Enmienda 23 (FR-303), precisada por la enmienda 32: tras la firma el expediente vuelve a mesa de partes, que es la única
+        // que notifica, con toda la institución.
         [(Roles.MesaDePartes, "por_notificar")] = EstadoDeExpediente.Resuelto,
         [(Roles.MesaDePartes, "notificados")] = EstadoDeExpediente.Notificado,
-        [(Roles.ResponsableDeArea, "por_notificar")] = EstadoDeExpediente.Resuelto,
-        [(Roles.ResponsableDeArea, "notificados")] = EstadoDeExpediente.Notificado,
     };
-
-    private static readonly ErrorDeDominio EnOtraArea = ErrorDeDominio.Prohibido("sin_permiso", "Este expediente está en otra área.");
 
     private static readonly ErrorDeDominio DocumentoAlterado = ErroresDelModuloDos.Obtener("documento_alterado");
 
@@ -392,6 +389,36 @@ public sealed class ServicioDeGestion(
     private static bool TieneElExpedienteSuArea(ActorDeGestion actor, Expediente expediente)
         => expediente.PersonaAsignadaId == actor.Id || (actor.AreaId is { } area && area == expediente.AreaActualId);
 
+    public Task<Resultado<ExpedienteDeGestionVista>> DarVistoBuenoYDerivarAsync(
+        Guid usuarioId, string rol, Guid expedienteId, EntradaVistoBuenoYDerivar entrada, CancellationToken cancelacion)
+    {
+        ArgumentNullException.ThrowIfNull(entrada);
+        return MoverAsync(usuarioId, rol, expedienteId, entrada.VersionEsperada, async (actor, datos, secuencia) =>
+        {
+            var expediente = datos.Expediente;
+
+            // FR-293: nunca se deriva a un área que nadie atiende, tampoco al paso sugerido.
+            var destino = entrada.AreaDestinoId ?? expediente.TramiteCongelado.Ruta.FirstOrDefault(p => p.Orden == expediente.PasoRutaActual + 1)?.AreaId;
+            var tienePasoDeVistoBueno = expediente.TramiteCongelado.Ruta.Any(
+                p => p.AreaId == expediente.AreaActualId && p.Accion == Domain.Tramites.AccionDePaso.RevisarVistoBueno);
+            if (destino is { } area
+                && tienePasoDeVistoBueno
+                && TablaDeTransiciones.Permite(expediente.Estado, AccionDeTransicion.Derivar, actor.Rol)
+                && !(await repositorio.AreasAtendidasAsync(cancelacion)).Contains(area))
+            {
+                return Resultado.Fallo<CambioDeGestion>(ErroresDelModuloDos.Obtener("area_sin_personal"));
+            }
+
+            // FR-313: el visto bueno lleva nombre y cargo de quien lo da; la fecha y la hora son las del movimiento; no es una firma.
+            var etiqueta = $"Visto bueno de {await repositorio.NombreYCargoAsync(actor.Id, actor.Rol, cancelacion)}";
+            return expediente.DarVistoBuenoYDerivar(actor, entrada.AreaDestinoId, entrada.MotivoDesvio, etiqueta, secuencia, reloj.AhoraUtc);
+        },
+        cambio => cambio.Movimientos.Any(m => m.EsDesvio)
+            ? [CatalogoDeAcciones.ExpedienteDerivado, CatalogoDeAcciones.ExpedienteDesvio]
+            : [CatalogoDeAcciones.ExpedienteDerivado],
+        cancelacion: cancelacion);
+    }
+
     public Task<Resultado<ExpedienteDeGestionVista>> EnviarAAprobacionAsync(
         Guid usuarioId, string rol, Guid expedienteId, int versionEsperada, CancellationToken cancelacion)
         => MoverAsync(usuarioId, rol, expedienteId, versionEsperada, async (actor, datos, secuencia) =>
@@ -468,7 +495,8 @@ public sealed class ServicioDeGestion(
         Guid usuarioId, string rol, Guid expedienteId, int versionEsperada, CancellationToken cancelacion)
         => MoverAsync(usuarioId, rol, expedienteId, versionEsperada, async (actor, datos, secuencia) =>
         {
-            if (actor.Rol is not (Roles.MesaDePartes or Roles.ResponsableDeArea))
+            // Enmienda 32 (FR-303): solo mesa de partes notifica; el resto de roles recibe sin_permiso.
+            if (actor.Rol != Roles.MesaDePartes)
             {
                 return Resultado.Fallo<CambioDeGestion>(SinPermiso);
             }
@@ -478,12 +506,6 @@ public sealed class ServicioDeGestion(
                 || await repositorio.FirmaVigenteAsync(expediente.Id, cancelacion) is not { } vigente)
             {
                 return Resultado.Fallo<CambioDeGestion>(ErroresDelModuloDos.Obtener("transicion_no_permitida"));
-            }
-
-            // La huella solo se comprueba para quien puede notificar este expediente.
-            if (actor.Rol == Roles.ResponsableDeArea && actor.AreaId != expediente.AreaActualId)
-            {
-                return Resultado.Fallo<CambioDeGestion>(EnOtraArea);
             }
 
             var contenido = await almacen.LeerAsync(contexto.InstitucionId, vigente.Documento.Id, vigente.Documento.ClaveObjeto, cancelacion);
@@ -661,9 +683,7 @@ public sealed class ServicioDeGestion(
         ActorDeGestion actor, ExpedienteParaGestion datos, CancellationToken cancelacion)
     {
         var expediente = datos.Expediente;
-        var puedeNotificar = actor.Rol == Roles.MesaDePartes
-            || (actor.Rol == Roles.ResponsableDeArea && actor.AreaId == expediente.AreaActualId);
-        if (expediente.Estado != EstadoDeExpediente.Resuelto || !puedeNotificar)
+        if (expediente.Estado != EstadoDeExpediente.Resuelto || actor.Rol != Roles.MesaDePartes)
         {
             return null;
         }

@@ -270,18 +270,24 @@ public sealed class NotificarTests
     }
 
     [Fact]
-    public async Task El_responsable_del_area_actual_notifica()
+    public async Task Tras_firmar_el_expediente_vuelve_a_mesa_de_partes_y_el_responsable_que_preparo_la_respuesta_ya_no_notifica()
     {
         await ResueltoAsync();
+        var version = _expediente.Version;
 
-        var notificado = await NotificarAsync(_responsable);
+        var delResponsable = await NotificarAsync(_responsable);
 
-        Assert.True(notificado.EsExito, notificado.Error?.Codigo);
-        Assert.Equal(EstadoDeExpediente.Notificado, _expediente.Estado);
+        // T491 (enmienda 32, FR-303): solo mesa de partes notifica, con el expediente de vuelta en su área.
+        Assert.Equal(AreaMesa, _expediente.AreaActualId);
+        Assert.Null(_expediente.PersonaAsignadaId);
+        Assert.NotNull(delResponsable.Error);
+        Assert.Equal(version, _expediente.Version);
+        Assert.Equal(EstadoDeExpediente.Resuelto, _expediente.Estado);
+        Assert.True((await NotificarAsync(_mesa)).EsExito);
     }
 
     [Fact]
-    public async Task El_responsable_de_otra_area_recibe_sin_permiso_y_no_queda_nada()
+    public async Task El_responsable_de_otra_area_no_notifica_y_no_queda_nada()
     {
         await ResueltoAsync();
         var version = _expediente.Version;
@@ -289,7 +295,7 @@ public sealed class NotificarTests
 
         var notificado = await NotificarAsync(_responsableDeTesoreria);
 
-        Assert.Equal("sin_permiso", notificado.Error!.Codigo);
+        Assert.NotNull(notificado.Error);
         SinNotificar(version, publicaciones);
         Assert.Empty(Avisos());
     }
@@ -433,7 +439,7 @@ public sealed class NotificarTests
         await ResueltoAsync();
         _reloj.AhoraUtc = Lima(4, 18, 40);
 
-        var prevista = (await VistaAsync(_responsable)).Valor.NotificacionPrevista!;
+        var prevista = (await VistaAsync(_mesa)).Valor.NotificacionPrevista!;
 
         Assert.Equal(Lima(7, 8), prevista.SurteEfectoEn);
         Assert.False(prevista.DentroDelHorario);
@@ -547,15 +553,13 @@ public sealed class NotificarTests
     }
 
     [Theory]
-    [InlineData("por_notificar", EstadoDeExpediente.Resuelto)]
-    [InlineData("notificados", EstadoDeExpediente.Notificado)]
-    public async Task El_responsable_de_area_ve_por_notificar_y_notificados_solo_de_su_area(string vista, string estado)
+    [InlineData("por_notificar")]
+    [InlineData("notificados")]
+    public async Task El_responsable_de_area_no_tiene_por_notificar_ni_notificados_porque_solo_mesa_de_partes_notifica(string vista)
     {
         var bandeja = await _gestion.BandejaAsync(_responsable.Id, _responsable.Rol, vista, 1, Ct);
 
-        Assert.True(bandeja.EsExito);
-        Assert.Equal([estado], _repositorio.UltimoFiltro!.Estados);
-        Assert.Equal(AreaSecretaria, _repositorio.UltimoFiltro.AreaId);
+        Assert.Equal("sin_permiso", bandeja.Error!.Codigo); // T491 (FR-303)
     }
 
     [Theory]
@@ -589,18 +593,18 @@ public sealed class NotificarTests
     }
 
     [Fact]
-    public async Task El_director_del_area_actual_archiva_el_notificado_y_el_de_otra_area_recibe_sin_permiso()
+    public async Task Mesa_de_partes_archiva_el_notificado_y_el_director_de_otra_area_recibe_sin_permiso()
     {
         await ResueltoAsync();
         await NotificarAsync();
 
-        var deOtraArea = await _gestion.ArchivarAsync(_director.Id, _director.Rol, _expediente.Id,
+        var deOtraArea = await _gestion.ArchivarAsync(_directorDeSecretaria.Id, _directorDeSecretaria.Rol, _expediente.Id,
             new EntradaConMotivo(_expediente.Version, "Trámite concluido."), Ct);
-        var delArea = await _gestion.ArchivarAsync(_directorDeSecretaria.Id, _directorDeSecretaria.Rol, _expediente.Id,
+        var deMesa = await _gestion.ArchivarAsync(_mesa.Id, _mesa.Rol, _expediente.Id,
             new EntradaConMotivo(_expediente.Version, "Trámite concluido."), Ct);
 
         Assert.Equal("sin_permiso", deOtraArea.Error!.Codigo);
-        Assert.True(delArea.EsExito, delArea.Error?.Codigo);
+        Assert.True(deMesa.EsExito, deMesa.Error?.Codigo);
     }
 
     [Fact]
@@ -616,14 +620,14 @@ public sealed class NotificarTests
     }
 
     [Fact]
-    public async Task Las_acciones_del_notificado_son_archivar_para_quien_puede_y_ninguna_para_el_director_de_otra_area()
+    public async Task Las_acciones_del_notificado_son_archivar_solo_para_mesa_de_partes_que_lo_tiene()
     {
         await ResueltoAsync();
         await NotificarAsync();
 
         Assert.Equal([AccionDeTransicion.Archivar], (await VistaAsync(_mesa)).Valor.AccionesPermitidas);
-        Assert.Equal([AccionDeTransicion.Archivar], (await VistaAsync(_responsable)).Valor.AccionesPermitidas);
-        Assert.Equal([AccionDeTransicion.Archivar], (await VistaAsync(_directorDeSecretaria)).Valor.AccionesPermitidas);
+        Assert.Empty((await VistaAsync(_responsable)).Valor.AccionesPermitidas);
+        Assert.Empty((await VistaAsync(_directorDeSecretaria)).Valor.AccionesPermitidas);
         Assert.Empty((await VistaAsync(_director)).Valor.AccionesPermitidas);
         Assert.Empty((await VistaAsync(_responsableDeTesoreria)).Valor.AccionesPermitidas);
     }

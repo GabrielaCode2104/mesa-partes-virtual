@@ -459,11 +459,11 @@ describe('PantallaDeBandeja (pantallas 52 a 54)', () => {
       expect(pestanasDeLaBandeja()).toEqual(['En revisión (1)', 'Observados (0)', 'Por notificar', 'Notificados'])
     })
 
-    it('el responsable de área ve las dos pestañas nuevas después de las suyas', async () => {
+    it('el responsable de área solo ve las suyas, porque tras la firma solo mesa de partes notifica (T491, FR-303)', async () => {
       mostrar('responsable_area')
 
       await screen.findByRole('tab', { name: 'Derivados' })
-      expect(pestanasDeLaBandeja()).toEqual(['Derivados', 'En atención', 'Por notificar', 'Notificados'])
+      expect(pestanasDeLaBandeja()).toEqual(['Derivados', 'En atención'])
     })
 
     it('el director no ve las pestañas nuevas, que la API le niega con sin_permiso', async () => {
@@ -495,8 +495,8 @@ describe('PantallaDeBandeja (pantallas 52 a 54)', () => {
     it('«Notificados» pide la vista notificados y cada fila lleva «Abrir»', async () => {
       const usuario = userEvent.setup()
       let vez = 0
-      const api = mostrar('responsable_area', {
-        [BANDEJA]: () => Response.json(++vez === 1 ? pagina([elemento('2026-000001', { estado: 'derivado' })]) : pagina([NOTIFICADO])),
+      const api = mostrar('mesa_partes', {
+        [BANDEJA]: () => Response.json(++vez === 1 ? pagina([elemento('2026-000001')]) : pagina([NOTIFICADO])),
       })
       await screen.findByRole('link', { name: '2026-000001' })
 

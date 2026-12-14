@@ -119,8 +119,8 @@ public sealed class ResolverTests
         Assert.True(resuelto.EsExito, resuelto.Error?.Codigo);
         Assert.Equal(guardadosAntes + 1, _repositorio.Guardados);
         Assert.Equal(EstadoDeExpediente.Resuelto, _expediente.Estado);
-        Assert.Equal(AreaSecretaria, _expediente.AreaActualId);
-        Assert.Equal(_responsable.Id, _expediente.PersonaAsignadaId);
+        Assert.Equal(AreaMesa, _expediente.AreaActualId); // T491: tras firmar vuelve a mesa de partes
+        Assert.Null(_expediente.PersonaAsignadaId);
 
         var firma = Assert.Single(_repositorio.Firmas);
         Assert.Equal(Respuesta().Id, firma.AdjuntoId);

@@ -37,8 +37,9 @@ internal static class EscenarioDeGestion
         ],
         [
             new NuevoPaso(MesaDePartes, AccionDePaso.RevisarRequisitos),
-            new NuevoPaso(Secretaria, AccionDePaso.RevisarVistoBueno),
-            new NuevoPaso(Direccion, AccionDePaso.AprobarFirmar),
+            // T491: «Enviar a aprobación» solo existe en el área del paso «Aprobar y firmar»; en este escenario es la de quien atiende.
+            new NuevoPaso(Secretaria, AccionDePaso.AprobarFirmar),
+            new NuevoPaso(Direccion, AccionDePaso.RevisarVistoBueno),
             new NuevoPaso(Secretaria, AccionDePaso.Notificar),
         ]).Valor);
 

@@ -105,7 +105,7 @@ public sealed class NotificarEndpointTests(AccesorioPostgres postgres) : IAsyncL
     }
 
     [Fact]
-    public async Task Dentro_del_horario_el_responsable_del_area_actual_notifica_y_surte_efecto_al_depositarse()
+    public async Task Dentro_del_horario_mesa_de_partes_notifica_y_surte_efecto_al_depositarse()
     {
         _escenario.Reloj.Fijar(new DateTimeOffset(2026, 12, 1, 15, 0, 0, TimeSpan.Zero)); // 10:00 de Lima
         await _siembra.RenovarSesionesAsync();
@@ -113,11 +113,11 @@ public sealed class NotificarEndpointTests(AccesorioPostgres postgres) : IAsyncL
         var (expediente, version) = await ResueltoAsync();
         var dentro = _escenario.Reloj.AhoraUtc; // iniciar sesión adelanta el reloj unos segundos; desde aquí no se mueve
 
-        var prevista = (await ExpedienteAsync(expediente, _siembra.CookieDeResponsable)).GetProperty("notificacionPrevista");
+        var prevista = (await ExpedienteAsync(expediente, _siembra.CookieDeMesa)).GetProperty("notificacionPrevista");
         Assert.True(prevista.GetProperty("dentroDelHorario").GetBoolean());
         Assert.Equal(dentro, prevista.GetProperty("surteEfectoEn").GetDateTimeOffset());
 
-        var respuesta = await NotificarAsync(expediente, version, _siembra.CookieDeResponsable);
+        var respuesta = await NotificarAsync(expediente, version, _siembra.CookieDeMesa);
 
         Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
         var notificacion = (await EscenarioDeInvitaciones.JsonAsync(respuesta)).GetProperty("notificacion");
@@ -308,9 +308,11 @@ public sealed class NotificarEndpointTests(AccesorioPostgres postgres) : IAsyncL
     {
         var (expediente, version) = await ResueltoAsync();
 
+        var (_, cookieDeOtraMesa) = await MesaConCasillaAsync();
+
         var respuestas = await Task.WhenAll(
             NotificarAsync(expediente, version, _siembra.CookieDeMesa),
-            NotificarAsync(expediente, version, _siembra.CookieDeResponsable));
+            NotificarAsync(expediente, version, cookieDeOtraMesa));
 
         Assert.Equal([HttpStatusCode.OK, HttpStatusCode.Conflict], respuestas.Select(r => r.StatusCode).Order());
         var perdedora = respuestas.Single(r => r.StatusCode == HttpStatusCode.Conflict);
@@ -345,7 +347,7 @@ public sealed class NotificarEndpointTests(AccesorioPostgres postgres) : IAsyncL
     // ---------- bandejas por_notificar y notificados ----------
 
     [Fact]
-    public async Task Por_notificar_y_notificados_son_de_mesa_de_partes_y_del_responsable_de_su_area_y_el_director_recibe_403()
+    public async Task Por_notificar_y_notificados_son_solo_de_mesa_de_partes_y_el_responsable_y_el_director_reciben_403()
     {
         var (expediente, version) = await ResueltoAsync();
         var otro = await _escenario.CrearCuentaAsync("70000005", "responsable-otra70@ejemplo.pe", conSegundoFactor: true,
@@ -353,17 +355,17 @@ public sealed class NotificarEndpointTests(AccesorioPostgres postgres) : IAsyncL
         var cookieDeOtro = await _escenario.SesionActivaAsync(otro);
 
         Assert.Contains(expediente, await _siembra.BandejaAsync("por_notificar"));
-        Assert.Contains(expediente, await _siembra.BandejaAsync("por_notificar", _siembra.CookieDeResponsable));
-        Assert.DoesNotContain(expediente, await _siembra.BandejaAsync("por_notificar", cookieDeOtro));
         Assert.Empty(await _siembra.BandejaAsync("notificados"));
+        await SinPermisoEnLaBandejaAsync("por_notificar", _siembra.CookieDeResponsable); // T491 (FR-303): solo mesa de partes notifica
+        await SinPermisoEnLaBandejaAsync("por_notificar", cookieDeOtro);
         await SinPermisoEnLaBandejaAsync("por_notificar", _cookieDeDirector);
 
         Assert.Equal(HttpStatusCode.OK, (await NotificarAsync(expediente, version)).StatusCode);
 
         Assert.Empty(await _siembra.BandejaAsync("por_notificar"));
         Assert.Contains(expediente, await _siembra.BandejaAsync("notificados"));
-        Assert.Contains(expediente, await _siembra.BandejaAsync("notificados", _siembra.CookieDeResponsable));
-        Assert.DoesNotContain(expediente, await _siembra.BandejaAsync("notificados", cookieDeOtro));
+        await SinPermisoEnLaBandejaAsync("notificados", _siembra.CookieDeResponsable);
+        await SinPermisoEnLaBandejaAsync("notificados", cookieDeOtro);
         await SinPermisoEnLaBandejaAsync("notificados", _cookieDeDirector);
     }
 
