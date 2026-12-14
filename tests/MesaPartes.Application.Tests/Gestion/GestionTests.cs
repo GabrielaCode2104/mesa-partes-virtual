@@ -475,7 +475,7 @@ public sealed class GestionTests
         {
             Assert.Equal(PlantillasDeGestion.ExpedienteObservado, mensaje.Plantilla);
             Assert.Equal("2026-000007", mensaje.Parametros["numero"]);
-            Assert.Equal("07/09/2026 8:00", mensaje.Parametros["surte_efecto"]);
+            Assert.Equal("07/09/2026 8:00 a. m.", mensaje.Parametros["surte_efecto"]);
             Assert.DoesNotContain("no está firmada", string.Join(' ', mensaje.Parametros.Values), StringComparison.Ordinal);
         }
 

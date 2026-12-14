@@ -89,6 +89,5 @@ public sealed class RecalculoDePlazos(
         return cambiados;
     }
 
-    private static string Fecha(DateTimeOffset instante)
-        => CalendarioDeLima.HoraDeLima(instante).ToString("dd/MM/yyyy H:mm", CultureInfo.InvariantCulture);
+    private static string Fecha(DateTimeOffset instante) => Compartido.FormatoDeFechas.FechaYHora(instante);
 }

@@ -689,9 +689,9 @@ public sealed class ServicioDeGestion(
     private string? CelularParaAvisos(ExpedienteParaGestion datos)
         => _mensajeria.SmsEncendido && !string.IsNullOrWhiteSpace(datos.CelularDelSolicitante) ? datos.CelularDelSolicitante : null;
 
-    /// <summary>Fecha y hora de efecto en Lima para el texto de los avisos, por ejemplo <c>07/09/2026 8:00</c>.</summary>
+    /// <summary>Fecha y hora de efecto en Lima para el texto de los avisos, por ejemplo <c>07/09/2026 8:00 a. m.</c> (T480).</summary>
     private static string SurteEfectoDelAviso(NotificacionDeCasilla notificacion)
-        => CalendarioDeLima.HoraDeLima(notificacion.SurteEfectoEn).ToString("dd/MM/yyyy H:mm", CultureInfo.InvariantCulture);
+        => Compartido.FormatoDeFechas.FechaYHora(notificacion.SurteEfectoEn);
 
     /// <summary>
     /// Constancia de notificación (FR-244, enmienda 20): emitida al depositar, con la fecha de efecto en su contenido y la

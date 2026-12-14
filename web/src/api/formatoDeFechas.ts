@@ -28,11 +28,25 @@ export function fechaDeLima(instante: string | Date): string {
   return `${dia}/${mes}/${anio}`
 }
 
+/** «3:27 p. m.», una hora de pared en reloj de 24 horas, con espacios normales. */
+function aReloj12(hora: number, minutos: string): string {
+  const enDoce = hora % 12 === 0 ? 12 : hora % 12
+  return `${enDoce}:${minutos} ${hora < 12 ? 'a. m.' : 'p. m.'}`
+}
+
 /** «3:27 p. m.», la hora de un instante en la hora de Lima, con espacios normales. */
 export function horaDeLima(instante: string | Date): string {
   const { hora, minutos } = partesDeLima(instante)
-  const enDoce = hora % 12 === 0 ? 12 : hora % 12
-  return `${enDoce}:${minutos} ${hora < 12 ? 'a. m.' : 'p. m.'}`
+  return aReloj12(hora, minutos)
+}
+
+/**
+ * «7:30 a. m.», una hora del día que llega como `HH:mm` o `HH:mm:ss` (la apertura o el cierre del horario de atención). Es una hora
+ * de pared de la institución, no un instante, así que no se convierte de zona.
+ */
+export function horaDelDia(texto: string): string {
+  const [horas = '0', minutos = '00'] = texto.split(':')
+  return aReloj12(Number(horas), minutos.slice(0, 2))
 }
 
 /** «03/12/2026 a las 3:27 p. m.», en la hora de Lima. */

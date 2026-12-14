@@ -186,7 +186,7 @@ public sealed class NotificarTests
         {
             Assert.Equal(["numero", "surte_efecto"], aviso.Parametros.Keys.Order());
             Assert.Equal("2026-000123", aviso.Parametros["numero"]);
-            Assert.Equal("02/09/2026 10:00", aviso.Parametros["surte_efecto"]);
+            Assert.Equal("02/09/2026 10:00 a. m.", aviso.Parametros["surte_efecto"]);
             Assert.DoesNotContain(aviso.Parametros.Values, v => v.Contains("deneg", StringComparison.OrdinalIgnoreCase)
                 || v.Contains("aprob", StringComparison.OrdinalIgnoreCase) || v.Contains("notas", StringComparison.OrdinalIgnoreCase)
                 || v.Contains("Rosa", StringComparison.Ordinal));
@@ -265,7 +265,7 @@ public sealed class NotificarTests
         var notificacion = Assert.Single(_repositorio.Notificaciones, n => n.Tipo == TipoDeNotificacion.Respuesta);
         Assert.Equal(Lima(4, 18, 40), notificacion.DepositadaEn);
         Assert.Equal(Lima(7, 8), notificacion.SurteEfectoEn);
-        Assert.All(Avisos(), aviso => Assert.Equal("07/09/2026 8:00", aviso.Parametros["surte_efecto"]));
+        Assert.All(Avisos(), aviso => Assert.Equal("07/09/2026 8:00 a. m.", aviso.Parametros["surte_efecto"]));
     }
 
     [Fact]

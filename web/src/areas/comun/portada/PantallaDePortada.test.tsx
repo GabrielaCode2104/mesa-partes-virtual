@@ -82,8 +82,8 @@ describe('PantallaDePortada', () => {
     ])
     mostrar({ ...INSTITUCION, horario: [...tramos, { diaSemana: 6, horaApertura: '09:00', horaCierre: '12:00' }] })
 
-    expect(await screen.findByText('Lunes a viernes: 8:00 a 13:00 y 14:00 a 17:00')).toBeInTheDocument()
-    expect(screen.getByText('Sábado: 9:00 a 12:00')).toBeInTheDocument()
+    expect(await screen.findByText('Lunes a viernes: 8:00 a. m. a 1:00 p. m. y 2:00 p. m. a 5:00 p. m.')).toBeInTheDocument()
+    expect(screen.getByText('Sábado: 9:00 a. m. a 12:00 p. m.')).toBeInTheDocument()
     expect(screen.getByText('Horario de atención')).toBeInTheDocument()
   })
 

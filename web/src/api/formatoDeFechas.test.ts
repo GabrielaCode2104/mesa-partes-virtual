@@ -1,7 +1,22 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { fechaDeLima, fechaDelDia, fechaYHoraDeLima, horaDeLima } from './formatoDeFechas'
+import { fechaDeLima, fechaDelDia, fechaYHoraDeLima, horaDeLima, horaDelDia } from './formatoDeFechas'
+
+describe('horaDelDia (T480)', () => {
+  it.each([
+    ['07:30', '7:30 a. m.'],
+    ['07:30:00', '7:30 a. m.'],
+    ['13:30', '1:30 p. m.'],
+    ['17:00', '5:00 p. m.'],
+    ['12:00', '12:00 p. m.'],
+    ['00:05', '12:05 a. m.'],
+    ['23:59', '11:59 p. m.'],
+  ])('la hora %s se escribe %s', (texto, esperado) => {
+    expect(horaDelDia(texto)).toBe(esperado)
+    expect(horaDelDia(texto)).not.toMatch(/[  ]/)
+  })
+})
 
 /*
  * RNF-29 b (T373, observación 11): las fechas se escriben `dd/mm/aaaa`, las horas van sin cero inicial y con «a. m.» o «p. m.», y

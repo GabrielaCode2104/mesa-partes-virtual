@@ -168,7 +168,7 @@ describe('PantallaDePersonal', () => {
   it('resume el horario y los próximos días inhábiles (pantalla 7)', async () => {
     mostrar()
 
-    expect(await screen.findByText('Lunes a viernes: 7:30 a 13:30')).toBeInTheDocument()
+    expect(await screen.findByText('Lunes a viernes: 7:30 a. m. a 1:30 p. m.')).toBeInTheDocument()
     expect(screen.getByText('08/12/2099 · Inmaculada Concepción')).toBeInTheDocument()
     expect(screen.getByText('25/12/2099 · Navidad')).toBeInTheDocument()
     expect(screen.queryByText(/Año Nuevo/)).not.toBeInTheDocument()

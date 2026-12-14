@@ -69,7 +69,7 @@ public sealed class NotificacionesDeCasillaTests(AccesorioPostgres postgres) : I
             Assert.NotNull(m.PublicadoEn);
             var parametros = JsonSerializer.Deserialize<Dictionary<string, string>>(m.ParametrosEnClaro!)!;
             Assert.Equal(numero, parametros["numero"]);
-            Assert.Equal("01/12/2026 8:00", parametros["surte_efecto"]);
+            Assert.Equal("01/12/2026 8:00 a. m.", parametros["surte_efecto"]);
             Assert.DoesNotContain("firma", m.ParametrosEnClaro!, StringComparison.Ordinal);
         });
     }
