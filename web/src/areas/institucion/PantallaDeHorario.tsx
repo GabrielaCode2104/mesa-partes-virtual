@@ -75,6 +75,14 @@ function ErrorAlGuardar({ error }: { error: unknown }) {
   )
 }
 
+/** «sábado y domingo», «lunes, sábado y domingo»: los días en minúscula unidos como se leen. */
+function listaDeDias(nombres: readonly string[]): string {
+  if (nombres.length <= 1) {
+    return nombres.join('')
+  }
+  return `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1] ?? ''}`
+}
+
 function ordinal(numero: number): string {
   return ORDINALES[numero - 1] ?? `tramo ${numero}`
 }
@@ -204,6 +212,8 @@ function EditorDeHorario({ cliente, inicial }: { cliente: typeof clienteDeApi; i
   const [mensajeDelCliente, setMensajeDelCliente] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const [guardado, setGuardado] = useState(false)
+  const [confirmando, setConfirmando] = useState(false)
+  const diasSinMarcar = dias.flatMap((dia, indice) => (dia.atiende ? [] : [DIAS_DE_LA_SEMANA[indice] ?? '']))
 
   const guardar = useMutation({
     mutationFn: () => resolver(cliente.PUT('/admin/horario', { body: { tramos: aTramos(dias) } })),
@@ -216,6 +226,7 @@ function EditorDeHorario({ cliente, inicial }: { cliente: typeof clienteDeApi; i
 
   function cambiarDia(indice: number, cambio: (dia: DiaEditable) => DiaEditable) {
     setAviso(null)
+    setConfirmando(false)
     setDias((actuales) => actuales.map((dia, i) => (i === indice ? cambio(dia) : dia)))
   }
 
@@ -250,10 +261,17 @@ function EditorDeHorario({ cliente, inicial }: { cliente: typeof clienteDeApi; i
     }
     setConError(false)
     setMensajeDelCliente(null)
+    // T509 (FR-322): con algún día sin marcar se pide confirmar antes de enviar, porque ese día quedará sin atención.
+    if (!confirmando && dias.some((dia) => !dia.atiende)) {
+      setConfirmando(true)
+      return
+    }
+    setConfirmando(false)
     guardar.mutate()
   }
 
   function descartar() {
+    setConfirmando(false)
     setDias(base)
     setConError(false)
     setMensajeDelCliente(null)
@@ -358,14 +376,31 @@ function EditorDeHorario({ cliente, inicial }: { cliente: typeof clienteDeApi; i
           </tbody>
         </table>
       </div>
-      <div className="flex flex-wrap gap-3">
-        <Boton type="submit" cargando={guardar.isPending}>
-          {guardar.isPending ? 'Guardando…' : 'Guardar horario'}
-        </Boton>
-        <Boton variante="secundario" onClick={descartar}>
-          Descartar cambios
-        </Boton>
-      </div>
+      {confirmando ? (
+        <div className="flex flex-col gap-3">
+          <Aviso>
+            <p className="font-semibold">Los días sin marcar quedarán sin atención</p>
+            <p>{`Sin atención ${listaDeDias(diasSinMarcar)}. Los expedientes no correrán plazos esos días. ¿Desea guardar así el horario?`}</p>
+          </Aviso>
+          <div className="flex flex-wrap gap-3">
+            <Boton type="submit" cargando={guardar.isPending}>
+              Guardar de todos modos
+            </Boton>
+            <Boton variante="secundario" onClick={() => setConfirmando(false)}>
+              Revisar el horario
+            </Boton>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-3">
+          <Boton type="submit" cargando={guardar.isPending}>
+            {guardar.isPending ? 'Guardando…' : 'Guardar horario'}
+          </Boton>
+          <Boton variante="secundario" onClick={descartar}>
+            Descartar cambios
+          </Boton>
+        </div>
+      )}
     </form>
   )
 }

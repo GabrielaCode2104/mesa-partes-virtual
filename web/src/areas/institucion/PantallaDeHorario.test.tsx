@@ -24,6 +24,77 @@ function mostrar(respuestas: Parameters<typeof simularApi>[0] = {}, tramos = LUN
   return api
 }
 
+const TODOS_LOS_DIAS = [1, 2, 3, 4, 5, 6, 7].map((diaSemana) => ({ diaSemana, horaApertura: '07:30', horaCierre: '13:30' }))
+
+/** Guarda confirmando la advertencia de los días sin marcar (T509), que aparece cuando falta marcar algún día. */
+async function guardarConfirmando(usuario: ReturnType<typeof userEvent.setup>) {
+  await usuario.click(await screen.findByRole('button', { name: 'Guardar horario' }))
+  await usuario.click(await screen.findByRole('button', { name: 'Guardar de todos modos' }))
+}
+
+/** T509 (enmienda 32, FR-322, FR-264): guardar con días sin marcar advierte antes de enviar. */
+describe('PantallaDeHorario: advertencia de los días sin marcar (T509)', () => {
+  it('con días sin marcar advierte, nombra los días y no envía nada hasta confirmar', async () => {
+    const usuario = userEvent.setup()
+    const api = mostrar()
+
+    await usuario.click(await screen.findByRole('button', { name: 'Guardar horario' }))
+
+    expect(await screen.findByText('Los días sin marcar quedarán sin atención')).toBeInTheDocument()
+    expect(screen.getByText(/sábado y domingo/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Guardar de todos modos' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Revisar el horario' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Guardar horario' })).not.toBeInTheDocument()
+    expect(api.veces(GUARDAR)).toBe(0)
+  })
+
+  it('«Guardar de todos modos» guarda el horario', async () => {
+    const usuario = userEvent.setup()
+    const api = mostrar()
+
+    await guardarConfirmando(usuario)
+
+    await waitFor(() => expect(api.veces(GUARDAR)).toBe(1))
+    expect(await screen.findByText(/Horario guardado/)).toBeInTheDocument()
+    expect(screen.queryByText('Los días sin marcar quedarán sin atención')).not.toBeInTheDocument()
+  })
+
+  it('«Revisar el horario» vuelve al formulario sin guardar y conserva lo marcado', async () => {
+    const usuario = userEvent.setup()
+    const api = mostrar()
+    await usuario.click(await screen.findByRole('button', { name: 'Guardar horario' }))
+
+    await usuario.click(await screen.findByRole('button', { name: 'Revisar el horario' }))
+
+    expect(screen.getByRole('button', { name: 'Guardar horario' })).toBeInTheDocument()
+    expect(screen.queryByText('Los días sin marcar quedarán sin atención')).not.toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Atiende el lunes' })).toBeChecked()
+    expect(api.veces(GUARDAR)).toBe(0)
+  })
+
+  it('con todos los días marcados no advierte y guarda directo', async () => {
+    const usuario = userEvent.setup()
+    const api = mostrar({}, TODOS_LOS_DIAS)
+
+    await usuario.click(await screen.findByRole('button', { name: 'Guardar horario' }))
+
+    await waitFor(() => expect(api.veces(GUARDAR)).toBe(1))
+    expect(screen.queryByText('Los días sin marcar quedarán sin atención')).not.toBeInTheDocument()
+  })
+
+  it('si el horario tiene un error, muestra el error y no la advertencia', async () => {
+    const usuario = userEvent.setup()
+    mostrar()
+    await screen.findByLabelText('Cierre del primer tramo del miércoles')
+    fireEvent.change(screen.getByLabelText('Cierre del primer tramo del miércoles'), { target: { value: '07:00' } })
+
+    await usuario.click(screen.getByRole('button', { name: 'Guardar horario' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('el cierre debe ser posterior a la apertura')
+    expect(screen.queryByText('Los días sin marcar quedarán sin atención')).not.toBeInTheDocument()
+  })
+})
+
 /** Pantalla 26 (T126, T170, FR-030): horario de atención por día, con uno o varios tramos de apertura y cierre. */
 describe('PantallaDeHorario', () => {
   it('muestra los siete días: los de atención marcados y los demás con sus horas deshabilitadas', async () => {
@@ -53,7 +124,7 @@ describe('PantallaDeHorario', () => {
     fireEvent.change(screen.getByLabelText('Cierre del primer tramo del sábado'), { target: { value: '12:00' } })
     await usuario.click(screen.getByRole('checkbox', { name: 'Atiende el viernes' }))
 
-    await usuario.click(screen.getByRole('button', { name: 'Guardar horario' }))
+    await guardarConfirmando(usuario)
 
     expect(await screen.findByRole('status')).toHaveTextContent('Horario guardado. Los cambios quedan registrados en la auditoría.')
     expect(await api.cuerpoDe(GUARDAR)).toEqual({
@@ -88,7 +159,7 @@ describe('PantallaDeHorario', () => {
     mostrar({ [GUARDAR]: () => problema(422, 'horario_invalido') })
     await usuario.click(await screen.findByRole('checkbox', { name: 'Atiende el sábado' }))
 
-    await usuario.click(screen.getByRole('button', { name: 'Guardar horario' }))
+    await guardarConfirmando(usuario)
 
     expect(await screen.findByRole('alert')).toHaveTextContent('El horario no es válido. Revise que los tramos no se solapen')
     // Regla única al guardar (RNF-27 b, enmienda 7): pantalla de configuración sin lista; con el error conserva lo marcado.
@@ -118,7 +189,7 @@ describe('PantallaDeHorario', () => {
       mostrar({ [GUARDAR]: CONFLICTO }, [{ diaSemana: 1, horaApertura: '08:00', horaCierre: '13:00' }]) // al desmarcar el lunes queda vacío
 
       await usuario.click(await screen.findByRole('checkbox', { name: 'Atiende el lunes' }))
-      await usuario.click(screen.getByRole('button', { name: 'Guardar horario' }))
+      await guardarConfirmando(usuario)
 
       const aviso = await screen.findByRole('alert')
       expect(aviso).toHaveTextContent('No se puede dejar a la institución sin horario de atención mientras tenga trámites activos')
@@ -132,7 +203,7 @@ describe('PantallaDeHorario', () => {
       mostrar({ [GUARDAR]: CONFLICTO }, [{ diaSemana: 1, horaApertura: '08:00', horaCierre: '13:00' }]) // al desmarcar el lunes queda vacío
 
       await usuario.click(await screen.findByRole('checkbox', { name: 'Atiende el lunes' }))
-      await usuario.click(screen.getByRole('button', { name: 'Guardar horario' }))
+      await guardarConfirmando(usuario)
 
       expect(await screen.findByRole('link', { name: 'Ir a Trámites para desactivarlos' })).toHaveAttribute('href', '/institucion/tramites')
     })
@@ -170,7 +241,7 @@ describe('PantallaDeHorario', () => {
       const usuario = userEvent.setup()
       const api = mostrar({}, CON_REFRIGERIO)
 
-      await usuario.click(await screen.findByRole('button', { name: 'Guardar horario' }))
+      await guardarConfirmando(usuario)
 
       await waitFor(() => expect(api.veces(GUARDAR)).toBe(1))
       expect(await api.cuerpoDe(GUARDAR)).toEqual({ tramos: CON_REFRIGERIO })
@@ -184,7 +255,7 @@ describe('PantallaDeHorario', () => {
       expect(screen.getByLabelText('Apertura del segundo tramo del lunes')).toHaveValue('14:00')
       fireEvent.change(screen.getByLabelText('Cierre del primer tramo del lunes'), { target: { value: '13:00' } })
       fireEvent.change(screen.getByLabelText('Cierre del segundo tramo del lunes'), { target: { value: '17:00' } })
-      await usuario.click(screen.getByRole('button', { name: 'Guardar horario' }))
+      await guardarConfirmando(usuario)
 
       await waitFor(() => expect(api.veces(GUARDAR)).toBe(1))
       const cuerpo = (await api.cuerpoDe(GUARDAR)) as { tramos: { diaSemana: number; horaApertura: string; horaCierre: string }[] }
@@ -203,7 +274,7 @@ describe('PantallaDeHorario', () => {
 
       expect(screen.queryByLabelText('Apertura del segundo tramo del lunes')).toBeNull()
       expect(screen.getByRole('button', { name: 'Quitar el primer tramo del lunes' })).toBeDisabled()
-      await usuario.click(screen.getByRole('button', { name: 'Guardar horario' }))
+      await guardarConfirmando(usuario)
       await waitFor(() => expect(api.veces(GUARDAR)).toBe(1))
       const cuerpo = (await api.cuerpoDe(GUARDAR)) as { tramos: { diaSemana: number }[] }
       expect(cuerpo.tramos.filter((tramo) => tramo.diaSemana === 1)).toHaveLength(1)
@@ -270,7 +341,7 @@ describe('PantallaDeHorario', () => {
       await screen.findByLabelText('Apertura del segundo tramo del lunes')
       fireEvent.change(screen.getByLabelText('Apertura del segundo tramo del lunes'), { target: { value: '13:00' } })
 
-      await usuario.click(screen.getByRole('button', { name: 'Guardar horario' }))
+      await guardarConfirmando(usuario)
 
       await waitFor(() => expect(api.veces(GUARDAR)).toBe(1))
     })
@@ -291,7 +362,7 @@ describe('PantallaDeHorario', () => {
       expect(screen.getByLabelText('Apertura del segundo tramo del martes')).toHaveValue('14:00')
       expect(screen.getByLabelText('Cierre del primer tramo del miércoles')).toHaveValue('13:00')
       expect(screen.queryByLabelText('Apertura del segundo tramo del jueves')).toBeNull()
-      await usuario.click(screen.getByRole('button', { name: 'Guardar horario' }))
+      await guardarConfirmando(usuario)
       await waitFor(() => expect(api.veces(GUARDAR)).toBe(1))
       expect(await api.cuerpoDe(GUARDAR)).toEqual({
         tramos: [1, 2, 3].flatMap((diaSemana) => [
