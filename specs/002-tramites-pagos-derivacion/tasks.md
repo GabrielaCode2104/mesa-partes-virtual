@@ -787,6 +787,12 @@ La decisión está en `spec.md`, sesión 2026-12-13 (enmienda 26), en `plan.md` 
 
 **Punto de control de la enmienda 26**: pruebas afectadas en verde, solución compilada sin advertencias y la guía con los remitentes reales.
 
+### Ajustes del despliegue realizado (enmienda 24, P160)
+
+La decisión está en `spec.md`, sesión 2026-12-13 (enmienda 24, «Ajustes del despliegue realizado») y en `research.md`, R-227. La convivencia con el laboratorio (dominio raíz y `www` fuera del Worker) y el TLS mínimo 1.2 de `static` son configuración de los paneles, ya hecha en T088 y T457.
+
+- [ ] T462 [US2] (P160) El Worker solo se alcanza por el dominio propio: `workers_dev = false` y `preview_urls = false` en `web/worker/wrangler.toml`, con el motivo en un comentario. Actualizar `docs/despliegue-render.md` (Cloudflare, Worker y DNS): las rutas de `www` y `static` sin Worker para convivir con el laboratorio de la raíz, el TLS mínimo 1.2 de `static` y que, al volver a desplegar, la dirección `*.workers.dev` y las de vista previa dejan de responder. Sin código ni lógica de negocio nuevos, así que no hay pruebas en rojo; verificación: `wrangler deploy --dry-run` acepta la configuración y las pruebas del Worker siguen en verde. Cubre: R-01, R-227. Archivos: `web/worker/wrangler.toml`, `docs/despliegue-render.md`.
+
 ---
 
 ## Dependencias entre cortes y entre tareas
