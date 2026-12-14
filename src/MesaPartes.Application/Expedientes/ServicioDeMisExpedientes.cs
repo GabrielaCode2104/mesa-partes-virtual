@@ -28,8 +28,12 @@ public sealed class ServicioDeMisExpedientes(
     private static readonly ErrorDeDominio ConstanciaNoExiste = ErrorDeDominio.NoEncontrado("no_encontrado", "La constancia no existe.");
     private static readonly ErrorDeDominio DocumentoNoExiste = ErrorDeDominio.NoEncontrado("no_encontrado", "El documento no existe.");
 
-    /// <summary>Roles del personal que ven todos los documentos de la institución mientras llega la regla por bandeja (corte 4).</summary>
-    private static readonly string[] PersonalConAcceso = [Roles.MesaDePartes, Roles.Director];
+    /// <summary>
+    /// Roles del personal de gestión que abren los documentos de esta ruta (T485, enmienda 32, R-234). Faltaba el responsable de
+    /// área, que recibía <c>no_encontrado</c> al abrir un documento del administrado con el expediente ya tomado. La regla fina
+    /// del legajo (FR-308) la aplica la ruta de gestión; esta ruta conserva el acceso de los tres roles de gestión.
+    /// </summary>
+    private static readonly string[] PersonalConAcceso = [Roles.MesaDePartes, Roles.Director, Roles.ResponsableDeArea];
 
     public async Task<PaginaDeMisExpedientes> ListarAsync(Guid solicitanteId, int pagina, CancellationToken cancelacion)
     {
@@ -265,7 +269,7 @@ public sealed class ServicioDeMisExpedientes(
         return ids.Count == 0 ? new Dictionary<Guid, Pago>() : await repositorio.PagosAsync(ids, cancelacion);
     }
 
-    private static string TipoDeContenido(string tipoCorto) => tipoCorto switch
+    internal static string TipoDeContenido(string tipoCorto) => tipoCorto switch
     {
         "pdf" => "application/pdf",
         "jpeg" => "image/jpeg",

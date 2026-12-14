@@ -45,6 +45,26 @@ public sealed class GestionController(IGestion gestion) : ControllerBase
     public async Task<IActionResult> Obtener(Guid expedienteId, CancellationToken cancelacion)
         => Responder(await gestion.ObtenerAsync(UsuarioId, Rol, expedienteId, cancelacion));
 
+    /// <summary>
+    /// Documento del legajo descifrado como descarga (enmienda 32, FR-308, FR-310, T485): nunca se muestra en línea ni se guarda en
+    /// caché. Lo abre quien ve el legajo; sin acceso es <c>403</c> y un documento que no existe en la institución, <c>404</c>.
+    /// </summary>
+    [HttpGet("expedientes/{expedienteId:guid}/documentos/{documentoId:guid}/contenido")]
+    public async Task<IActionResult> AbrirDocumento(Guid expedienteId, Guid documentoId, CancellationToken cancelacion)
+    {
+        var resultado = await gestion.AbrirDocumentoDelLegajoAsync(
+            UsuarioId, Rol, expedienteId, documentoId, HttpContext.Connection.RemoteIpAddress?.ToString(), cancelacion);
+        if (resultado.EsFallo)
+        {
+            return RespuestasDeError.De(resultado.Error!);
+        }
+
+        Response.Headers.XContentTypeOptions = "nosniff";
+        Response.Headers.CacheControl = "no-store";
+        var documento = resultado.Valor;
+        return File(documento.Contenido, documento.TipoDeContenido, documento.NombreDeArchivo);
+    }
+
     [HttpPost("expedientes/{expedienteId:guid}/verificar-y-derivar")]
     public async Task<IActionResult> VerificarYDerivar(Guid expedienteId, [FromBody] VerificarYDerivarSolicitud solicitud, CancellationToken cancelacion)
     {

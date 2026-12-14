@@ -115,6 +115,13 @@ public interface IGestion
 
     Task<Resultado<ExpedienteDeGestionVista>> ObtenerAsync(Guid usuarioId, string rol, Guid expedienteId, CancellationToken cancelacion);
 
+    /// <summary>
+    /// Abre un documento del legajo del expediente (enmienda 32, FR-308, FR-310): del administrado, interno o resultado. Responde
+    /// <c>sin_permiso</c> si la persona no ve el legajo y <c>no_encontrado</c> si el documento no existe en la institución.
+    /// </summary>
+    Task<Resultado<Expedientes.DocumentoDescargado>> AbrirDocumentoDelLegajoAsync(
+        Guid usuarioId, string rol, Guid expedienteId, Guid documentoId, string? direccionIp, CancellationToken cancelacion);
+
     Task<Resultado<ExpedienteDeGestionVista>> VerificarYDerivarAsync(
         Guid usuarioId, string rol, Guid expedienteId, EntradaVerificarYDerivar entrada, CancellationToken cancelacion);
 

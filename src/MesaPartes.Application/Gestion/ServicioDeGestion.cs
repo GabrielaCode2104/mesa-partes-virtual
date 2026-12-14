@@ -118,6 +118,43 @@ public sealed class ServicioDeGestion(
             : await VistaAsync(preparado.Valor.Actor, preparado.Valor.Datos, cancelacion);
     }
 
+    public async Task<Resultado<Expedientes.DocumentoDescargado>> AbrirDocumentoDelLegajoAsync(
+        Guid usuarioId, string rol, Guid expedienteId, Guid documentoId, string? direccionIp, CancellationToken cancelacion)
+    {
+        var preparado = await PrepararAsync(usuarioId, rol, expedienteId, cancelacion);
+        if (preparado.EsFallo)
+        {
+            return Resultado.Fallo<Expedientes.DocumentoDescargado>(preparado.Error!);
+        }
+
+        var (actor, datos) = preparado.Valor;
+        var hojaDeRuta = await repositorio.HojaDeRutaAsync(expedienteId, cancelacion);
+        if (!AccesoAlLegajo.Puede(actor, datos.Expediente, [.. hojaDeRuta]))
+        {
+            return Resultado.Fallo<Expedientes.DocumentoDescargado>(SinPermiso);
+        }
+
+        var adjuntos = await repositorio.AdjuntosDelExpedienteAsync(expedienteId, [documentoId], cancelacion);
+        var adjunto = adjuntos.Count > 0 ? adjuntos[0] : null;
+        var contenido = adjunto is null ? null : await almacen.LeerAsync(contexto.InstitucionId, adjunto.Id, adjunto.ClaveObjeto, cancelacion);
+        if (adjunto is null || contenido is null)
+        {
+            return Resultado.Fallo<Expedientes.DocumentoDescargado>(ErrorDeDominio.NoEncontrado("no_encontrado", "El documento no existe."));
+        }
+
+        auditoria.Registrar(new SolicitudDeAuditoria(CatalogoDeAcciones.AdjuntoDescargado, ResultadoDeAuditoria.Exito)
+        {
+            ActorUsuarioId = actor.Id,
+            ActorRol = actor.Rol,
+            EntidadTipo = EntidadAdjunto,
+            EntidadId = adjunto.Id,
+            DireccionIp = direccionIp,
+        });
+        await repositorio.GuardarCambiosAsync(cancelacion);
+        return Resultado.Exito(new Expedientes.DocumentoDescargado(
+            contenido, Expedientes.ServicioDeMisExpedientes.TipoDeContenido(adjunto.TipoContenido), adjunto.NombreOriginalEnClaro ?? "documento"));
+    }
+
     public Task<Resultado<ExpedienteDeGestionVista>> VerificarYDerivarAsync(
         Guid usuarioId, string rol, Guid expedienteId, EntradaVerificarYDerivar entrada, CancellationToken cancelacion)
     {

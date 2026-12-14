@@ -188,6 +188,35 @@ public sealed class GestionEndpointsTests(AccesorioPostgres postgres) : IAsyncLi
 
     // ---------- bandejas y permisos por rol ----------
 
+    /// <summary>T485 (enmienda 32, FR-308, FR-310, R-234): el 404 que recibía Secretaría académica al abrir la solicitud del administrado.</summary>
+    [Fact]
+    public async Task El_personal_abre_los_documentos_del_legajo_segun_su_area_y_el_resto_recibe_403()
+    {
+        var expediente = await PresentarAsync(_cookieDeRosa);
+        Assert.Equal(HttpStatusCode.OK, (await VerificarYDerivarAsync(expediente)).StatusCode);
+        var documento = (await ExpedienteAsync(expediente)).GetProperty("adjuntos").EnumerateArray().First().GetProperty("id").GetGuid();
+        var ruta = $"/gestion/expedientes/{expediente}/documentos/{documento}/contenido";
+
+        var deLaResponsable = await _escenario.PedirAsync(HttpMethod.Get, ruta, Sub, cookie: _cookieDeResponsable);
+        var rutaDelAdministrado = await _escenario.PedirAsync(
+            HttpMethod.Get, $"/expedientes/{expediente}/adjuntos/{documento}/contenido", Sub, cookie: _cookieDeResponsable);
+        var deMesa = await _escenario.PedirAsync(HttpMethod.Get, ruta, Sub, cookie: _cookieDeMesa);
+        var delDirector = await _escenario.PedirAsync(HttpMethod.Get, ruta, Sub, cookie: _cookieDeDirector);
+        var deLaOtra = await _escenario.PedirAsync(HttpMethod.Get, ruta, Sub, cookie: _cookieDeOtraResponsable);
+        var inexistente = await _escenario.PedirAsync(
+            HttpMethod.Get, $"/gestion/expedientes/{expediente}/documentos/{Guid.NewGuid()}/contenido", Sub, cookie: _cookieDeResponsable);
+
+        Assert.Equal(HttpStatusCode.OK, deLaResponsable.StatusCode);
+        Assert.Equal(Pdf, await deLaResponsable.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("nosniff", deLaResponsable.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.Equal(HttpStatusCode.OK, rutaDelAdministrado.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, deMesa.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, delDirector.StatusCode); // su área no tiene el expediente ni está en la ruta y aún no está para aprobación
+        Assert.Equal(HttpStatusCode.Forbidden, deLaOtra.StatusCode);
+        Assert.Equal("sin_permiso", await CodigoAsync(deLaOtra));
+        Assert.Equal(HttpStatusCode.NotFound, inexistente.StatusCode);
+    }
+
     [Fact]
     public async Task Cada_rol_ve_su_bandeja_y_otra_vista_es_403_sin_permiso()
     {
