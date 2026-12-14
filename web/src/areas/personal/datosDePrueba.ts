@@ -32,7 +32,7 @@ export function cuenta(rol: RolDelPersonal) {
     nombres: 'Lucía Ayala Pariona',
     areaNombre: rol === 'mesa_partes' ? 'Mesa de partes' : rol === 'director' ? 'Dirección' : 'Secretaría',
     correoEnmascarado: 'l•••@ejemplo.pe',
-    celularEnmascarado: '9•••••321',
+    // Enmienda 30: el personal no tiene celular.
     segundoFactorActivo: true,
     roles: [rol],
   }
@@ -235,14 +235,17 @@ export function expedienteResuelto(cambios: Record<string, unknown> = {}) {
 
 /**
  * A dónde irán los avisos y cuándo surtiría efecto la notificación si se hiciera ahora (enmienda 23, FR-305). Dentro del horario surte
- * efecto el jueves 04/12/2026 a las 11:40 a. m.; fuera del horario, el lunes 07/12/2026 a las 8:00 a. m.
+ * efecto el jueves 04/12/2026 a las 11:40 a. m.; fuera del horario, el lunes 07/12/2026 a las 8:00 a. m. Con el canal SMS apagado
+ * (el valor por defecto, enmienda 30) la API no anuncia el celular.
  */
 export const NOTIFICACION_PREVISTA = {
   correoOculto: 'r•••••@correo.com',
-  celularOculto: '9•• ••• 123',
   surteEfectoEn: '2026-12-04T16:40:00Z',
   dentroDelHorario: true,
 }
+
+/** La misma vista previa con el canal SMS encendido y un celular verificado. */
+export const NOTIFICACION_PREVISTA_CON_SMS = { ...NOTIFICACION_PREVISTA, celularOculto: '9•• ••• 123' }
 
 export const NOTIFICACION_PREVISTA_FUERA_DEL_HORARIO = {
   ...NOTIFICACION_PREVISTA,
@@ -259,7 +262,10 @@ export function expedienteParaNotificar(cambios: Record<string, unknown> = {}) {
   })
 }
 
-/** La notificación de la respuesta ya depositada, con su constancia y el estado de cada aviso (FR-305, FR-306). */
+/**
+ * La notificación de la respuesta ya depositada, con su constancia y el estado de cada aviso (FR-305, FR-306). Con el canal SMS
+ * apagado (enmienda 30) solo hay aviso por correo.
+ */
 export const NOTIFICACION = {
   depositadaEn: '2026-12-04T16:42:00Z',
   surteEfectoEn: '2026-12-04T16:42:00Z',
@@ -267,8 +273,10 @@ export const NOTIFICACION = {
   codigoConstancia: 'W9ZD-4HTE-M6QA',
   plazoConfirmacionHasta: '2026-12-11T16:42:00Z',
   avisoCorreo: 'pendiente',
-  avisoSms: 'pendiente',
 }
+
+/** La misma notificación con el canal SMS encendido y un celular verificado. */
+export const NOTIFICACION_CON_SMS = { ...NOTIFICACION, avisoSms: 'pendiente' }
 
 /** El expediente notificado: la respuesta está en la casilla del solicitante. */
 export function expedienteNotificado(cambios: Record<string, unknown> = {}) {

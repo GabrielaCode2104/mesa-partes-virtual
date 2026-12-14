@@ -156,7 +156,7 @@ export function useResolverExpediente(cliente: ClienteDeLaApi = clienteDeApi) {
 
 /**
  * Notifica la respuesta firmada en la casilla del solicitante (T447, enmienda 23, FR-248 a FR-250, FR-303, FR-304): deposita, emite la
- * constancia y deja los avisos de correo y SMS en la bandeja de salida.
+ * constancia y deja en la bandeja de salida el aviso por correo y, con el canal SMS encendido y un celular verificado, el del SMS.
  */
 export function useNotificarExpediente(cliente: ClienteDeLaApi = clienteDeApi) {
   const consultas = useQueryClient()

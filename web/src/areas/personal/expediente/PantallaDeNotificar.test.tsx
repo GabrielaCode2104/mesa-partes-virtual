@@ -9,7 +9,9 @@ import {
   expedienteParaNotificar,
   FIRMA,
   NOTIFICACION,
+  NOTIFICACION_CON_SMS,
   NOTIFICACION_PREVISTA,
+  NOTIFICACION_PREVISTA_CON_SMS,
   NOTIFICACION_PREVISTA_FUERA_DEL_HORARIO,
 } from '../datosDePrueba'
 import { enlaceDelDocumento } from './comunes'
@@ -119,24 +121,24 @@ describe('PantallaDeNotificar (pantalla 59)', () => {
       expect(horario).toHaveTextContent('El administrado tiene 5 días hábiles para confirmar la recepción. Su lectura se registra automáticamente.')
     })
 
-    it('muestra los dos avisos con el correo y el celular ocultos', async () => {
-      mostrar()
+    it('con el canal SMS encendido y un celular verificado muestra los dos avisos con el correo y el celular ocultos', async () => {
+      mostrar(() => expedienteParaNotificar({ notificacionPrevista: NOTIFICACION_PREVISTA_CON_SMS }))
 
       const avisos = await screen.findByRole('region', { name: 'Avisos al administrado' })
       expect(within(avisos).getAllByRole('listitem').map((aviso) => aviso.textContent)).toEqual([
-        `Correo a ${NOTIFICACION_PREVISTA.correoOculto}`,
-        `SMS al ${NOTIFICACION_PREVISTA.celularOculto}`,
+        `Correo a ${NOTIFICACION_PREVISTA_CON_SMS.correoOculto}`,
+        `SMS al ${NOTIFICACION_PREVISTA_CON_SMS.celularOculto}`,
       ])
       expect(avisos).toHaveTextContent('La Ley 31736 exige los dos avisos para que la notificación sea válida.')
     })
 
-    it('sin celular solo anuncia el correo y lo explica', async () => {
-      const { celularOculto: _celular, ...sinCelular } = NOTIFICACION_PREVISTA
-      mostrar(() => expedienteParaNotificar({ notificacionPrevista: sinCelular }))
+    it('sin celular anunciado dice que el aviso sale solo por correo, sin culpar al solicitante (enmienda 30)', async () => {
+      mostrar()
 
       const avisos = await screen.findByRole('region', { name: 'Avisos al administrado' })
       expect(within(avisos).getAllByRole('listitem').map((aviso) => aviso.textContent)).toEqual([`Correo a ${NOTIFICACION_PREVISTA.correoOculto}`])
-      expect(avisos).toHaveTextContent('El solicitante no registró un celular, así que solo se enviará el aviso por correo.')
+      expect(avisos).toHaveTextContent('El aviso se enviará solo por correo.')
+      expect(avisos).not.toHaveTextContent(/no registró|celular|SMS|Ley 31736/)
     })
 
     it('ofrece notificar como única acción principal y cancelar vuelve al expediente', async () => {
@@ -199,7 +201,6 @@ describe('PantallaDeNotificar (pantalla 59)', () => {
         ['Código', 'W9ZD-4HTE-M6QA'],
         ['Lectura del administrado', 'Aún sin leer. Se registrará automáticamente.'],
         ['Aviso por correo', 'Por enviar'],
-        ['Aviso por SMS', 'Por enviar'],
       ])
       expect(screen.queryByRole('button', { name: 'Notificar al administrado' })).not.toBeInTheDocument()
       expect(screen.getByRole('link', { name: 'Ver la hoja de ruta' })).toHaveAttribute('href', '/institucion/expedientes/e1')
@@ -209,7 +210,7 @@ describe('PantallaDeNotificar (pantalla 59)', () => {
     it('al abrir un expediente ya notificado muestra la notificación con la lectura y los avisos enviados', async () => {
       mostrar(() =>
         expedienteNotificado({
-          notificacion: { ...NOTIFICACION, primeraLecturaEn: '2026-12-04T17:05:00Z', avisoCorreo: 'enviado', avisoSms: 'enviado' },
+          notificacion: { ...NOTIFICACION_CON_SMS, primeraLecturaEn: '2026-12-04T17:05:00Z', avisoCorreo: 'enviado', avisoSms: 'enviado' },
         }),
       )
 
@@ -221,18 +222,18 @@ describe('PantallaDeNotificar (pantalla 59)', () => {
       expect(screen.queryByRole('button', { name: 'Notificar al administrado' })).not.toBeInTheDocument()
     })
 
-    it('sin celular la notificación no muestra el aviso por SMS', async () => {
-      const { avisoSms: _sms, ...sinSms } = NOTIFICACION
-      mostrar(() => expedienteNotificado({ notificacion: sinSms }))
+    it('sin aviso por SMS la notificación no lo muestra (canal apagado, enmienda 30)', async () => {
+      mostrar(() => expedienteNotificado({ notificacion: NOTIFICACION }))
 
       const constancia = await screen.findByRole('region', { name: 'Constancia de notificación' })
       expect(datosDe(constancia).map(([etiqueta]) => etiqueta)).not.toContain('Aviso por SMS')
+      expect(constancia).not.toHaveTextContent(/SMS/)
     })
   })
 
   describe('aviso no entregado', () => {
     it('un SMS fallido se explica, el depósito se mantiene y no hay botón para reintentar (FR-306)', async () => {
-      mostrar(() => expedienteNotificado({ notificacion: { ...NOTIFICACION, avisoCorreo: 'enviado', avisoSms: 'fallido' } }))
+      mostrar(() => expedienteNotificado({ notificacion: { ...NOTIFICACION_CON_SMS, avisoCorreo: 'enviado', avisoSms: 'fallido' } }))
 
       const aviso = await screen.findByText('Un aviso no se entregó')
       expect(aviso.parentElement).toHaveTextContent(
@@ -243,7 +244,7 @@ describe('PantallaDeNotificar (pantalla 59)', () => {
     })
 
     it('si fallan los dos avisos lo dice de los dos', async () => {
-      mostrar(() => expedienteNotificado({ notificacion: { ...NOTIFICACION, avisoCorreo: 'fallido', avisoSms: 'fallido' } }))
+      mostrar(() => expedienteNotificado({ notificacion: { ...NOTIFICACION_CON_SMS, avisoCorreo: 'fallido', avisoSms: 'fallido' } }))
 
       const aviso = await screen.findByText('Los avisos no se entregaron')
       expect(aviso.parentElement).toHaveTextContent('Los avisos por correo y por SMS no se pudieron entregar.')

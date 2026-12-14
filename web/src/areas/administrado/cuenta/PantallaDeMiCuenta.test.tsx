@@ -18,7 +18,7 @@ const CUENTA: Cuenta = {
   correoEnmascarado: 'm********@gmail.com',
   celularEnmascarado: '*** *** 321',
   correoVerificado: true,
-  celularVerificado: true,
+  celularVerificado: false,
   segundoFactorActivo: false,
   segundoFactorObligatorio: false,
   roles: ['administrado'],
@@ -59,6 +59,24 @@ describe('PantallaDeMiCuenta: mis datos', () => {
     expect(within(datos).getByText('*** *** 321')).toBeInTheDocument()
     expect(within(datos).queryByRole('textbox')).toBeNull()
     expect(within(datos).queryByRole('button')).toBeNull()
+  })
+
+  it('muestra el celular como «Celular de contacto», sin decir que está verificado (enmienda 30)', async () => {
+    mostrar()
+
+    const datos = await screen.findByRole('region', { name: 'Mis datos' })
+    expect(within(datos).getByText('Celular de contacto').nextElementSibling).toHaveTextContent('*** *** 321')
+    expect(within(datos).queryByText(/verificad/i)).toBeNull()
+  })
+
+  it.each([
+    ['nulo', { ...CUENTA, celularEnmascarado: null }],
+    ['ausente', (({ celularEnmascarado: _celular, ...resto }) => resto)(CUENTA)],
+  ])('sin celular de contacto (%s) dice «No registrado»', async (_caso, cuenta) => {
+    mostrar(cuenta)
+
+    const datos = await screen.findByRole('region', { name: 'Mis datos' })
+    expect(within(datos).getByText('Celular de contacto').nextElementSibling).toHaveTextContent('No registrado')
   })
 
   it('no ofrece cambiar el correo, el celular, el DNI ni los nombres (diferido)', async () => {

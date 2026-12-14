@@ -1,7 +1,7 @@
 /*
  * Pantallas 11 y 21: Mi cuenta (T115, FR-045, FR-021). Muestra la identidad y el contacto de la persona enmascarados y de solo
- * lectura, el estado de la verificación en dos pasos (con el camino para activarla) y el cambio de contraseña. Cambiar el correo
- * o el celular y pedir la corrección del DNI o de los nombres están diferidos (FR-041, FR-046) y no se ofrecen. Desactivar el
+ * lectura (el celular es de contacto y opcional, enmienda 30), el estado de la verificación en dos pasos (con el camino para
+ * activarla) y el cambio de contraseña. Cambiar el correo o el celular y pedir la corrección del DNI o de los nombres están diferidos (FR-041, FR-046) y no se ofrecen. Desactivar el
  * segundo factor (T157, P074, pantalla 32 del lienzo) solo se ofrece al administrado que lo tiene activo; al personal y a los
  * superadministradores, para quienes es obligatorio, no se les muestra.
  */
@@ -87,7 +87,8 @@ function MisDatos({ cuenta }: { cuenta: Cuenta }) {
         <Dato etiqueta="Nombres" valor={cuenta.nombres} />
         <Dato etiqueta="DNI" valor={cuenta.dniEnmascarado} />
         <Dato etiqueta="Correo electrónico" valor={cuenta.correoEnmascarado} />
-        <Dato etiqueta="Celular" valor={cuenta.celularEnmascarado} />
+        {/* Enmienda 30: celular de contacto opcional y sin verificar. */}
+        <Dato etiqueta="Celular de contacto" valor={cuenta.celularEnmascarado ?? 'No registrado'} />
       </dl>
       <p className="text-sm text-tinta-suave">
         Estos datos se muestran protegidos y no se pueden cambiar desde aquí. Si alguno es incorrecto, comuníquese con la institución.

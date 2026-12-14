@@ -34,6 +34,15 @@ describe('PantallaDePortada', () => {
     expect(screen.getByText('MESA DE PARTES VIRTUAL')).toBeInTheDocument()
   })
 
+  it('promete el aviso a su correo, sin el celular (enmienda 30)', async () => {
+    mostrar()
+
+    expect(
+      await screen.findByText('Cree su casilla electrónica para recibir las respuestas de la institución, con su constancia y un aviso a su correo.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/celular/i)).not.toBeInTheDocument()
+  })
+
   it('ofrece crear la casilla e ingresar (el registro ya existe, T098)', async () => {
     mostrar()
 

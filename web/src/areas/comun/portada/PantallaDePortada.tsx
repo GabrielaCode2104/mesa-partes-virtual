@@ -45,8 +45,7 @@ export function PantallaDePortada() {
         <h1 className="font-titulo text-2xl leading-snug">{nombre}</h1>
         <p className="text-xs tracking-[0.2em] text-tinta-tenue">MESA DE PARTES VIRTUAL</p>
         <p className="text-base leading-relaxed text-tinta-suave">
-          Cree su casilla electrónica para recibir las respuestas de la institución, con su constancia y un aviso a su correo
-          y a su celular.
+          Cree su casilla electrónica para recibir las respuestas de la institución, con su constancia y un aviso a su correo.
         </p>
         {lineasDelHorario.length === 0 ? null : (
           <div className="flex flex-col gap-0.5 text-sm text-tinta-suave">

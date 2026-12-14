@@ -1,7 +1,7 @@
 /*
  * Notificar la respuesta (pantalla 59, T447, bloque B de la enmienda 23; FR-248 a FR-251, FR-303 a FR-306, RNF-16, RNF-31). Mesa de
  * partes o el responsable del área actual deposita la respuesta firmada en la casilla del solicitante, con su constancia y los avisos
- * por correo y SMS. La pantalla dice si es dentro o fuera del horario con la fecha de efecto que calcula la API, y a dónde irán los
+ * por correo y, solo con el canal SMS encendido y un celular verificado, por SMS (enmienda 30). La pantalla dice si es dentro o fuera del horario con la fecha de efecto que calcula la API, y a dónde irán los
  * avisos con los datos ocultos. Después muestra la constancia, la lectura y el estado de cada aviso; un aviso fallido se explica sin
  * botón de reintento, porque el reintento es automático (R-08). Abrir un expediente ya notificado muestra lo mismo.
  */
@@ -247,7 +247,10 @@ function HorarioDeNotificacion({ prevista }: { prevista: NotificacionPrevista })
   )
 }
 
-/** A dónde irán los avisos, con el correo y el celular ocultos (FR-249, FR-305). */
+/**
+ * A dónde irán los avisos, con el correo y el celular ocultos (FR-249, FR-305). La API anuncia el celular solo con el canal SMS
+ * encendido y un celular verificado (enmienda 30); sin él, el aviso sale solo por correo.
+ */
 function AvisosAlAdministrado({ prevista }: { prevista: NotificacionPrevista }) {
   return (
     <Seccion id="titulo-avisos" titulo="Avisos al administrado">
@@ -257,7 +260,7 @@ function AvisosAlAdministrado({ prevista }: { prevista: NotificacionPrevista }) 
       </ul>
       <p className="mt-2 text-sm text-tinta-suave">
         {prevista.celularOculto === undefined
-          ? 'El solicitante no registró un celular, así que solo se enviará el aviso por correo.'
+          ? 'El aviso se enviará solo por correo.'
           : 'La Ley 31736 exige los dos avisos para que la notificación sea válida.'}
       </p>
     </Seccion>
