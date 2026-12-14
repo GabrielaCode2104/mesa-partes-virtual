@@ -47,6 +47,7 @@ No se cargan en Render:
 
 - `PORT`: la fija Render (10000) y la API la lee sola (T451).
 - `ConnectionStrings__Migrador`: solo se usa en el equipo de la persona responsable para `--migrar` (sección 3).
+- `Plataforma__SuperadministradoresIniciales`: solo va en el archivo de credenciales de la configuración inicial, en el equipo de la persona responsable (sección 5).
 - `Cifrado__ClaveMaestraLocal`: es la de desarrollo y fuera de desarrollo se rechaza.
 - `Mensajeria__UsarAdaptadoresFalsos`: los adaptadores falsos solo existen en Development y Testing. Con `true` en Render la API no arranca (enmienda 25, R-228). Si el servicio ya la tiene, bórrela.
 
@@ -96,6 +97,8 @@ Remove-Variable linea
 ```
 
 Así la cadena apunta a la base de la entrega (sección 4, Neon) y valida el certificado de Neon.
+
+La versión con la enmienda 27 trae la migración `SubdominioCorreoReservado` (T463), que reserva el subdominio `correo`. Aplíquela con `--migrar` antes de que Render despliegue esa versión. La salida debe decir «1 migraciones aplicadas con mpv_migrador: 20261214003538_SubdominioCorreoReservado.».
 
 ## 4. Pasos en los paneles
 
@@ -162,7 +165,52 @@ La API envía cada SMS a `+51` seguido de los 9 dígitos del celular, desde el n
 6. `wrangler.toml` fija `workers_dev = false` y `preview_urls = false` (T462): el Worker solo responde por el dominio propio. Al desplegar con esa configuración, la dirección `mesa-partes-virtual.<cuenta>.workers.dev` y las de vista previa dejan de responder. Si el Worker se desplegó antes de este cambio, vuelva a desplegarlo con el comando del paso 2 y compruebe en *Settings* → *Domains & Routes* que `workers.dev` y *Preview URLs* figuran desactivados.
 7. Compruebe `https://<subdominio-de-una-institucion>.mesadepartesvirtual.win/api/institucion/actual`: debe responder la institución, o `404 institucion_no_encontrada` si todavía no hay ninguna.
 
-## 5. Límites conocidos
+## 5. Configuración inicial de los superadministradores (enmienda 27)
+
+Los dos primeros superadministradores no se crean con un endpoint ni con una semilla: el comando de un solo uso `--configuracion-inicial` (T065, R-19) crea sus invitaciones. Render gratuito no tiene consola, así que el comando se ejecuta una sola vez desde su equipo con `tools/produccion/Configuracion-Inicial-Produccion.ps1` (T464, research.md R-227). El script arranca la API en `Production` con las mismas variables del servicio de Render, crea las invitaciones en la base de Neon y encola los correos. Los envía el servidor de trabajos del servicio de Render.
+
+### Formato de `Plataforma__SuperadministradoresIniciales`
+
+```
+Plataforma__SuperadministradoresIniciales=Nombres Apellidos <persona1@dominio.pe>,Nombres Apellidos <persona2@dominio.pe>
+```
+
+- Exactamente **dos** entradas separadas por **una coma**, con correos distintos. Con una, tres o dos correos iguales, el comando no crea nada (`configuracion_invalida`).
+- Cada entrada es `Nombres Apellidos <correo>` o solo el correo. Sin nombre, la invitación dice «Superadministrador».
+- El nombre no puede tener comas ni los signos `<` y `>`. Puede tener tildes y eñes: guarde el archivo en UTF-8.
+- Sin comillas alrededor del valor.
+
+### Archivo de credenciales
+
+Una variable por línea, `NOMBRE=valor`, con el nombre como en Render (con `__`). Se ignoran las líneas vacías y las que empiezan con `#`. El valor es todo lo que sigue al primer `=`, sin comillas. El script se niega a correr si:
+
+- el archivo está **dentro del repositorio** (para que nunca entre en un commit);
+- una línea no tiene `=`, tiene un nombre inválido, repite un nombre o no tiene valor (una variable vacía cuenta como configurada, así que quite la línea en lugar de dejarla vacía);
+- falta `Plataforma__SuperadministradoresIniciales`.
+
+Los mensajes nombran el número de línea, nunca el valor.
+
+### Pasos
+
+1. Compruebe que la base ya está migrada (sección 3) y que Render despliega la misma versión que tiene en su equipo.
+2. Cree una carpeta fuera del repositorio y el archivo, por ejemplo:
+   `New-Item -ItemType Directory -Force "$env:USERPROFILE\mpv-produccion"` y `notepad "$env:USERPROFILE\mpv-produccion\credenciales.env"`.
+3. En el panel de Render, *Environment* del servicio, copie cada variable cargada (sección 1) como una línea `NOMBRE=valor`. Copie solo las que tienen valor en Render. `ASPNETCORE_ENVIRONMENT` puede faltar: el script fija `Production`.
+4. Agregue la línea `Plataforma__SuperadministradoresIniciales=…` con el formato de arriba y guarde el archivo en UTF-8.
+5. Despierte el servicio de Render: abra `https://<servicio>.onrender.com/alive` hasta que responda `Healthy`. Si el servicio está apagado, los correos se envían cuando vuelva a arrancar.
+6. Desde la raíz del repositorio, ejecute:
+   `powershell -ExecutionPolicy Bypass -File .\tools\produccion\Configuracion-Inicial-Produccion.ps1 -ArchivoDeCredenciales "$env:USERPROFILE\mpv-produccion\credenciales.env"`
+   Debe mostrar «Invitaciones de los superadministradores iniciales creadas y enviadas a sus correos.» y terminar con 0. Otros resultados:
+   - `No se creó nada: superadministradores_existentes…`: ya existe un superadministrador. No hay que repetir el comando.
+   - `No se creó nada: configuracion_invalida…`: revise el formato de `Plataforma__SuperadministradoresIniciales`.
+   - `Unhandled exception. System.InvalidOperationException: Falta la configuración …`: falta esa variable en el archivo (el mensaje nombra la configuración, nunca su valor).
+7. Borre el archivo: `Remove-Item "$env:USERPROFILE\mpv-produccion\credenciales.env"`. Tiene la clave maestra y las cadenas de la base.
+8. Cada persona recibe un correo de `no-responder@correo.mesadepartesvirtual.win` con el enlace `https://admin.mesadepartesvirtual.win/invitacion#token=…`. Lo abre, completa su DNI, su celular y su contraseña, y configura el segundo factor, que es obligatorio. Si un correo no llega, revise los registros de Resend y de Render.
+9. Si repite el comando antes de que alguien active su invitación, las invitaciones anteriores dejan de valer.
+
+Con un superadministrador activo, la primera institución se registra desde `https://admin.mesadepartesvirtual.win`, en «Registrar institución» (FR-001 y FR-002). El subdominio no puede ser `www`, `api`, `admin`, `app`, `mail`, `static`, `status` ni `correo`. No hace falta tocar el DNS: el comodín y la ruta del Worker ya cubren `https://<subdominio>.mesadepartesvirtual.win`.
+
+## 6. Límites conocidos
 
 - El plan gratuito apaga el servicio tras 15 minutos sin solicitudes. La primera solicitud siguiente tarda mientras arranca. Los trabajos programados (barrido de expedientes, reintentos de envíos) corren al volver el tráfico. La instancia de pago no se apaga.
 - Render gratuito no limita el ingreso por IP. La única barrera de `onrender.com` es el secreto de origen.
