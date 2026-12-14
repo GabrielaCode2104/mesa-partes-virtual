@@ -13,12 +13,17 @@ public sealed record InstitucionPublicaRespuesta(
     string Nombre, string Tipo, string Subdominio, string? LogotipoUrl, string ColorInstitucional, bool AvisosPorSms,
     IReadOnlyList<TramoDeHorarioContrato> Horario);
 
-/// <summary>Primer administrador del esquema <c>RegistrarInstitucion</c>: solo nombres y correo (FR-001).</summary>
+/// <summary>
+/// Primer administrador del esquema <c>RegistrarInstitucion</c>: solo nombres y correo (FR-001). Una propiedad no prevista, como
+/// <c>dni</c> o <c>celular</c>, responde <c>422 validacion</c> en lugar de ignorarse (T481, enmienda 31).
+/// </summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record PrimerAdministradorSolicitud(
     [Required, StringLength(150)] string Nombres,
     [Required, StringLength(254)] string Correo);
 
-/// <summary>Cuerpo de <c>POST /plataforma/instituciones</c> (esquema <c>RegistrarInstitucion</c>).</summary>
+/// <summary>Cuerpo de <c>POST /plataforma/instituciones</c> (esquema <c>RegistrarInstitucion</c>, sin propiedades ajenas).</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record RegistrarInstitucionSolicitud(
     [Required, StringLength(150)] string Nombre,
     [Required, StringLength(10)] string Tipo,
@@ -26,7 +31,11 @@ public sealed record RegistrarInstitucionSolicitud(
     [Required, StringLength(20)] string ColorInstitucional,
     [Required] PrimerAdministradorSolicitud PrimerAdministrador);
 
-/// <summary>Cuerpo de <c>POST /plataforma/instituciones/{institucionId}/administrador/reenviar-invitacion</c> (T143): solo nombres y correo.</summary>
+/// <summary>
+/// Cuerpo de <c>POST /plataforma/instituciones/{institucionId}/administrador/reenviar-invitacion</c> (T143): solo nombres y correo.
+/// Una propiedad no prevista, como <c>dni</c> o <c>celular</c>, responde <c>422 validacion</c> (T481, enmienda 31).
+/// </summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ReenviarInvitacionAdministradorSolicitud(
     [Required, StringLength(150)] string Nombres,
     [Required, StringLength(254)] string Correo);

@@ -163,10 +163,34 @@ public sealed class ReenvioDeInvitacionTests(AccesorioPostgres postgres) : IAsyn
 
         var respuesta = await Plataforma(
             HttpMethod.Post, $"/plataforma/instituciones/{id}/administrador/reenviar-invitacion",
-            new { nombres = "Pedro Salas Ramos", correo = CorreoNuevo, dni = Dni, celular = Celular });
+            new { nombres = "Pedro Salas Ramos", correo = CorreoNuevo });
 
         Assert.Equal(HttpStatusCode.NoContent, respuesta.StatusCode);
         Assert.Equal(0, await _escenario.ContarAsync($"SELECT count(*) FROM usuarios WHERE institucion_id = '{id}'"));
+    }
+
+    [Theory]
+    [InlineData("dni")]
+    [InlineData("celular")]
+    public async Task Un_dni_o_un_celular_en_el_reenvio_se_rechaza_con_422_validacion_y_no_reenvia_ni_audita(string propiedad)
+    {
+        // T481 (enmienda 31): el contrato los rechaza en lugar de ignorarlos.
+        var id = await RegistrarAsync();
+        var invitacionesAntes = await _escenario.ContarAsync("SELECT count(*) FROM invitaciones WHERE rol = 'administrador_institucion'");
+        var cuerpo = new Dictionary<string, string>
+        {
+            ["nombres"] = "Pedro Salas Ramos", ["correo"] = CorreoNuevo, [propiedad] = propiedad == "dni" ? Dni : Celular,
+        };
+
+        var respuesta = await Plataforma(HttpMethod.Post, $"/plataforma/instituciones/{id}/administrador/reenviar-invitacion", cuerpo);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, respuesta.StatusCode);
+        var texto = await respuesta.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        Assert.Contains("\"codigo\":\"validacion\"", texto, StringComparison.Ordinal);
+        Assert.DoesNotContain(Dni, texto, StringComparison.Ordinal);
+        Assert.DoesNotContain(Celular, texto, StringComparison.Ordinal);
+        Assert.Equal(invitacionesAntes, await _escenario.ContarAsync("SELECT count(*) FROM invitaciones WHERE rol = 'administrador_institucion'"));
+        Assert.Equal(0, await _escenario.ContarAsync($"SELECT count(*) FROM auditoria WHERE motivo = 'reenvio_invitacion_administrador' AND entidad_id = '{id}'"));
     }
 
     [Fact]

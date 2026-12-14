@@ -91,14 +91,36 @@ public sealed class PrimerAdministradorTests(AccesorioPostgres postgres) : IAsyn
         var solicitud = new
         {
             nombre = "Colegio Nuevo", tipo = "privada", subdominio = Subdominio, colorInstitucional = "#1F3A5F",
-            primerAdministrador = new { nombres = "Rosa Quispe Mamani", correo = Correo, dni = Dni, celular = Celular },
+            primerAdministrador = new { nombres = "Rosa Quispe Mamani", correo = Correo },
         };
 
         var (respuesta, _) = await RegistrarAsync(solicitud);
 
-        // El DNI y el celular no forman parte de lo que recibe el superadministrador: se ignoran y nunca se guardan.
         Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
         Assert.Equal(0, await _escenario.ContarAsync($"SELECT count(*) FROM usuarios WHERE institucion_id IS NOT NULL AND dni_idx LIKE '%{Dni}%'"));
+    }
+
+    [Theory]
+    [InlineData("dni")]
+    [InlineData("celular")]
+    public async Task Un_dni_o_un_celular_del_primer_administrador_se_rechaza_con_422_validacion_y_no_crea_nada(string propiedad)
+    {
+        // T481 (enmienda 31): el superadministrador no recibe el DNI ni el celular. Si llegan, el contrato los rechaza en lugar de ignorarlos.
+        var administrador = new Dictionary<string, string> { ["nombres"] = "Rosa Quispe Mamani", ["correo"] = Correo, [propiedad] = propiedad == "dni" ? Dni : Celular };
+        var solicitud = new
+        {
+            nombre = "Colegio Nuevo", tipo = "privada", subdominio = Subdominio, colorInstitucional = "#1F3A5F",
+            primerAdministrador = administrador,
+        };
+
+        var (respuesta, cuerpo) = await RegistrarAsync(solicitud);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, respuesta.StatusCode);
+        Assert.Contains("\"codigo\":\"validacion\"", cuerpo, StringComparison.Ordinal);
+        Assert.DoesNotContain(Dni, cuerpo, StringComparison.Ordinal);
+        Assert.DoesNotContain(Celular, cuerpo, StringComparison.Ordinal);
+        Assert.Equal(2, await _escenario.ContarAsync("SELECT count(*) FROM instituciones"));
+        Assert.Equal(0, await _escenario.ContarAsync("SELECT count(*) FROM invitaciones WHERE rol = 'administrador_institucion'"));
     }
 
     [Theory]

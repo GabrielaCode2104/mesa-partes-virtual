@@ -1267,14 +1267,14 @@ export interface components {
             tipo: components["schemas"]["TipoInstitucion"];
             subdominio: components["schemas"]["Subdominio"];
             colorInstitucional: components["schemas"]["ColorHex"];
-            /** @description Solo nombres y correo; el DNI lo completa la persona al activar (sin celular, enmienda 30 del módulo 2) */
+            /** @description Solo nombres y correo; el DNI lo completa la persona al activar (sin celular, enmienda 30 del módulo 2). Una propiedad no prevista, como `dni` o `celular`, responde `422 validacion` (enmienda 31 del módulo 2) */
             primerAdministrador: {
                 nombres: string;
                 /** Format: email */
                 correo: string;
             };
         };
-        /** @description Solo nombres y correo; el DNI lo completa la persona al activar (sin celular, enmienda 30 del módulo 2) */
+        /** @description Solo nombres y correo; el DNI lo completa la persona al activar (sin celular, enmienda 30 del módulo 2). Una propiedad no prevista, como `dni` o `celular`, responde `422 validacion` (enmienda 31 del módulo 2) */
         ReenviarInvitacionAdministrador: {
             nombres: string;
             /** Format: email */
