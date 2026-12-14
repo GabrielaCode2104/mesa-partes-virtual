@@ -109,6 +109,8 @@ La versión con la enmienda 27 trae la migración `SubdominioCorreoReservado` (T
 
 La versión con la enmienda 30 trae la migración `CelularOpcional` (T471), que solo quita el `NOT NULL` de `usuarios.celular` para que el celular de contacto sea opcional. No borra ni cambia datos. Aplíquela con `--migrar` antes de que Render despliegue esa versión, porque la API nueva guarda cuentas sin celular. La salida debe nombrar `20261214050233_CelularOpcional`.
 
+La versión con la enmienda 31 trae la migración `TextosLegalesSinCelular` (T479), que corrige en su lugar los tres textos legales provisionales de la versión 1 para que no mencionen el celular como medio de verificación o de aviso. Solo cambia el contenido y la huella de esos tres textos, y las aceptaciones ya registradas siguen válidas. La API no puede escribir esa tabla, así que aplíquela con `--migrar` (usa el rol migrador). La salida debe nombrar `20261214115659_TextosLegalesSinCelular`.
+
 ## 4. Pasos en los paneles
 
 ### Neon

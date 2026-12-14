@@ -1,5 +1,6 @@
 using MesaPartes.Api.IntegrationTests.Invitaciones;
 using MesaPartes.Api.IntegrationTests.Soporte;
+using MesaPartes.Infrastructure.Persistencia.Semillas;
 using Npgsql;
 
 namespace MesaPartes.Api.IntegrationTests.Persistencia;
@@ -35,6 +36,26 @@ public sealed class RegistroConfiguracionTests(AccesorioPostgres postgres) : IAs
         Assert.Equal(3, await _escenario.ContarAsync("SELECT count(*) FROM textos_legales WHERE version = 1 AND contenido LIKE 'TEXTO PROVISIONAL%'"));
         Assert.Equal(3, await _escenario.ContarAsync("SELECT count(DISTINCT tipo) FROM textos_legales"));
         Assert.Equal(3, await _escenario.ContarAsync("SELECT count(*) FROM textos_legales WHERE contenido_hash = encode(sha256(convert_to(contenido, 'UTF8')), 'hex')"));
+    }
+
+    [Fact]
+    public async Task La_actualizacion_de_la_version_1_corrige_una_base_que_ya_tenia_los_textos_con_celular()
+    {
+        // Una base ya desplegada: la versión 1 como se sembró antes de la enmienda 31 (T479), con su huella vieja.
+        await _escenario.EjecutarComoPropietarioAsync(
+            "UPDATE textos_legales SET contenido = 'TEXTO PROVISIONAL, PENDIENTE DE APROBACIÓN LEGAL. con alertas a mi correo y a mi celular', " +
+            "contenido_hash = encode(sha256(convert_to('TEXTO PROVISIONAL, PENDIENTE DE APROBACIÓN LEGAL. con alertas a mi correo y a mi celular', 'UTF8')), 'hex') " +
+            "WHERE version = 1 AND tipo = 'terminos_notificacion';");
+
+        foreach (var sentencia in TextosLegalesIniciales.SentenciasDeActualizacion())
+        {
+            await _escenario.EjecutarComoPropietarioAsync(sentencia);
+        }
+
+        Assert.Equal(0, await _escenario.ContarAsync("SELECT count(*) FROM textos_legales WHERE version = 1 AND tipo <> 'datos_personales' AND contenido ILIKE '%celular%'"));
+        Assert.Equal(1, await _escenario.ContarAsync("SELECT count(*) FROM textos_legales WHERE version = 1 AND tipo = 'datos_personales' AND contenido LIKE '%celular de contacto (opcional)%'"));
+        Assert.Equal(3, await _escenario.ContarAsync("SELECT count(*) FROM textos_legales WHERE version = 1 AND contenido_hash = encode(sha256(convert_to(contenido, 'UTF8')), 'hex')"));
+        Assert.Equal(3, await _escenario.ContarAsync("SELECT count(*) FROM textos_legales"));
     }
 
     [Fact]
