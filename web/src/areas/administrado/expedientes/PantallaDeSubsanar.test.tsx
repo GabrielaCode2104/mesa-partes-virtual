@@ -162,6 +162,38 @@ describe('PantallaDeSubsanar (pantalla 46)', () => {
     expect(screen.getByRole('button', { name: 'Enviar subsanación' })).toBeEnabled()
   })
 
+  it('T503: la zona de adjuntar muestra un botón visible «Seleccionar archivo»', async () => {
+    mostrar()
+
+    const boton = await screen.findByText('Seleccionar archivo')
+    expect(boton.className).not.toContain('sr-only')
+    expect(screen.getByLabelText('Adjuntar documento corregido')).toHaveAttribute('type', 'file')
+  })
+
+  it('T503: si la subida falla la barra no muestra 100 % y el error dice la causa', async () => {
+    const usuario = userEvent.setup()
+    const subir = vi.fn<SubirSubsanacion>(async (_expediente, _archivo, alProgreso) => {
+      alProgreso(100)
+      throw new ErrorDeApi(415, 'archivo_no_permitido')
+    })
+    mostrar(undefined, subir)
+
+    await usuario.upload(await screen.findByLabelText('Adjuntar documento corregido'), pdf())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('El archivo no tiene un formato permitido.')
+    expect(screen.getByText('No se pudo subir carta-poder.pdf')).toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: 'Subiendo carta-poder.pdf' })).not.toHaveAttribute('aria-valuenow', '100')
+  })
+
+  it('T503: con éxito la barra llega a 100 %', async () => {
+    const usuario = userEvent.setup()
+    mostrar()
+
+    await adjuntar(usuario)
+
+    expect(screen.getByRole('progressbar', { name: 'Subiendo carta-poder.pdf' })).toHaveAttribute('aria-valuenow', '100')
+  })
+
   it('un formato no permitido muestra el mensaje con el foco', async () => {
     const usuario = userEvent.setup()
     const subir = vi.fn<SubirSubsanacion>(async () => {

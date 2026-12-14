@@ -79,6 +79,54 @@ describe('PantallaDeAdjuntar (pantalla 39)', () => {
     expect(screen.getByText('1 de 10 archivos · 1.0 MB de 20 MB')).toBeInTheDocument()
   })
 
+  it('T503: cada zona de adjuntar muestra un botón visible «Seleccionar archivo» ligado a su campo', async () => {
+    mostrar(() => borrador('apoderado'))
+
+    await screen.findByRole('heading', { level: 1, name: 'Adjunte sus documentos' })
+    const botones = screen.getAllByText('Seleccionar archivo')
+    expect(botones).toHaveLength(2)
+    for (const boton of botones) {
+      expect(boton.className).not.toContain('sr-only')
+      expect(boton.className).toContain('min-h-11')
+    }
+    expect(screen.getByLabelText('Adjuntar Solicitud')).toHaveAttribute('type', 'file')
+  })
+
+  it('T503: si la subida falla la barra no muestra 100 % y el error dice la causa', async () => {
+    const usuario = userEvent.setup()
+    const subir = vi.fn<SubirArchivo>(async (_borrador, _requisito, _archivo, alProgreso) => {
+      alProgreso(100) // los bytes salieron, pero el servidor todavía no aceptó el archivo
+      throw new ErrorDeApi(415, 'archivo_no_permitido')
+    })
+    mostrar(() => borrador('madre'), subir)
+
+    await usuario.upload(await screen.findByLabelText('Adjuntar Solicitud'), pdf())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('El archivo no tiene un formato permitido.')
+    expect(screen.getByText('No se pudo subir solicitud.pdf')).toBeInTheDocument()
+    const barra = screen.getByRole('progressbar', { name: 'Subiendo solicitud.pdf' })
+    expect(barra).not.toHaveAttribute('aria-valuenow', '100')
+    expect(screen.queryByText(/100 %/)).toBeNull()
+  })
+
+  it('T503: mientras el servidor no responde la barra no pasa de 99 % y con éxito llega a 100 %', async () => {
+    const usuario = userEvent.setup()
+    let terminar: () => void = () => undefined
+    const subir = vi.fn<SubirArchivo>(async (_borrador, _requisito, _archivo, alProgreso) => {
+      alProgreso(100)
+      await new Promise<void>((resolver) => (terminar = resolver))
+      return ADJUNTO
+    })
+    mostrar(() => borrador('madre'), subir)
+
+    await usuario.upload(await screen.findByLabelText('Adjuntar Solicitud'), pdf())
+
+    expect(await screen.findByRole('progressbar', { name: 'Subiendo solicitud.pdf' })).toHaveAttribute('aria-valuenow', '99')
+    terminar()
+    await waitFor(() => expect(screen.getByRole('progressbar', { name: 'Subiendo solicitud.pdf' })).toHaveAttribute('aria-valuenow', '100'))
+    expect(screen.getByRole('button', { name: 'Continuar' })).toBeInTheDocument()
+  })
+
   it('un formato no permitido muestra el mensaje con el foco', async () => {
     const usuario = userEvent.setup()
     const subir = vi.fn<SubirArchivo>(async () => {

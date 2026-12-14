@@ -26,7 +26,7 @@ import {
   type SubirRespuesta,
 } from '../../../api/gestion'
 import { megabytes } from '../../../api/presentacion'
-import { Aviso, Boton, Sello } from '../../../componentes'
+import { Aviso, Boton, Sello, SelectorDeArchivo } from '../../../componentes'
 import { rutaDeNotificar, rutaDeResolver, rutaDeVerificarYDerivar } from '../../../rutas/areas'
 import { mensajeDe } from '../../institucion/comunes'
 import { DialogoDeMotivo } from '../DialogoDeMotivo'
@@ -351,16 +351,13 @@ function Contenido({
 
         {ofrece.enviar ? (
           <div className="flex flex-col gap-2">
-            <label htmlFor="respuesta-pdf" className="text-base font-semibold">
-              Adjuntar la respuesta (PDF)
-            </label>
-            <input
+            <p className="text-base font-semibold">Adjuntar la respuesta (PDF)</p>
+            <SelectorDeArchivo
               id="respuesta-pdf"
-              type="file"
+              etiqueta="Adjuntar la respuesta (PDF)"
               accept="application/pdf"
               disabled={subiendo}
               onChange={(evento) => void adjuntarLaRespuesta(evento)}
-              className="text-base"
             />
             {errorDeLaRespuesta === null ? null : <Aviso tono="error">{errorDeLaRespuesta}</Aviso>}
             {respuesta === undefined ? <p className="text-sm text-tinta-suave">Adjunte primero la respuesta en PDF.</p> : null}

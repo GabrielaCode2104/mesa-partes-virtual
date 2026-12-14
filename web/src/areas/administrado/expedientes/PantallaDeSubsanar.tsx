@@ -9,7 +9,7 @@ import { clienteDeApi } from '../../../api/cliente'
 import { ErrorDeApi } from '../../../api/errores'
 import { fechaYHoraDeLima } from '../../../api/formatoDeFechas'
 import { subirSubsanacionConProgreso, useMiExpediente, useSubsanar, type SubirSubsanacion } from '../../../api/presentacion'
-import { Aviso, Boton, CampoDeTexto, NombreDeArchivo } from '../../../componentes'
+import { Aviso, BarraDeSubida, Boton, CampoDeTexto, NombreDeArchivo, SelectorDeArchivo, type EstadoDeSubida } from '../../../componentes'
 import { ADJUNTO_BYTES_MAXIMOS, TEXTO_DE_ARCHIVOS_ACEPTADOS, textoDeArchivoDemasiadoGrande } from '../../../reglasDelServidor'
 import { RUTAS, rutaDelExpediente } from '../../../rutas/areas'
 import { ErrorDeCarga, mensajeDe } from '../../institucion/comunes'
@@ -34,9 +34,7 @@ interface DocumentoSubido {
   requisitoId?: string
 }
 
-interface Subida {
-  nombre: string
-  porcentaje: number
+interface Subida extends EstadoDeSubida {
   requisitoId?: string
 }
 
@@ -72,30 +70,13 @@ function CampoDeCorreccion({ lugar, documentos, subida, ocupado, alElegir, alQui
           ))}
         </ul>
       )}
-      {subida === undefined ? null : (
-        <div className="flex flex-col gap-1">
-          <progress
-            aria-label={`Subiendo ${subida.nombre}`}
-            aria-valuenow={subida.porcentaje}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            max={100}
-            value={subida.porcentaje}
-            className="w-full"
-          />
-          <p className="text-sm">{`Subiendo… ${subida.porcentaje} %`}</p>
-        </div>
-      )}
-      <Boton asChild variante="secundario" className="w-fit cursor-pointer has-[:focus-visible]:outline-2">
-        <label htmlFor={id}>Adjuntar documento corregido</label>
-      </Boton>
-      <input
+      {subida === undefined ? null : <BarraDeSubida subida={subida} />}
+      <SelectorDeArchivo
         id={id}
-        type="file"
+        etiqueta="Adjuntar documento corregido"
         accept="application/pdf,image/jpeg,image/png"
         disabled={ocupado}
         onChange={(evento) => alElegir(evento, lugar.requisitoId)}
-        className="sr-only"
       />
     </>
   )
@@ -146,7 +127,7 @@ export function PantallaDeSubsanar({ cliente = clienteDeApi, expedienteId, subir
       return
     }
     setErrorDeSubida(undefined)
-    setSubida({ nombre: archivo.name, porcentaje: 0, ...(requisitoId === undefined ? {} : { requisitoId }) })
+    setSubida({ nombre: archivo.name, porcentaje: 0, estado: 'subiendo', ...(requisitoId === undefined ? {} : { requisitoId }) })
     try {
       const adjunto = await subir(
         expedienteId,
@@ -155,10 +136,11 @@ export function PantallaDeSubsanar({ cliente = clienteDeApi, expedienteId, subir
         requisitoId,
       )
       setDocumentos((actuales) => [...actuales, { id: adjunto.id, nombre: adjunto.nombre, ...(requisitoId === undefined ? {} : { requisitoId }) }])
+      setSubida((actual) => (actual === undefined ? actual : { ...actual, estado: 'listo' }))
     } catch (fallo) {
+      // La barra queda a la vista sin 100 % y el error dice la causa.
+      setSubida((actual) => (actual === undefined ? actual : { ...actual, estado: 'error' }))
       mostrarError(mensajeDe(fallo))
-    } finally {
-      setSubida(undefined)
     }
   }
 
@@ -213,7 +195,8 @@ export function PantallaDeSubsanar({ cliente = clienteDeApi, expedienteId, subir
     )
   }
 
-  const ocupado = subida !== undefined || subsanar.isPending
+  const subiendo = subida?.estado === 'subiendo'
+  const ocupado = subiendo || subsanar.isPending
   const comentarioLimpio = comentario.trim()
   // Enmienda 19 (FR-292): un lugar por requisito observado que pide documento; si ninguno lo pide, uno general sin requisito.
   const conDocumento = (observacion.requisitosObservados ?? []).filter((requisito) => requisito.nombreDocumento !== undefined)
@@ -276,7 +259,7 @@ export function PantallaDeSubsanar({ cliente = clienteDeApi, expedienteId, subir
       <Boton
         anchoCompleto
         cargando={subsanar.isPending}
-        disabled={!completo || subida !== undefined}
+        disabled={!completo || subiendo}
         onClick={() =>
           subsanar.mutate({
             expedienteId,

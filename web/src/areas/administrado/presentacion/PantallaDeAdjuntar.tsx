@@ -10,7 +10,7 @@ import { useNavigate } from 'react-router'
 import { clienteDeApi, resolver } from '../../../api/cliente'
 import { ErrorDeApi, mensajeParaCodigo } from '../../../api/errores'
 import { claveDelBorrador, megabytes, subirConProgreso, useBorrador, type AdjuntoDeBorrador, type SubirArchivo } from '../../../api/presentacion'
-import { Aviso, Boton, NombreDeArchivo, Tarjeta } from '../../../componentes'
+import { Aviso, BarraDeSubida, Boton, NombreDeArchivo, SelectorDeArchivo, Tarjeta, type EstadoDeSubida } from '../../../componentes'
 import { RUTAS, rutaDeEnvio, rutaDePresentacion } from '../../../rutas/areas'
 import { ErrorDeCarga } from '../../institucion/comunes'
 import { AsistenteDePresentacion, avisoDeBorrador, CabeceraDelPaso, Cargando, PieDelPaso } from './comunes'
@@ -38,10 +38,8 @@ export interface PropiedadesDeAdjuntar {
   subir?: SubirArchivo
 }
 
-interface Subida {
+interface Subida extends EstadoDeSubida {
   requisitoId: string
-  nombre: string
-  porcentaje: number
 }
 
 export function PantallaDeAdjuntar({ cliente = clienteDeApi, borradorId, subir = subirConProgreso }: PropiedadesDeAdjuntar) {
@@ -77,14 +75,15 @@ export function PantallaDeAdjuntar({ cliente = clienteDeApi, borradorId, subir =
       return
     }
     setError(undefined)
-    setSubida({ requisitoId, nombre: archivo.name, porcentaje: 0 })
+    setSubida({ requisitoId, nombre: archivo.name, porcentaje: 0, estado: 'subiendo' })
     try {
       await subir(borradorId, requisitoId, archivo, (porcentaje) => setSubida((actual) => (actual === undefined ? actual : { ...actual, porcentaje })))
       await actualizar()
+      setSubida((actual) => (actual === undefined ? actual : { ...actual, estado: 'listo' }))
     } catch (fallo) {
+      // La barra queda a la vista sin 100 % y el error dice la causa.
+      setSubida((actual) => (actual === undefined ? actual : { ...actual, estado: 'error' }))
       mostrarError(fallo instanceof ErrorDeApi ? fallo.message : mensajeParaCodigo(undefined))
-    } finally {
-      setSubida(undefined)
     }
   }
 
@@ -102,6 +101,7 @@ export function PantallaDeAdjuntar({ cliente = clienteDeApi, borradorId, subir =
   const borrador = consulta.data
   const requisitos = borrador.requisitos.filter((r) => r.modalidad === 'adjuntar')
   const bytes = borrador.adjuntos.reduce((total, a) => total + a.tamanoBytes, 0)
+  const subiendo = subida?.estado === 'subiendo'
   const faltan = requisitos.filter((r) => r.obligatorio && !borrador.adjuntos.some((a) => a.requisitoId === r.id))
 
   return (
@@ -145,33 +145,13 @@ export function PantallaDeAdjuntar({ cliente = clienteDeApi, borradorId, subir =
                       ))}
                     </ul>
                   )}
-                  {subida?.requisitoId === requisito.id ? (
-                    <div className="mt-2 flex flex-col gap-1">
-                      <progress
-                        aria-label={`Subiendo ${subida.nombre}`}
-                        aria-valuenow={subida.porcentaje}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        max={100}
-                        value={subida.porcentaje}
-                        className="w-full"
-                      />
-                      <p className="text-sm">{`Subiendo… ${subida.porcentaje} %`}</p>
-                    </div>
-                  ) : null}
-                  <label
-                    htmlFor={idDelCampo}
-                    className="mt-2 inline-flex min-h-11 cursor-pointer items-center text-base text-lacre underline has-[:focus-visible]:outline-2"
-                  >
-                    {`Adjuntar ${documento}`}
-                  </label>
-                  <input
+                  {subida?.requisitoId === requisito.id ? <BarraDeSubida subida={subida} /> : null}
+                  <SelectorDeArchivo
                     id={idDelCampo}
-                    type="file"
+                    etiqueta={`Adjuntar ${documento}`}
                     accept="application/pdf,image/jpeg,image/png"
-                    disabled={subida !== undefined}
+                    disabled={subiendo}
                     onChange={(evento) => void alElegir(requisito.id, evento)}
-                    className="sr-only"
                   />
                 </Tarjeta>
               </li>
@@ -182,7 +162,7 @@ export function PantallaDeAdjuntar({ cliente = clienteDeApi, borradorId, subir =
 
       {faltan.length === 0 ? null : <p className="text-sm text-tinta-suave">{`Falta adjuntar ${faltan.map((r) => `«${r.texto}»`).join(', ')}.`}</p>}
       <PieDelPaso volverA={rutaDePresentacion(borrador.tramite.id)}>
-        <Boton anchoCompleto disabled={faltan.length > 0 || subida !== undefined} onClick={() => void navegar(rutaDeEnvio(borradorId))}>
+        <Boton anchoCompleto disabled={faltan.length > 0 || subiendo} onClick={() => void navegar(rutaDeEnvio(borradorId))}>
           Continuar
         </Boton>
       </PieDelPaso>

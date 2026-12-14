@@ -15,3 +15,4 @@ export { NavegacionInferior, type ElementoDeNavegacion } from './NavegacionInfer
 export { NombreDeArchivo, type PropiedadesDelNombreDeArchivo } from './NombreDeArchivo'
 export { Sello, type PropiedadesDelSello } from './Sello'
 export { Tarjeta, type PropiedadesDeLaTarjeta } from './Tarjeta'
+export { BarraDeSubida, SelectorDeArchivo, porcentajeHonesto, type EstadoDeSubida, type PropiedadesDelSelectorDeArchivo } from './ZonaDeSubida'
