@@ -15,6 +15,8 @@ import { clienteDeApi, resolver } from '../../../api/cliente'
 import { ErrorDeApi, mensajeParaCodigo } from '../../../api/errores'
 import { Aviso, Boton, CampoDeFormulario, Filete } from '../../../componentes'
 import { DOMINIO_BASE } from '../../../configuracion'
+import { SUBDOMINIO_LONGITUD_MAXIMA, SUBDOMINIO_LONGITUD_MINIMA } from '../../../reglasDelServidor'
+import { textoDeNombresReservados } from './nombresReservados'
 import { RUTAS } from '../../../rutas/areas'
 import { iniciales } from '../../comun/portada/PantallaDePortada'
 import { CamposDeIdentidad, esquemaDeIdentidad } from './CamposDeIdentidad'
@@ -22,9 +24,11 @@ import { subirLogotipo } from './logotipo'
 import { useLogotipoElegido } from './useLogotipoElegido'
 import type { EstadoDeLaListaDeInstituciones } from './PantallaDeListaDeInstituciones'
 
-const FORMATO_DE_SUBDOMINIO = /^[a-z0-9]([a-z0-9-]{1,28}[a-z0-9])$/
-const MENSAJE_DE_FORMATO =
-  'Use de 3 a 30 caracteres. Pueden ser letras minúsculas, números y guiones, sin guion al inicio ni al final.'
+// T476: el formato y su mensaje salen de las cifras del servidor (Subdominio.LongitudMinima y LongitudMaxima).
+const FORMATO_DE_SUBDOMINIO = new RegExp(
+  `^[a-z0-9]([a-z0-9-]{${SUBDOMINIO_LONGITUD_MINIMA - 2},${SUBDOMINIO_LONGITUD_MAXIMA - 2}}[a-z0-9])$`,
+)
+const MENSAJE_DE_FORMATO = `Use de ${SUBDOMINIO_LONGITUD_MINIMA} a ${SUBDOMINIO_LONGITUD_MAXIMA} caracteres. Pueden ser letras minúsculas, números y guiones, sin guion al inicio ni al final.`
 
 const esquema = esquemaDeIdentidad.extend({
   subdominio: z.string().min(1, 'Escriba el subdominio.').regex(FORMATO_DE_SUBDOMINIO, MENSAJE_DE_FORMATO),
@@ -158,7 +162,7 @@ export function PantallaDeRegistroDeInstitucion({ cliente = clienteDeApi }: Prop
             autoCapitalize="none"
             spellCheck={false}
             error={formState.errors.subdominio?.message}
-            ayuda={`${subdominioValido ? `Se usará como ${subdominio}.${DOMINIO_BASE}. ` : ''}No se puede usar www, api, admin, app, mail, static ni status.`}
+            ayuda={`${subdominioValido ? `Se usará como ${subdominio}.${DOMINIO_BASE}. ` : ''}${textoDeNombresReservados()}`}
             {...campoDeSubdominio}
             onBlur={(evento) => {
               void campoDeSubdominio.onBlur(evento)

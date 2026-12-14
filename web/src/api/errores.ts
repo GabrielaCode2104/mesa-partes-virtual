@@ -3,6 +3,7 @@
  * estable; la interfaz traduce ese código a un mensaje en español. Los mensajes no incluyen datos personales y los de
  * seguridad no revelan si un DNI o un correo existen.
  */
+import { enMegabytes, LOGOTIPO_BYTES_MAXIMOS, LOGOTIPO_LADO_MAXIMO } from '../reglasDelServidor'
 
 /** Cuerpo de un error de la API (esquema `Problema` de openapi.yaml). */
 export interface Problema {
@@ -49,9 +50,9 @@ export const MENSAJES_POR_CODIGO: Readonly<Record<string, string>> = {
   subdominio_reservado: 'Esa dirección está reservada. Elija otra.',
   // Causas del rechazo del logotipo por el servidor (enmienda 28, P162); el navegador ya lo ajusta, esta es la segunda barrera.
   logotipo_formato_invalido: 'El logotipo debe ser una imagen PNG, JPEG o WebP. No se aceptan otros formatos, como SVG. Elija otro archivo.',
-  logotipo_dimensiones_invalidas: 'El logotipo debe medir como máximo 1024 × 1024 píxeles. Elija una imagen más pequeña.',
+  logotipo_dimensiones_invalidas: `El logotipo debe medir como máximo ${LOGOTIPO_LADO_MAXIMO} × ${LOGOTIPO_LADO_MAXIMO} píxeles. Elija una imagen más pequeña.`,
   logotipo_proporcion_invalida: 'El logotipo debe ser cuadrado o casi cuadrado, con una proporción de hasta 5 a 4. Elija otra imagen.',
-  logotipo_demasiado_grande: 'El logotipo supera el tamaño permitido de 1 MB. Elija una imagen más liviana.',
+  logotipo_demasiado_grande: `El logotipo supera el tamaño permitido de ${enMegabytes(LOGOTIPO_BYTES_MAXIMOS)} MB. Elija una imagen más liviana.`,
   contraste_insuficiente: 'El color elegido tiene poco contraste con el fondo. Elija uno más oscuro.',
 
   // Registro y verificación (FR-007 a FR-015).

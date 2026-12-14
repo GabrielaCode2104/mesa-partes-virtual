@@ -21,6 +21,12 @@ import { borrarInvitacionPendiente, guardarInvitacionPendiente, leerInvitacionPe
 import { destinoTrasSesion } from '../../../api/sesion'
 import { useTokenDelFragmento } from '../../../api/tokenEnFragmento'
 import { AnchoDePantalla, Aviso, Boton, CampoDeContrasena, CampoDeFormulario } from '../../../componentes'
+import {
+  CONTRASENA_LONGITUD_MAXIMA,
+  CONTRASENA_LONGITUD_MINIMA,
+  MENSAJES_DE_CONTRASENA,
+  TEXTO_DE_VIGENCIA_DEL_CODIGO,
+} from '../../../reglasDelServidor'
 import { enlaceDisponible, RUTAS } from '../../../rutas/areas'
 import { BotonDeCerrarSesion } from '../acceso/BotonDeCerrarSesion'
 
@@ -48,8 +54,11 @@ const seisDigitos = z
 
 const contrasenaValida = z
   .string()
-  .min(12, 'La contraseña debe tener al menos 12 caracteres.')
-  .max(128, 'La contraseña puede tener hasta 128 caracteres.')
+  .min(CONTRASENA_LONGITUD_MINIMA, MENSAJES_DE_CONTRASENA.corta)
+  .max(CONTRASENA_LONGITUD_MAXIMA, MENSAJES_DE_CONTRASENA.larga)
+
+/** Ayuda de los campos de contraseña, con las cifras del servidor (T476). */
+const AYUDA_DE_LA_CONTRASENA = `Entre ${CONTRASENA_LONGITUD_MINIMA} y ${CONTRASENA_LONGITUD_MAXIMA} caracteres. Puede usar una frase fácil de recordar.`
 
 const coincide = (datos: { contrasena: string; repetir: string }) => datos.contrasena === datos.repetir
 const noCoincide = { path: ['repetir'], message: 'Las contraseñas no coinciden.' }
@@ -359,7 +368,7 @@ function ActivacionDePlataforma({ cliente, token, alInvalidarse }: { cliente: ty
       />
       <CampoDeContrasena
         etiqueta="Cree una contraseña"
-        ayuda="Entre 12 y 128 caracteres. Puede usar una frase fácil de recordar."
+        ayuda={AYUDA_DE_LA_CONTRASENA}
         autoComplete="new-password"
         error={formState.errors.contrasena?.message}
         {...register('contrasena')}
@@ -524,7 +533,7 @@ function PasoDeCodigos({
   return (
     <form noValidate onSubmit={handleSubmit((valores) => activar.mutate(valores))} className="flex flex-col gap-4">
       <p className="text-base leading-relaxed text-tinta-suave">
-        {`Enviamos un código de 6 dígitos a ${envio.correoEnmascarado}. Vence en 10 minutos.`}
+        {`Enviamos un código de 6 dígitos a ${envio.correoEnmascarado}. ${TEXTO_DE_VIGENCIA_DEL_CODIGO}`}
       </p>
       {error instanceof ErrorDeApi ? <Aviso tono="error">{error.message}</Aviso> : null}
       <CampoDeFormulario
@@ -544,7 +553,7 @@ function PasoDeCodigos({
       </div>
       <CampoDeContrasena
         etiqueta="Cree una contraseña"
-        ayuda="Entre 12 y 128 caracteres. Puede usar una frase fácil de recordar."
+        ayuda={AYUDA_DE_LA_CONTRASENA}
         autoComplete="new-password"
         error={formState.errors.contrasena?.message}
         {...register('contrasena')}

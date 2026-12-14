@@ -15,12 +15,21 @@ import { RUTAS, rutaDeEnvio, rutaDePresentacion } from '../../../rutas/areas'
 import { ErrorDeCarga } from '../../institucion/comunes'
 import { AsistenteDePresentacion, avisoDeBorrador, CabeceraDelPaso, Cargando, PieDelPaso } from './comunes'
 
+import {
+  ADJUNTO_BYTES_MAXIMOS,
+  ADJUNTOS_BYTES_MAXIMOS_POR_EXPEDIENTE,
+  ADJUNTOS_MAXIMOS_POR_EXPEDIENTE,
+  enMegabytes,
+  TEXTO_DE_ARCHIVOS_ACEPTADOS,
+  textoDeArchivoDemasiadoGrande,
+} from '../../../reglasDelServidor'
+
 export type { SubirArchivo } from '../../../api/presentacion'
 
-/** Límites del expediente (FR-209); el servidor los vuelve a aplicar. */
-const TAMANO_MAXIMO = 5 * 1024 * 1024
-const ARCHIVOS_MAXIMOS = 10
-const MEGABYTES_MAXIMOS = 20
+/** Límites del expediente (FR-209), con las cifras de `ReglasDeDocumentos` (T476); el servidor los vuelve a aplicar. */
+const TAMANO_MAXIMO = ADJUNTO_BYTES_MAXIMOS
+const ARCHIVOS_MAXIMOS = ADJUNTOS_MAXIMOS_POR_EXPEDIENTE
+const MEGABYTES_MAXIMOS = enMegabytes(ADJUNTOS_BYTES_MAXIMOS_POR_EXPEDIENTE)
 
 export interface PropiedadesDeAdjuntar {
   cliente?: typeof clienteDeApi
@@ -64,7 +73,7 @@ export function PantallaDeAdjuntar({ cliente = clienteDeApi, borradorId, subir =
       return
     }
     if (archivo.size > TAMANO_MAXIMO) {
-      mostrarError(`«${archivo.name}» supera los 5 MB. Reduzca su tamaño (por ejemplo, escaneándolo en menor resolución) y vuelva a intentarlo.`)
+      mostrarError(textoDeArchivoDemasiadoGrande(archivo.name))
       return
     }
     setError(undefined)
@@ -101,7 +110,7 @@ export function PantallaDeAdjuntar({ cliente = clienteDeApi, borradorId, subir =
       <CabeceraDelPaso
         paso={3}
         titulo="Adjunte sus documentos"
-        descripcion="Se aceptan archivos PDF, JPG o PNG de hasta 5 MB."
+        descripcion={TEXTO_DE_ARCHIVOS_ACEPTADOS}
         tramite={{ nombre: borrador.tramite.nombre, costo: borrador.tramite.costo }}
       />
       {error === undefined ? null : (

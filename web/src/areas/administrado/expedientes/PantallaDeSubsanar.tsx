@@ -10,13 +10,15 @@ import { ErrorDeApi } from '../../../api/errores'
 import { fechaYHoraDeLima } from '../../../api/formatoDeFechas'
 import { subirSubsanacionConProgreso, useMiExpediente, useSubsanar, type SubirSubsanacion } from '../../../api/presentacion'
 import { Aviso, Boton, CampoDeTexto, NombreDeArchivo } from '../../../componentes'
+import { ADJUNTO_BYTES_MAXIMOS, TEXTO_DE_ARCHIVOS_ACEPTADOS, textoDeArchivoDemasiadoGrande } from '../../../reglasDelServidor'
 import { RUTAS, rutaDelExpediente } from '../../../rutas/areas'
 import { ErrorDeCarga, mensajeDe } from '../../institucion/comunes'
 import { Cargando } from '../presentacion/comunes'
 
 export type { SubirSubsanacion } from '../../../api/presentacion'
 
-const TAMANO_MAXIMO = 5 * 1024 * 1024
+/** Tamaño máximo de un archivo (`ReglasDeDocumentos.TamanoMaximoPorArchivo`, T476); el servidor lo vuelve a aplicar. */
+const TAMANO_MAXIMO = ADJUNTO_BYTES_MAXIMOS
 
 export interface PropiedadesDeSubsanar {
   cliente?: typeof clienteDeApi
@@ -140,7 +142,7 @@ export function PantallaDeSubsanar({ cliente = clienteDeApi, expedienteId, subir
       return
     }
     if (archivo.size > TAMANO_MAXIMO) {
-      mostrarError(`«${archivo.name}» supera los 5 MB. Reduzca su tamaño (por ejemplo, escaneándolo en menor resolución) y vuelva a intentarlo.`)
+      mostrarError(textoDeArchivoDemasiadoGrande(archivo.name))
       return
     }
     setErrorDeSubida(undefined)
@@ -261,7 +263,7 @@ export function PantallaDeSubsanar({ cliente = clienteDeApi, expedienteId, subir
             alQuitar={(id) => setDocumentos((actuales) => actuales.filter((actual) => actual.id !== id))}
           />
         ))}
-        <p className="text-sm text-tinta-suave">Se aceptan archivos PDF, JPG o PNG de hasta 5 MB.</p>
+        <p className="text-sm text-tinta-suave">{TEXTO_DE_ARCHIVOS_ACEPTADOS}</p>
         {completo ? null : (
           <p className="text-sm text-tinta-suave">
             {conDocumento.length === 0 ? 'Adjunte al menos un documento corregido.' : 'Adjunte el documento corregido de cada requisito observado.'}

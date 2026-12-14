@@ -19,6 +19,12 @@ import { Aviso, Boton, CampoDeContrasena, CampoDeFormulario, Dialogo, Filete } f
 import { destinoTrasSesion } from '../../../api/sesion'
 import { BotonDeCerrarSesion } from '../../comun/acceso/BotonDeCerrarSesion'
 import { enlaceDisponible, RUTAS } from '../../../rutas/areas'
+import {
+  CONTRASENA_LONGITUD_MAXIMA,
+  CONTRASENA_LONGITUD_MINIMA,
+  MENSAJES_DE_CONTRASENA,
+  TEXTO_DE_VIGENCIA_DEL_CODIGO,
+} from '../../../reglasDelServidor'
 
 type TextoLegal = components['schemas']['TextoLegal']
 type RegistroIniciado = components['schemas']['RegistroIniciado']
@@ -47,7 +53,10 @@ const esquemaDeAceptaciones = z
     terminos: marcada('Debe aceptar los términos de notificación electrónica para continuar.'),
     datosPersonales: marcada('Debe aceptar el tratamiento de sus datos personales para continuar.'),
     declaracion: marcada('Debe marcar la declaración jurada para continuar.'),
-    contrasena: z.string().min(12, 'La contraseña debe tener al menos 12 caracteres.').max(128, 'La contraseña puede tener hasta 128 caracteres.'),
+    contrasena: z
+      .string()
+      .min(CONTRASENA_LONGITUD_MINIMA, MENSAJES_DE_CONTRASENA.corta)
+      .max(CONTRASENA_LONGITUD_MAXIMA, MENSAJES_DE_CONTRASENA.larga),
     repetir: z.string(),
   })
   .refine((datos) => datos.contrasena === datos.repetir, { path: ['repetir'], message: 'Las contraseñas no coinciden.' })
@@ -319,7 +328,7 @@ function PasoDeAceptaciones({
       </div>
       <CampoDeContrasena
         etiqueta="Cree una contraseña"
-        ayuda="Al menos 12 caracteres. Puede usar una frase fácil de recordar."
+        ayuda={`${MENSAJES_DE_CONTRASENA.minimo} Puede usar una frase fácil de recordar.`}
         autoComplete="new-password"
         error={formState.errors.contrasena?.message}
         {...register('contrasena')}
@@ -453,7 +462,7 @@ function PasoDeVerificacion({
       <Progreso paso={3} titulo="VERIFICACIÓN" />
       <h1 className="font-titulo text-xl leading-snug">Confirme que el correo es suyo</h1>
       <p className="text-base leading-relaxed text-tinta-suave">
-        {`Le enviamos un código de 6 dígitos a ${inicio.correoEnmascarado}. Vence en 10 minutos.`}
+        {`Le enviamos un código de 6 dígitos a ${inicio.correoEnmascarado}. ${TEXTO_DE_VIGENCIA_DEL_CODIGO}`}
       </p>
       {error instanceof ErrorDeApi ? <Aviso tono="error">{error.message}</Aviso> : null}
       <CampoDeFormulario

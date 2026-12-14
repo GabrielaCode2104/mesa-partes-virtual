@@ -119,7 +119,8 @@ describe('PantallaDeRegistroDeInstitucion: la ayuda del subdominio', () => {
     mostrar()
     const usuario = userEvent.setup()
 
-    expect(campo()).toHaveAccessibleDescription(/No se puede usar www, api, admin, app, mail, static ni status\./)
+    // T476: el texto sale de la lista de nombresReservados.ts, que incluye `correo` (T463).
+    expect(campo()).toHaveAccessibleDescription(/No se puede usar www, api, admin, app, mail, static, status ni correo\./)
     expect(campo()).not.toHaveAccessibleDescription(/Se usará como/)
 
     await usuario.type(campo(), 'Ab')

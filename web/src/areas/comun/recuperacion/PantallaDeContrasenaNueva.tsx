@@ -13,14 +13,15 @@ import { clienteDeApi, resolver } from '../../../api/cliente'
 import { ErrorDeApi, mensajeParaCodigo } from '../../../api/errores'
 import { useTokenDelFragmento } from '../../../api/tokenEnFragmento'
 import { Aviso, Boton, CampoDeContrasena, Filete } from '../../../componentes'
+import { CONTRASENA_LONGITUD_MAXIMA, CONTRASENA_LONGITUD_MINIMA, MENSAJES_DE_CONTRASENA } from '../../../reglasDelServidor'
 import { RUTAS } from '../../../rutas/areas'
 
 const esquema = z
   .object({
     contrasena: z
       .string()
-      .min(12, 'La contraseña debe tener al menos 12 caracteres.')
-      .max(128, 'La contraseña puede tener hasta 128 caracteres.'),
+      .min(CONTRASENA_LONGITUD_MINIMA, MENSAJES_DE_CONTRASENA.corta)
+      .max(CONTRASENA_LONGITUD_MAXIMA, MENSAJES_DE_CONTRASENA.larga),
     repetir: z.string(),
   })
   .refine((datos) => datos.contrasena === datos.repetir, { path: ['repetir'], message: 'Las contraseñas no coinciden.' })
@@ -68,7 +69,7 @@ export function PantallaDeContrasenaNueva({ cliente = clienteDeApi }: Propiedade
       <Filete />
       <form noValidate onSubmit={handleSubmit((datos) => guardar.mutate(datos))} className="flex flex-col gap-4">
         <ul className="list-disc space-y-1 pl-6 text-base text-tinta-suave">
-          <li>De 12 a 128 caracteres. No hace falta usar mayúsculas ni símbolos. Puede escribir una frase.</li>
+          <li>{`${MENSAJES_DE_CONTRASENA.rango} No hace falta usar mayúsculas ni símbolos. Puede escribir una frase.`}</li>
           <li>No debe ser una contraseña común ni contener su DNI.</li>
         </ul>
         <Aviso tono="nota">

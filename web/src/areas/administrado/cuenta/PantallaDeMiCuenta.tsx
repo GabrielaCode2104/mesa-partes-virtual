@@ -15,6 +15,7 @@ import { clienteDeApi, resolver } from '../../../api/cliente'
 import { ErrorDeApi, mensajeParaCodigo } from '../../../api/errores'
 import type { components } from '../../../api/esquema'
 import { Aviso, Boton, CampoDeContrasena, CampoDeFormulario, Sello, Tarjeta } from '../../../componentes'
+import { CONTRASENA_LONGITUD_MAXIMA, CONTRASENA_LONGITUD_MINIMA, MENSAJES_DE_CONTRASENA } from '../../../reglasDelServidor'
 import { RUTAS } from '../../../rutas/areas'
 import { normalizarCodigoDeAplicacion } from '../../comun/acceso/codigos'
 
@@ -140,8 +141,8 @@ const esquemaBase = z.object({
   contrasenaActual: z.string().min(1, 'Escriba su contraseña actual.'),
   contrasenaNueva: z
     .string()
-    .min(12, 'La contraseña debe tener al menos 12 caracteres.')
-    .max(128, 'La contraseña puede tener hasta 128 caracteres.'),
+    .min(CONTRASENA_LONGITUD_MINIMA, MENSAJES_DE_CONTRASENA.corta)
+    .max(CONTRASENA_LONGITUD_MAXIMA, MENSAJES_DE_CONTRASENA.larga),
   repetir: z.string(),
   codigo: z.string().optional(),
 })
@@ -263,7 +264,7 @@ function FormularioDeContrasena({ cuenta, cliente, alCancelar, alTerminar }: Pro
         <CampoDeContrasena
           etiqueta="Contraseña nueva"
           autoComplete="new-password"
-          ayuda="De 12 a 128 caracteres. Puede ser una frase. No debe ser común ni contener su DNI."
+          ayuda={`${MENSAJES_DE_CONTRASENA.rango} Puede ser una frase. No debe ser común ni contener su DNI.`}
           error={formState.errors.contrasenaNueva?.message}
           {...register('contrasenaNueva')}
         />

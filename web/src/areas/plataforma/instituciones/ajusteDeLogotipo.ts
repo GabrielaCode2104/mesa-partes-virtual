@@ -7,13 +7,14 @@
  * La geometría (`calcularEncaje`) es pura; el dibujo y la exportación pasan por un `EntornoDeAjuste` para poder probarlos sin
  * lienzo real, porque jsdom no implementa `canvas`.
  */
+import { LOGOTIPO_BYTES_MAXIMOS } from '../../../reglasDelServidor'
 import { COLOR_DE_FONDO } from './contraste'
 
 /** Lado del lienzo cuadrado, en píxeles. */
 export const LADO_DEL_LOGOTIPO = 512
 
-/** Tamaño máximo del archivo que acepta el servidor: 1 MB. */
-export const MAXIMO_DE_BYTES_DEL_AJUSTE = 1_048_576
+/** Tamaño máximo del archivo que acepta el servidor (`Logotipo.TamanoMaximo`, T476). */
+export const MAXIMO_DE_BYTES_DEL_AJUSTE = LOGOTIPO_BYTES_MAXIMOS
 
 /** Calidades de WebP que se prueban, de mayor a menor, hasta que el archivo cabe en 1 MB. */
 const CALIDADES_DE_WEBP = [0.92, 0.8, 0.6, 0.4, 0.2] as const
