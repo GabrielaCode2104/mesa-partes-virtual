@@ -826,7 +826,8 @@ public sealed class Expediente : IPerteneceAInstitucion
     /// documento de respuesta vigente, deja la firma y el movimiento <c>resuelto</c> y no cambia el área ni la persona asignada.
     /// </summary>
     public Resultado<CambioDeGestion> Resolver(
-        ActorDeGestion actor, string? resultado, string? motivo, DocumentoAFirmar? documento, int secuencia, DateTimeOffset ahora)
+        ActorDeGestion actor, string? resultado, string? motivo, DocumentoAFirmar? documento, int secuencia, DateTimeOffset ahora,
+        DatosDelFirmante? firmante = null)
     {
         ArgumentNullException.ThrowIfNull(actor);
 
@@ -864,7 +865,7 @@ public sealed class Expediente : IPerteneceAInstitucion
                 "documento_de_respuesta_requerido", "Falta el documento de respuesta. Devuelva el expediente para que lo adjunten."));
         }
 
-        var firma = Firma.Registrar(InstitucionId, Id, documento, actor.Id, resultado, motivoRecortado, ahora);
+        var firma = Firma.Registrar(InstitucionId, Id, documento, actor.Id, resultado, motivoRecortado, ahora, firmante);
 
         // Enmienda 32 (FR-302, FR-303): firmada la respuesta el expediente vuelve a mesa de partes, el área del primer paso de la
         // ruta, solo para notificar; ya no queda con la persona que preparó la respuesta.

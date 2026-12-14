@@ -273,6 +273,32 @@ public class FirmaTests
     }
 
     [Fact]
+    public void Firmar_congela_el_nombre_el_cargo_el_area_y_el_codigo_del_firmante()
+    {
+        var expediente = Presentar();
+        ParaAprobacion(expediente);
+        var firmante = new DatosDelFirmante("Jorge Palomino Ccori", "Director", "Dirección", "K7M2-9QXA");
+
+        var firma = expediente.Resolver(Director(), ResultadoDeFirma.Aprobado, null, Documento(expediente, Certificado), 6, Lima(4, 10), firmante)
+            .Valor.Firma!;
+
+        // T495 (FR-326): lo que se muestra después sale de estas columnas y no de la cuenta, que puede cambiar.
+        Assert.Equal("Jorge Palomino Ccori", firma.FirmanteNombre);
+        Assert.Equal("Director", firma.FirmanteCargo);
+        Assert.Equal("Dirección", firma.AreaNombre);
+        Assert.Equal("K7M2-9QXA", firma.CodigoDeVerificacion);
+    }
+
+    [Fact]
+    public void Un_firmante_sin_nombre_cargo_area_o_codigo_se_rechaza()
+    {
+        Assert.Throws<ArgumentException>(() => new DatosDelFirmante(" ", "Director", "Dirección", "K7M2-9QXA"));
+        Assert.Throws<ArgumentException>(() => new DatosDelFirmante("Jorge", "", "Dirección", "K7M2-9QXA"));
+        Assert.Throws<ArgumentException>(() => new DatosDelFirmante("Jorge", "Director", null!, "K7M2-9QXA"));
+        Assert.Throws<ArgumentException>(() => new DatosDelFirmante("Jorge", "Director", "Dirección", ""));
+    }
+
+    [Fact]
     public void Verificar_con_el_mismo_contenido_confirma_que_el_documento_esta_integro()
     {
         var expediente = Presentar();

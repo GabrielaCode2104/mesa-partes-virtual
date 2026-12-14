@@ -51,6 +51,12 @@ public sealed class FirmaConfiguracion : IEntityTypeConfiguration<Firma>
         builder.Property(f => f.Sha256).HasColumnName("sha256").HasMaxLength(64).IsRequired();
         builder.Property(f => f.FirmadoEn).HasColumnName("firmado_en").IsRequired();
 
+        // T495 (FR-326): quién firmó, congelado al firmar; vacío en las firmas anteriores.
+        builder.Property(f => f.FirmanteNombre).HasColumnName("firmante_nombre").HasMaxLength(200).HasDefaultValue(string.Empty).IsRequired();
+        builder.Property(f => f.FirmanteCargo).HasColumnName("firmante_cargo").HasMaxLength(100).HasDefaultValue(string.Empty).IsRequired();
+        builder.Property(f => f.AreaNombre).HasColumnName("area_nombre").HasMaxLength(200).HasDefaultValue(string.Empty).IsRequired();
+        builder.Property(f => f.CodigoDeVerificacion).HasColumnName("codigo_de_verificacion").HasMaxLength(30).HasDefaultValue(string.Empty).IsRequired();
+
         builder.HasOne<Institucion>().WithMany().HasForeignKey(f => f.InstitucionId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Expediente>().WithMany().HasForeignKey(f => f.ExpedienteId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Adjunto>().WithMany().HasForeignKey(f => f.AdjuntoId).OnDelete(DeleteBehavior.Restrict);

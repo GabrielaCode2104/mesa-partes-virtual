@@ -49,10 +49,16 @@ public sealed class RepositorioDeGestion(MesaPartesDbContext db) : IRepositorioD
         return new ActorDeGestion(usuarioId, rol, perfil.AreaId, dniIdx);
     }
 
-    public async Task<string> NombreYCargoAsync(Guid usuarioId, string rol, CancellationToken cancelacion)
+    public async Task<IdentidadDelPersonal> IdentidadAsync(Guid usuarioId, string rol, Guid? areaId, CancellationToken cancelacion)
     {
         var nombres = await db.Set<Usuario>().AsNoTracking().Where(u => u.Id == usuarioId).Select(u => u.Nombres).SingleOrDefaultAsync(cancelacion);
-        return $"{nombres ?? string.Empty}, {EtiquetasDeRol.GetValueOrDefault(rol, rol)}";
+        var area = areaId is { } id
+            ? await db.Set<Area>().AsNoTracking().Where(a => a.Id == id).Select(a => a.Nombre).SingleOrDefaultAsync(cancelacion)
+            : null;
+
+        // FR-326: quien firma como director lleva el cargo «Director»; sin área propia figura la Dirección.
+        var cargo = rol == Roles.Director ? "Director" : EtiquetasDeRol.GetValueOrDefault(rol, rol);
+        return new IdentidadDelPersonal(nombres ?? string.Empty, cargo, area ?? EtiquetasDeRol.GetValueOrDefault(Roles.Director, "Dirección"));
     }
 
     public async Task<ExpedienteParaGestion?> ExpedienteAsync(Guid expedienteId, CancellationToken cancelacion)

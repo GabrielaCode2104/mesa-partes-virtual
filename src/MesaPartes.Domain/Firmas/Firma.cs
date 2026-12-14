@@ -13,6 +13,32 @@ public static class ResultadoDeFirma
 /// <summary>Documento de respuesta vigente que se firma, con su contenido en claro para recalcular la huella (R-211).</summary>
 public sealed record DocumentoAFirmar(Adjunto Adjunto, byte[] Contenido);
 
+/// <summary>
+/// Quién firma, tal como figura en su cuenta al momento de firmar (T495, FR-326): se copia a la firma y queda congelado. El código
+/// de verificación se genera al firmar y acompaña a la etiqueta.
+/// </summary>
+public sealed record DatosDelFirmante
+{
+    public DatosDelFirmante(string nombre, string cargo, string area, string codigo)
+    {
+        Nombre = Requerido(nombre, nameof(nombre));
+        Cargo = Requerido(cargo, nameof(cargo));
+        Area = Requerido(area, nameof(area));
+        Codigo = Requerido(codigo, nameof(codigo));
+    }
+
+    public string Nombre { get; }
+
+    public string Cargo { get; }
+
+    public string Area { get; }
+
+    public string Codigo { get; }
+
+    private static string Requerido(string? valor, string parametro)
+        => string.IsNullOrWhiteSpace(valor) ? throw new ArgumentException("El dato del firmante es obligatorio.", parametro) : valor.Trim();
+}
+
 /// <summary>Resultado de comprobar una firma contra el documento guardado (escenario 9 de la historia 6, FR-246).</summary>
 public sealed record VerificacionDeFirma(bool DocumentoIntegro, string Sha256Actual);
 
@@ -52,6 +78,18 @@ public sealed class Firma : IPerteneceAInstitucion
 
     public DateTimeOffset FirmadoEn { get; private set; }
 
+    /// <summary>Nombre de quien firmó, congelado al firmar (T495, FR-326); vacío en las firmas anteriores a esa enmienda.</summary>
+    public string FirmanteNombre { get; private set; } = string.Empty;
+
+    /// <summary>Cargo de quien firmó, congelado al firmar («Director» si firma el director).</summary>
+    public string FirmanteCargo { get; private set; } = string.Empty;
+
+    /// <summary>Nombre del área de quien firmó, congelado al firmar.</summary>
+    public string AreaNombre { get; private set; } = string.Empty;
+
+    /// <summary>Código de verificación que acompaña a la etiqueta de firma.</summary>
+    public string CodigoDeVerificacion { get; private set; } = string.Empty;
+
     /// <summary>Recalcula la huella del documento guardado y la compara con la firmada.</summary>
     public VerificacionDeFirma Verificar(byte[] contenidoGuardado)
     {
@@ -66,7 +104,7 @@ public sealed class Firma : IPerteneceAInstitucion
     /// </summary>
     internal static Firma Registrar(
         Guid institucionId, Guid expedienteId, DocumentoAFirmar documento, Guid firmanteId, string resultado, string? motivo,
-        DateTimeOffset firmadoEn)
+        DateTimeOffset firmadoEn, DatosDelFirmante? firmante = null)
     {
         ArgumentNullException.ThrowIfNull(documento);
         if (documento.Adjunto.Rol != RolDeAdjunto.Respuesta)
@@ -90,6 +128,10 @@ public sealed class Firma : IPerteneceAInstitucion
             Motivo = motivo,
             Sha256 = ReglasDeDocumentos.Huella(documento.Contenido),
             FirmadoEn = firmadoEn,
+            FirmanteNombre = firmante?.Nombre ?? string.Empty,
+            FirmanteCargo = firmante?.Cargo ?? string.Empty,
+            AreaNombre = firmante?.Area ?? string.Empty,
+            CodigoDeVerificacion = firmante?.Codigo ?? string.Empty,
         };
     }
 }

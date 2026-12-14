@@ -862,6 +862,22 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                         .HasDefaultValue("respuesta")
                         .HasColumnName("adjunto_rol");
 
+                    b.Property<string>("AreaNombre")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasDefaultValue("")
+                        .HasColumnName("area_nombre");
+
+                    b.Property<string>("CodigoDeVerificacion")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("")
+                        .HasColumnName("codigo_de_verificacion");
+
                     b.Property<Guid>("ExpedienteId")
                         .HasColumnType("uuid")
                         .HasColumnName("expediente_id");
@@ -870,9 +886,25 @@ namespace MesaPartes.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("firmado_en");
 
+                    b.Property<string>("FirmanteCargo")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasDefaultValue("")
+                        .HasColumnName("firmante_cargo");
+
                     b.Property<Guid>("FirmanteId")
                         .HasColumnType("uuid")
                         .HasColumnName("firmante_id");
+
+                    b.Property<string>("FirmanteNombre")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasDefaultValue("")
+                        .HasColumnName("firmante_nombre");
 
                     b.Property<Guid>("InstitucionId")
                         .HasColumnType("uuid")

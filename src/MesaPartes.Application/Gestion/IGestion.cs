@@ -31,7 +31,8 @@ public sealed record EntradaResolver(int VersionEsperada, string? Resultado, str
 /// no está en el almacén, y entonces tampoco está íntegro.
 /// </summary>
 public sealed record FirmaDeGestionVista(
-    string Firmante, DateTimeOffset FirmadoEn, string Resultado, string Sha256, bool DocumentoIntegro, string? Sha256Actual);
+    string Firmante, DateTimeOffset FirmadoEn, string Resultado, string Sha256, bool DocumentoIntegro, string? Sha256Actual,
+    EtiquetaDeFirmaVista? Etiqueta = null);
 
 /// <summary>Elemento de una bandeja (esquema <c>BandejaElemento</c>); el beneficiario va con el DNI parcialmente oculto.</summary>
 public sealed record ElementoDeBandejaVista(

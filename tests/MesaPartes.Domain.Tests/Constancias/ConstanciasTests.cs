@@ -124,6 +124,20 @@ public sealed class ConstanciasTests
     }
 
     [Fact]
+    public void La_constancia_de_notificacion_lleva_la_etiqueta_de_firma_antes_del_codigo_y_sin_ella_no_cambia()
+    {
+        // T495 (FR-326): la constancia de la respuesta repite la etiqueta de firma; sin etiqueta el contenido anterior no cambia.
+        var sinEtiqueta = DePresentacion() with { Tipo = TipoDeConstancia.Notificacion };
+        var conEtiqueta = sinEtiqueta with { EtiquetaDeFirma = "Firmado electrónicamente por Jorge Palomino Ccori, Director, Dirección" };
+
+        Assert.DoesNotContain("etiquetaDeFirma", sinEtiqueta.Canonico());
+        Assert.Contains(
+            "\"etiquetaDeFirma\":\"Firmado electrónicamente por Jorge Palomino Ccori, Director, Dirección\",\"codigo\":\"K7QM2XPAH5TD\"}",
+            conEtiqueta.Canonico());
+        Assert.NotEqual(sinEtiqueta.Huella(), conEtiqueta.Huella());
+    }
+
+    [Fact]
     public void La_huella_es_el_sha256_del_contenido_canonico_es_estable_y_cambia_si_cambia_cualquier_dato()
     {
         var contenido = DePresentacion();

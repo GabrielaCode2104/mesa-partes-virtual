@@ -93,8 +93,13 @@ internal sealed class RepositorioDeGestionFalso : IRepositorioDeGestion
         return Task.FromResult(new CupoDeAdjuntos(delExpediente.Count, delExpediente.Sum(a => a.TamanoBytes)));
     }
 
-    public Task<string> NombreYCargoAsync(Guid usuarioId, string rol, CancellationToken cancelacion)
-        => Task.FromResult($"Rosa Pérez, {rol}");
+    /// <summary>Nombre, cargo y área de quien actúa, por persona; sin entrada, los de una responsable de área (T495).</summary>
+    public Dictionary<Guid, IdentidadDelPersonal> Identidades { get; } = [];
+
+    public Task<IdentidadDelPersonal> IdentidadAsync(Guid usuarioId, string rol, Guid? areaId, CancellationToken cancelacion)
+        => Task.FromResult(Identidades.GetValueOrDefault(
+            usuarioId,
+            new IdentidadDelPersonal("Rosa Pérez", rol == Roles.Director ? "Director" : "Responsable de área", "Secretaría académica")));
 
     public Task<CupoDeAdjuntos> CupoDeInternosAsync(Guid expedienteId, CancellationToken cancelacion)
     {

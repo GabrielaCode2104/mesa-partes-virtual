@@ -24,7 +24,7 @@ public static class TipoDeConstancia
 /// </summary>
 public sealed record ContenidoDeConstancia(
     string Tipo, NumeroDeExpediente Numero, DateTimeOffset EmitidaEn, Guid Institucion, string Tramite, Dinero? Monto, string Codigo,
-    DateTimeOffset? SurteEfectoEn = null)
+    DateTimeOffset? SurteEfectoEn = null, string? EtiquetaDeFirma = null)
 {
     private static readonly JsonWriterOptions Opciones = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
@@ -50,6 +50,12 @@ public sealed record ContenidoDeConstancia(
             if (SurteEfectoEn is { } efecto)
             {
                 escritor.WriteString("surteEfectoEn", efecto.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture));
+            }
+
+            // T495 (FR-326): la constancia de la respuesta repite la etiqueta de firma; sin etiqueta el contenido no cambia.
+            if (EtiquetaDeFirma is not null)
+            {
+                escritor.WriteString("etiquetaDeFirma", EtiquetaDeFirma);
             }
 
             escritor.WriteString("codigo", Codigo);

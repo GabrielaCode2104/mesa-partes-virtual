@@ -46,10 +46,10 @@ public interface IRepositorioDeGestion
     Task<ActorDeGestion?> ActorAsync(Guid usuarioId, string rol, CancellationToken cancelacion);
 
     /// <summary>
-    /// Nombre y cargo con que figura quien actúa en el expediente («Rosa Pérez, Responsable de área»), para el visto bueno
-    /// (enmienda 32, FR-313).
+    /// Nombre, cargo y área con que figura quien actúa («Rosa Pérez», «Responsable de área», «Secretaría académica»), para el visto
+    /// bueno y la firma (enmiendas 32 y T495, FR-313, FR-326). El director lleva el cargo «Director».
     /// </summary>
-    Task<string> NombreYCargoAsync(Guid usuarioId, string rol, CancellationToken cancelacion);
+    Task<IdentidadDelPersonal> IdentidadAsync(Guid usuarioId, string rol, Guid? areaId, CancellationToken cancelacion);
 
     /// <summary>El expediente con seguimiento de cambios y sus datos para la gestión; nulo si no existe en la institución.</summary>
     Task<ExpedienteParaGestion?> ExpedienteAsync(Guid expedienteId, CancellationToken cancelacion);

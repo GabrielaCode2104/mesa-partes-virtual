@@ -430,7 +430,8 @@ public sealed class ServicioDeGestion(
             }
 
             // FR-313: el visto bueno lleva nombre y cargo de quien lo da; la fecha y la hora son las del movimiento; no es una firma.
-            var etiqueta = $"Visto bueno de {await repositorio.NombreYCargoAsync(actor.Id, actor.Rol, cancelacion)}";
+            var identidad = await repositorio.IdentidadAsync(actor.Id, actor.Rol, actor.AreaId, cancelacion);
+            var etiqueta = EtiquetasDeFirma.VistoBueno(identidad.Nombre, identidad.Cargo, identidad.Area);
             return expediente.DarVistoBuenoYDerivar(actor, entrada.AreaDestinoId, entrada.MotivoDesvio, etiqueta, secuencia, reloj.AhoraUtc);
         },
         cambio => cambio.Movimientos.Any(m => m.EsDesvio)
@@ -498,7 +499,10 @@ public sealed class ServicioDeGestion(
                 documento = new DocumentoAFirmar(adjunto, contenido);
             }
 
-            return expediente.Resolver(actor, entrada.Resultado, entrada.Motivo, documento, secuencia, reloj.AhoraUtc);
+            // T495 (FR-326): nombre, cargo y área salen de la cuenta ahora y quedan congelados en la firma.
+            var identidad = await repositorio.IdentidadAsync(actor.Id, actor.Rol, actor.AreaId, cancelacion);
+            var firmante = new DatosDelFirmante(identidad.Nombre, identidad.Cargo, identidad.Area, codigos.Generar());
+            return expediente.Resolver(actor, entrada.Resultado, entrada.Motivo, documento, secuencia, reloj.AhoraUtc, firmante);
         },
         _ => [CatalogoDeAcciones.ExpedienteResuelto],
         cancelacion: cancelacion);
@@ -609,7 +613,13 @@ public sealed class ServicioDeGestion(
         // Enmienda 20 (FR-244, FR-294): la notificación de la observación y su constancia, en el mismo guardado.
         if (cambio.Valor.Notificacion is { } notificacion)
         {
-            var constancia = ConstanciaDeNotificacion(expediente, notificacion);
+            // T495 (FR-326): la constancia de la respuesta repite la etiqueta de la firma que se entrega.
+            var etiquetaDeFirma = notificacion.Tipo == TipoDeNotificacion.Respuesta
+                && await repositorio.FirmaVigenteAsync(expediente.Id, cancelacion) is { } vigente
+                    && EtiquetasDeFirma.Firmada(vigente.Firma) is { } etiquetaVigente
+                    ? EtiquetasDeFirma.Completa(etiquetaVigente)
+                    : null;
+            var constancia = ConstanciaDeNotificacion(expediente, notificacion, etiquetaDeFirma);
             repositorio.Agregar(notificacion);
             repositorio.Agregar(constancia);
             Auditar(CatalogoDeAcciones.NotificacionDepositada, actor, EntidadNotificacion, notificacion.Id);
@@ -763,7 +773,8 @@ public sealed class ServicioDeGestion(
         }
 
         return new FirmaDeGestionVista(
-            vigente.Firmante, firma.FirmadoEn, firma.Resultado, firma.Sha256, integro, verificacion?.Sha256Actual);
+            vigente.Firmante, firma.FirmadoEn, firma.Resultado, firma.Sha256, integro, verificacion?.Sha256Actual,
+            EtiquetasDeFirma.Firmada(firma));
     }
 
     /// <summary>Posible alteración del documento firmado (FR-246, FR-304), en la auditoría y sin datos personales.</summary>
@@ -869,10 +880,10 @@ public sealed class ServicioDeGestion(
     /// Constancia de notificación (FR-244, enmienda 20): emitida al depositar, con la fecha de efecto en su contenido y la
     /// notificación como referencia.
     /// </summary>
-    private Constancia ConstanciaDeNotificacion(Expediente expediente, NotificacionDeCasilla notificacion)
+    private Constancia ConstanciaDeNotificacion(Expediente expediente, NotificacionDeCasilla notificacion, string? etiquetaDeFirma)
         => Constancia.Emitir(contexto.InstitucionId, expediente.Id, new ContenidoDeConstancia(
             TipoDeConstancia.Notificacion, NumeroDeExpediente.Crear(expediente.Anio, expediente.Numero), notificacion.DepositadaEn,
-            contexto.InstitucionId, expediente.TramiteCongelado.Nombre, null, codigos.Generar(), notificacion.SurteEfectoEn),
+            contexto.InstitucionId, expediente.TramiteCongelado.Nombre, null, codigos.Generar(), notificacion.SurteEfectoEn, etiquetaDeFirma),
             notificacion.Id);
 
     private void Auditar(string accion, ActorDeGestion actor, string entidadTipo, Guid entidadId)

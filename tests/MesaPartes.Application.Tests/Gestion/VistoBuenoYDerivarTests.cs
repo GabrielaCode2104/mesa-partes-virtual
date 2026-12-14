@@ -95,7 +95,7 @@ public sealed class VistoBuenoYDerivarTests
         Assert.Equal(3, _expediente.PasoRutaActual);
         var visto = _repositorio.Movimientos.Single(m => m.Accion == AccionDeMovimiento.VistoBuenoDado);
         Assert.Equal(_secretaria.Id, visto.ActorId);
-        Assert.StartsWith("Visto bueno de ", visto.Comentario);
+        Assert.Equal("Visto bueno de Rosa Pérez, Responsable de área, Secretaría académica", visto.Comentario); // T495 (FR-326)
         Assert.Equal(Ahora, visto.OcurridoEn);
         var derivado = _repositorio.Movimientos.Last(m => m.Accion == AccionDeMovimiento.Derivado);
         Assert.False(derivado.EsDesvio);

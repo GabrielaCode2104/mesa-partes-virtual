@@ -140,6 +140,31 @@ public sealed class ResolverTests
     }
 
     [Fact]
+    public async Task Al_firmar_se_congelan_nombre_cargo_y_area_y_cambiar_la_cuenta_despues_no_altera_la_etiqueta()
+    {
+        await ParaAprobacionAsync();
+        _repositorio.Identidades[_director.Id] = new IdentidadDelPersonal("Jorge Palomino Ccori", "Director", "Dirección");
+
+        var vista = (await ResolverAsync(ResultadoDeFirma.Aprobado)).Valor;
+
+        var firma = Assert.Single(_repositorio.Firmas);
+        Assert.Equal("Jorge Palomino Ccori", firma.FirmanteNombre);
+        Assert.Equal("Director", firma.FirmanteCargo);
+        Assert.Equal("Dirección", firma.AreaNombre);
+        Assert.Equal("ABCD1234EFGH", firma.CodigoDeVerificacion);
+        var etiqueta = vista.Firma!.Etiqueta!; // la respuesta de firmar
+        Assert.Equal("Firmado electrónicamente por Jorge Palomino Ccori, Director, Dirección", etiqueta.Texto);
+        Assert.Equal("02/09/2026 10:00 a. m.", etiqueta.FechaYHora);
+        Assert.Equal(ReglasDeDocumentos.Huella(Certificado), etiqueta.Sha256);
+        Assert.Equal("ABCD1234EFGH", etiqueta.CodigoDeVerificacion);
+        Assert.Equal("Firma electrónica simple. No es firma digital con certificado acreditado", etiqueta.Leyenda);
+
+        _repositorio.Identidades[_director.Id] = new IdentidadDelPersonal("Otro Nombre", "Subdirector", "Otra área");
+        var despues = (await _gestion.ObtenerAsync(_director.Id, _director.Rol, _expediente.Id, Ct)).Valor;
+        Assert.Equal(etiqueta, despues.Firma!.Etiqueta); // la pantalla del director tras firmar
+    }
+
+    [Fact]
     public async Task La_vista_del_expediente_resuelto_trae_la_firma_verificada_y_ya_no_se_puede_devolver()
     {
         await ParaAprobacionAsync();
