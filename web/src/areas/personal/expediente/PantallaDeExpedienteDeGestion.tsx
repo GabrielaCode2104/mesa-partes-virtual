@@ -13,6 +13,7 @@ import { clienteDeApi } from '../../../api/cliente'
 import { fechaDeLima, fechaYHoraDeLima } from '../../../api/formatoDeFechas'
 import {
   claveDelExpedienteDeGestion,
+  subirDocumentoInternoDelExpediente,
   subirRespuestaDelExpediente,
   useArchivarExpediente,
   useDevolverExpediente,
@@ -21,6 +22,7 @@ import {
   useTomarExpediente,
   type AdjuntoDeGestion,
   type ExpedienteDeGestion,
+  type SubirDocumentoInterno,
   type SubirRespuesta,
 } from '../../../api/gestion'
 import { megabytes } from '../../../api/presentacion'
@@ -37,6 +39,7 @@ import {
   textoDelEstadoDeGestion,
   textoDelMovimiento,
 } from './comunes'
+import { LegajoDelExpediente } from './LegajoDelExpediente'
 
 export type { SubirRespuesta } from '../../../api/gestion'
 
@@ -52,12 +55,15 @@ export interface PropiedadesDelExpedienteDeGestion {
   expedienteId: string
   /** Sube la respuesta en PDF; las pruebas pasan una simulada. */
   subirRespuesta?: SubirRespuesta
+  /** Sube un documento interno (T498); las pruebas pasan una simulada. */
+  subirDocumentoInterno?: SubirDocumentoInterno
 }
 
 export function PantallaDeExpedienteDeGestion({
   cliente = clienteDeApi,
   expedienteId,
   subirRespuesta = subirRespuestaDelExpediente,
+  subirDocumentoInterno = subirDocumentoInternoDelExpediente,
 }: PropiedadesDelExpedienteDeGestion) {
   const consulta = useExpedienteDeGestion(expedienteId, cliente)
 
@@ -72,10 +78,14 @@ export function PantallaDeExpedienteDeGestion({
       expediente={consulta.data}
       cliente={cliente}
       subirRespuesta={subirRespuesta}
+      subirDocumentoInterno={subirDocumentoInterno}
       alActualizar={() => void consulta.refetch()}
     />
   )
 }
+
+/** Estados en que una oficina puede adjuntar documentos internos (FR-311), los mismos que acepta la API. */
+const ESTADOS_CON_DOCUMENTOS_INTERNOS = new Set(['en_revision', 'derivado', 'en_atencion', 'para_aprobacion'])
 
 type Dialogo = 'devolver' | 'archivar' | 'archivar_notificado' | null
 
@@ -83,11 +93,13 @@ function Contenido({
   expediente,
   cliente,
   subirRespuesta,
+  subirDocumentoInterno,
   alActualizar,
 }: {
   expediente: ExpedienteDeGestion
   cliente: ClienteDeLaApi
   subirRespuesta: SubirRespuesta
+  subirDocumentoInterno: SubirDocumentoInterno
   alActualizar: () => void
 }) {
   const consultas = useQueryClient()
@@ -274,7 +286,20 @@ function Contenido({
         </ol>
       </section>
 
-      <Documentos expedienteId={expediente.id} adjuntos={expediente.adjuntos} />
+      {/* T498 (FR-308): con el legajo, los documentos van agrupados; sin él (sin acceso) queda la lista simple. */}
+      {expediente.legajo === undefined || expediente.legajo === null ? (
+        <Documentos expedienteId={expediente.id} adjuntos={expediente.adjuntos} />
+      ) : (
+        <LegajoDelExpediente
+          expedienteId={expediente.id}
+          legajo={expediente.legajo}
+          version={expediente.version}
+          // La API no dice si la oficina tiene el expediente; sin acciones permitidas no lo tiene (FR-311).
+          puedeAdjuntar={ESTADOS_CON_DOCUMENTOS_INTERNOS.has(expediente.estado) && acciones.length > 0}
+          subirDocumentoInterno={subirDocumentoInterno}
+          alSubir={() => void consultas.invalidateQueries({ queryKey: claveDelExpedienteDeGestion(expediente.id) })}
+        />
+      )}
 
       <section aria-labelledby="titulo-acciones" className="flex flex-col gap-4">
         <h2 id="titulo-acciones" className="font-titulo text-xl">

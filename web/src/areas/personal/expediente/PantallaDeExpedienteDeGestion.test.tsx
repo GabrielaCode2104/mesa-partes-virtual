@@ -110,7 +110,10 @@ describe('PantallaDeExpedienteDeGestion (pantalla 55)', () => {
     const requisitos = within(within(observado!).getByRole('list', { name: 'Requisitos observados' }))
     expect(requisitos.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Solicitud firmada'])
     const documentos = within(within(subsanado!).getByRole('list', { name: 'Documentos de la subsanación' }))
-    expect(documentos.getByRole('link', { name: 'solicitud-firmada.pdf' }).getAttribute('href')).toMatch(/\/adjuntos\/ad9\/contenido$/)
+    // T498 (FR-308): los documentos del personal se abren por la ruta de gestión.
+    expect(documentos.getByRole('link', { name: 'solicitud-firmada.pdf' }).getAttribute('href')).toMatch(
+      /\/gestion\/expedientes\/e1\/documentos\/ad9\/contenido$/,
+    )
   })
 
   it('un trámite propio lo dice en lugar de repetir a la persona', async () => {
@@ -186,7 +189,7 @@ describe('PantallaDeExpedienteDeGestion (pantalla 55)', () => {
     mostrar(() => expedienteDeGestion({ adjuntos: [ADJUNTO_CARTA] }))
 
     const enlace = await screen.findByRole('link', { name: 'carta-poder.pdf' })
-    expect(enlace.getAttribute('href')).toMatch(/\/expedientes\/e1\/adjuntos\/ad2\/contenido$/)
+    expect(enlace.getAttribute('href')).toMatch(/\/gestion\/expedientes\/e1\/documentos\/ad2\/contenido$/)
     expect(screen.getByText('0.5 MB')).toBeInTheDocument()
   })
 
@@ -232,7 +235,7 @@ describe('PantallaDeExpedienteDeGestion (pantalla 55)', () => {
     await usuario.click(within(dialogo).getByRole('button', { name: 'Devolver' }))
 
     expect(await screen.findByText('Devolvió el expediente 2026-000007 al área anterior.')).toBeInTheDocument()
-    expect(await api.cuerpoDe(DEVOLVER)).toEqual({ versionEsperada: 2, motivo: 'No es de esta área.' })
+    expect(await api.cuerpoDe(DEVOLVER)).toEqual({ versionEsperada: 2, motivo: 'No es de esta área.', tipo: 'correccion' })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 

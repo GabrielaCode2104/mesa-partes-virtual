@@ -204,7 +204,7 @@ describe('PantallaDeResolver (pantalla 58)', () => {
       await usuario.type(dialogo.getByLabelText('Motivo'), 'Falta adjuntar el certificado.')
       await usuario.click(dialogo.getByRole('button', { name: 'Devolver' }))
 
-      expect(await api.cuerpoDe(DEVOLVER)).toEqual({ versionEsperada: 5, motivo: 'Falta adjuntar el certificado.' })
+      expect(await api.cuerpoDe(DEVOLVER)).toEqual({ versionEsperada: 5, motivo: 'Falta adjuntar el certificado.', tipo: 'correccion' })
     })
 
     it('si la API responde que falta el documento, muestra el mismo aviso y ya no ofrece firmar', async () => {

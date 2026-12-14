@@ -80,9 +80,9 @@ describe('PantallaDeVerificarYDerivar (pantalla 57)', () => {
     )
 
     const solicitud = within(await screen.findByRole('group', { name: 'Solicitud firmada' }))
-    expect(solicitud.getByRole('link', { name: 'Ver solicitud.pdf' }).getAttribute('href')).toMatch(/\/expedientes\/e1\/adjuntos\/ad1\/contenido$/)
+    expect(solicitud.getByRole('link', { name: 'Ver solicitud.pdf' }).getAttribute('href')).toMatch(/\/gestion\/expedientes\/e1\/documentos\/ad1\/contenido$/)
     const carta = within(screen.getByRole('group', { name: 'Carta poder simple' }))
-    expect(carta.getByRole('link', { name: 'Ver carta-poder.pdf' }).getAttribute('href')).toMatch(/\/adjuntos\/ad2\/contenido$/)
+    expect(carta.getByRole('link', { name: 'Ver carta-poder.pdf' }).getAttribute('href')).toMatch(/\/documentos\/ad2\/contenido$/)
   })
 
   it('con un documento corregido se verifica el vigente y el reemplazado queda aparte con su marca (T400)', async () => {
@@ -92,10 +92,10 @@ describe('PantallaDeVerificarYDerivar (pantalla 57)', () => {
     const solicitud = within(await screen.findByRole('group', { name: 'Solicitud firmada' }))
     const enlaces = solicitud.getAllByRole('link')
     expect(enlaces[0]).toHaveAccessibleName('Ver solicitud-firmada.pdf')
-    expect(enlaces[0]?.getAttribute('href')).toMatch(/\/adjuntos\/ad9\/contenido$/)
+    expect(enlaces[0]?.getAttribute('href')).toMatch(/\/documentos\/ad9\/contenido$/)
     expect(solicitud.getByText('Documento corregido en la subsanación')).toBeInTheDocument()
     const reemplazados = within(solicitud.getByRole('list', { name: 'Documentos reemplazados' }))
-    expect(reemplazados.getByRole('link', { name: 'Ver solicitud.pdf' }).getAttribute('href')).toMatch(/\/adjuntos\/ad1\/contenido$/)
+    expect(reemplazados.getByRole('link', { name: 'Ver solicitud.pdf' }).getAttribute('href')).toMatch(/\/documentos\/ad1\/contenido$/)
     expect(reemplazados.getByText('Reemplazado')).toBeInTheDocument()
   })
 

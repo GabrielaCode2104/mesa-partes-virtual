@@ -61,9 +61,12 @@ export function textoDelMovimiento(accion: string): string {
   return legible.charAt(0).toUpperCase() + legible.slice(1)
 }
 
-/** Dirección para ver el contenido de un documento del expediente. */
-export function enlaceDelDocumento(expedienteId: string, adjuntoId: string): string {
-  return `${RUTA_BASE_DE_LA_API}/expedientes/${encodeURIComponent(expedienteId)}/adjuntos/${encodeURIComponent(adjuntoId)}/contenido`
+/**
+ * Dirección para ver el contenido de un documento del expediente. Es la ruta del personal (T485, FR-308, FR-310), que decide el
+ * acceso por el expediente; la del administrado es solo del solicitante y no se usa en estas pantallas.
+ */
+export function enlaceDelDocumento(expedienteId: string, documentoId: string): string {
+  return `${RUTA_BASE_DE_LA_API}/gestion/expedientes/${encodeURIComponent(expedienteId)}/documentos/${encodeURIComponent(documentoId)}/contenido`
 }
 
 export function Cargando({ texto = 'Cargando el expediente…' }: { texto?: string }) {

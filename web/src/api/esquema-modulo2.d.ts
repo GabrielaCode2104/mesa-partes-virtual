@@ -377,6 +377,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/expedientes/{expedienteId}/pagos/reconsultar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Actualizar el estado del pago consultando a Mercado Pago
+         * @description Enmienda 32 (FR-321, R-234). Consulta a Mercado Pago de servidor a servidor con la credencial de la
+         *     institución y aplica el resultado por el mismo procesamiento idempotente del webhook. Lo que trae el
+         *     navegador nunca confirma nada (FR-220). Una consulta cada 5 segundos (`429 demasiadas_solicitudes`). Si
+         *     Mercado Pago no responde, `503 pago_no_disponible` y no cambia nada.
+         */
+        post: operations["reconsultarPago"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pagos/notificaciones/mercadopago": {
         parameters: {
             query?: never;
@@ -669,6 +692,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/gestion/expedientes/{expedienteId}/dar-visto-bueno-y-derivar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dar visto bueno y derivar al siguiente paso
+         * @description Enmienda 32 (FR-313, FR-314). Solo en un paso de acción `revisar_visto_bueno`, por el responsable del área
+         *     actual. Registra el visto bueno en la hoja de ruta (nombre, cargo, fecha y hora, sin valor de firma) y deriva
+         *     en la misma transacción. Sin `areaDestinoId` deriva al siguiente paso de la ruta sugerida, que no es un desvío
+         *     y no pide motivo. Con otro destino es un desvío y exige `motivo` (FR-236). `403 sin_permiso` si no es el
+         *     responsable del área actual y `409 conflicto_de_estado` si el paso no es de visto bueno.
+         */
+        post: operations["darVistoBuenoYDerivar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gestion/expedientes/{expedienteId}/documentos-internos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Adjuntar un documento complementario interno
+         * @description Enmienda 32 (FR-309, FR-311). Cualquier oficina que tenga el expediente (estados en revisión, derivado, en
+         *     atención o para aprobación). PDF, JPG o PNG con las validaciones de FR-209, cifrado de FR-214 y los límites
+         *     de 10 archivos y 20 MB para los internos de cada expediente. No se entrega al administrado.
+         */
+        post: operations["adjuntarDocumentoInterno"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gestion/expedientes/{expedienteId}/documentos/{documentoId}/contenido": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Abrir un documento del legajo
+         * @description Enmienda 32 (FR-308, FR-310, R-234). Descifra y entrega cualquier documento del legajo (del administrado,
+         *     interno o resultado) a quien puede ver el legajo, con `Content-Disposition: attachment` y
+         *     `X-Content-Type-Options: nosniff`. `403 sin_permiso` si no tiene acceso al legajo y `404 no_encontrado` solo
+         *     si el documento no existe en la institución activa. Reemplaza el uso del personal de la ruta del administrado.
+         */
+        get: operations["abrirDocumentoDelLegajo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/gestion/expedientes/{expedienteId}/devolver": {
         parameters: {
             query?: never;
@@ -680,7 +772,10 @@ export interface paths {
         put?: never;
         /**
          * Devolver al área anterior
-         * @description FR-234. Motivo obligatorio; también para corregir un expediente ya firmado (se conserva la firma anterior).
+         * @description FR-234. Motivo obligatorio. Enmienda 32 (FR-312, FR-318): `tipo` distingue «Devolver al área anterior»
+         *     (`correccion`) de «Pedir complemento» (`complemento`) del director, que queda marcado en la hoja de ruta.
+         *     Antes de la firma se permite. Después de la firma responde `409 respuesta_ya_firmada` y no cambia nada
+         *     (reemplaza la devolución de un resuelto para corregirlo).
          */
         post: operations["devolverExpediente"];
         delete?: never;
@@ -1051,7 +1146,12 @@ export interface components {
         PasoDeRuta: {
             /** Format: uuid */
             areaId: string;
-            /** @enum {string} */
+            /**
+             * @description Enmienda 32 (P166, FR-313). `revisar_visto_bueno` («Revisar y dar visto bueno») reemplaza a `atender`;
+             *     una migración convierte los pasos ya guardados. Solo existe una firma por expediente, la del paso
+             *     `aprobar_firmar`.
+             * @enum {string}
+             */
             accion: "revisar_requisitos" | "revisar_visto_bueno" | "aprobar_firmar" | "notificar";
         };
         TramiteEntrada: {
@@ -1157,8 +1257,12 @@ export interface components {
         Adjunto: {
             /** Format: uuid */
             id: string;
-            /** @enum {string} */
-            rol: "requisito" | "subsanacion" | "respuesta";
+            /**
+             * @description Enmienda 32 (FR-309). Del administrado (`requisito`, `subsanacion`), documento resultado (`respuesta`) e
+             *     interno de una oficina (`interno`, no se entrega al administrado).
+             * @enum {string}
+             */
+            rol: "requisito" | "subsanacion" | "respuesta" | "interno";
             /** Format: uuid */
             requisitoId?: string;
             nombre: string;
@@ -1311,6 +1415,8 @@ export interface components {
             id: string;
             /** @enum {string} */
             tipo: "presentacion" | "pago" | "notificacion";
+            /** @description Enmienda 32, agregado 2 (FR-326). Solo en la constancia de `notificacion` de una respuesta. */
+            etiquetaDeFirma?: components["schemas"]["EtiquetaDeFirma"];
             numeroExpediente: string;
             /**
              * Format: uuid
@@ -1354,6 +1460,10 @@ export interface components {
              */
             tipo: "respuesta" | "aviso" | "observacion";
             titulo: string;
+            /** @description Enmienda 32 (FR-317). Nombre del trámite, con el que se titula la tarjeta de la casilla. */
+            tramiteNombre?: string;
+            /** @description Enmienda 32 (FR-317). Nombre del documento resultado entregado (solo en `respuesta`). */
+            documentoNombre?: string;
             numeroExpediente?: string;
             /**
              * Format: uuid
@@ -1452,7 +1562,76 @@ export interface components {
             id: string;
             numero: string;
         };
+        /**
+         * @description Enmienda 32, agregado 2 (FR-326). Etiqueta de la única firma del expediente, la del director sobre el
+         *     documento resultado. Nombre y cargo se **congelan** al firmar con los de la cuenta del firmante y no cambian si
+         *     la cuenta cambia después. Aparece igual en el documento entregado, la constancia de notificación de la
+         *     respuesta, la hoja de ruta (evento «Firmado») y la pantalla del director tras firmar.
+         */
+        EtiquetaDeFirma: {
+            /** @example Firmado electrónicamente por Ana Pérez Rojas, Director, Dirección */
+            texto: string;
+            firmante: string;
+            /** @description «Director» cuando firma el director. */
+            cargo: string;
+            area: string;
+            /** Format: date-time */
+            firmadoEn: string;
+            /**
+             * @description Ya formateada con `FormatoDeFechas` (dd/mm/aaaa y a. m. o p. m., hora de Lima).
+             * @example 07/09/2026 8:00 a. m.
+             */
+            fechaYHora?: string;
+            /** @enum {string} */
+            resultado: "aprobado" | "denegado";
+            /** @description SHA-256 del documento original. */
+            sha256: string;
+            codigoDeVerificacion: string;
+            /** @example Firma electrónica simple. No es firma digital con certificado acreditado */
+            leyenda: string;
+        };
+        /**
+         * @description Enmienda 32, agregado 2 (FR-326). Visto bueno de una oficina intermedia, etiquetado distinto de la firma
+         *     («Visto bueno de [nombre], [cargo], [área]»). No es firma y no lleva huella ni código.
+         */
+        EtiquetaDeVistoBueno: {
+            /** @example Visto bueno de Luis Soto, Responsable de área, Secretaría académica */
+            texto: string;
+            nombre: string;
+            cargo: string;
+            area: string;
+            /** Format: date-time */
+            otorgadoEn: string;
+        };
+        Devolucion: {
+            versionEsperada: number;
+            motivo: string;
+            /**
+             * @description `complemento` es «Pedir complemento» del director (FR-312).
+             * @default correccion
+             * @enum {string}
+             */
+            tipo: "correccion" | "complemento";
+        };
+        /**
+         * @description Enmienda 32 (FR-308, FR-309). Los documentos del expediente agrupados por tipo. Los internos y el resultado
+         *     no se entregan al administrado. Solo lo trae el expediente de gestión.
+         */
+        Legajo: {
+            documentosDelAdministrado: components["schemas"]["Adjunto"][];
+            documentosInternos: (components["schemas"]["Adjunto"] & {
+                area?: string;
+                subidoPor?: string;
+            })[];
+            documentoResultado?: components["schemas"]["Adjunto"];
+        };
         Movimiento: {
+            /** @description Solo en el evento «Firmado» (agregado 2 de la enmienda 32). */
+            etiquetaDeFirma?: components["schemas"]["EtiquetaDeFirma"];
+            /** @description Solo en el movimiento de «Dar visto bueno y derivar» (FR-313). */
+            vistoBueno?: components["schemas"]["EtiquetaDeVistoBueno"];
+            /** @enum {string} */
+            tipoDevolucion?: "correccion" | "complemento";
             secuencia: number;
             accion: string;
             /** Format: date-time */
@@ -1540,7 +1719,9 @@ export interface components {
             }[];
             movimientos: components["schemas"]["Movimiento"][];
             adjuntos: components["schemas"]["Adjunto"][];
+            legajo?: components["schemas"]["Legajo"];
             firma?: {
+                etiqueta?: components["schemas"]["EtiquetaDeFirma"];
                 firmante?: string;
                 /** Format: date-time */
                 firmadoEn?: string;
@@ -1677,6 +1858,15 @@ export interface components {
         DemasiadasSolicitudes: {
             headers: {
                 "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problema"];
+            };
+        };
+        /** @description La persona no tiene permiso para esta acción o para este recurso (`sin_permiso`) */
+        SinPermiso: {
+            headers: {
                 [name: string]: unknown;
             };
             content: {
@@ -2358,6 +2548,47 @@ export interface operations {
             404: components["responses"]["NoEncontrado"];
         };
     };
+    reconsultarPago: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expedienteId: components["parameters"]["ExpedienteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Estado después de consultar */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EstadoDePago"];
+                };
+            };
+            404: components["responses"]["NoEncontrado"];
+            /** @description Demasiadas consultas (`demasiadas_solicitudes`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Mercado Pago no responde (`pago_no_disponible`) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
     recibirNotificacionDeMercadoPago: {
         parameters: {
             query: {
@@ -2482,7 +2713,13 @@ export interface operations {
     obtenerBandeja: {
         parameters: {
             query: {
-                vista: "en_revision" | "observados" | "derivados" | "en_atencion" | "para_aprobacion" | "en_tramite" | "por_notificar" | "notificados";
+                /**
+                 * @description Enmienda 32 (FR-315). `seguimiento` es de solo lectura y está disponible para todo el personal con bandeja:
+                 *     lista los expedientes abiertos (ni notificados ni archivados) que pasaron por el área de la persona (o por la
+                 *     persona, si no tiene área), con `areaActual` («Ahora en») y el estado. Siempre filtra por la institución
+                 *     activa. Para mesa de partes `en_tramite` queda como alias.
+                 */
+                vista: "en_revision" | "observados" | "derivados" | "en_atencion" | "para_aprobacion" | "en_tramite" | "por_notificar" | "notificados" | "seguimiento";
                 pagina?: components["parameters"]["Pagina"];
             };
             header?: never;
@@ -2777,6 +3014,115 @@ export interface operations {
             };
         };
     };
+    darVistoBuenoYDerivar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expedienteId: components["parameters"]["ExpedienteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    versionEsperada: number;
+                    /** Format: uuid */
+                    areaDestinoId?: string;
+                    indicacion?: string;
+                    motivo?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Expediente derivado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpedienteDeGestion"];
+                };
+            };
+            403: components["responses"]["SinPermiso"];
+            409: components["responses"]["ConflictoDeEstado"];
+            /** @description Falta el motivo de un desvío (`validacion`) o el destino no tiene personal (`area_sin_personal`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    adjuntarDocumentoInterno: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expedienteId: components["parameters"]["ExpedienteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    archivo: string;
+                    versionEsperada?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Documento interno guardado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Adjunto"];
+                };
+            };
+            403: components["responses"]["SinPermiso"];
+            409: components["responses"]["ConflictoDeEstado"];
+            /** @description Formato no permitido (`archivo_no_permitido`) */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    abrirDocumentoDelLegajo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expedienteId: components["parameters"]["ExpedienteId"];
+                documentoId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Contenido del documento */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            403: components["responses"]["SinPermiso"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
     devolverExpediente: {
         parameters: {
             query?: never;
@@ -2788,7 +3134,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ConMotivo"];
+                "application/json": components["schemas"]["Devolucion"];
             };
         };
         responses: {
@@ -2801,7 +3147,15 @@ export interface operations {
                     "application/json": components["schemas"]["ExpedienteDeGestion"];
                 };
             };
-            409: components["responses"]["ConflictoDeEstado"];
+            /** @description Estado no permitido o respuesta ya firmada (`respuesta_ya_firmada`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
         };
     };
     resolverExpediente: {

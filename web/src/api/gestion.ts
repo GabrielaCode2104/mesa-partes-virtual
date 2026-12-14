@@ -107,11 +107,11 @@ export function useTomarExpediente(cliente: ClienteDeLaApi = clienteDeApi) {
 export function useDevolverExpediente(cliente: ClienteDeLaApi = clienteDeApi) {
   const consultas = useQueryClient()
   return useMutation({
-    mutationFn: (entrada: { expedienteId: string; versionEsperada: number; motivo: string }) =>
+    mutationFn: (entrada: { expedienteId: string; versionEsperada: number; motivo: string; tipo?: 'correccion' | 'complemento' }) =>
       resolver(
         cliente.POST('/gestion/expedientes/{expedienteId}/devolver', {
           params: { path: { expedienteId: entrada.expedienteId } },
-          body: { versionEsperada: entrada.versionEsperada, motivo: entrada.motivo },
+          body: { versionEsperada: entrada.versionEsperada, motivo: entrada.motivo, tipo: entrada.tipo ?? 'correccion' },
         }),
       ),
     onSuccess: () => invalidarLasListas(consultas),
@@ -225,13 +225,23 @@ export function useObservarExpediente(cliente: ClienteDeLaApi = clienteDeApi) {
 export type SubirRespuesta = (expedienteId: string, archivo: File, versionEsperada: number) => Promise<AdjuntoDeGestion>
 
 /** Subida real de la respuesta con `fetch` al mismo origen, con la cookie de sesión y la protección CSRF. */
-export const subirRespuestaDelExpediente: SubirRespuesta = async (expedienteId, archivo, versionEsperada) => {
+export const subirRespuestaDelExpediente: SubirRespuesta = (expedienteId, archivo, versionEsperada) =>
+  subirAlExpediente('respuesta', expedienteId, archivo, versionEsperada)
+
+/** Sube un documento interno del expediente (T498, FR-311); las pruebas pasan una simulada. */
+export type SubirDocumentoInterno = SubirRespuesta
+
+/** Subida real de un documento interno, con las mismas cabeceras y errores que la respuesta. */
+export const subirDocumentoInternoDelExpediente: SubirDocumentoInterno = (expedienteId, archivo, versionEsperada) =>
+  subirAlExpediente('documentos-internos', expedienteId, archivo, versionEsperada)
+
+async function subirAlExpediente(ruta: string, expedienteId: string, archivo: File, versionEsperada: number): Promise<AdjuntoDeGestion> {
   const formulario = new FormData()
   formulario.append('archivo', archivo)
   formulario.append('versionEsperada', String(versionEsperada))
   let respuesta: Response
   try {
-    respuesta = await fetch(`${RUTA_BASE_DE_LA_API}/gestion/expedientes/${encodeURIComponent(expedienteId)}/respuesta`, {
+    respuesta = await fetch(`${RUTA_BASE_DE_LA_API}/gestion/expedientes/${encodeURIComponent(expedienteId)}/${ruta}`, {
       method: 'POST',
       headers: { 'X-Requested-With': 'mpv' },
       credentials: 'same-origin',
