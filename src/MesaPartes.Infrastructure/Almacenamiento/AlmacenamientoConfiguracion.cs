@@ -3,6 +3,7 @@ using MesaPartes.Infrastructure.Almacenamiento.Falso;
 using MesaPartes.Infrastructure.TareasEnSegundoPlano;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace MesaPartes.Infrastructure.Almacenamiento;
 
@@ -116,7 +117,9 @@ public static class AlmacenamientoConfiguracion
                 var claveDeAcceso = Requerida(configuracion["Documentos:R2:ClaveDeAcceso"], "Documentos:R2:ClaveDeAcceso");
                 var claveSecreta = Requerida(configuracion["Documentos:R2:ClaveSecreta"], "Documentos:R2:ClaveSecreta");
                 var bucket = configuracion["Documentos:R2:Bucket"] is { Length: > 0 } b ? b : BucketDeDocumentosPorDefecto;
-                servicios.AddSingleton<IAlmacenDeObjetos>(new AlmacenDeDocumentosR2(AlmacenDeLogotipos.CrearClienteS3(endpoint, claveDeAcceso, claveSecreta), bucket));
+                servicios.AddSingleton<IAlmacenDeObjetos>(proveedor => new AlmacenDeDocumentosR2(
+                    AlmacenDeLogotipos.CrearClienteS3(endpoint, claveDeAcceso, claveSecreta), bucket,
+                    proveedor.GetService<ILogger<AlmacenDeDocumentosR2>>()));
                 break;
             default:
                 throw new InvalidOperationException($"Documentos:Almacen = «{tipo}» no es válido; use Memoria, Local o R2.");

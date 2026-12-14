@@ -119,6 +119,8 @@ export const MENSAJES_POR_CODIGO: Readonly<Record<string, string>> = {
   tramite_duplicado: 'Ya existe un trámite con ese nombre en la institución. Elija otro nombre.',
   // P120: Mercado Pago no respondió al iniciar el pago o al verificar las credenciales (503).
   pasarela_no_disponible: 'No pudimos comunicarnos con Mercado Pago. No se realizó ningún cobro. Intente de nuevo en unos minutos.',
+  // T478 (enmienda 31): el almacenamiento de documentos no respondió (503); no se guardó nada.
+  almacenamiento_no_disponible: 'No pudimos guardar o leer el documento en este momento. Inténtelo de nuevo en unos minutos.',
   area_invalida: 'Elija un área activa de la institución. Hágalo para el trámite y para cada paso de la ruta.',
   nombre_invalido: 'El nombre del trámite no es válido. Use un nombre de al menos 3 letras y no demasiado largo.',
   descripcion_invalida: 'Falta la descripción o es demasiado larga. Escriba una descripción breve del trámite.',

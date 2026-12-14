@@ -11,6 +11,7 @@ const CODIGOS_DEL_MODULO_2 = [
   'sin_ruta', 'paso_invalido', 'monto_negativo', 'monto_con_mas_de_dos_decimales', 'monto_demasiado_grande',
   'area_sin_personal', // enmienda 19 (FR-293)
   'documento_alterado', // enmienda 23 (FR-304)
+  'almacenamiento_no_disponible', // enmienda 31 (T478)
 ]
 
 describe('errores del módulo 2 (T233)', () => {
@@ -25,6 +26,11 @@ describe('errores del módulo 2 (T233)', () => {
   it('el mensaje de pasarela no disponible aclara que no hubo cobro y que puede reintentar (P120)', () => {
     expect(mensajeParaCodigo('pasarela_no_disponible')).toBe(
       'No pudimos comunicarnos con Mercado Pago. No se realizó ningún cobro. Intente de nuevo en unos minutos.')
+  })
+
+  it('T478: almacenamiento_no_disponible tiene el mismo mensaje que entrega la API (enmienda 31)', () => {
+    expect(mensajeParaCodigo('almacenamiento_no_disponible')).toBe(
+      'No pudimos guardar o leer el documento en este momento. Inténtelo de nuevo en unos minutos.')
   })
 
   it('T446: documento_alterado tiene el mismo mensaje que entrega la API (enmienda 23, FR-304)', () => {

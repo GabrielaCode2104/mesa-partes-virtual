@@ -16,3 +16,25 @@ public interface IAlmacenDeDocumentos
     /// <summary>Elimina el objeto; eliminar uno inexistente no falla.</summary>
     Task EliminarAsync(string claveObjeto, CancellationToken cancelacion);
 }
+
+/// <summary>
+/// El servicio de almacenamiento de los documentos rechazó la operación o no respondió. No lleva datos del servicio (ni claves,
+/// ni URL, ni el mensaje): el adaptador registra el estado y el código, y la API responde 503 <c>almacenamiento_no_disponible</c>.
+/// </summary>
+public sealed class AlmacenamientoNoDisponibleException : Exception
+{
+    public AlmacenamientoNoDisponibleException()
+        : base("El almacenamiento de documentos no está disponible.")
+    {
+    }
+
+    public AlmacenamientoNoDisponibleException(string message)
+        : base(message)
+    {
+    }
+
+    public AlmacenamientoNoDisponibleException(string message, Exception innerException)
+        : base(message, innerException)
+    {
+    }
+}

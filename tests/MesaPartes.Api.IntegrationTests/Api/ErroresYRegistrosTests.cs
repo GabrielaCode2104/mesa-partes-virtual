@@ -203,6 +203,29 @@ public sealed class ErroresYRegistrosTests(AccesorioPostgres postgres) : IAsyncL
         Assert.Contains("InvalidOperationException", registros.Texto, StringComparison.Ordinal); // solo el tipo
     }
 
+    [Fact]
+    public async Task Un_fallo_del_almacenamiento_responde_503_almacenamiento_no_disponible_con_mensaje_claro_sin_dos_puntos()
+    {
+        var registros = new RegistroEnMemoria();
+        var middleware = new ManejoDeErroresMiddleware(
+            _ => throw new AlmacenamientoNoDisponibleException(),
+            registros.Crear<ManejoDeErroresMiddleware>());
+        var contexto = new DefaultHttpContext();
+        contexto.Response.Body = new MemoryStream();
+        contexto.Request.Method = "POST";
+
+        await middleware.InvokeAsync(contexto);
+
+        Assert.Equal(StatusCodes.Status503ServiceUnavailable, contexto.Response.StatusCode);
+        contexto.Response.Body.Position = 0;
+        var cuerpo = await new StreamReader(contexto.Response.Body).ReadToEndAsync(TestContext.Current.CancellationToken);
+        using var json = JsonDocument.Parse(cuerpo);
+        Assert.Equal("almacenamiento_no_disponible", json.RootElement.GetProperty("codigo").GetString());
+        var titulo = json.RootElement.GetProperty("title").GetString()!;
+        Assert.DoesNotContain(':', titulo);
+        Assert.Contains("inténtelo", titulo, StringComparison.OrdinalIgnoreCase);
+    }
+
     // ---------- limitación ----------
 
     [Fact]

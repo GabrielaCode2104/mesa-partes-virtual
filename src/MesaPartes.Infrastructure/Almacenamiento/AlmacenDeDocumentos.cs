@@ -4,6 +4,8 @@ using System.Text.RegularExpressions;
 using Amazon.S3;
 using Amazon.S3.Model;
 using MesaPartes.Application.Puertos;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MesaPartes.Infrastructure.Almacenamiento;
 
@@ -123,14 +125,23 @@ public sealed class AlmacenDeDocumentosLocal(string carpeta) : IAlmacenDeObjetos
 /// Objetos en Cloudflare R2 por la API compatible con S3 (T250): bucket privado, sin URL firmadas ni acceso público; el contenido
 /// es un sobre cifrado, así que se guarda como <c>application/octet-stream</c>.
 /// </summary>
-public sealed class AlmacenDeDocumentosR2(IAmazonS3 cliente, string bucket) : IAlmacenDeObjetos
+public sealed partial class AlmacenDeDocumentosR2(IAmazonS3 cliente, string bucket, ILogger<AlmacenDeDocumentosR2>? registro = null) : IAlmacenDeObjetos
 {
+    private readonly ILogger<AlmacenDeDocumentosR2> _registro = registro ?? NullLogger<AlmacenDeDocumentosR2>.Instance;
+
     public async Task GuardarAsync(string clave, byte[] sobre, CancellationToken cancelacion)
     {
         using var flujo = new MemoryStream(sobre, writable: false);
-        await cliente.PutObjectAsync(
-            new PutObjectRequest { BucketName = bucket, Key = clave, InputStream = flujo, ContentType = "application/octet-stream" },
-            cancelacion);
+        try
+        {
+            await cliente.PutObjectAsync(
+                new PutObjectRequest { BucketName = bucket, Key = clave, InputStream = flujo, ContentType = "application/octet-stream" },
+                cancelacion);
+        }
+        catch (AmazonS3Exception e)
+        {
+            throw NoDisponible("guardar", e);
+        }
     }
 
     public async Task<byte[]?> LeerAsync(string clave, CancellationToken cancelacion)
@@ -146,8 +157,31 @@ public sealed class AlmacenDeDocumentosR2(IAmazonS3 cliente, string bucket) : IA
         {
             return null;
         }
+        catch (AmazonS3Exception e)
+        {
+            throw NoDisponible("leer", e);
+        }
     }
 
-    public Task EliminarAsync(string clave, CancellationToken cancelacion)
-        => cliente.DeleteObjectAsync(bucket, clave, cancelacion);
+    public async Task EliminarAsync(string clave, CancellationToken cancelacion)
+    {
+        try
+        {
+            await cliente.DeleteObjectAsync(bucket, clave, cancelacion);
+        }
+        catch (AmazonS3Exception e)
+        {
+            throw NoDisponible("eliminar", e);
+        }
+    }
+
+    /// <summary>Registra solo el estado, el código del error y el bucket; la excepción original no se adjunta ni se conserva.</summary>
+    private AlmacenamientoNoDisponibleException NoDisponible(string operacion, AmazonS3Exception e)
+    {
+        AvisarFallo(operacion, (int)e.StatusCode, e.ErrorCode ?? "sin_codigo", bucket);
+        return new AlmacenamientoNoDisponibleException();
+    }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Falló la operación {Operacion} en el almacenamiento de documentos (estado {StatusCode}, código {ErrorCode}, bucket {Bucket}).")]
+    private partial void AvisarFallo(string operacion, int statusCode, string errorCode, string bucket);
 }

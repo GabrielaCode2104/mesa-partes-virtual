@@ -1,5 +1,6 @@
 using FluentValidation;
 using MesaPartes.Api.Contratos;
+using MesaPartes.Application.Puertos;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
@@ -23,6 +24,15 @@ public sealed partial class ManejoDeErroresMiddleware(RequestDelegate siguiente,
         {
             // La persona cerró la conexión: no es un error del servidor.
             contexto.Response.StatusCode = 499;
+            return;
+        }
+        catch (AlmacenamientoNoDisponibleException) when (!contexto.Response.HasStarted)
+        {
+            // El adaptador ya registró el estado, el código y el bucket; aquí no hay nada más que contar.
+            contexto.Response.Clear();
+            await RespuestaProblema.EscribirAsync(
+                contexto.Response, StatusCodes.Status503ServiceUnavailable, "almacenamiento_no_disponible",
+                "No pudimos guardar o leer el documento en este momento. Inténtelo de nuevo en unos minutos.");
             return;
         }
         catch (Exception ex)
