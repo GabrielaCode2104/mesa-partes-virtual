@@ -541,8 +541,11 @@ public sealed class ServicioDeGestion(
         // T399 (enmienda 19): documentos vigentes y reemplazados, y lo observado y lo subsanado en la hoja de ruta.
         var observaciones = await repositorio.ObservacionesAsync(expediente.Id, cancelacion);
         var hojaDeRuta = await repositorio.HojaDeRutaAsync(expediente.Id, cancelacion);
-        return Resultado.Exito(DocumentosDelExpediente.Aplicar(vista, expediente.TramiteCongelado, observaciones, hojaDeRuta) with
+        var conDocumentos = DocumentosDelExpediente.Aplicar(vista, expediente.TramiteCongelado, observaciones, hojaDeRuta);
+        return Resultado.Exito(conDocumentos with
         {
+            // Enmienda 32 (FR-308): el legajo solo lo ve quien lo tiene, ya pasó por él o tiene un paso pendiente.
+            Legajo = AccesoAlLegajo.Puede(actor, expediente, [.. hojaDeRuta]) ? AccesoAlLegajo.Agrupar(conDocumentos.Adjuntos) : null,
             AccionesPermitidas = AccionesPermitidas(actor, expediente),
             Observacion = pendiente is null
                 ? null

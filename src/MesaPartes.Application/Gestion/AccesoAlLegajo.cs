@@ -12,6 +12,16 @@ namespace MesaPartes.Application.Gestion;
 /// </summary>
 public static class AccesoAlLegajo
 {
+    /// <summary>Agrupa los documentos del expediente por tipo; el resultado vigente es el último documento de respuesta.</summary>
+    public static LegajoVista Agrupar(IReadOnlyList<Presentacion.AdjuntoVista> adjuntos)
+    {
+        ArgumentNullException.ThrowIfNull(adjuntos);
+        return new LegajoVista(
+            [.. adjuntos.Where(a => a.Rol is Domain.Documentos.RolDeAdjunto.Requisito or Domain.Documentos.RolDeAdjunto.Subsanacion)],
+            [.. adjuntos.Where(a => a.Rol == Domain.Documentos.RolDeAdjunto.Interno).OrderBy(a => a.SubidoEn).ThenBy(a => a.Id)],
+            adjuntos.Where(a => a.Rol == Domain.Documentos.RolDeAdjunto.Respuesta).MaxBy(a => (a.SubidoEn, a.Id)));
+    }
+
     public static bool Puede(ActorDeGestion actor, Expediente expediente, IReadOnlyCollection<Movimiento> hojaDeRuta)
     {
         ArgumentNullException.ThrowIfNull(actor);

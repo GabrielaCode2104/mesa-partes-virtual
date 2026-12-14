@@ -58,6 +58,26 @@ public sealed class DescargaDeAdjuntosDelPersonalTests
         Assert.Equal(Pdf, descarga.Valor.Contenido);
     }
 
+    /// <summary>T487 (FR-309): un documento interno de una oficina no se entrega al administrado, aunque sea el titular.</summary>
+    [Fact]
+    public async Task El_titular_no_abre_un_documento_interno_pero_el_personal_si()
+    {
+        var interno = new Adjunto
+        {
+            Id = Guid.CreateVersion7(), InstitucionId = Institucion, ExpedienteId = _expediente.Id, Rol = RolDeAdjunto.Interno,
+            NombreOriginalEnClaro = "Informe.pdf", TipoContenido = "pdf", TamanoBytes = Pdf.Length, Sha256 = _solicitud.Sha256,
+            ClaveObjeto = "interno/1", SubidoEn = Ahora,
+        };
+        _repositorio.Adjuntos.Add(interno);
+        _almacen.Objetos[interno.ClaveObjeto] = Pdf;
+
+        var deLaTitular = await _servicio.DescargarAdjuntoAsync(_expediente.SolicitanteId, [Roles.Administrado], _expediente.Id, interno.Id, null, Ct);
+        var delPersonal = await _servicio.DescargarAdjuntoAsync(Guid.NewGuid(), [Roles.MesaDePartes], _expediente.Id, interno.Id, null, Ct);
+
+        Assert.Equal("no_encontrado", deLaTitular.Error!.Codigo);
+        Assert.True(delPersonal.EsExito);
+    }
+
     [Theory]
     [InlineData(Roles.AdministradorDeInstitucion)]
     [InlineData(Roles.Administrado)]

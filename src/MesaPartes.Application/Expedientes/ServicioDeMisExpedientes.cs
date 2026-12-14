@@ -159,6 +159,12 @@ public sealed class ServicioDeMisExpedientes(
         var puede = expediente is not null && (expediente.SolicitanteId == usuarioId || rolDelPersonal is not null);
         var adjunto = puede ? await repositorio.AdjuntoAsync(expedienteId, adjuntoId, cancelacion) : null;
 
+        // Enmienda 32 (FR-309): los documentos internos de las oficinas viajan con el expediente y no se entregan al administrado.
+        if (adjunto is { Rol: Domain.Documentos.RolDeAdjunto.Interno } && rolDelPersonal is null)
+        {
+            adjunto = null;
+        }
+
         // Enmienda 23 (FR-248): el titular recibe el documento de la respuesta al notificarse, y solo el que se le notificó.
         if (adjunto is { Rol: Domain.Documentos.RolDeAdjunto.Respuesta } && rolDelPersonal is null
             && await repositorio.DocumentoNotificadoAsync(expedienteId, cancelacion) != adjunto.Id)

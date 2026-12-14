@@ -63,6 +63,7 @@ public sealed class DocumentosDelLegajoTests
             Guid.NewGuid(), Presentado, horario, new HashSet<DateOnly>()).Valor.Expediente;
         _repositorio.Agregar(new ExpedienteParaGestion(_expediente, "idx-solicitante", "idx-beneficiario", RelacionConElBeneficiario.Propio, "rosa@ejemplo.pe"));
         _solicitud = Adjunto.DeSubsanacion(Institucion, _expediente.Id, null, "Solicitud.pdf", ReglasDeDocumentos.Validar(Pdf).Valor, Presentado);
+        _solicitud.Rol = RolDeAdjunto.Requisito; // un requisito de la presentación, que el personal ve siempre
         _repositorio.Adjuntos.Add(_solicitud);
         _almacen.Objetos[_solicitud.ClaveObjeto] = Pdf;
     }
@@ -76,6 +77,74 @@ public sealed class DocumentosDelLegajoTests
 
     private Task<Resultado<Application.Expedientes.DocumentoDescargado>> AbrirAsync(ActorDeGestion actor, Guid? documento = null)
         => _gestion.AbrirDocumentoDelLegajoAsync(actor.Id, actor.Rol, _expediente.Id, documento ?? _solicitud.Id, "10.0.0.1", Ct);
+
+    private Adjunto Interno(string nombre, DateTimeOffset cuando)
+    {
+        var interno = new Adjunto
+        {
+            Id = Guid.CreateVersion7(), InstitucionId = Institucion, ExpedienteId = _expediente.Id, Rol = RolDeAdjunto.Interno,
+            NombreOriginalEnClaro = nombre, TipoContenido = "pdf", TamanoBytes = Pdf.Length, Sha256 = _solicitud.Sha256,
+            ClaveObjeto = $"interno/{Guid.NewGuid():D}", SubidoEn = cuando,
+        };
+        _repositorio.Adjuntos.Add(interno);
+        return interno;
+    }
+
+    private Adjunto Resultado(string nombre, DateTimeOffset cuando)
+    {
+        var resultado = Adjunto.DeRespuesta(Institucion, _expediente.Id, nombre, ReglasDeDocumentos.Validar(Pdf).Valor, cuando);
+        _repositorio.Adjuntos.Add(resultado);
+        return resultado;
+    }
+
+    [Fact]
+    public async Task El_legajo_agrupa_documentos_del_administrado_internos_y_el_resultado_vigente()
+    {
+        await DerivarASecretariaAsync();
+        var interno = Interno("Informe de Secretaría.pdf", Ahora.AddHours(-3));
+        Resultado("Borrador.pdf", Ahora.AddHours(-2));
+        var vigente = Resultado("Constancia.pdf", Ahora.AddHours(-1));
+
+        var vista = await _gestion.ObtenerAsync(_secretaria.Id, _secretaria.Rol, _expediente.Id, Ct);
+
+        var legajo = vista.Valor.Legajo!;
+        Assert.Equal([_solicitud.Id], legajo.DocumentosDelAdministrado.Select(a => a.Id));
+        Assert.Equal([interno.Id], legajo.DocumentosInternos.Select(a => a.Id));
+        Assert.Equal(vigente.Id, legajo.DocumentoResultado!.Id);
+    }
+
+    [Fact]
+    public async Task El_director_con_un_paso_pendiente_ve_el_legajo_completo_y_no_solo_la_respuesta()
+    {
+        await DerivarASecretariaAsync();
+        Interno("Informe de Secretaría.pdf", Ahora.AddHours(-3));
+        Resultado("Constancia.pdf", Ahora.AddHours(-1));
+
+        var legajo = (await _gestion.ObtenerAsync(_direccion.Id, _direccion.Rol, _expediente.Id, Ct)).Valor.Legajo!;
+
+        Assert.Single(legajo.DocumentosDelAdministrado);
+        Assert.Single(legajo.DocumentosInternos);
+        Assert.NotNull(legajo.DocumentoResultado);
+    }
+
+    [Fact]
+    public async Task Quien_no_ve_el_legajo_recibe_el_expediente_sin_legajo()
+    {
+        await DerivarASecretariaAsync();
+
+        var vista = await _gestion.ObtenerAsync(_tesoreria.Id, _tesoreria.Rol, _expediente.Id, Ct);
+
+        Assert.True(vista.EsExito);
+        Assert.Null(vista.Valor.Legajo);
+    }
+
+    [Fact]
+    public async Task Mesa_de_partes_ve_el_legajo_de_toda_la_institucion()
+    {
+        await DerivarASecretariaAsync();
+
+        Assert.NotNull((await _gestion.ObtenerAsync(_mesa.Id, _mesa.Rol, _expediente.Id, Ct)).Valor.Legajo);
+    }
 
     [Fact]
     public async Task Quien_tiene_el_expediente_en_su_poder_abre_un_documento_del_administrado()

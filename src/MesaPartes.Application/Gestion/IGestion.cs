@@ -87,7 +87,15 @@ public sealed record ExpedienteDeGestionVista(
     int? DiasHabilesRestantes, IReadOnlyList<PasoDeRutaVista> Ruta, IReadOnlyList<RequisitoAVerificarVista> RequisitosAVerificar,
     IReadOnlyList<MovimientoDeGestionVista> Movimientos, IReadOnlyList<AdjuntoVista> Adjuntos, IReadOnlyList<string> AccionesPermitidas,
     ObservacionDelAdministradoVista? Observacion = null, int PlazoSubsanacionDias = 0, FirmaDeGestionVista? Firma = null,
-    NotificacionPrevistaVista? NotificacionPrevista = null, NotificacionDeGestionVista? Notificacion = null);
+    NotificacionPrevistaVista? NotificacionPrevista = null, NotificacionDeGestionVista? Notificacion = null, LegajoVista? Legajo = null);
+
+/// <summary>
+/// Los documentos del expediente agrupados por tipo (enmienda 32, FR-308, FR-309): del administrado, internos de las oficinas y el
+/// documento resultado vigente. Solo lo trae quien ve el legajo (<see cref="AccesoAlLegajo"/>).
+/// </summary>
+public sealed record LegajoVista(
+    IReadOnlyList<Presentacion.AdjuntoVista> DocumentosDelAdministrado, IReadOnlyList<Presentacion.AdjuntoVista> DocumentosInternos,
+    Presentacion.AdjuntoVista? DocumentoResultado);
 
 /// <summary>Plantillas de mensajes de la gestión de expedientes.</summary>
 public static class PlantillasDeGestion
