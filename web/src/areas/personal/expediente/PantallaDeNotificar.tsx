@@ -11,7 +11,7 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'rea
 import { Link } from 'react-router'
 import { clienteDeApi } from '../../../api/cliente'
 import { CODIGO_SIN_CONEXION, ErrorDeApi } from '../../../api/errores'
-import { fechaYHoraDeLima } from '../../../api/formatoDeFechas'
+import { fechaYHoraDeLima, finDeOracion } from '../../../api/formatoDeFechas'
 import { claveDelExpedienteDeGestion, useExpedienteDeGestion, useNotificarExpediente, type ExpedienteDeGestion } from '../../../api/gestion'
 import { AnchoDePantalla, Aviso, Boton } from '../../../componentes'
 import { rutaDelExpedienteDeGestion } from '../../../rutas/areas'
@@ -237,7 +237,7 @@ function HorarioDeNotificacion({ prevista }: { prevista: NotificacionPrevista })
     <Seccion id="titulo-horario" titulo="Horario de notificación">
       <p className="mt-2 text-base">
         {prevista.dentroDelHorario
-          ? `Está dentro del horario de atención. La notificación surte efecto de inmediato, el ${efecto}.`
+          ? finDeOracion(`Está dentro del horario de atención. La notificación surte efecto de inmediato, el ${efecto}`)
           : `Está fuera del horario de atención. Se depositará ahora, pero surte efecto el ${efecto} (Ley 31736).`}
       </p>
       <p className="mt-2 text-sm text-tinta-suave">

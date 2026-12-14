@@ -49,6 +49,14 @@ export function horaDelDia(texto: string): string {
   return aReloj12(Number(horas), minutos.slice(0, 2))
 }
 
+/**
+ * Cierra una oración con un solo punto (T505, RNF-29): «a. m.» y «p. m.» ya terminan en punto, así que una frase que acaba en
+ * una hora no lleva otro. Úselo en toda frase cuyo último dato sea una hora.
+ */
+export function finDeOracion(texto: string): string {
+  return `${texto.replace(/\.+$/, '')}.`
+}
+
 /** «03/12/2026 a las 3:27 p. m.», en la hora de Lima. */
 export function fechaYHoraDeLima(instante: string | Date): string {
   return `${fechaDeLima(instante)} a las ${horaDeLima(instante)}`

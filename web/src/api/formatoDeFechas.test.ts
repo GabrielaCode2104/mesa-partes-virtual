@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { fechaDeLima, fechaDelDia, fechaYHoraDeLima, horaDeLima, horaDelDia } from './formatoDeFechas'
+import { fechaDeLima, fechaDelDia, fechaYHoraDeLima, finDeOracion, horaDeLima, horaDelDia } from './formatoDeFechas'
 
 describe('horaDelDia (T480)', () => {
   it.each([
@@ -78,6 +78,22 @@ describe('fechaDelDia', () => {
 
   it('ignora la hora si el texto la trae', () => {
     expect(fechaDelDia('2026-12-25T00:00:00')).toBe('25/12/2026')
+  })
+})
+
+describe('finDeOracion (T505)', () => {
+  it('no duplica el punto cuando el texto ya termina en «a. m.» o «p. m.»', () => {
+    expect(finDeOracion('vence el 09/12/2026 a las 5:00 p. m.')).toBe('vence el 09/12/2026 a las 5:00 p. m.')
+    expect(finDeOracion('surte efecto a las 8:00 a. m.')).toBe('surte efecto a las 8:00 a. m.')
+  })
+
+  it('agrega el punto cuando falta', () => {
+    expect(finDeOracion('Pago aprobado el 03/12/2026')).toBe('Pago aprobado el 03/12/2026.')
+    expect(finDeOracion('Listo')).toBe('Listo.')
+  })
+
+  it('deja un solo punto aunque el texto traiga dos', () => {
+    expect(finDeOracion('a las 5:00 p. m..')).toBe('a las 5:00 p. m.')
   })
 })
 

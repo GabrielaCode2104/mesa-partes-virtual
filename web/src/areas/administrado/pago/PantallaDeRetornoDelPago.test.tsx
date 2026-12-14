@@ -219,6 +219,8 @@ describe('PantallaDeRetornoDelPago (pantallas 42 y 43)', () => {
     await screen.findByRole('heading', { level: 1, name: 'Recibimos su pago' })
     expect(screen.getByText('Esta constancia no reemplaza la boleta o el recibo de la institución.')).toBeInTheDocument()
     expect(screen.getByText(/vence el 09\/12\/2026 a las 5:00 p\. m\./)).toBeInTheDocument()
+    // T505: un solo punto tras «p. m.».
+    expect(document.body.textContent).not.toMatch(/[ap]\. m\.\./)
   })
 
   it('T417: «Ver la constancia de pago» es la única acción principal y «Ver mi expediente» es un enlace (RNF-31, regla 8)', async () => {

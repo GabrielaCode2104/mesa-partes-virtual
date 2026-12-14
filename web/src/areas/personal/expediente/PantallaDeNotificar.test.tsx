@@ -121,6 +121,14 @@ describe('PantallaDeNotificar (pantalla 59)', () => {
       expect(horario).toHaveTextContent('El administrado tiene 5 días hábiles para confirmar la recepción. Su lectura se registra automáticamente.')
     })
 
+    it('T505: ninguna frase termina en «a. m..» ni en «p. m..»', async () => {
+      mostrar()
+
+      await screen.findByRole('region', { name: 'Horario de notificación' })
+      expect(document.body.textContent).not.toMatch(/[ap]\. m\.\./)
+      expect(screen.getByRole('region', { name: 'Horario de notificación' }).textContent).toContain('el 04/12/2026 a las 11:40 a. m.')
+    })
+
     it('con el canal SMS encendido y un celular verificado muestra los dos avisos con el correo y el celular ocultos', async () => {
       mostrar(() => expedienteParaNotificar({ notificacionPrevista: NOTIFICACION_PREVISTA_CON_SMS }))
 

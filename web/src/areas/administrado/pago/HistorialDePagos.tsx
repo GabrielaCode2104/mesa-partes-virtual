@@ -3,17 +3,15 @@
  * fecha y la hora de su último cambio en la hora de Lima, del más reciente al más antiguo, por ejemplo «Pago rechazado el
  * 03/12/2026 a las 3:39 p. m. El banco emisor rechazó el pago.». Un intento pendiente que ya no es el último no se completó.
  */
-import { fechaYHoraDeLima } from '../../../api/formatoDeFechas'
+import { fechaYHoraDeLima, finDeOracion } from '../../../api/formatoDeFechas'
 import type { EstadoDePago } from '../../../api/pagos'
 
 type Intento = NonNullable<EstadoDePago['intentos']>[number]
 
 const MOTIVO_POR_DEFECTO = 'El pago no se pudo completar.'
 
-/** Agrega el punto final si el texto no lo trae ya (las horas terminan en «a. m.» o «p. m.»). */
-function conPunto(texto: string): string {
-  return texto.endsWith('.') ? texto : `${texto}.`
-}
+/** Cierra la oración con un solo punto (las horas terminan en «a. m.» o «p. m.»). */
+const conPunto = finDeOracion
 
 /** La oración de un intento; `esElUltimo` distingue un pendiente en curso de uno que no se completó. */
 export function oracionDelIntento(intento: Intento, esElUltimo: boolean): string {

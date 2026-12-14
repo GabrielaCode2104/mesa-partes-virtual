@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { clienteDeApi, resolver } from '../../../api/cliente'
 import { claveDelEstadoDelPago } from '../../../api/pagos'
-import { fechaYHoraDeLima, horaDeLima } from '../../../api/formatoDeFechas'
+import { fechaYHoraDeLima, finDeOracion, horaDeLima } from '../../../api/formatoDeFechas'
 import { useMiExpediente } from '../../../api/presentacion'
 import { AnchoDePantalla, Aviso, Boton, Sello } from '../../../componentes'
 import { rutaDeLaConstancia, rutaDelExpediente, rutaDelPago } from '../../../rutas/areas'
@@ -188,7 +188,7 @@ export function PantallaDeRetornoDelPago({
           )}
           <p className="text-base leading-normal">
             Su expediente pasó a revisión en mesa de partes.
-            {venceEn === undefined ? ' El plazo de atención empezó a contar.' : ` El plazo de atención empezó a contar y vence el ${fechaYHoraDeLima(venceEn)}.`}
+            {venceEn === undefined ? ' El plazo de atención empezó a contar.' : ` ${finDeOracion(`El plazo de atención empezó a contar y vence el ${fechaYHoraDeLima(venceEn)}`)}`}
           </p>
           <p className="text-sm text-tinta-suave">{NO_REEMPLAZA_LA_BOLETA}</p>
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-6">
