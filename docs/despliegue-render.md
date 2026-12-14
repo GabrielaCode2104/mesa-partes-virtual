@@ -36,12 +36,19 @@ Ningún valor va en el repositorio ni en la imagen. En Render, cada variable mar
 | `MercadoPago__Modo` | No | `Prueba` para la entrega, con credenciales de prueba de cada institución. `Produccion` para cobrar de verdad. `Simulado` no arranca fuera de Development y Testing. |
 | `Mensajeria__Correo__Remitente` | No | Remitente de los correos, en el subdominio de envío verificado en Resend: `Mesa de Partes Virtual <no-responder@correo.mesadepartesvirtual.win>` (T101 del módulo 1, R-228, R-229). La API acepta el dominio de la plataforma o un subdominio suyo; otro dominio detiene el arranque. |
 | `Mensajeria__Correo__Resend__ClaveDeApi` | Sí | Clave de API de Resend (`re_…`) con permiso solo de envío. |
-| `Mensajeria__Sms__Twilio__CuentaSid` | Sí | *Account SID* de Twilio, empieza con `AC` (T100 del módulo 1, R-228). |
-| `Mensajeria__Sms__Twilio__ClaveDeApiSid` | Sí | SID de la clave de API de Twilio, empieza con `SK`. Es el usuario de la autenticación. |
-| `Mensajeria__Sms__Twilio__SecretoDeApi` | Sí | Secreto de esa clave de API. Twilio lo muestra una sola vez. |
-| `Mensajeria__Sms__Twilio__ServicioDeMensajeriaSid` | No | SID del *Messaging Service*, empieza con `MG`. Elige el remitente de los SMS. Solo con una cuenta de pago: **déjela sin cargar** si usa `Mensajeria__Sms__Twilio__NumeroRemitente`. |
-| `Mensajeria__Sms__Twilio__NumeroRemitente` | No | Número de Twilio que envía los SMS (parámetro `From`), en E.164: `+`, el código del país y el número, sin espacios (T460, R-229). Es la opción de la cuenta de prueba, que no permite crear *Messaging Services*. **Cargue exactamente una** de esta variable o `Mensajeria__Sms__Twilio__ServicioDeMensajeriaSid`. |
-| `Mensajeria__AvisosPorSms` | No | `true`: los textos para el administrado mencionan el SMS porque ya se entrega (FR-287). |
+| `Mensajeria__CanalSms` | No | Canal SMS (enmienda 30, R-232). `Apagado` (el valor por defecto, también si la variable no existe) o `Encendido`. Cualquier otro valor detiene el arranque, y el registro nombra la variable sin mostrar el valor. Lo que cambia con cada valor está en «Canal SMS», más abajo. |
+| `Mensajeria__Sms__Twilio__CuentaSid` | Sí | Solo con `Mensajeria__CanalSms = Encendido`. *Account SID* de Twilio, empieza con `AC` (T100 del módulo 1, R-228). |
+| `Mensajeria__Sms__Twilio__ClaveDeApiSid` | Sí | Solo con el canal encendido. SID de la clave de API de Twilio, empieza con `SK`. Es el usuario de la autenticación. |
+| `Mensajeria__Sms__Twilio__SecretoDeApi` | Sí | Solo con el canal encendido. Secreto de esa clave de API. Twilio lo muestra una sola vez. |
+| `Mensajeria__Sms__Twilio__ServicioDeMensajeriaSid` | No | Solo con el canal encendido. SID del *Messaging Service*, empieza con `MG`. Elige el remitente de los SMS. Solo con una cuenta de pago: **déjela sin cargar** si usa `Mensajeria__Sms__Twilio__NumeroRemitente`. |
+| `Mensajeria__Sms__Twilio__NumeroRemitente` | No | Solo con el canal encendido. Número de Twilio que envía los SMS (parámetro `From`), en E.164: `+`, el código del país y el número, sin espacios (T460, R-229). Es la opción de la cuenta de prueba, que no permite crear *Messaging Services*. **Cargue exactamente una** de esta variable o `Mensajeria__Sms__Twilio__ServicioDeMensajeriaSid`. |
+
+#### Canal SMS
+
+- **`Apagado` (por defecto).** La API arranca sin ninguna variable `Mensajeria__Sms__Twilio__*` y no las lee. Si ya están cargadas en Render, puede borrarlas o dejarlas. El registro y la activación de invitaciones piden solo el código del correo, para todos. No se envía ningún SMS: los avisos de observación, de respuesta y de notificación van solo por correo, y `GET /institucion/actual` responde `avisosPorSms = false`, así que los textos para el administrado no mencionan el SMS (FR-287). Los límites de intentos, el vencimiento de 10 minutos y los reenvíos del código no cambian.
+- **`Encendido`.** Las variables de Twilio vuelven a ser obligatorias, con las mismas reglas de antes (abajo). Los avisos salen por correo y por SMS, pero el SMS va solo a un celular **verificado**. Desde la enmienda 30 el celular de contacto del administrado no se verifica, así que, hasta que se implemente la verificación del celular descrita en R-232, encender el canal no envía SMS a las cuentas nuevas. El registro y la activación siguen pidiendo solo el código del correo.
+
+`Mensajeria__AvisosPorSms` ya no existe: la reemplazó `Mensajeria__CanalSms`. Si el servicio la tiene, bórrela. La API no la lee.
 
 No se cargan en Render:
 
@@ -51,7 +58,7 @@ No se cargan en Render:
 - `Cifrado__ClaveMaestraLocal`: es la de desarrollo y fuera de desarrollo se rechaza.
 - `Mensajeria__UsarAdaptadoresFalsos`: los adaptadores falsos solo existen en Development y Testing. Con `true` en Render la API no arranca (enmienda 25, R-228). Si el servicio ya la tiene, bórrela.
 
-Si falta una variable de Resend o de Twilio, o un SID no empieza con el prefijo que le corresponde, la API no arranca y el registro del despliegue nombra la variable, nunca su valor. Lo mismo pasa si el remitente de Twilio no está en exactamente una de sus dos variables (ninguna o las dos cargadas) o si el número no está en E.164 (enmienda 26, R-229).
+Si falta una variable de Resend, o de Twilio con el canal SMS encendido, o un SID no empieza con el prefijo que le corresponde, la API no arranca y el registro del despliegue nombra la variable, nunca su valor. Lo mismo pasa si el remitente de Twilio no está en exactamente una de sus dos variables (ninguna o las dos cargadas) o si el número no está en E.164 (enmienda 26, R-229).
 
 Secretos del Worker de Cloudflare:
 
@@ -100,6 +107,8 @@ Así la cadena apunta a la base de la entrega (sección 4, Neon) y valida el cer
 
 La versión con la enmienda 27 trae la migración `SubdominioCorreoReservado` (T463), que reserva el subdominio `correo`. Aplíquela con `--migrar` antes de que Render despliegue esa versión. La salida debe decir «1 migraciones aplicadas con mpv_migrador: 20261214003538_SubdominioCorreoReservado.».
 
+La versión con la enmienda 30 trae la migración `CelularOpcional` (T471), que solo quita el `NOT NULL` de `usuarios.celular` para que el celular de contacto sea opcional. No borra ni cambia datos. Aplíquela con `--migrar` antes de que Render despliegue esa versión, porque la API nueva guarda cuentas sin celular. La salida debe nombrar `20261214050233_CelularOpcional`.
+
 ## 4. Pasos en los paneles
 
 ### Neon
@@ -133,17 +142,23 @@ La API envía los correos con la API de Resend, desde el remitente de `Mensajeri
 
 ### Twilio (SMS)
 
+**Solo para encender el canal SMS en el futuro.** Con `Mensajeria__CanalSms = Apagado`, el valor de la entrega, salte esta sección. La cuenta de prueba de Twilio rechaza los SMS con texto propio (código de error 572006), así que el canal necesita una cuenta de pago. Para encenderlo:
+
+1. Cumpla los pasos de abajo con una cuenta de pago y cargue las variables `Mensajeria__Sms__Twilio__*`.
+2. Implemente antes la verificación del celular descrita en R-232: sin ella ninguna cuenta nueva tiene un celular verificado y no se envía ningún SMS.
+3. Fije `Mensajeria__CanalSms = Encendido` y vuelva a desplegar. El registro del arranque nombra cualquier variable de Twilio que falte.
+
 La API envía cada SMS a `+51` seguido de los 9 dígitos del celular, desde el número de Twilio (`From`) o por medio de un *Messaging Service*, según cuál de las dos variables esté cargada (enmienda 26, R-229). Un fallo de Twilio deja el aviso como fallido y la bandeja de salida lo reintenta (R-08).
 
 1. Cree la cuenta en twilio.com y verifique su correo y su celular. En la consola, anote el *Account SID* (`AC…`) en `Mensajeria__Sms__Twilio__CuentaSid` de Render.
-2. **Revise las restricciones de la cuenta de prueba antes de la demostración.** La guía de Twilio dice que una cuenta de prueba solo envía a números verificados (hasta 5), solo al país del registro, y que puede no permitir textos libres. Si el panel lo confirma, los códigos de verificación no llegan: use *Upgrade* para pasar a una cuenta de pago (R-228). Con la cuenta de prueba, verifique en *Phone Numbers* → *Verified Caller IDs* los celulares de la demostración.
+2. **Revise las restricciones de la cuenta de prueba antes de la demostración.** La guía de Twilio dice que una cuenta de prueba solo envía a números verificados (hasta 5), solo al país del registro, y que puede no permitir textos libres. Si el panel lo confirma, los avisos por SMS no llegan: use *Upgrade* para pasar a una cuenta de pago (R-228). Con la cuenta de prueba, verifique en *Phone Numbers* → *Verified Caller IDs* los celulares de la demostración.
 3. *Messaging* → *Settings* → *Geo permissions*: habilite Perú.
 4. Consiga un remitente para Perú: un número de Twilio que envíe SMS a Perú o, si la guía de Perú lo permite para su cuenta, un remitente alfanumérico. Revise la tarifa por SMS a Perú.
 5. Cargue el remitente en **una sola** de estas variables:
-   - **Cuenta de prueba (la de la entrega).** La cuenta de prueba no permite crear *Messaging Services* (pide *Upgrade*). Copie el número de Twilio de *Phone Numbers* → *Manage* → *Active numbers* en `Mensajeria__Sms__Twilio__NumeroRemitente`, en E.164 y sin espacios (por ejemplo `+1` y los 10 dígitos de un número de Estados Unidos). Ya se comprobó que un SMS de prueba desde ese número llega a un celular de Perú. No cargue `Mensajeria__Sms__Twilio__ServicioDeMensajeriaSid`.
+   - **Cuenta de prueba.** Rechaza los SMS con texto propio (error 572006), así que no sirve para encender el canal. La cuenta de prueba no permite crear *Messaging Services* (pide *Upgrade*). Copie el número de Twilio de *Phone Numbers* → *Manage* → *Active numbers* en `Mensajeria__Sms__Twilio__NumeroRemitente`, en E.164 y sin espacios (por ejemplo `+1` y los 10 dígitos de un número de Estados Unidos). Ya se comprobó que un SMS de prueba desde ese número llega a un celular de Perú. No cargue `Mensajeria__Sms__Twilio__ServicioDeMensajeriaSid`.
    - **Cuenta de pago.** *Messaging* → *Services* → *Create Messaging Service* (por ejemplo «Mesa de Partes Virtual»), agregue el remitente del paso 4 a su *Sender Pool* y anote el SID (`MG…`) en `Mensajeria__Sms__Twilio__ServicioDeMensajeriaSid`. Después borre `Mensajeria__Sms__Twilio__NumeroRemitente`: con las dos cargadas la API no arranca.
 6. *Account* → *API keys & tokens* → *Create API key*, de tipo *Standard*. Pegue el SID (`SK…`) en `Mensajeria__Sms__Twilio__ClaveDeApiSid` y el *Secret* directo en `Mensajeria__Sms__Twilio__SecretoDeApi`, las dos como secretas. El secreto se muestra una sola vez: no lo copie a otro lugar. La API no usa el *Auth Token* de la cuenta.
-7. Fije `Mensajeria__AvisosPorSms = true`.
+7. Fije `Mensajeria__CanalSms = Encendido` (reemplaza a `Mensajeria__AvisosPorSms`, que ya no existe).
 
 ### Render
 
@@ -205,7 +220,7 @@ Los mensajes nombran el número de línea, nunca el valor.
    - `No se creó nada: configuracion_invalida…`: revise el formato de `Plataforma__SuperadministradoresIniciales`.
    - `Unhandled exception. System.InvalidOperationException: Falta la configuración …`: falta esa variable en el archivo (el mensaje nombra la configuración, nunca su valor).
 7. Borre el archivo: `Remove-Item "$env:USERPROFILE\mpv-produccion\credenciales.env"`. Tiene la clave maestra y las cadenas de la base.
-8. Cada persona recibe un correo de `no-responder@correo.mesadepartesvirtual.win` con el enlace `https://admin.mesadepartesvirtual.win/invitacion#token=…`. Lo abre, completa su DNI, su celular y su contraseña, y configura el segundo factor, que es obligatorio. Si un correo no llega, revise los registros de Resend y de Render.
+8. Cada persona recibe un correo de `no-responder@correo.mesadepartesvirtual.win` con el enlace `https://admin.mesadepartesvirtual.win/invitacion#token=…`. Lo abre, completa su DNI y su contraseña (sin celular, enmienda 30), y configura el segundo factor, que es obligatorio. Si un correo no llega, revise los registros de Resend y de Render.
 9. Si repite el comando antes de que alguien active su invitación, las invitaciones anteriores dejan de valer.
 
 Con un superadministrador activo, la primera institución se registra desde `https://admin.mesadepartesvirtual.win`, en «Registrar institución» (FR-001 y FR-002). El subdominio no puede ser `www`, `api`, `admin`, `app`, `mail`, `static`, `status` ni `correo`. No hace falta tocar el DNS: el comodín y la ruta del Worker ya cubren `https://<subdominio>.mesadepartesvirtual.win`.
