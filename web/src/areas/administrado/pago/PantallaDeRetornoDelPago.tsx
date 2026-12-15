@@ -10,8 +10,8 @@ import { CircleAlert, CircleCheck, Clock } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { clienteDeApi, resolver } from '../../../api/cliente'
-import { ErrorDeApi, mensajeParaCodigo } from '../../../api/errores'
-import { claveDelEstadoDelPago, reconsultarPago } from '../../../api/pagos'
+import { CODIGO_TIEMPO_AGOTADO, ErrorDeApi, mensajeParaCodigo } from '../../../api/errores'
+import { claveDelEstadoDelPago, type EstadoDePago, reconsultarPago } from '../../../api/pagos'
 import { fechaYHoraDeLima, finDeOracion, horaDeLima } from '../../../api/formatoDeFechas'
 import { useMiExpediente } from '../../../api/presentacion'
 import { AnchoDePantalla, Aviso, Boton, Sello } from '../../../componentes'
@@ -146,7 +146,9 @@ export function PantallaDeRetornoDelPago({
   if (estado.isPending) {
     return <Cargando texto="Consultando el estado de su pago…" />
   }
-  if (estado.isError) {
+  // T523 (FR-337): un tiempo agotado del cliente es un resultado desconocido, no un error final; el sondeo sigue y solo el reloj de 60 s cierra la espera.
+  const sinRespuesta = estado.isError && estado.error instanceof ErrorDeApi && estado.error.codigo === CODIGO_TIEMPO_AGOTADO
+  if (estado.isError && !sinRespuesta) {
     return (
       <div className="flex flex-col gap-4 py-4">
         <Aviso tono="error">No pudimos consultar el estado de su pago. Si Mercado Pago le cobró, el pago se confirmará solo. No pague otra vez.</Aviso>
@@ -155,7 +157,8 @@ export function PantallaDeRetornoDelPago({
     )
   }
 
-  const pago = estado.data
+  // Sin ninguna respuesta todavía (la primera consulta agotó el tiempo), se trata como pendiente.
+  const pago: EstadoDePago = estado.data ?? { estado: 'pendiente', expedienteEstado: 'pendiente_pago' }
   const numero = expediente.data?.numero
   const alExpediente = rutaDelExpediente(expedienteId)
 
