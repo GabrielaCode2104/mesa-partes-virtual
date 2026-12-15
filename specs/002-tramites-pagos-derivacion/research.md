@@ -36,6 +36,7 @@ Este documento resuelve las incógnitas técnicas del plan del módulo 2. Cada d
 - R-230 **Enmienda 28 (P162)**: el navegador ajusta el logotipo (512 × 512 px) antes de subirlo y el servidor informa cada causa de rechazo por separado
 - R-231 **Enmienda 29 (P163)**: el rechazo de Twilio se registra con su código numérico de error y el estado HTTP (precisa R-228 en lo que toca a los fallos del SMS)
 - R-232 **Enmienda 30 (P164)**: canal SMS configurable, códigos de verificación solo por correo, celular de contacto opcional y reglas de la web generadas de la misma lista que el dominio (vigente sobre R-06 y R-08 del módulo 1 y sobre R-228 en lo que toca al SMS)
+- R-238 **Enmienda 36 (P172)**: el tiempo agotado del cliente se trata como resultado desconocido en el sondeo del pago, para que solo el reloj de 60 segundos cierre la espera.
 - R-237 **Enmienda 35 (P170)**: diagnóstico de solo lectura de «Mi cuenta» del superadministrador en producción (500 por una consulta de institución en el ámbito de plataforma), navegación de regreso y tiempo máximo de carga; se lee al final del archivo
 - R-236 **Enmienda 34 (P168)**: escenarios numerados de extremo a extremo con su criterio de aprobación, umbrales de k6 por escenario y decisiones sobre el inicio de sesión y el límite de solicitudes; se lee al final del archivo
 - R-235 **Enmienda 33 (P167)**: sello de firma estampado sobre la última página del PDF entregable, primera derivación desde mesa de partes cuando el primer paso de la ruta es otra oficina, y diagnóstico del documento interno que aparece como resultado; se lee al final del archivo
@@ -907,3 +908,13 @@ Cada pantalla secundaria lleva un enlace de regreso a su pantalla principal, con
 ### Carga sin fin (T522)
 
 Las consultas de la web tienen un tiempo máximo de carga de 15 segundos y, pasado ese tiempo o agotados los reintentos, se muestra el mensaje «No pudimos cargar la información a tiempo. Revise su conexión e inténtelo de nuevo.» con el botón «Reintentar». Se resuelve con un componente común y se aplica a «Mi cuenta» y a las demás pantallas de la plataforma.
+
+## R-238 Enmienda 36 (P172): el tiempo agotado no es un error final en el sondeo del pago
+
+### Interacción
+
+T522 puso a las lecturas del cliente de la API un tiempo máximo de 15 segundos (`tiempo_agotado`). El retorno del pago sondea el estado cada 3 segundos durante 60 segundos (FR-281). Con una consulta colgada, el límite la corta a los 15 segundos y la pantalla pasa a «No pudimos consultar el estado de su pago», antes de que el reloj de 60 segundos la lleve a «Su pago aún no se confirma».
+
+### Decisión
+
+En el sondeo, `tiempo_agotado` equivale a «aún sin respuesta»: la consulta cortada se reemplaza por otra en el siguiente ciclo y la pantalla sigue en «Estamos confirmando su pago». El reloj de 60 segundos es el único que cierra la espera. Los demás errores se muestran como hasta ahora. No cambia el cliente ni el límite de T522, que sigue valiendo para el resto de las pantallas. La búsqueda de otras pantallas con sondeo (`refetchInterval`) solo encontró el retorno del pago; los temporizadores de `PantallaDeRegistro` y `PantallaDeActivacionDeInvitacion` son cuentas regresivas que no consultan la API.

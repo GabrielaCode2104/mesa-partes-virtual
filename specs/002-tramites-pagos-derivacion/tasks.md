@@ -944,6 +944,14 @@ La decisión está en `spec.md` (sesión 2026-12-15, enmienda 35, FR-334 a FR-33
 
 **Punto de control de la enmienda 35**: pruebas afectadas en verde por tarea. T300 y T519 siguen abiertas.
 
+## Enmienda 36 (P172): el tiempo máximo de carga no cuenta como error en el sondeo del pago
+
+La decisión está en `spec.md` (sesión 2026-12-15, enmienda 36, FR-337) y en `research.md` (R-238). No cambia `openapi.yaml` ni el modelo de datos, y no necesita migración ni paquetes.
+
+- [ ] T523 (P172) En el sondeo del retorno del pago, un `tiempo_agotado` del cliente es un resultado desconocido y no un error final: la pantalla sigue en «Estamos confirmando su pago», consulta cada 3 segundos y solo el reloj de 60 segundos la pasa a «Su pago aún no se confirma». Un error distinto se muestra como hasta ahora. Primero la prueba de T367 (línea 92 de `PantallaDeRetornoDelPago.test.tsx`), que ya está en rojo y no se cambia. Revisar otras pantallas con sondeo y corregirlas con el mismo criterio. Al cerrar, la suite completa de la web y el typecheck. Criterio: FR-337, FR-281, FR-336.
+
+**Punto de control de la enmienda 36**: suite completa de la web en verde. T300 y T519 siguen abiertas.
+
 **Punto de control de la enmienda 34**: la persona responsable corre los comandos, pasa los resultados y se anotan en esta sección. T300 y T519 se marcan hechas solo cuando los resultados lleguen.
 
 ---

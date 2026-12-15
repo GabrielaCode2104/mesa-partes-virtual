@@ -316,6 +316,13 @@ La persona responsable recorrió el módulo 2 en Chrome el 03/12/2026 y dejó 25
 - Pruebas de `web/e2e`. Si cambia un texto o un botón que usan, se actualizan y se informa cuáles. T300 y T519 siguen abiertas.
 - Cobertura. Cada tarea empieza con su prueba en rojo (TDD, principio V) y no baja la cobertura de líneas de 90 % (SC-210). Se corren solo las pruebas de las áreas tocadas.
 
+### Sesión 2026-12-15 (enmienda 36: el tiempo máximo de carga no cuenta como error en el sondeo del pago)
+
+- Motivo. El CI de la web falla desde T522. La prueba de T367 («a los 60 segundos pasa a "Su pago aún no se confirma" aunque las consultas se detengan») deja colgadas las consultas de estado, y el límite de 15 segundos de las lecturas las corta y muestra «No pudimos consultar el estado de su pago». La prueba es el rojo de TDD y no se cambia.
+- Sondeo del retorno del pago (T523, FR-337, R-238). Precisa FR-281 y FR-336. En `PantallaDeRetornoDelPago`, un tiempo agotado del cliente en una consulta de estado es un resultado desconocido y no un error final. La pantalla sigue en «Estamos confirmando su pago», sigue consultando cada 3 segundos y solo el reloj de 60 segundos la pasa a «Su pago aún no se confirma». Un error distinto del tiempo agotado se muestra como hasta ahora.
+- Otras pantallas con sondeo o espera larga (T523). Se revisan con una búsqueda de solo lectura y se corrigen con el mismo criterio, informando cuáles.
+- Cobertura. La suite completa de la web se corre una vez al cerrar T523, porque T522 cambió el cliente de la API.
+
 ### Historia de usuario 1 - El administrador de la institución configura su catálogo TUPA y el público lo consulta (Prioridad: P1)
 
 El administrador de la institución crea, edita, activa y desactiva los trámites de su TUPA: nombre, descripción, requisitos (lista, con indicación de qué documento adjuntar), costo en soles (0 si es gratuito), plazo de atención en días hábiles, área responsable y ruta sugerida. Cualquier persona ve en la portada de la institución los trámites activos, sin iniciar sesión. Una semilla de demostración carga el TUPA de ejemplo de un colegio.
@@ -804,6 +811,8 @@ La numeración de este módulo empieza en FR-201 y RNF-18 para no chocar con la 
 - **FR-334** (enmienda 35): `GET /cuenta` DEBE responder 200 con los datos de la cuenta propia a una persona con sesión activa en el host de la plataforma, sin institución. Las consultas de la cuenta que dependen de una institución (el área y la casilla) NO DEBEN ejecutarse en el ámbito de plataforma. **Criterio de aceptación**: una prueba de integración con el servidor real y el host `admin` inicia sesión como superadministrador con segundo factor y recibe 200 con su rol, sin área ni casilla.
 - **FR-335** (enmienda 35): Toda pantalla secundaria de la plataforma, del administrador de la institución y del personal DEBE tener un enlace de regreso a su pantalla principal, y el título de la plataforma DEBE llevar al panel. **Criterio de aceptación**: una prueba por pantalla comprueba el enlace «Volver al panel» o «Volver a la bandeja» con su destino.
 - **FR-336** (enmienda 35): Ninguna pantalla DEBE permanecer en «Cargando…» sin fin. Pasados 15 segundos de carga, o agotados los reintentos, DEBE mostrar un mensaje comprensible en usted y el botón «Reintentar». **Criterio de aceptación**: una prueba con una carga que nunca termina muestra el mensaje y el botón al pasar el tiempo máximo.
+
+- **FR-337** (enmienda 36): En el sondeo del retorno del pago, una consulta de estado que agota el tiempo máximo de carga NO DEBE mostrarse como error final. La pantalla DEBE seguir en «Estamos confirmando su pago» y seguir consultando cada 3 segundos, y solo el reloj de 60 segundos (FR-281) la pasa a «Su pago aún no se confirma». Un error distinto del tiempo agotado se muestra como hasta ahora.
 
 ### Requerimientos no funcionales
 
