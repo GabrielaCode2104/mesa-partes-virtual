@@ -915,6 +915,16 @@ Se puede dejar para después de la entrega sin afectar el recorrido principal. E
 
 **Punto de control de la enmienda 32**: pruebas afectadas en verde por tarea, cobertura de las dos puertas en 90 % o más, solución compilada sin advertencias y suite completa en verde antes de publicar.
 
+### Enmienda 33: sello de firma sobre el PDF entregable, primera derivación desde mesa de partes y documento interno que no es resultado (P167)
+
+La decisión está en `spec.md` (sesión 2026-12-15, enmienda 33, FR-327 a FR-329) y en `research.md` (R-235). No cambia `openapi.yaml`, `plan.md` ni el modelo de datos, y no necesita migración ni paquetes nuevos. **Cada tarea empieza con su prueba vista en rojo (TDD, principio V) y no baja la cobertura de líneas de 90 % en ninguna de las dos puertas (SC-210).** Se corren solo las pruebas de las áreas tocadas.
+
+- [ ] T516 [US5] (P167) Sello de firma estampado sobre la última página del PDF entregable. Primero, pruebas en rojo: con espacio libre en el margen inferior el entregable tiene las mismas páginas que el original; sin espacio libre agrega una página final solo con el sello y el nombre de la institución como encabezado; la huella del original no cambia; el texto del sello (título, firmante, cargo y área, fecha y hora, resultado, código, dos líneas de huella y leyenda) no contiene «..» ni termina en punto. Después, `GeneradorDeEntregable` mide el espacio libre, dibuja el sello con QuestPDF y lo estampa con PDFsharp, y el puerto recibe el nombre de la institución. Criterio: FR-327, FR-316, FR-326. Depende de: T496.
+- [ ] T517 [US5] (P167) Primera derivación desde mesa de partes. Primero, pruebas en rojo: con una ruta que empieza en Secretaría la primera derivación sin destino va a Secretaría sin desvío, con origen mesa de partes y el primer paso en curso; otro destino exige motivo y queda marcado como desvío; la web propone por defecto el primer paso y no pide motivo. Después, el dominio, el servicio de gestión y la pantalla de verificar y derivar. Criterio: FR-328, FR-314. Depende de: T499.
+- [ ] T518 [US5] [DIAGNÓSTICO] (P167) Documento interno que aparece como «Documento resultado». Diagnóstico de solo lectura en R-235. Primero, una prueba de guarda de que un documento interno no cuenta como documento de respuesta y no sale como documento resultado del legajo, y pruebas de la web en rojo para los títulos y textos de las zonas de Dirección. Después, la pantalla distingue el documento resultado de los internos, con textos en usted y sin dos puntos en medio de las frases. Criterio: FR-329, FR-309, FR-311, FR-312. Depende de: T498.
+
+**Punto de control de la enmienda 33**: pruebas afectadas en verde por tarea y la suite completa en el CI antes de publicar.
+
 ---
 
 ## Dependencias entre cortes y entre tareas

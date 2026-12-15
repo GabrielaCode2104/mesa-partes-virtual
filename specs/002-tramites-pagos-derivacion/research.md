@@ -36,6 +36,7 @@ Este documento resuelve las incógnitas técnicas del plan del módulo 2. Cada d
 - R-230 **Enmienda 28 (P162)**: el navegador ajusta el logotipo (512 × 512 px) antes de subirlo y el servidor informa cada causa de rechazo por separado
 - R-231 **Enmienda 29 (P163)**: el rechazo de Twilio se registra con su código numérico de error y el estado HTTP (precisa R-228 en lo que toca a los fallos del SMS)
 - R-232 **Enmienda 30 (P164)**: canal SMS configurable, códigos de verificación solo por correo, celular de contacto opcional y reglas de la web generadas de la misma lista que el dominio (vigente sobre R-06 y R-08 del módulo 1 y sobre R-228 en lo que toca al SMS)
+- R-235 **Enmienda 33 (P167)**: sello de firma estampado sobre la última página del PDF entregable, primera derivación desde mesa de partes cuando el primer paso de la ruta es otra oficina, y diagnóstico del documento interno que aparece como resultado; se lee al final del archivo
 - R-234 **Enmienda 32 (P166)**: diagnósticos de solo lectura (404 del personal y cierre de sesión), biblioteca de PDF para el entregable firmado (PDFsharp 6.2.4 MIT más QuestPDF), tipos de documento, legajo, flujo por instancias y decisiones de la enmienda; se lee antes de R-233 en el archivo
 - R-233 **Enmienda 31 (P165)**: los fallos del almacenamiento de documentos se registran con estado, código y bucket y responden `503 almacenamiento_no_disponible`; textos legales v1 sin celular, un formateador de fechas por capa, contrato estricto del primer administrador y correos sin dos puntos (precisa R-205 y R-232)
 
@@ -785,3 +786,33 @@ Esta sección no cambia código. Registra dos diagnósticos de solo lectura (404
 **Dos puntos.** La prueba de arquitectura (T372) dejaba pasar los dos puntos antes de una dirección y un texto armado con dos cadenas (el primero terminaba en «:» y parecía un rótulo). Se quita esa excepción y se agrega una prueba sobre el texto renderizado de cada plantilla.
 
 **Alternativas descartadas.** Publicar los textos legales como versión 2 (la 2 es de los definitivos de T096 y los usuarios ya aceptaron la 1 en pruebas). Cambiar a ciegas el firmado del contenido en R2 (no se confirmó la causa). Quitar «a las» de la web (está en la spec y en más de veinte pruebas, RNF-29 b).
+
+## R-235 Enmienda 33 (P167): sello de firma sobre el PDF entregable, primera derivación y documento interno
+
+Esta sección no agrega paquetes ni migraciones y no cambia el contrato. Precisa R-234 en lo del entregable.
+
+### Sello de firma (T516)
+
+**Decisión.** El adaptador `GeneradorDeEntregable` ya no agrega una hoja de firma al final. Dibuja el sello con QuestPDF como un PDF de una página con el tamaño de la última página del original, y PDFsharp lo estampa sobre esa página como una plantilla (`XPdfForm`) en el margen inferior. QuestPDF y PDFsharp ya están aprobados (T494), así que no hay paquetes nuevos. El estampado necesita las fuentes del sello incluidas en el PDF del sello, que QuestPDF ya incrusta.
+
+**Medida del espacio libre.** El sello mide siempre lo mismo (alto fijo en puntos y ancho de la página menos los márgenes). Para saber si cabe, el adaptador interpreta el contenido de la última página con el lector de contenido de PDFsharp, recorre sus operadores de dibujo y toma el borde inferior más bajo de lo que se dibuja (texto, imágenes y trazos). Si ese borde deja libre el alto del sello más un margen de seguridad, el sello se estampa en el margen inferior. Si no se puede medir con certeza, por ejemplo porque la página tiene un fondo que cubre todo el papel, se trata como que no cabe. Una página final con solo el sello es mejor que tapar contenido.
+
+**Página final.** Si no cabe, se agrega una página con el mismo tamaño que la última, con el nombre de la institución como encabezado y el mismo sello debajo. Por eso el puerto `IGeneradorDeEntregable` recibe el nombre de la institución y `IRepositorioDeGestion` lo lee con el filtro de la institución activa (principio II).
+
+**Textos.** Se arman con una sola función para que ninguno termine en punto ni lleve «..»: la fecha y hora salen de `EtiquetaDeFirmaVista.FechaYHora`, que ya escribe «a. m.» y «p. m.» sin punto final. La huella de 64 caracteres se parte en dos líneas de 32. La leyenda es la de FR-326, sin punto final.
+
+**Alternativas descartadas.** Estampar siempre sin medir (puede tapar contenido). Convertir la última página a imagen para medirla (pesado y pierde el texto del original). Mantener la hoja de firma además del sello (duplica la información y la persona responsable pidió quitarla).
+
+### Primera derivación (T517)
+
+**Diagnóstico (solo lectura, confirmado por la lectura del dominio).** `Expediente.Presentar` deja `AreaActualId` en el área del primer paso y `PasoRutaActual = 1`. `VerificarYDerivar` calcula el destino sugerido como el paso `PasoRutaActual + 1`. Con una ruta cuyo primer paso no es el de mesa de partes (Secretaría, Dirección, mesa de partes), el sugerido era Dirección. Derivar a Secretaría, el primer paso, se marcaba como desvío y el origen del movimiento era `AreaActualId`, es decir Secretaría. La hoja de ruta mostraba «De Secretaría académica a Secretaría académica». La web calcula lo mismo con el primer paso «pendiente» de la ruta, que tampoco es el primero. La ruta de demostración empieza en mesa de partes con «Revisar requisitos» y no se ve afectada.
+
+**Decisión.** Si el paso en curso del expediente (el `PasoRutaActual`) no tiene la acción «Revisar requisitos», el primer paso aún no lo trabajó mesa de partes: el destino sugerido de la primera derivación es ese mismo paso y el origen del movimiento es el área de quien deriva, mesa de partes. El `PasoRutaActual` no avanza, porque ese paso queda en curso. Si tiene la acción «Revisar requisitos», todo sigue igual (el sugerido es el paso siguiente). La web propone por defecto el mismo destino con la misma regla. Los movimientos ya guardados no se tocan (FR-230).
+
+**Alternativa descartada.** Mover el área inicial del expediente a mesa de partes al presentar. Cambia las bandejas, el acceso al legajo y los datos ya guardados, y necesitaría una migración.
+
+### Documento interno que aparece como resultado (T518)
+
+**Diagnóstico (solo lectura).** No hay una ruta de código que convierta un documento interno en resultado. El rol del adjunto se fija al crearlo (`Adjunto.DeInterno` guarda `interno` y `Adjunto.DeRespuesta` guarda `respuesta`), cada rol entra por su propia ruta (`POST .../documentos-internos` y `POST .../respuesta`), el legajo agrupa por rol y el documento resultado sale solo de `respuesta`. La web llama a una u otra subida según la zona. Lo que sí confunde es que, en el paso «Aprobar y firmar», Dirección ve dos zonas de subida con el mismo botón «Seleccionar archivo» (una en el legajo para documentos internos y otra llamada «Adjuntar la respuesta (PDF)» para el documento resultado), sin decir cuál se entrega. Un archivo elegido en la zona de la respuesta aparece como «Documento resultado», y si además se sube el mismo archivo en la otra zona queda en las dos listas. No se reprodujo una promoción automática, así que la prueba de servidor queda como guarda de la regla.
+
+**Decisión.** Mantener la regla en el servidor con una prueba de guarda, y dejar clara la pantalla: la zona del documento resultado se llama «Documento resultado» y dice que es el único que recibe el administrado, la zona de internos dice que no se entregan, y el legajo repite esa distinción en los títulos de cada grupo. Los textos van en usted y sin dos puntos en medio de las frases.
