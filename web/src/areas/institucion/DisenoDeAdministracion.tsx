@@ -4,7 +4,7 @@
  * nombre de la institución y «Cerrar sesión» lo pone `DisenoDeEscritorioDeInstitucion`, que contiene este diseño (RNF-17).
  */
 import { Link, Outlet, useLocation } from 'react-router'
-import { cn } from '../../componentes'
+import { cn, EnlaceDeRegreso } from '../../componentes'
 import { RUTAS } from '../../rutas/areas'
 
 export interface SeccionDeAdministracion {
@@ -58,6 +58,8 @@ export function DisenoDeAdministracion() {
         })}
       </nav>
       <div className="min-w-0 flex-[999_1_34rem]">
+        {/* T521 (FR-335): toda pantalla secundaria tiene salida al panel, que abre en Personal. */}
+        {pathname === RUTAS.institucion.inicio ? null : <EnlaceDeRegreso a={RUTAS.institucion.inicio}>Volver al panel</EnlaceDeRegreso>}
         <Outlet />
       </div>
     </div>

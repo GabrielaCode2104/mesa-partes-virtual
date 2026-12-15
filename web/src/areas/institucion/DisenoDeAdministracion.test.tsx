@@ -33,6 +33,20 @@ describe('DisenoDeAdministracion', () => {
     ])
   })
 
+  it('T521: toda pantalla secundaria ofrece «Volver al panel» como enlace, y el panel mismo no', () => {
+    const { unmount } = renderizar(<DisenoDeAdministracion />, { ruta: '/institucion/areas' })
+    expect(screen.getByRole('link', { name: 'Volver al panel' })).toHaveAttribute('href', '/institucion')
+    expect(screen.queryByRole('button', { name: 'Volver al panel' })).toBeNull()
+    unmount()
+
+    const otra = renderizar(<DisenoDeAdministracion />, { ruta: '/institucion/personal/invitar' })
+    expect(screen.getByRole('link', { name: 'Volver al panel' })).toHaveAttribute('href', '/institucion')
+    otra.unmount()
+
+    renderizar(<DisenoDeAdministracion />, { ruta: '/institucion' })
+    expect(screen.queryByRole('link', { name: 'Volver al panel' })).toBeNull()
+  })
+
   it('Trámites sigue marcada en el formulario de un trámite nuevo y en el de edición (T233)', () => {
     const { unmount } = renderizar(<DisenoDeAdministracion />, { ruta: '/institucion/tramites/nuevo' })
     expect(screen.getByRole('link', { name: 'Trámites' })).toHaveAttribute('aria-current', 'page')

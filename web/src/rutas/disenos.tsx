@@ -3,9 +3,9 @@
  * el personal y la plataforma (1280 px). La navegación inferior del administrado tiene Casilla, Trámites y Mi cuenta (T365).
  */
 import type { ReactNode } from 'react'
-import { Link, Outlet } from 'react-router'
+import { Link, Outlet, useLocation } from 'react-router'
 import type { clienteDeApi } from '../api/cliente'
-import { EncabezadoInstitucional, NavegacionInferior, type ElementoDeNavegacion } from '../componentes'
+import { EncabezadoInstitucional, EnlaceDeRegreso, NavegacionInferior, type ElementoDeNavegacion } from '../componentes'
 import { useEsEscritorio } from '../componentes/useEsEscritorio'
 import { useInstitucion } from '../areas/comun/ContextoDeInstitucion'
 import { BotonDeCerrarSesion } from '../areas/comun/acceso/BotonDeCerrarSesion'
@@ -181,10 +181,21 @@ export function DisenoDeMiCuenta({ cliente }: PropiedadesConCliente) {
  * (ingresar, segundo factor e invitación) no lo ofrecen porque todavía no hay sesión.
  */
 export function DisenoDeEscritorioDePlataforma({ conSesion = false }: { conSesion?: boolean }) {
+  const { pathname } = useLocation()
+  const titulo = 'Mesa de Partes Virtual · Plataforma'
   return (
     <div className="flex min-h-dvh flex-col bg-pergamino">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b-4 border-lacre bg-pergamino px-4 py-3">
-        <p className="min-w-56 flex-1 font-titulo text-lg font-bold text-tinta-sepia">Mesa de Partes Virtual · Plataforma</p>
+        {/* T521 (FR-335): con sesión, el título lleva al panel. */}
+        <p className="min-w-56 flex-1 font-titulo text-lg font-bold text-tinta-sepia">
+          {conSesion ? (
+            <Link to={RUTAS.plataforma.inicio} className="no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta-sepia">
+              {titulo}
+            </Link>
+          ) : (
+            titulo
+          )}
+        </p>
         <p className="text-sm text-tinta-suave">{window.location.hostname}</p>
         {conSesion ? (
           <Link
@@ -197,6 +208,7 @@ export function DisenoDeEscritorioDePlataforma({ conSesion = false }: { conSesio
         {conSesion ? <BotonDeCerrarSesion /> : null}
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 p-6">
+        {conSesion && pathname !== RUTAS.plataforma.inicio ? <EnlaceDeRegreso a={RUTAS.plataforma.inicio}>Volver al panel</EnlaceDeRegreso> : null}
         <Outlet />
       </main>
     </div>

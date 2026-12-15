@@ -187,6 +187,28 @@ describe('DisenoDeEscritorioDePlataforma', () => {
     expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument()
   })
 
+  it('T521: el título de la plataforma es un enlace al panel', () => {
+    renderizar(<DisenoDeEscritorioDePlataforma conSesion />, { ruta: '/plataforma/cuenta' })
+
+    expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Mesa de Partes Virtual · Plataforma' })).toHaveAttribute('href', '/plataforma')
+  })
+
+  it('T521: una pantalla secundaria con sesión ofrece «Volver al panel» como enlace', () => {
+    renderizar(<DisenoDeEscritorioDePlataforma conSesion />, { ruta: '/plataforma/cuenta' })
+
+    expect(screen.getByRole('link', { name: 'Volver al panel' })).toHaveAttribute('href', '/plataforma')
+    expect(screen.queryByRole('button', { name: 'Volver al panel' })).toBeNull()
+  })
+
+  it('T521: en el panel mismo y en las pantallas de acceso no hay «Volver al panel»', () => {
+    const { unmount } = renderizar(<DisenoDeEscritorioDePlataforma conSesion />, { ruta: '/plataforma' })
+    expect(screen.queryByRole('link', { name: 'Volver al panel' })).toBeNull()
+    unmount()
+
+    renderizar(<DisenoDeEscritorioDePlataforma />, { ruta: '/ingresar' })
+    expect(screen.queryByRole('link', { name: 'Volver al panel' })).toBeNull()
+  })
+
   it('en las pantallas de acceso (sin sesión) el encabezado no ofrece cerrar sesión', () => {
     renderizar(<DisenoDeEscritorioDePlataforma />)
 

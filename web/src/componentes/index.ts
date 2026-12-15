@@ -8,6 +8,7 @@ export { CampoDeTexto, LARGO_MAXIMO_DEL_TEXTO, type PropiedadesDelCampoDeTexto }
 export { cn } from './cn'
 export { Dialogo, type PropiedadesDelDialogo } from './Dialogo'
 export { DosColumnas, type PropiedadesDeDosColumnas } from './DosColumnas'
+export { EnlaceDeRegreso, type PropiedadesDelEnlaceDeRegreso } from './EnlaceDeRegreso'
 export { EncabezadoInstitucional, type PropiedadesDelEncabezado } from './EncabezadoInstitucional'
 export { EstadoVacio, type PropiedadesDelEstadoVacio } from './EstadoVacio'
 export { Filete } from './Filete'

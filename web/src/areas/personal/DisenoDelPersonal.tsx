@@ -4,7 +4,7 @@
  * `DisenoDeEscritorioDeInstitucion`, que contiene este diseño.
  */
 import { Link, Outlet, useLocation } from 'react-router'
-import { cn } from '../../componentes'
+import { cn, EnlaceDeRegreso } from '../../componentes'
 import { RUTAS } from '../../rutas/areas'
 
 interface SeccionDelPersonal {
@@ -44,6 +44,8 @@ export function DisenoDelPersonal() {
         })}
       </nav>
       <div className="min-w-0 flex-[999_1_34rem]">
+        {/* T521 (FR-335): toda pantalla secundaria tiene salida a la bandeja. */}
+        {pathname === RUTAS.institucion.bandeja ? null : <EnlaceDeRegreso a={RUTAS.institucion.bandeja}>Volver a la bandeja</EnlaceDeRegreso>}
         <Outlet />
       </div>
     </div>
