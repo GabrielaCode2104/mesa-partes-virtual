@@ -350,17 +350,20 @@ function Contenido({
         ) : null}
 
         {ofrece.enviar ? (
-          <div className="flex flex-col gap-2">
-            <p className="text-base font-semibold">Adjuntar la respuesta (PDF)</p>
+          // T518 (FR-329): esta zona es la del documento resultado, el único que recibe el administrado; la de documentos internos
+          // está en el legajo y dice que no se entrega.
+          <div role="group" aria-label="Adjuntar el documento resultado" className="flex flex-col gap-2">
+            <p className="text-base font-semibold">Adjuntar el documento resultado (PDF)</p>
+            <p className="text-sm text-tinta-suave">Es el único documento que recibe el administrado. Lo emite Dirección y se firma.</p>
             <SelectorDeArchivo
               id="respuesta-pdf"
-              etiqueta="Adjuntar la respuesta (PDF)"
+              etiqueta="Adjuntar el documento resultado (PDF)"
               accept="application/pdf"
               disabled={subiendo}
               onChange={(evento) => void adjuntarLaRespuesta(evento)}
             />
             {errorDeLaRespuesta === null ? null : <Aviso tono="error">{errorDeLaRespuesta}</Aviso>}
-            {respuesta === undefined ? <p className="text-sm text-tinta-suave">Adjunte primero la respuesta en PDF.</p> : null}
+            {respuesta === undefined ? <p className="text-sm text-tinta-suave">Adjunte primero el documento resultado en PDF.</p> : null}
           </div>
         ) : null}
 

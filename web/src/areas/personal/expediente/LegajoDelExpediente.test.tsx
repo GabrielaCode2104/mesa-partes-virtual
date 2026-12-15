@@ -53,6 +53,23 @@ describe('Legajo del expediente (T498)', () => {
     expect(resultado.getByText('respuesta.pdf')).toBeInTheDocument()
   })
 
+  it('T518: los internos dicen que no se entregan y el documento resultado que es el único que recibe el administrado', async () => {
+    mostrar({ estado: 'para_aprobacion', accionesPermitidas: ['resolver', 'devolver'], legajo: LEGAJO })
+
+    const legajo = within(await screen.findByRole('region', { name: 'Legajo' }))
+    expect(within(legajo.getByRole('group', { name: 'Documentos internos' })).getByText('No se entregan al administrado.')).toBeInTheDocument()
+    expect(
+      within(legajo.getByRole('group', { name: 'Documento resultado' })).getByText('Es el único documento que recibe el administrado.'),
+    ).toBeInTheDocument()
+  })
+
+  it('T518: la zona de documentos internos aclara que lo adjuntado no es el documento resultado', async () => {
+    mostrar({ estado: 'en_atencion', accionesPermitidas: ['devolver', 'enviar_a_aprobacion'], legajo: LEGAJO })
+
+    const zona = within(await screen.findByRole('group', { name: 'Adjuntar documento interno' }))
+    expect(zona.getByText('Nunca se entrega al administrado y no es el documento resultado.')).toBeInTheDocument()
+  })
+
   it('cada documento se abre con un botón «Descargar» que usa la ruta de gestión y no la del administrado', async () => {
     mostrar({ estado: 'para_aprobacion', accionesPermitidas: ['resolver', 'devolver'], legajo: LEGAJO })
 

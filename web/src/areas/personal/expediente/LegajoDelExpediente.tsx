@@ -36,10 +36,16 @@ export function LegajoDelExpediente({ expedienteId, legajo, version, puedeAdjunt
         titulo="Documentos internos"
         expedienteId={expedienteId}
         documentos={legajo.documentosInternos}
+        aclaracion="No se entregan al administrado."
         vacio="Ninguna oficina adjuntó documentos internos."
       />
       {legajo.documentoResultado === undefined || legajo.documentoResultado === null ? null : (
-        <GrupoDeDocumentos titulo="Documento resultado" expedienteId={expedienteId} documentos={[legajo.documentoResultado]} />
+        <GrupoDeDocumentos
+          titulo="Documento resultado"
+          expedienteId={expedienteId}
+          documentos={[legajo.documentoResultado]}
+          aclaracion="Es el único documento que recibe el administrado."
+        />
       )}
       {puedeAdjuntar ? (
         <AdjuntarDocumentoInterno expedienteId={expedienteId} version={version} subir={subirDocumentoInterno} alSubir={alSubir} />
@@ -54,11 +60,14 @@ function GrupoDeDocumentos({
   titulo,
   expedienteId,
   documentos,
+  aclaracion,
   vacio,
 }: {
   titulo: string
   expedienteId: string
   documentos: readonly DocumentoDelLegajo[]
+  /** Dice si el grupo se entrega o no al administrado (FR-329). */
+  aclaracion?: string
   vacio?: string
 }) {
   if (documentos.length === 0 && vacio === undefined) {
@@ -69,6 +78,7 @@ function GrupoDeDocumentos({
       <h3 className="text-base font-semibold" aria-hidden="true">
         {titulo}
       </h3>
+      {aclaracion === undefined ? null : <p className="text-sm text-tinta-suave">{aclaracion}</p>}
       {documentos.length === 0 ? (
         <p className="text-base text-tinta-suave">{vacio}</p>
       ) : (
@@ -139,7 +149,8 @@ function AdjuntarDocumentoInterno({
       <h3 className="text-base font-semibold" aria-hidden="true">
         Adjuntar documento interno
       </h3>
-      <p className="text-sm text-tinta-suave">PDF, JPG o PNG. Lo ven las oficinas y la Dirección, no el administrado.</p>
+      <p className="text-sm text-tinta-suave">PDF, JPG o PNG. Lo ven las oficinas y la Dirección.</p>
+      <p className="text-sm text-tinta-suave">Nunca se entrega al administrado y no es el documento resultado.</p>
       <input
         ref={campo}
         type="file"

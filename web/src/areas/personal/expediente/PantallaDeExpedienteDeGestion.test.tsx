@@ -272,9 +272,53 @@ describe('PantallaDeExpedienteDeGestion (pantalla 55)', () => {
   it('en atención pide adjuntar la respuesta en PDF y no deja enviar a aprobación sin ella', async () => {
     mostrar(() => EN_ATENCION())
 
-    expect(await screen.findByLabelText('Adjuntar la respuesta (PDF)')).toBeInTheDocument()
+    expect(await screen.findByLabelText('Adjuntar el documento resultado (PDF)')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Enviar a aprobación' })).toBeDisabled()
-    expect(screen.getByText('Adjunte primero la respuesta en PDF.')).toBeInTheDocument()
+    expect(screen.getByText('Adjunte primero el documento resultado en PDF.')).toBeInTheDocument()
+  })
+
+  // T518 (FR-329): Dirección ve dos zonas para adjuntar y cada una dice para qué es.
+  const INTERNO_DE_PRUEBA = {
+    id: 'ad7',
+    rol: 'interno',
+    nombre: 'informe-de-direccion.pdf',
+    tipoContenido: 'pdf',
+    tamanoBytes: 131_072,
+    sha256: 'd'.repeat(64),
+    subidoEn: '2026-12-03T15:00:00Z',
+    area: 'Dirección',
+    subidoPor: 'Ana Quispe',
+  }
+
+  it('T518: en el paso de aprobar y firmar distingue la zona del documento resultado de la de los documentos internos', async () => {
+    mostrar(() =>
+      EN_ATENCION({
+        adjuntos: [INTERNO_DE_PRUEBA],
+        legajo: { documentosDelAdministrado: [], documentosInternos: [INTERNO_DE_PRUEBA] },
+      }),
+    )
+
+    const resultado = within(await screen.findByRole('group', { name: 'Adjuntar el documento resultado' }))
+    expect(resultado.getByText('Es el único documento que recibe el administrado. Lo emite Dirección y se firma.')).toBeInTheDocument()
+    expect(resultado.getByText('Seleccionar archivo')).toBeVisible()
+    const interno = within(screen.getByRole('group', { name: 'Adjuntar documento interno' }))
+    expect(interno.getByText('Nunca se entrega al administrado y no es el documento resultado.')).toBeInTheDocument()
+    expect(interno.getByRole('button', { name: 'Seleccionar archivo' })).toBeVisible()
+  })
+
+  it('T518: un documento interno subido por Dirección no cuenta como documento resultado ni deja enviar a aprobación', async () => {
+    mostrar(() =>
+      EN_ATENCION({
+        adjuntos: [INTERNO_DE_PRUEBA],
+        legajo: { documentosDelAdministrado: [], documentosInternos: [INTERNO_DE_PRUEBA] },
+      }),
+    )
+
+    const legajo = within(await screen.findByRole('region', { name: 'Legajo' }))
+    expect(legajo.getByRole('group', { name: 'Documentos internos' })).toBeInTheDocument()
+    expect(legajo.queryByRole('group', { name: 'Documento resultado' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Enviar a aprobación' })).toBeDisabled()
+    expect(screen.getByText('Adjunte primero el documento resultado en PDF.')).toBeInTheDocument()
   })
 
   it('adjuntar la respuesta la sube con la versión vigente y deja enviar a aprobación con la huella a la vista', async () => {
@@ -286,7 +330,7 @@ describe('PantallaDeExpedienteDeGestion (pantalla 55)', () => {
     })
     mostrar(() => EN_ATENCION({ adjuntos }), {}, subir)
 
-    await usuario.upload(await screen.findByLabelText('Adjuntar la respuesta (PDF)'), pdf())
+    await usuario.upload(await screen.findByLabelText('Adjuntar el documento resultado (PDF)'), pdf())
 
     expect(await screen.findByText('respuesta.pdf')).toBeInTheDocument()
     expect(subir).toHaveBeenCalledWith('e1', expect.any(File), 3)
@@ -299,7 +343,7 @@ describe('PantallaDeExpedienteDeGestion (pantalla 55)', () => {
     const subir = vi.fn<SubirRespuesta>()
     mostrar(() => EN_ATENCION(), {}, subir)
 
-    await usuario.upload(await screen.findByLabelText('Adjuntar la respuesta (PDF)'), new File(['x'], 'foto.png', { type: 'image/png' }))
+    await usuario.upload(await screen.findByLabelText('Adjuntar el documento resultado (PDF)'), new File(['x'], 'foto.png', { type: 'image/png' }))
 
     const alerta = await screen.findByRole('alert')
     expect(alerta).toHaveTextContent('Solo se permite un archivo PDF.')
@@ -314,7 +358,7 @@ describe('PantallaDeExpedienteDeGestion (pantalla 55)', () => {
     })
     mostrar(() => EN_ATENCION(), {}, subir)
 
-    await usuario.upload(await screen.findByLabelText('Adjuntar la respuesta (PDF)'), pdf())
+    await usuario.upload(await screen.findByLabelText('Adjuntar el documento resultado (PDF)'), pdf())
 
     const alerta = await screen.findByRole('alert')
     expect(alerta).toHaveTextContent('El archivo no tiene un formato permitido.')

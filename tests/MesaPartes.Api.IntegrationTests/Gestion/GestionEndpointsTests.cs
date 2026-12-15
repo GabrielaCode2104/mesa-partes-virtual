@@ -293,6 +293,36 @@ public sealed class GestionEndpointsTests(AccesorioPostgres postgres) : IAsyncLi
             HttpMethod.Get, $"/expedientes/{expediente}/adjuntos/{id}/contenido", Sub, cookie: _cookieDeRosa)).StatusCode);
     }
 
+    /// <summary>
+    /// T518 (enmienda 33, FR-329): un documento interno nunca es el documento resultado. No sale como «documentoResultado» del
+    /// legajo, su rol sigue siendo «interno» y no cuenta como documento de respuesta para enviar a aprobación. Guarda de la regla:
+    /// el diagnóstico no encontró ninguna ruta que lo promueva.
+    /// </summary>
+    [Fact]
+    public async Task Un_documento_interno_no_se_convierte_en_documento_resultado_ni_basta_para_enviar_a_aprobacion()
+    {
+        var expediente = await PresentarAsync(_cookieDeRosa);
+        Assert.Equal(HttpStatusCode.OK, (await VerificarYDerivarAsync(expediente)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await AccionAsync(expediente, "tomar", new { versionEsperada = 2 }, _cookieDeResponsable)).StatusCode);
+
+        var archivo = new ByteArrayContent(Pdf);
+        archivo.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
+        var formulario = new MultipartFormDataContent { { archivo, "archivo", "Informe interno.pdf" } };
+        var subido = await SiembraDePresentacion.PedirConContenidoAsync(
+            _escenario, HttpMethod.Post, $"/gestion/expedientes/{expediente}/documentos-internos", Sub, formulario, _cookieDeResponsable);
+        Assert.Equal(HttpStatusCode.Created, subido.StatusCode);
+
+        var vista = await ExpedienteAsync(expediente, _cookieDeResponsable);
+        var legajo = vista.GetProperty("legajo");
+        Assert.Single(legajo.GetProperty("documentosInternos").EnumerateArray());
+        Assert.False(legajo.TryGetProperty("documentoResultado", out var resultado) && resultado.ValueKind != JsonValueKind.Null);
+        Assert.DoesNotContain(vista.GetProperty("adjuntos").EnumerateArray(), a => a.GetProperty("rol").GetString() == "respuesta");
+
+        var enviado = await AccionAsync(expediente, "enviar-a-aprobacion", new { versionEsperada = 3 }, _cookieDeResponsable);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, enviado.StatusCode);
+        Assert.Equal("documento_de_respuesta_requerido", await CodigoAsync(enviado));
+    }
+
     [Fact]
     public async Task Cada_rol_ve_su_bandeja_y_otra_vista_es_403_sin_permiso()
     {

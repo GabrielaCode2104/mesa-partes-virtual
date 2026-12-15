@@ -59,7 +59,7 @@ describe('PantallaDeResolver (pantalla 58)', () => {
     it('muestra el documento de respuesta vigente con su enlace y su huella SHA-256, y no los demás documentos', async () => {
       mostrar()
 
-      const documento = await screen.findByRole('region', { name: 'Documento de respuesta' })
+      const documento = await screen.findByRole('region', { name: 'Documento resultado' })
       expect(within(documento).getByText(ADJUNTO_RESPUESTA.nombre)).toBeInTheDocument()
       expect(within(documento).getByText(/PDF · 0\.3 MB · adjuntado el 03\/12\/2026, 10:00 a\. m\./)).toBeInTheDocument()
       expect(within(documento).getByRole('link', { name: `Abrir ${ADJUNTO_RESPUESTA.nombre}` })).toHaveAttribute(
@@ -75,7 +75,7 @@ describe('PantallaDeResolver (pantalla 58)', () => {
       const anterior = { ...ADJUNTO_RESPUESTA, id: 'ad0', nombre: 'respuesta-anterior.pdf', sha256: 'e'.repeat(64), subidoEn: '2026-12-02T15:00:00Z' }
       mostrar(() => expedienteParaAprobacion({ adjuntos: [ADJUNTO_SOLICITUD, anterior, ADJUNTO_RESPUESTA] }))
 
-      const documento = await screen.findByRole('region', { name: 'Documento de respuesta' })
+      const documento = await screen.findByRole('region', { name: 'Documento resultado' })
       expect(within(documento).getByText(ADJUNTO_RESPUESTA.nombre)).toBeInTheDocument()
       expect(within(documento).queryByText('respuesta-anterior.pdf')).not.toBeInTheDocument()
     })
@@ -416,7 +416,7 @@ describe('PantallaDeResolver (pantalla 58)', () => {
       const anchos = document.querySelectorAll('[data-ancho]')
       expect(anchos).toHaveLength(1)
       expect(anchos[0]).toHaveClass('lg:max-w-[65rem]')
-      expect(screen.getByRole('region', { name: 'Documento de respuesta' }).parentElement).toHaveClass('lg:grid-cols-2')
+      expect(screen.getByRole('region', { name: 'Documento resultado' }).parentElement).toHaveClass('lg:grid-cols-2')
     })
 
     it('ningún botón ni enlace con forma de botón ocupa todo el ancho y hay una sola acción principal', async () => {

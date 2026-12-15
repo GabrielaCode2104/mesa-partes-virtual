@@ -342,7 +342,7 @@ function DocumentoDeRespuesta({ expedienteId, documento }: { expedienteId: strin
   return (
     <section aria-labelledby="titulo-documento" className="flex flex-col gap-3 rounded-tarjeta border border-filete bg-papel-claro p-4">
       <h2 id="titulo-documento" className="font-titulo text-lg">
-        Documento de respuesta
+        Documento resultado
       </h2>
       <div className="flex flex-wrap items-center gap-3 rounded-tarjeta bg-papel-viejo px-3.5 py-3">
         <FileText aria-hidden="true" className="size-7 shrink-0" />
