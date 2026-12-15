@@ -13,7 +13,9 @@
     "typecheck": "tsc --noEmit",
     "api:generar": "openapi-typescript ../specs/001-instituciones-auth-casilla/contracts/openapi.yaml -o src/api/esquema.d.ts && openapi-typescript ../specs/002-tramites-pagos-derivacion/contracts/openapi.yaml -o src/api/esquema-modulo2.d.ts",
     "test": "vitest run --passWithNoTests",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "e2e:criterio": "node e2e/evaluar-criterio.mjs",
+    "e2e:criterio:prueba": "node --test e2e/criterio.prueba.mjs"
   },
   "dependencies": {
     "@fontsource-variable/source-serif-4": "5.3.1",

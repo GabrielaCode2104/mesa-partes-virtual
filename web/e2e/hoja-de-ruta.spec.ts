@@ -15,7 +15,7 @@ import {
 } from './apoyo'
 
 test.describe('hoja de ruta (T285)', () => {
-  test('derivación completa a Secretaría, que el responsable toma', async ({ browser }) => {
+  test('E2E-04 derivación completa a Secretaría, que el responsable toma', async ({ browser }) => {
     const falta = faltantes('ADMINISTRADO', 'MESA', 'RESPONSABLE')
     test.skip(falta.length > 0, `Faltan las variables ${falta.join(', ')}.`)
 
@@ -40,7 +40,7 @@ test.describe('hoja de ruta (T285)', () => {
     await expect(responsable.getByText('En atención').first()).toBeVisible()
   })
 
-  test('observación y subsanación con el documento corregido del requisito', async ({ browser }) => {
+  test('E2E-06 observación y subsanación con el documento corregido del requisito', async ({ browser }) => {
     const falta = faltantes('ADMINISTRADO', 'MESA')
     test.skip(falta.length > 0, `Faltan las variables ${falta.join(', ')}.`)
 
@@ -73,7 +73,7 @@ test.describe('hoja de ruta (T285)', () => {
     await sinInfraccionesDeAccesibilidad(mesa)
   })
 
-  test('derivar a otra área exige el motivo y queda como desvío', async ({ browser }) => {
+  test('E2E-07 derivar a otra área exige el motivo y queda como desvío', async ({ browser }) => {
     const falta = faltantes('ADMINISTRADO', 'MESA')
     test.skip(falta.length > 0, `Faltan las variables ${falta.join(', ')}.`)
 
@@ -103,7 +103,7 @@ test.describe('hoja de ruta (T285)', () => {
     await expect(mesa.getByText('Requiere revisión previa de otra área.')).toBeVisible()
   })
 
-  test('el personal no gestiona un expediente propio (FR-240)', async ({ browser }) => {
+  test('E2E-08 el personal no gestiona un expediente propio (FR-240)', async ({ browser }) => {
     const falta = faltantes('PROPIO')
     test.skip(falta.length > 0, `Faltan las variables ${falta.join(', ')}.`)
 

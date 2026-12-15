@@ -7,14 +7,15 @@
  *   MPV_E2E_{CUENTA}_CLAVE        contraseña de la cuenta
  *   MPV_E2E_{CUENTA}_TOTP         clave base32 del segundo factor (obligatoria para el personal, opcional para el administrado)
  *
- * con {CUENTA} = ADMINISTRADO, MESA, RESPONSABLE (de Secretaría) y PROPIO (personal con casilla propia, para FR-240). Son las
- * cuentas del paso 5 de la preparación de quickstart.md.
+ * con {CUENTA} = ADMINISTRADO, MESA, RESPONSABLE (de Secretaría), DIRECCION (que aprueba y firma, T300) y PROPIO (personal con
+ * casilla propia, para FR-240). Son las cuentas del paso 5 de la preparación de quickstart.md. Las variables pueden venir de
+ * `web/.env.e2e`, que git ignora y que carga playwright.config.ts (FR-331); sus valores nunca se imprimen.
  */
 import { createHmac } from 'node:crypto'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type Browser, type Page } from '@playwright/test'
 
-export type NombreDeCuenta = 'ADMINISTRADO' | 'MESA' | 'RESPONSABLE' | 'PROPIO'
+export type NombreDeCuenta = 'ADMINISTRADO' | 'MESA' | 'RESPONSABLE' | 'DIRECCION' | 'PROPIO'
 
 export interface Cuenta {
   dni: string
@@ -97,6 +98,39 @@ export async function sinInfraccionesDeAccesibilidad(pagina: Page): Promise<void
 /** Un PDF mínimo: la API reconoce el formato por sus primeros bytes. */
 export const PDF = Buffer.from('%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n')
 
+/**
+ * Un PDF de una página bien formado (con su tabla de referencias cruzadas). El documento resultado se abre al firmar para estampar
+ * el sello (FR-327) y el lector de PDF no acepta el mínimo de arriba, que solo sirve para el formato de los adjuntos.
+ */
+export function pdfValido(texto = 'Documento de prueba de extremo a extremo'): Buffer {
+  const flujo = `BT /F1 14 Tf 72 760 Td (${texto.replace(/[()\\]/g, '')}) Tj ET`
+  const objetos = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    `<< /Length ${flujo.length} >>\nstream\n${flujo}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ]
+  let cuerpo = '%PDF-1.4\n'
+  const posiciones: number[] = []
+  objetos.forEach((objeto, indice) => {
+    posiciones.push(cuerpo.length)
+    cuerpo += `${indice + 1} 0 obj\n${objeto}\nendobj\n`
+  })
+  const inicioDeLaTabla = cuerpo.length
+  cuerpo += `xref\n0 ${objetos.length + 1}\n0000000000 65535 f \n`
+  for (const posicion of posiciones) {
+    cuerpo += `${posicion.toString().padStart(10, '0')} 00000 n \n`
+  }
+  cuerpo += `trailer\n<< /Size ${objetos.length + 1} /Root 1 0 R >>\nstartxref\n${inicioDeLaTabla}\n%%EOF\n`
+  return Buffer.from(cuerpo, 'latin1')
+}
+
+/** El nombre del trámite gratuito de las pruebas (MPV_E2E_TRAMITE). */
+export function nombreDelTramite(): string {
+  return process.env['MPV_E2E_TRAMITE'] ?? 'Constancia de matrícula'
+}
+
 const CABECERAS = { 'X-Requested-With': 'mpv' }
 
 export interface ExpedientePresentado {
@@ -110,7 +144,7 @@ export interface ExpedientePresentado {
  * solo se prepara el expediente que recorre la hoja de ruta.
  */
 export async function presentarPorLaApi(pagina: Page): Promise<ExpedientePresentado> {
-  const nombre = process.env['MPV_E2E_TRAMITE'] ?? 'Constancia de matrícula'
+  const nombre = nombreDelTramite()
   const catalogo = await pagina.request.get('/api/tramites')
   expect(catalogo.ok()).toBe(true)
   const tramites = ((await catalogo.json()) as { tramites: { id: string; nombre: string }[] }).tramites
