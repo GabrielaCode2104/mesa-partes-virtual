@@ -281,6 +281,14 @@ Detalle técnico en [research.md R-215](./research.md) y contrato en [contracts/
 | Pruebas | Integración con y sin trámites activos, lista sin trámites de otra institución, concurrencia y regla de arquitectura (R-215) |
 | Cambios en el módulo 1 | Solo el puerto, la rama del caso de uso `ActualizarHorario` y la ampliación del contrato; el spec del módulo 1 ya lo anota (enmienda 11) |
 
+## Enmienda 34: pruebas de extremo a extremo y de carga (P168)
+
+No cambia la arquitectura, el contrato ni el modelo de datos, y no agrega paquetes (principios V y VI). Solo agrega archivos de prueba y documentación.
+
+- **Extremo a extremo (T300)**. Se extiende `web/e2e/` en lugar de duplicar. Ya existen `hoja-de-ruta.spec.ts` (derivación, observación, desvío y expediente propio, T285) y `apoyo.ts` (inicio de sesión con TOTP calculado, axe y presentación por la API). Se agregan `acceso.spec.ts` (consulta pública del TUPA, ingreso, rutas protegidas y accesibilidad), `presentar-tramite.spec.ts` (presentar con PDF por la pantalla y archivo inválido) y `notificar-casilla.spec.ts` (resolver, firmar, notificar y abrir en la casilla, T300). `playwright.config.ts` lee las variables de `web/.env.e2e`, que git ignora, y deja un informe JSON en `docs/evidencias/e2e/`. `e2e/evaluar-criterio.mjs` aplica el criterio de FR-330 con Node, sin paquetes.
+- **Carga (T519)**. Scripts de k6 en `tools/carga/`, con librerías propias en `tools/carga/lib/`. El generador del resumen (`lib/resumen.js`) es una función pura, sin módulos de k6, para probarla con `node --test`. Hay tres scripts. `humo.js` es breve, `local-estres.js` sube por etapas con lectura y escritura contra el stack de Aspire, y `demo-render.js` es solo de lectura contra la demostración. El tráfico local entra por el Worker de desarrollo (`127.0.0.1:8787`), que agrega el secreto de origen y el anfitrión de la institución, como en producción. Las escrituras usan una sola sesión iniciada en `setup()`, porque el inicio de sesión tiene un límite de 10 por minuto por IP e institución.
+- **Escalado**. Cómo escala el sistema y cómo se interpretan los resultados está en `docs/pruebas-de-carga.md`.
+
 ## Trazabilidad (principio VIII)
 
 | Historias y requerimientos | Requerimientos funcionales | Componentes principales | Pruebas obligatorias |

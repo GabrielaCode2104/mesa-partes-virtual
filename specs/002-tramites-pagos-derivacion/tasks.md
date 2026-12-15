@@ -925,6 +925,15 @@ La decisión está en `spec.md` (sesión 2026-12-15, enmienda 33, FR-327 a FR-32
 
 **Punto de control de la enmienda 33**: pruebas afectadas en verde por tarea y la suite completa en el CI antes de publicar.
 
+### Enmienda 34: pruebas de extremo a extremo con Playwright y pruebas de carga con k6 (P168)
+
+La decisión está en `spec.md` (sesión 2026-12-15, enmienda 34, FR-330 a FR-333, SC-212 y SC-213), en `plan.md` (enmienda 34) y en `research.md` (R-236, con los escenarios E2E-01 a E2E-16 y los umbrales). No cambia `openapi.yaml` ni el modelo de datos, y no necesita migración ni paquetes nuevos. No se ejecutan las pruebas de carga ni las de extremo a extremo sin la persona responsable, que corre los comandos de `docs/pruebas-e2e.md` y `docs/pruebas-de-carga.md` y comparte los resultados.
+
+- [ ] T300 [P] [PRUEBA] [US7] (P168) Pruebas de extremo a extremo con Playwright y axe de los flujos críticos y de los escenarios E2E-01 a E2E-16 de R-236. Extiende `web/e2e/` sin duplicar `hoja-de-ruta.spec.ts` (que se numera E2E-04, E2E-06, E2E-07 y E2E-08). Agrega `acceso.spec.ts` (E2E-01, E2E-02, E2E-09, E2E-10, E2E-11 y E2E-13), `presentar-tramite.spec.ts` (E2E-03 y E2E-12) y `notificar-casilla.spec.ts` (E2E-05: resolver, firmar, notificar y abrir en la casilla con su constancia), la cuenta `DIRECCION` en `apoyo.ts`, la carga de `web/.env.e2e` y el informe JSON en `playwright.config.ts`, y `e2e/evaluar-criterio.mjs` con el script `npm run e2e:criterio`. Documenta los escenarios manuales (E2E-14 a E2E-16) y el procedimiento en `docs/pruebas-e2e.md`. Sin puertas traseras ni modos de prueba en producción. Cubre: FR-330, FR-331, SC-212, SC-205, SC-208, principio V. Depende de T285.
+- [ ] T519 [P] [PRUEBA] (P168) Pruebas de carga con k6 en `tools/carga/`. Tres scripts con comando documentado. `humo.js` es breve, `local-estres.js` sube usuarios por etapas con lectura y escritura sobre datos de prueba hasta el punto de quiebre, y `demo-render.js` es solo de lectura, sin credenciales ni escrituras y con calentamiento por `/alive`. El generador del resumen (`lib/resumen.js`) se escribe con su prueba de `node --test` primero, y guarda JSON y un HTML sencillo en `docs/evidencias/k6/` sin importar nada de internet. Documenta cómo escala el sistema y cómo se interpretan los resultados en `docs/pruebas-de-carga.md`. Si Cloudflare bloquea el tráfico, se documenta y no se evade. Cubre: FR-332, FR-333, SC-213. Depende de T285.
+
+**Punto de control de la enmienda 34**: la persona responsable corre los comandos, pasa los resultados y se anotan en esta sección. T300 y T519 se marcan hechas solo cuando los resultados lleguen.
+
 ---
 
 ## Dependencias entre cortes y entre tareas

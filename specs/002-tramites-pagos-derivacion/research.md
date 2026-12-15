@@ -36,6 +36,7 @@ Este documento resuelve las incógnitas técnicas del plan del módulo 2. Cada d
 - R-230 **Enmienda 28 (P162)**: el navegador ajusta el logotipo (512 × 512 px) antes de subirlo y el servidor informa cada causa de rechazo por separado
 - R-231 **Enmienda 29 (P163)**: el rechazo de Twilio se registra con su código numérico de error y el estado HTTP (precisa R-228 en lo que toca a los fallos del SMS)
 - R-232 **Enmienda 30 (P164)**: canal SMS configurable, códigos de verificación solo por correo, celular de contacto opcional y reglas de la web generadas de la misma lista que el dominio (vigente sobre R-06 y R-08 del módulo 1 y sobre R-228 en lo que toca al SMS)
+- R-236 **Enmienda 34 (P168)**: escenarios numerados de extremo a extremo con su criterio de aprobación, umbrales de k6 por escenario y decisiones sobre el inicio de sesión y el límite de solicitudes; se lee al final del archivo
 - R-235 **Enmienda 33 (P167)**: sello de firma estampado sobre la última página del PDF entregable, primera derivación desde mesa de partes cuando el primer paso de la ruta es otra oficina, y diagnóstico del documento interno que aparece como resultado; se lee al final del archivo
 - R-234 **Enmienda 32 (P166)**: diagnósticos de solo lectura (404 del personal y cierre de sesión), biblioteca de PDF para el entregable firmado (PDFsharp 6.2.4 MIT más QuestPDF), tipos de documento, legajo, flujo por instancias y decisiones de la enmienda; se lee antes de R-233 en el archivo
 - R-233 **Enmienda 31 (P165)**: los fallos del almacenamiento de documentos se registran con estado, código y bucket y responden `503 almacenamiento_no_disponible`; textos legales v1 sin celular, un formateador de fechas por capa, contrato estricto del primer administrador y correos sin dos puntos (precisa R-205 y R-232)
@@ -818,3 +819,64 @@ Esta sección no agrega paquetes ni migraciones y no cambia el contrato. Precisa
 **Diagnóstico (solo lectura).** No hay una ruta de código que convierta un documento interno en resultado. El rol del adjunto se fija al crearlo (`Adjunto.DeInterno` guarda `interno` y `Adjunto.DeRespuesta` guarda `respuesta`), cada rol entra por su propia ruta (`POST .../documentos-internos` y `POST .../respuesta`), el legajo agrupa por rol y el documento resultado sale solo de `respuesta`. La web llama a una u otra subida según la zona. Lo que sí confunde es que, en el paso «Aprobar y firmar», Dirección ve dos zonas de subida con el mismo botón «Seleccionar archivo» (una en el legajo para documentos internos y otra llamada «Adjuntar la respuesta (PDF)» para el documento resultado), sin decir cuál se entrega. Un archivo elegido en la zona de la respuesta aparece como «Documento resultado», y si además se sube el mismo archivo en la otra zona queda en las dos listas. No se reprodujo una promoción automática, así que la prueba de servidor queda como guarda de la regla.
 
 **Decisión.** Mantener la regla en el servidor con una prueba de guarda, y dejar clara la pantalla: la zona del documento resultado se llama «Documento resultado» y dice que es el único que recibe el administrado, la zona de internos dice que no se entregan, y el legajo repite esa distinción en los títulos de cada grupo. Los textos van en usted y sin dos puntos en medio de las frases.
+
+## R-236 Enmienda 34 (P168): pruebas de extremo a extremo y de carga
+
+Esta sección no agrega paquetes ni migraciones y no cambia el contrato ni el código de producción. Responde a los criterios 6 (pruebas de extremo a extremo) y 13 (pruebas de carga) de la rúbrica.
+
+### Inicio de sesión y qué se automatiza sin secretos
+
+El inicio de sesión del personal pide DNI, contraseña y un código TOTP de la aplicación autenticadora. El código TOTP se calcula en la prueba con la clave base32 de la cuenta de prueba (`apoyo.ts`, verificado con los vectores del RFC 6238 en T285), así que no hace falta ningún acceso especial. El registro del administrado y la recuperación de contraseña envían un **código de un solo uso por correo** que la prueba no puede leer sin abrir un buzón real, y por eso son manuales. Las claves, los DNI y las claves TOTP llegan por variables de entorno, que `playwright.config.ts` carga de `web/.env.e2e` (ignorado por git, con `process.loadEnvFile` de Node) y nunca se imprimen. Decisión: **no se agrega ninguna puerta trasera** (cuenta fija, código mágico o modo de prueba) a producción, porque abriría una vía de acceso que el sistema no debe tener.
+
+### Escenarios de extremo a extremo
+
+Carácter: **C** crítico, **N** normal y **M** manual. «Existente» quiere decir que ya lo cubre `hoja-de-ruta.spec.ts` (T285) y solo se numera.
+
+| Id | Carácter | Escenario | Cuentas | Archivo |
+|----|----------|-----------|---------|---------|
+| E2E-01 | C | Consulta pública del TUPA sin sesión: catálogo con costo y plazo, y detalle con requisitos | ninguna | `acceso.spec.ts` |
+| E2E-02 | C | Inicio de sesión del personal con segundo factor y bandeja de mesa de partes | MESA | `acceso.spec.ts` |
+| E2E-03 | C | Presentar un trámite como ciudadano con PDF, por las pantallas, hasta el número de expediente | ADMINISTRADO | `presentar-tramite.spec.ts` |
+| E2E-04 | C | Derivación de mesa de partes a Secretaría, que el responsable toma (existente) | ADMINISTRADO, MESA, RESPONSABLE | `hoja-de-ruta.spec.ts` |
+| E2E-05 | C | Documento resultado, aprobación y firma de Dirección, notificación de Secretaría y apertura en la casilla con su constancia | ADMINISTRADO, MESA, RESPONSABLE, DIRECCION | `notificar-casilla.spec.ts` |
+| E2E-06 | N | Observación y subsanación con el documento corregido (existente) | ADMINISTRADO, MESA | `hoja-de-ruta.spec.ts` |
+| E2E-07 | N | Derivar a otra área exige el motivo y queda como desvío (existente) | ADMINISTRADO, MESA | `hoja-de-ruta.spec.ts` |
+| E2E-08 | N | El personal no gestiona un expediente propio (existente) | PROPIO | `hoja-de-ruta.spec.ts` |
+| E2E-09 | N | Una contraseña incorrecta no inicia sesión y no revela qué dato falló | ninguna | `acceso.spec.ts` |
+| E2E-10 | N | Una ruta protegida sin sesión lleva a ingresar | ninguna | `acceso.spec.ts` |
+| E2E-11 | N | Accesibilidad (axe, WCAG 2.1 A y AA) de portada, catálogo e ingreso | ninguna | `acceso.spec.ts` |
+| E2E-12 | N | Un archivo que no es un PDF verdadero (`.exe` renombrado) no se acepta como documento | ADMINISTRADO | `presentar-tramite.spec.ts` |
+| E2E-13 | N | La casilla del administrado abre con su lista y sin infracciones de axe | ADMINISTRADO | `acceso.spec.ts` |
+| E2E-14 | M | Registro del administrado con el código de un solo uso del correo | ninguna | manual |
+| E2E-15 | M | Recuperación de contraseña con el código de un solo uso del correo | ninguna | manual |
+| E2E-16 | M | Pago con Mercado Pago en el entorno de pruebas del proveedor (el simulador tiene su propia prueba, T267) | ADMINISTRADO | manual |
+
+Hay 13 escenarios automatizados y 3 manuales. Los manuales se documentan en `docs/pruebas-e2e.md` con sus pasos y su resultado esperado, y no entran en el porcentaje.
+
+### Criterio de aprobación
+
+Se aprueba la corrida cuando se cumplen las dos condiciones. Pasa al menos el 90 % de los escenarios automatizados (con 13, al menos 12) y pasan los cinco críticos (E2E-01 a E2E-05). Un escenario omitido por falta de variables **no cuenta como aprobado**, así que una corrida sin cuentas no aprueba. Las únicas omisiones aceptables son las que declara el propio escenario por una condición de los datos (por ejemplo, que la institución no tenga otra área a la que desviar en E2E-07) y se anotan en el informe. `e2e/evaluar-criterio.mjs` lee el informe JSON y aplica la regla.
+
+### Ver fallar primero
+
+En extremo a extremo la prueba es el entregable. No hay código de producción nuevo que esperar en rojo. Las pruebas se escribieron sin el stack levantado, así que lo único que se pudo comprobar antes es que compilan (`tsc`) y que Playwright las lista. **No se vieron fallar ni pasar** hasta que la persona responsable las corra contra Aspire; se declara en `tasks.md`.
+
+### Umbrales de k6 por escenario
+
+Todos los escenarios de lectura pública comparten el mismo umbral, que viene de la enmienda: p95 menor que 800 ms, p99 menor que 1500 ms, tasa de error menor que 1 % y checks sobre 99 %. La escritura y el punto de quiebre tienen umbrales propios, más holgados, porque cada escritura toca la base de datos, el almacenamiento cifrado y el contador de expedientes.
+
+| Escenario | Prueba | Umbral |
+|-----------|--------|--------|
+| `lectura_publica` (portada, `/api/institucion/actual`, `/api/tramites` y detalle de un trámite) | humo, estrés local y demostración | p95 < 800 ms, p99 < 1500 ms, errores < 1 %, checks > 99 % |
+| `escritura_presentacion` (crear borrador, adjuntar PDF y enviar) | solo estrés local | p95 < 2500 ms, p99 < 5000 ms, errores < 2 %, checks > 98 % |
+| `calentamiento` (`/alive`) | demostración | solo registra el tiempo; Render gratuito se duerme y el primer acceso es lento |
+
+Un umbral que se cruza en un escalón de la prueba de estrés no es un fallo de la prueba, es su resultado. Por eso el estrés usa `abortOnFail: false` y el informe marca el **punto de quiebre** como el primer escalón en que una métrica deja de cumplir (R-236, `docs/pruebas-de-carga.md`). Aun así el script termina con código distinto de cero si algún umbral no se cumple, como pide FR-332.
+
+### Decisiones de la carga
+
+- **Entrada local**. Los scripts llaman al Worker de desarrollo (`http://127.0.0.1:8787`) con el encabezado `Host` de la institución, no a la API, porque la API exige el secreto de origen que solo tiene el Worker (`ResolucionDeInstitucionMiddleware`). Así se mide el mismo camino que en producción, menos el borde de Cloudflare. Se puede apuntar a otra dirección con variables.
+- **Una sesión para las escrituras**. El inicio de sesión tiene un límite de 10 por minuto por IP e institución (`LimitesOptions.InicioDeSesionPorMinuto`), y k6 sale de una sola IP. Cada usuario virtual no puede iniciar sesión por su cuenta sin recibir 429. Se inicia una vez en `setup()` y la cookie `__Host-mpv_sesion` se reenvía como encabezado (el contenedor de cookies de k6 no manda por http una cookie `Secure`). Es la sesión de una cuenta de prueba del administrado, de variables de entorno.
+- **Memoria de una laptop de 16 GB**. Aspire ya consume una parte con PostgreSQL, la API, el Worker y Vite. El estrés llega a 60 usuarios virtuales como máximo (cada uno ocupa unos pocos MB en k6) y los PDF de escritura son de pocos KB. Los escalones y su duración se ajustan con variables.
+- **Render**. El servicio gratuito es de un solo núcleo compartido y se duerme sin tráfico, así que la prueba de la demostración usa 5 usuarios virtuales como máximo, 60 segundos y solo lectura, sin credenciales. Calienta con `/alive` (que responde sin el secreto) hasta recibir `Healthy`. Si la solicitud pasa por el Worker de Cloudflare y este responde 403, 429 o una página de desafío, se registra y no se intenta evadir.
+- **Resultados**. `handleSummary` devuelve un JSON y un HTML sencillo con estilos en línea y sin scripts ni recursos externos, con las métricas, los umbrales y el punto de quiebre. El generador es una función pura (`lib/resumen.js`) con pruebas de `node --test`.
