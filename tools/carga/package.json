@@ -1,0 +1,6 @@
+{
+  "name": "mesa-partes-virtual-carga",
+  "private": true,
+  "type": "module",
+  "description": "Scripts de k6 (T519) y las pruebas de sus librerías puras. No tiene dependencias: k6 trae sus propios módulos y las pruebas usan node:test."
+}
