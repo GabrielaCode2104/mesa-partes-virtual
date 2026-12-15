@@ -8,7 +8,7 @@
  * cookie __Host-mpv_sesion (HttpOnly), que el navegador envía solo.
  */
 import createClient, { type Middleware } from 'openapi-fetch'
-import { aErrorDeApi, errorSinConexion } from './errores'
+import { aErrorDeApi, errorSinConexion, errorTiempoAgotado } from './errores'
 import type { paths } from './esquema'
 import type { paths as rutasDelModulo2 } from './esquema-modulo2'
 
@@ -36,10 +36,52 @@ export const proteccionCsrf: Middleware = {
   },
 }
 
+/** Tiempo máximo de una consulta de lectura (T522, FR-336): pasado este tiempo la pantalla muestra el error y «Reintentar». */
+export const TIEMPO_MAXIMO_DE_CARGA_MS = 15_000
+
 export interface OpcionesDelCliente {
   baseUrl?: string
   /** Función de red; las pruebas pasan una simulada. */
   fetch?: typeof globalThis.fetch
+  /** Tiempo máximo de las consultas de lectura; por defecto 15 segundos. Las escrituras y las subidas no se cortan. */
+  tiempoMaximoMs?: number
+}
+
+/** Lo que lanza `conTiempoMaximo` al agotarse el tiempo; `resolver` lo traduce a `tiempo_agotado`. */
+function errorDeTiempoAgotado(): DOMException {
+  return new DOMException('La consulta superó el tiempo máximo de carga.', 'TimeoutError')
+}
+
+/**
+ * Envuelve la función de red para que una lectura (GET) que no responde termine con un error en lugar de dejar la pantalla en
+ * «Cargando…» sin fin (T522, FR-336). Aborta la solicitud real y no espera a que la función de red lo respete. Las escrituras y
+ * las subidas de documentos no se cortan, porque pueden tardar más.
+ */
+export function conTiempoMaximo(red: typeof globalThis.fetch, tiempoMaximoMs: number): typeof globalThis.fetch {
+  return (entrada, inicio) => {
+    const solicitud = new Request(entrada, inicio)
+    if (solicitud.method.toUpperCase() !== 'GET') {
+      return red(solicitud)
+    }
+    const control = new AbortController()
+    const cortada = new Request(solicitud, { signal: AbortSignal.any([solicitud.signal, control.signal]) })
+    return new Promise<Response>((resolverRespuesta, rechazar) => {
+      const temporizador = setTimeout(() => {
+        control.abort()
+        rechazar(errorDeTiempoAgotado())
+      }, tiempoMaximoMs)
+      red(cortada).then(
+        (respuesta) => {
+          clearTimeout(temporizador)
+          resolverRespuesta(respuesta)
+        },
+        (error: unknown) => {
+          clearTimeout(temporizador)
+          rechazar(error)
+        },
+      )
+    })
+  }
 }
 
 /** Crea el cliente tipado de la API. */
@@ -47,7 +89,7 @@ export function crearClienteDeApi(opciones: OpcionesDelCliente = {}) {
   const cliente = createClient<RutasDeLaApi>({
     baseUrl: opciones.baseUrl ?? RUTA_BASE_DE_LA_API,
     credentials: 'same-origin',
-    ...(opciones.fetch === undefined ? {} : { fetch: opciones.fetch }),
+    fetch: conTiempoMaximo(opciones.fetch ?? ((...argumentos) => globalThis.fetch(...argumentos)), opciones.tiempoMaximoMs ?? TIEMPO_MAXIMO_DE_CARGA_MS),
   })
   cliente.use(proteccionCsrf)
   return cliente
@@ -71,8 +113,9 @@ export async function resolver<T>(llamada: Promise<Resultado<T>>): Promise<T> {
   let resultado: Resultado<T>
   try {
     resultado = await llamada
-  } catch {
-    throw errorSinConexion()
+  } catch (error) {
+    // Se compara el nombre y no la clase, porque `DOMException` cambia según el entorno (navegador, jsdom, Node).
+    throw (error as { name?: unknown } | null)?.name === 'TimeoutError' ? errorTiempoAgotado() : errorSinConexion()
   }
 
   if (resultado.error !== undefined || !resultado.response.ok) {

@@ -82,6 +82,53 @@ describe('cliente de la API', () => {
   })
 })
 
+describe('tiempo máximo de carga (T522, FR-336)', () => {
+  const nuncaResponde = () => vi.fn<typeof fetch>(() => new Promise<Response>(() => undefined))
+
+  it('una consulta GET que nunca responde termina con el error tiempo_agotado y un mensaje en usted', async () => {
+    const cliente = crearClienteDeApi({ baseUrl: BASE, fetch: nuncaResponde(), tiempoMaximoMs: 30 })
+
+    const fallo = await resolver(cliente.GET('/institucion/actual')).catch((e: unknown) => e)
+
+    expect(fallo).toBeInstanceOf(ErrorDeApi)
+    expect((fallo as ErrorDeApi).codigo).toBe('tiempo_agotado')
+    expect((fallo as ErrorDeApi).message).toMatch(/tardó demasiado/)
+  })
+
+  it('el tiempo máximo corta la solicitud de red para que no quede abierta', async () => {
+    const simulado = nuncaResponde()
+    const cliente = crearClienteDeApi({ baseUrl: BASE, fetch: simulado, tiempoMaximoMs: 20 })
+
+    await resolver(cliente.GET('/institucion/actual')).catch(() => undefined)
+
+    expect((simulado.mock.calls[0]?.[0] as Request).signal.aborted).toBe(true)
+  })
+
+  it('una escritura (POST) no se corta por el tiempo máximo, porque una subida puede tardar más', async () => {
+    const lenta = vi.fn<typeof fetch>(async () => {
+      await new Promise((listo) => setTimeout(listo, 80))
+      return new Response(null, { status: 204 })
+    })
+    const cliente = crearClienteDeApi({ baseUrl: BASE, fetch: lenta, tiempoMaximoMs: 20 })
+
+    const respuesta = await cliente.POST('/auth/cerrar-sesion')
+
+    expect(respuesta.response.status).toBe(204)
+  })
+
+  it('una consulta rápida no se ve afectada', async () => {
+    const cliente = crearClienteDeApi({ baseUrl: BASE, fetch: crearFetchSimulado(() => Response.json({ nombre: 'X' })), tiempoMaximoMs: 30 })
+
+    const dato = await resolver(cliente.GET('/institucion/actual'))
+
+    expect(dato).toEqual({ nombre: 'X' })
+  })
+
+  it('no se reintenta una consulta que ya agotó el tiempo, para que la espera no se duplique', () => {
+    expect(debeReintentar(1, new ErrorDeApi(0, 'tiempo_agotado'))).toBe(false)
+  })
+})
+
 describe('reintentos de TanStack Query', () => {
   it('no reintenta los errores 4xx de la API', () => {
     expect(debeReintentar(1, new ErrorDeApi(401, 'credenciales_invalidas'))).toBe(false)

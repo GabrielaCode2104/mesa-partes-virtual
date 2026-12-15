@@ -28,6 +28,8 @@ export const MENSAJE_SIN_CONEXION = 'No pudimos conectarnos. Revise su conexión
 /** Mensajes en español por código de error. */
 export const MENSAJES_POR_CODIGO: Readonly<Record<string, string>> = {
   sin_conexion: MENSAJE_SIN_CONEXION,
+  // T522 (FR-336): la consulta superó el tiempo máximo de carga; el cliente la corta y la persona puede reintentar.
+  tiempo_agotado: 'La respuesta tardó demasiado en llegar. Revise su conexión e inténtelo de nuevo.',
   validacion: 'Algunos datos no son válidos. Revise los campos marcados y corríjalos para continuar.',
   no_autenticado: 'Su sesión no está activa. Inicie sesión para continuar.',
   prohibido: 'Su cuenta no tiene permiso para hacer esto. Si cree que es un error, pida ayuda al administrador de su institución.',
@@ -236,4 +238,12 @@ export function aErrorDeApi(respuesta: Response, cuerpo: unknown): ErrorDeApi {
 /** Error cuando no hubo respuesta de la API. */
 export function errorSinConexion(): ErrorDeApi {
   return new ErrorDeApi(0, CODIGO_SIN_CONEXION)
+}
+
+/** Código con el que se identifica una consulta que superó el tiempo máximo de carga (T522, FR-336). */
+export const CODIGO_TIEMPO_AGOTADO = 'tiempo_agotado'
+
+/** Error cuando la API no respondió dentro del tiempo máximo de carga. */
+export function errorTiempoAgotado(): ErrorDeApi {
+  return new ErrorDeApi(0, CODIGO_TIEMPO_AGOTADO)
 }

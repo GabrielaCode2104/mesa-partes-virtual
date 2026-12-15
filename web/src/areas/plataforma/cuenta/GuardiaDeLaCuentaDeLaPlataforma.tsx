@@ -6,6 +6,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Navigate, Outlet } from 'react-router'
 import { clienteDeApi, resolver } from '../../../api/cliente'
+import { CODIGO_TIEMPO_AGOTADO, ErrorDeApi } from '../../../api/errores'
 import { Aviso, Boton } from '../../../componentes'
 import { RUTAS } from '../../../rutas/areas'
 
@@ -30,7 +31,12 @@ export function GuardiaDeLaCuentaDeLaPlataforma({ cliente = clienteDeApi }: Prop
       <Navigate to={RUTAS.administrado.ingresar} replace />
     ) : (
       <Aviso tono="error">
-        <p>No pudimos cargar su cuenta. Inténtelo de nuevo.</p>
+        {/* T522 (FR-336): si se agotó el tiempo máximo de carga, el mensaje lo dice con claridad. */}
+        <p>
+          {cuenta.error instanceof ErrorDeApi && cuenta.error.codigo === CODIGO_TIEMPO_AGOTADO
+            ? `No pudimos cargar su cuenta. ${cuenta.error.message}`
+            : 'No pudimos cargar su cuenta. Inténtelo de nuevo.'}
+        </p>
         <Boton variante="secundario" className="mt-2" onClick={() => void cuenta.refetch()}>
           Reintentar
         </Boton>

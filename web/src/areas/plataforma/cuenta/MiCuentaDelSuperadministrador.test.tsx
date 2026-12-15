@@ -2,7 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { crearClienteDeApi } from '../../../api/cliente'
 import type { components } from '../../../api/esquema'
 import { simularApi } from '../../../pruebas/ayudas'
 import { RUTAS } from '../../../rutas/areas'
@@ -41,6 +42,33 @@ function abrir(cuenta: Cuenta | null) {
   )
   return { api, enrutador }
 }
+
+/** T522 (FR-336): un servidor que no responde no deja la pantalla en «Cargando…» sin fin. */
+describe('Mi cuenta del superadministrador con un servidor que no responde (T522)', () => {
+  it('pasado el tiempo máximo muestra un mensaje comprensible y «Reintentar», y reintentar vuelve a pedir la cuenta', async () => {
+    let intentos = 0
+    const red = vi.fn<typeof fetch>(() => {
+      intentos++
+      return intentos === 1 ? new Promise<Response>(() => undefined) : Promise.resolve(Response.json(CUENTA_DEL_SUPERADMINISTRADOR))
+    })
+    const cliente = crearClienteDeApi({ baseUrl: 'http://institucion.prueba/api', fetch: red, tiempoMaximoMs: 30 })
+    const consultas = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+    const enrutador = createMemoryRouter(crearRutas('plataforma', cliente), { initialEntries: [RUTAS.plataforma.cuenta] })
+    render(
+      <QueryClientProvider client={consultas}>
+        <RouterProvider router={enrutador} />
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getByText('Cargando su cuenta…')).toBeInTheDocument()
+    expect(await screen.findByText(/tardó demasiado/)).toBeInTheDocument()
+    expect(screen.queryByText('Cargando su cuenta…')).toBeNull()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
+
+    expect(await screen.findByRole('region', { name: 'Mis datos' })).toBeInTheDocument()
+  })
+})
 
 /** T512 (enmienda 32, FR-324, diferible): «Mi cuenta» del superadministrador en el acceso de plataforma. */
 describe('Mi cuenta del superadministrador (T512)', () => {
