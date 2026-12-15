@@ -32,7 +32,11 @@ info:
     `pago_no_pendiente`, `credenciales_pago_invalidas`, `firma_invalida`, `transicion_no_permitida`,
     `conflicto_de_estado`, `expediente_propio`, `documento_de_respuesta_requerido`, `area_sin_personal`,
     `reembolso_no_permitido`, `tramite_duplicado`, `pasarela_no_disponible`, `demasiadas_solicitudes`,
-    `borrador_ya_enviado`.
+    `borrador_ya_enviado`, `pago_no_disponible`.
+
+    `pago_no_disponible` (`503`, enmienda 32, FR-321): «Actualizar estado» no pudo consultar a Mercado Pago y no
+    cambió nada. Mensaje en español (RNF-16): «No pudimos consultar el estado del pago en Mercado Pago. No se
+    cambió nada. Inténtelo de nuevo en unos minutos.»
 
     `borrador_ya_enviado` (`409`, enmienda 9, FR-285): la misma persona ya envió ese borrador. El problema trae
     `expedienteId` y `numero` para enlazar al seguimiento. Mensaje en español (RNF-16): «Este trámite ya fue

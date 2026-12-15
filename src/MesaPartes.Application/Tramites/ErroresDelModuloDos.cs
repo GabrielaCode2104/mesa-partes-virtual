@@ -68,7 +68,7 @@ public static class ErroresDelModuloDos
             "El documento firmado cambió después de la firma y no se puede notificar. Devuelva el expediente para que se vuelva a firmar."),
     ];
 
-    /// <summary>Los 24 errores del módulo 2.</summary>
+    /// <summary>Los 25 errores del módulo 2.</summary>
     public static IReadOnlyList<ErrorDeDominio> Todos { get; } = Lista;
 
     /// <summary>Error del catálogo por su código; <see cref="ArgumentException"/> si el código no existe.</summary>
