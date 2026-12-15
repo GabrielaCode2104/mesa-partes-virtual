@@ -549,7 +549,8 @@ public sealed class ServicioDeGestion(
             if (entregables is not null && EtiquetasDeFirma.Firmada(vigente.Firma) is { } etiqueta)
             {
                 entregable = await entregables.GenerarAsync(
-                    contenido, etiqueta, $"Respuesta del expediente {expediente.NumeroVisible}", cancelacion);
+                    contenido, etiqueta, $"Respuesta del expediente {expediente.NumeroVisible}",
+                    await repositorio.NombreDeLaInstitucionAsync(cancelacion), cancelacion);
             }
 
             var calendarioDeLaInstitucion = await calendario.ObtenerAsync(cancelacion);

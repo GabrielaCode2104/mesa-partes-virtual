@@ -150,6 +150,14 @@ public sealed class RepositorioDeGestion(MesaPartesDbContext db) : IRepositorioD
     /// La última firma del expediente con el motivo descifrado, quien firmó («nombre, Dirección») y el documento firmado; nula si
     /// nunca se firmó. Los identificadores son UUID v7, así que a igual hora desempata el más reciente.
     /// </summary>
+    public async Task<string> NombreDeLaInstitucionAsync(CancellationToken cancelacion)
+    {
+        // La institución activa fija el filtro: nunca se lee el nombre de otra (principio II).
+        var institucionId = db.InstitucionActual;
+        return await db.Set<Domain.Instituciones.Institucion>().AsNoTracking()
+            .Where(i => i.Id == institucionId).Select(i => i.Nombre).FirstAsync(cancelacion);
+    }
+
     public async Task<FirmaVigente?> FirmaVigenteAsync(Guid expedienteId, CancellationToken cancelacion)
     {
         var firma = await db.Set<Domain.Firmas.Firma>().AsNoTracking()

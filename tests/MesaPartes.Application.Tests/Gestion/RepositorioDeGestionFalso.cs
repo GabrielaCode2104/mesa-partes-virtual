@@ -139,6 +139,11 @@ internal sealed class RepositorioDeGestionFalso : IRepositorioDeGestion
     public Task<Adjunto?> DocumentoDeRespuestaVigenteAsync(Guid expedienteId, CancellationToken cancelacion)
         => Task.FromResult(Adjuntos.LastOrDefault(a => a.ExpedienteId == expedienteId && a.Rol == RolDeAdjunto.Respuesta));
 
+    /// <summary>Nombre de la institución de las pruebas (T516).</summary>
+    public string NombreDeLaInstitucion { get; set; } = "I.E. de Prueba";
+
+    public Task<string> NombreDeLaInstitucionAsync(CancellationToken cancelacion) => Task.FromResult(NombreDeLaInstitucion);
+
     public Task<FirmaVigente?> FirmaVigenteAsync(Guid expedienteId, CancellationToken cancelacion)
     {
         var firma = Firmas.LastOrDefault(f => f.ExpedienteId == expedienteId);

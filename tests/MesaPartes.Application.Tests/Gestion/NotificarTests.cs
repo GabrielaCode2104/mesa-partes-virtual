@@ -648,6 +648,7 @@ public sealed class NotificarTests
         Assert.Equal(Certificado, llamada.Original);
         Assert.Equal(EtiquetasDeFirma.Firmada(Firma()), llamada.Etiqueta);
         Assert.Equal("Respuesta del expediente 2026-000123", llamada.Titulo);
+        Assert.Equal(_repositorio.NombreDeLaInstitucion, llamada.Institucion); // T516: encabezado de la página final del sello
         var notificacion = Assert.Single(_repositorio.Notificaciones, n => n.Tipo == TipoDeNotificacion.Respuesta);
         Assert.False(string.IsNullOrEmpty(notificacion.EntregableClaveObjeto));
         Assert.NotEqual(Respuesta().ClaveObjeto, notificacion.EntregableClaveObjeto);
@@ -724,20 +725,21 @@ public sealed class NotificarTests
 /// <summary>Generador del entregable de pruebas: guarda lo que recibió y devuelve un resultado fijo distinto del original.</summary>
 internal sealed class GeneradorDeEntregableFalso : IGeneradorDeEntregable
 {
-    public List<(byte[] Original, EtiquetaDeFirmaVista Etiqueta, string Titulo)> Llamadas { get; } = [];
+    public List<(byte[] Original, EtiquetaDeFirmaVista Etiqueta, string Titulo, string Institucion)> Llamadas { get; } = [];
 
     public byte[] Resultado { get; } = Encoding.ASCII.GetBytes("%PDF-1.7\nentregable con hoja de firma\n%%EOF");
 
     public bool Falla { get; set; }
 
-    public Task<byte[]> GenerarAsync(ReadOnlyMemory<byte> original, EtiquetaDeFirmaVista etiqueta, string titulo, CancellationToken cancelacion)
+    public Task<byte[]> GenerarAsync(
+        ReadOnlyMemory<byte> original, EtiquetaDeFirmaVista etiqueta, string titulo, string nombreDeLaInstitucion, CancellationToken cancelacion)
     {
         if (Falla)
         {
             throw new AlmacenamientoNoDisponibleException();
         }
 
-        Llamadas.Add((original.ToArray(), etiqueta, titulo));
+        Llamadas.Add((original.ToArray(), etiqueta, titulo, nombreDeLaInstitucion));
         return Task.FromResult(Resultado);
     }
 }

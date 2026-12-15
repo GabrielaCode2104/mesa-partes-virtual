@@ -98,6 +98,9 @@ public interface IRepositorioDeGestion
     /// <summary>La última firma del expediente; nula si nunca se firmó.</summary>
     Task<FirmaVigente?> FirmaVigenteAsync(Guid expedienteId, CancellationToken cancelacion);
 
+    /// <summary>El nombre de la institución activa, para el encabezado de la página del sello del entregable (T516, FR-327).</summary>
+    Task<string> NombreDeLaInstitucionAsync(CancellationToken cancelacion);
+
     /// <summary>Cuándo surte efecto la notificación de la observación; nulo si no se notificó en la casilla (enmienda 20).</summary>
     Task<DateTimeOffset?> SurteEfectoDeLaObservacionAsync(Guid observacionId, CancellationToken cancelacion);
 

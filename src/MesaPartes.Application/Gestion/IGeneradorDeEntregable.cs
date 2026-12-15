@@ -11,5 +11,7 @@ public interface IGeneradorDeEntregable
     /// <param name="original">El PDF firmado, tal como está en el almacén.</param>
     /// <param name="etiqueta">La etiqueta congelada al firmar (T495).</param>
     /// <param name="titulo">Título del documento, que va en sus metadatos junto con el idioma <c>es-PE</c>.</param>
-    Task<byte[]> GenerarAsync(ReadOnlyMemory<byte> original, EtiquetaDeFirmaVista etiqueta, string titulo, CancellationToken cancelacion);
+    /// <param name="nombreDeLaInstitucion">Encabezado de la página final con solo el sello, cuando el sello no cabe (T516, FR-327).</param>
+    Task<byte[]> GenerarAsync(
+        ReadOnlyMemory<byte> original, EtiquetaDeFirmaVista etiqueta, string titulo, string nombreDeLaInstitucion, CancellationToken cancelacion);
 }

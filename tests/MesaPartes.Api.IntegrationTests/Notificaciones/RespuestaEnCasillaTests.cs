@@ -147,12 +147,13 @@ public sealed class RespuestaEnCasillaTests(AccesorioPostgres postgres) : IAsync
 
         Assert.Equal(HttpStatusCode.OK, despues.StatusCode);
 
-        // T497: el titular recibe el entregable (las páginas del original más la hoja de firma), no el original.
+        // T497 y T516: el titular recibe el entregable, no el original, con el sello estampado en la última página; como el
+        // certificado tiene poco texto y el sello cabe, el entregable tiene las mismas páginas que el original (una).
         var contenido = await despues.Content.ReadAsByteArrayAsync(Ct);
         Assert.NotEqual(Certificado, contenido);
         using var flujo = new MemoryStream(contenido);
         using var entregable = PdfSharp.Pdf.IO.PdfReader.Open(flujo, PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
-        Assert.Equal(2, entregable.PageCount);
+        Assert.Equal(1, entregable.PageCount);
     }
 
     [Fact]
