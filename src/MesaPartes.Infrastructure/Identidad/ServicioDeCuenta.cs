@@ -49,8 +49,9 @@ public sealed class ServicioDeCuenta(
         }
 
         // T175: la casilla de la persona en la institución activa (filtro global); solo cuenta la que está activa.
-        var tieneCasilla = await db.Set<Casilla>().AsNoTracking()
-            .AnyAsync(c => c.UsuarioId == usuarioId && c.Estado == Casilla.EstadoActiva, cancelacion);
+        // T520 (FR-334): el ámbito de plataforma no tiene institución y su filtro lanza excepción; el superadministrador no tiene casilla.
+        var tieneCasilla = !contexto.EsPlataforma
+            && await db.Set<Casilla>().AsNoTracking().AnyAsync(c => c.UsuarioId == usuarioId && c.Estado == Casilla.EstadoActiva, cancelacion);
 
         return Resultado.Exito(new DatosDeCuenta(
             ReglasDeCuenta.EnmascararDni(usuario.Dni ?? string.Empty),
