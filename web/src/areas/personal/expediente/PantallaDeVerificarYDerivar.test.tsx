@@ -7,6 +7,8 @@ import {
   ADJUNTO_SOLICITUD,
   AREAS,
   AREAS_CON_TESORERIA_SIN_PERSONAL,
+  AREA_DIRECCION,
+  AREA_MESA,
   AREA_SECRETARIA,
   AREA_TESORERIA,
   expedienteDeGestion,
@@ -116,6 +118,43 @@ describe('PantallaDeVerificarYDerivar (pantalla 57)', () => {
     expect(destino).toHaveValue(AREA_SECRETARIA)
     expect(screen.getByText('Siguiente paso de la ruta sugerida.')).toBeInTheDocument()
     expect(screen.queryByLabelText('Motivo del desvío')).not.toBeInTheDocument()
+  })
+
+  // T517 (FR-328): una ruta cuyo primer paso no es el de mesa de partes ya lo tiene en curso; la primera derivación va a ese paso.
+  const RUTA_QUE_EMPIEZA_EN_SECRETARIA = [
+    { areaId: AREA_SECRETARIA, area: 'Secretaría', accion: 'revisar_visto_bueno', estado: 'actual' },
+    { areaId: AREA_DIRECCION, area: 'Dirección', accion: 'aprobar_firmar', estado: 'pendiente' },
+    { areaId: AREA_MESA, area: 'Mesa de partes', accion: 'notificar', estado: 'pendiente' },
+  ]
+
+  it('con una ruta que empieza en otra oficina «Derivar a» propone ese primer paso y no pide motivo', async () => {
+    mostrar(() => expedienteDeGestion({ ruta: RUTA_QUE_EMPIEZA_EN_SECRETARIA }))
+
+    const destino = await screen.findByLabelText('Derivar a')
+    expect(destino).toHaveValue(AREA_SECRETARIA)
+    expect(screen.getByText('Siguiente paso de la ruta sugerida.')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Motivo del desvío')).not.toBeInTheDocument()
+    expect(screen.queryByText('Esta derivación se registrará como desvío de la ruta sugerida.')).not.toBeInTheDocument()
+  })
+
+  it('con una ruta que empieza en otra oficina derivar al primer paso envía ese destino sin motivo de desvío', async () => {
+    const usuario = userEvent.setup()
+    const api = mostrar(() => expedienteDeGestion({ ruta: RUTA_QUE_EMPIEZA_EN_SECRETARIA }))
+    await marcarTodoConforme(usuario)
+
+    await usuario.click(screen.getByRole('button', { name: 'Derivar el expediente' }))
+    expect(await api.cuerpoDe(DERIVAR)).toMatchObject({ destino: { areaId: AREA_SECRETARIA } })
+    expect(await api.cuerpoDe(DERIVAR)).not.toHaveProperty('motivoDesvio')
+  })
+
+  it('con una ruta que empieza en otra oficina elegir otra distinta del primer paso sigue siendo desvío', async () => {
+    const usuario = userEvent.setup()
+    mostrar(() => expedienteDeGestion({ ruta: RUTA_QUE_EMPIEZA_EN_SECRETARIA }))
+
+    await usuario.selectOptions(await screen.findByLabelText('Derivar a'), AREA_TESORERIA)
+
+    expect(screen.getByLabelText('Motivo del desvío')).toBeRequired()
+    expect(screen.getByText('Esta derivación se registrará como desvío de la ruta sugerida.')).toBeInTheDocument()
   })
 
   it('elegir otra área pide el motivo del desvío y volver al paso sugerido lo quita', async () => {

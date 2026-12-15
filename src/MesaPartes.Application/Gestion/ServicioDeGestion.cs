@@ -188,7 +188,8 @@ public sealed class ServicioDeGestion(
 
             // Enmienda 19 (FR-293): nunca se deriva a un área que nadie atiende, tampoco al paso sugerido. Si el rol o el estado no
             // permiten derivar, lo rechaza el expediente con transicion_no_permitida.
-            var destino = entrada.AreaId ?? expediente.TramiteCongelado.Ruta.FirstOrDefault(p => p.Orden == expediente.PasoRutaActual + 1)?.AreaId;
+            // T517 (FR-328): el paso sugerido es el primero de la ruta cuando no es el de mesa de partes.
+            var destino = entrada.AreaId ?? expediente.PasoSugeridoDeMesaDePartes()?.AreaId;
             if (destino is { } area
                 && TablaDeTransiciones.Permite(expediente.Estado, AccionDeTransicion.VerificarYDerivar, actor.Rol)
                 && !(await repositorio.AreasAtendidasAsync(cancelacion)).Contains(area))

@@ -59,8 +59,11 @@ function Formulario({
   const requisitos = (expediente.requisitosAVerificar ?? []).flatMap((requisito) =>
     requisito.clave === undefined ? [] : [{ clave: requisito.clave, texto: requisito.texto ?? requisito.clave }],
   )
-  // El siguiente paso de la ruta sugerida es el primero pendiente; si su área ya no está activa no se puede proponer.
-  const pendiente = expediente.ruta.find((paso) => paso.estado === 'pendiente')?.areaId
+  // El paso sugerido es el primero pendiente. Si el primer paso de la ruta no es el de mesa de partes, el expediente ya lo tiene en
+  // curso desde que se presentó y la primera derivación va a ese paso (FR-328). Si su área ya no está activa no se puede proponer.
+  const primerPaso = expediente.ruta[0]
+  const primerPasoEnCurso = primerPaso?.estado === 'actual' && primerPaso.accion !== 'revisar_requisitos'
+  const pendiente = primerPasoEnCurso ? primerPaso.areaId : expediente.ruta.find((paso) => paso.estado === 'pendiente')?.areaId
   const sugerida = pendiente !== undefined && areas.some((area) => area.id === pendiente) ? pendiente : ''
 
   const [marcas, setMarcas] = useState<Record<string, boolean>>({})

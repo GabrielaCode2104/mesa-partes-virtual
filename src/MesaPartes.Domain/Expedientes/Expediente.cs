@@ -344,6 +344,24 @@ public sealed class Expediente : IPerteneceAInstitucion
     public const int LongitudMaximaDelComentario = 500;
 
     /// <summary>
+    /// Verdadero mientras el paso en curso es el primero de la ruta y no es el de mesa de partes («Revisar requisitos»): el
+    /// expediente nace con ese paso en curso y mesa de partes todavía no lo derivó a él (T517, FR-328).
+    /// </summary>
+    private bool PrimerPasoEsDeOtraOficina()
+        => TramiteCongelado.Ruta.FirstOrDefault(p => p.Orden == PasoRutaActual) is { } actual
+            && actual.Orden == TramiteCongelado.Ruta.Min(p => p.Orden)
+            && actual.Accion != AccionDePaso.RevisarRequisitos;
+
+    /// <summary>
+    /// El paso al que sugiere derivar la verificación de mesa de partes (T517, FR-328): el primer paso de la ruta si no es el de mesa
+    /// de partes, que ya está en curso, y si lo es, el paso siguiente.
+    /// </summary>
+    public PasoCongelado? PasoSugeridoDeMesaDePartes()
+        => PrimerPasoEsDeOtraOficina()
+            ? TramiteCongelado.Ruta.First(p => p.Orden == PasoRutaActual)
+            : TramiteCongelado.Ruta.FirstOrDefault(p => p.Orden == PasoRutaActual + 1);
+
+    /// <summary>
     /// Mesa de partes verifica y deriva (FR-266, FR-235, FR-236): exige la lista conforme, deriva por defecto al siguiente paso
     /// sugerido y, si el destino es otro, exige el motivo del desvío. Escribe <c>verificado</c> (con las filas de la lista) y
     /// <c>derivado</c>. Un desvío no avanza el paso sugerido.
@@ -367,7 +385,7 @@ public sealed class Expediente : IPerteneceAInstitucion
                 .ConExtensiones(new Dictionary<string, object> { ["noConformes"] = verificacion.NoConformes.ToArray() }));
         }
 
-        var siguiente = TramiteCongelado.Ruta.FirstOrDefault(p => p.Orden == PasoRutaActual + 1);
+        var siguiente = PasoSugeridoDeMesaDePartes();
         var destino = areaDestinoId ?? siguiente?.AreaId;
         if (destino is not { } areaDestino)
         {
@@ -393,7 +411,9 @@ public sealed class Expediente : IPerteneceAInstitucion
         }
 
         var anterior = Estado;
-        var areaOrigen = AreaActualId;
+        // T517 (FR-328): el origen de la primera derivación es mesa de partes, que es quien deriva. Cuando el primer paso de la ruta
+        // es de otra oficina, el área actual ya es la de ese paso y no puede figurar como origen de su propia derivación.
+        var areaOrigen = PrimerPasoEsDeOtraOficina() ? actor.AreaId ?? AreaActualId : AreaActualId;
         Estado = EstadoDeExpediente.Derivado;
         AreaActualId = areaDestino;
         PersonaAsignadaId = personaDestinoId;

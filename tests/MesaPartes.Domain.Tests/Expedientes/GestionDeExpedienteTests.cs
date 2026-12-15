@@ -42,6 +42,91 @@ public class GestionDeExpedienteTests
         Assert.Equal(Lima(2, 9), derivado.OcurridoEn);
     }
 
+    // T517 (FR-328): cuando el primer paso de la ruta no es el de mesa de partes, la primera derivación va a ese primer paso.
+
+    [Fact]
+    public void Con_una_ruta_que_empieza_en_otra_oficina_la_primera_derivacion_va_al_primer_paso_desde_mesa_de_partes_y_no_es_desvio()
+    {
+        var expediente = Presentar(TramiteQueEmpiezaEnSecretaria());
+        var mesa = Mesa();
+
+        var cambio = expediente.VerificarYDerivar(mesa, TodoConforme(expediente), null, null, null, null, 2, Lima(2, 9));
+
+        Assert.True(cambio.EsExito, cambio.Error?.Mensaje);
+        var derivado = cambio.Valor.Movimientos[1];
+        Assert.False(derivado.EsDesvio);
+        Assert.Equal(MesaDePartes, derivado.AreaOrigenId);
+        Assert.Equal(Secretaria, derivado.AreaDestinoId);
+        Assert.Equal(Secretaria, expediente.AreaActualId);
+        Assert.Equal(EstadoDeExpediente.Derivado, expediente.Estado);
+        Assert.Equal(1, expediente.PasoRutaActual); // el primer paso queda en curso, ya no hay otro paso por empezar
+    }
+
+    [Fact]
+    public void Con_una_ruta_que_empieza_en_otra_oficina_indicar_el_primer_paso_tampoco_es_desvio_ni_pide_motivo()
+    {
+        var expediente = Presentar(TramiteQueEmpiezaEnSecretaria());
+
+        var cambio = expediente.VerificarYDerivar(Mesa(), TodoConforme(expediente), Secretaria, null, null, null, 2, Lima(2, 9));
+
+        Assert.True(cambio.EsExito, cambio.Error?.Mensaje);
+        Assert.False(cambio.Valor.Movimientos[1].EsDesvio);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Con_una_ruta_que_empieza_en_otra_oficina_elegir_otra_distinta_del_primer_paso_sigue_siendo_desvio(bool conMotivo)
+    {
+        var expediente = Presentar(TramiteQueEmpiezaEnSecretaria());
+
+        var cambio = expediente.VerificarYDerivar(
+            Mesa(), TodoConforme(expediente), Direccion, null, null, conMotivo ? "Dirección lo atiende primero." : null, 2, Lima(2, 9));
+
+        Assert.Equal(conMotivo, cambio.EsExito);
+        if (conMotivo)
+        {
+            var derivado = cambio.Valor.Movimientos[1];
+            Assert.True(derivado.EsDesvio);
+            Assert.Equal(MesaDePartes, derivado.AreaOrigenId);
+            Assert.Equal(Direccion, expediente.AreaActualId);
+            Assert.Equal(1, expediente.PasoRutaActual);
+        }
+        else
+        {
+            Assert.Equal(EstadoDeExpediente.EnRevision, expediente.Estado);
+        }
+    }
+
+    [Fact]
+    public void Con_una_ruta_que_empieza_en_otra_oficina_tras_la_primera_derivacion_el_siguiente_paso_sigue_siendo_el_segundo()
+    {
+        var expediente = Presentar(TramiteQueEmpiezaEnSecretaria());
+        expediente.VerificarYDerivar(Mesa(), TodoConforme(expediente), null, null, null, null, 2, Lima(2, 9));
+        var secretaria = ResponsableDe(Secretaria);
+        Assert.True(expediente.Tomar(secretaria, 4, Lima(2, 10)).EsExito);
+
+        var cambio = expediente.DarVistoBuenoYDerivar(secretaria, null, null, "Visto bueno de Rosa", 5, Lima(2, 11));
+
+        Assert.True(cambio.EsExito, cambio.Error?.Mensaje);
+        Assert.False(cambio.Valor.Movimientos[1].EsDesvio);
+        Assert.Equal(Direccion, expediente.AreaActualId);
+        Assert.Equal(2, expediente.PasoRutaActual);
+    }
+
+    [Fact]
+    public void Con_la_ruta_que_empieza_en_mesa_de_partes_la_primera_derivacion_sigue_yendo_al_segundo_paso()
+    {
+        var expediente = Presentar();
+
+        var cambio = expediente.VerificarYDerivar(Mesa(), TodoConforme(expediente), null, null, null, null, 2, Lima(2, 9));
+
+        Assert.True(cambio.EsExito, cambio.Error?.Mensaje);
+        Assert.Equal(MesaDePartes, cambio.Valor.Movimientos[1].AreaOrigenId);
+        Assert.Equal(Secretaria, expediente.AreaActualId);
+        Assert.Equal(2, expediente.PasoRutaActual);
+    }
+
     [Fact]
     public void El_resultado_por_requisito_queda_en_la_hoja_de_ruta_ligado_al_movimiento_verificado()
     {

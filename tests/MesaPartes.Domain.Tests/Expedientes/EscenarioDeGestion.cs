@@ -29,12 +29,27 @@ internal static class EscenarioDeGestion
 
     public static readonly DateTimeOffset Presentado = Lima(1, 10);
 
+    private static NuevoRequisito[] Requisitos() =>
+    [
+        new NuevoRequisito("Solicitud dirigida al director", true, ModalidadDeRequisito.Adjuntar, "Solicitud", CondicionDeRequisito.Siempre),
+        new NuevoRequisito("Carta poder simple", true, ModalidadDeRequisito.Adjuntar, "Carta poder", CondicionDeRequisito.RepresentanteNoPadreMadre),
+    ];
+
+    /// <summary>
+    /// T517 (FR-328): una ruta cuyo primer paso no es el de mesa de partes: Secretaría con visto bueno, Dirección que aprueba y firma, y
+    /// mesa de partes que notifica. El expediente nace con Secretaría como área actual y el primer paso en curso.
+    /// </summary>
+    public static TramiteCongelado TramiteQueEmpiezaEnSecretaria() => TramiteCongelado.Desde(Domain.Tramites.Tramite.Crear(
+        Institucion, "Constancia de estudios", "Constancia.", Dinero.Crear(0m).Valor, 10, Secretaria, Requisitos(),
+        [
+            new NuevoPaso(Secretaria, AccionDePaso.RevisarVistoBueno),
+            new NuevoPaso(Direccion, AccionDePaso.AprobarFirmar),
+            new NuevoPaso(MesaDePartes, AccionDePaso.Notificar),
+        ]).Valor);
+
     public static TramiteCongelado Tramite() => TramiteCongelado.Desde(Domain.Tramites.Tramite.Crear(
         Institucion, "Constancia de estudios", "Constancia.", Dinero.Crear(0m).Valor, 10, MesaDePartes,
-        [
-            new NuevoRequisito("Solicitud dirigida al director", true, ModalidadDeRequisito.Adjuntar, "Solicitud", CondicionDeRequisito.Siempre),
-            new NuevoRequisito("Carta poder simple", true, ModalidadDeRequisito.Adjuntar, "Carta poder", CondicionDeRequisito.RepresentanteNoPadreMadre),
-        ],
+        Requisitos(),
         [
             new NuevoPaso(MesaDePartes, AccionDePaso.RevisarRequisitos),
             // T491: «Enviar a aprobación» solo existe en el área del paso «Aprobar y firmar»; en este escenario es la de quien atiende.
