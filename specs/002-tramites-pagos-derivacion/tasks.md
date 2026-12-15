@@ -934,6 +934,16 @@ La decisión está en `spec.md` (sesión 2026-12-15, enmienda 34, FR-330 a FR-33
 - [ ] T519 [P] [PRUEBA] (P168) Pruebas de carga con k6 en `tools/carga/`. Tres scripts con comando documentado. `humo.js` es breve, `local-estres.js` sube usuarios por etapas con lectura y escritura sobre datos de prueba hasta el punto de quiebre, y `demo-render.js` es solo de lectura, sin credenciales ni escrituras y con calentamiento por `/alive`. El generador del resumen (`lib/resumen.js`) se escribe con su prueba de `node --test` primero, y guarda JSON y un HTML sencillo en `docs/evidencias/k6/` sin importar nada de internet. Documenta cómo escala el sistema y cómo se interpretan los resultados en `docs/pruebas-de-carga.md`. Si Cloudflare bloquea el tráfico, se documenta y no se evade. Cubre: FR-332, FR-333, SC-213. Depende de T285.
   - **Escrito, sin ejecutar (2026-12-15, commit T519)**: `tools/carga/` con `humo.js`, `local-estres.js` y `demo-render.js`, sus librerías y `docs/pruebas-de-carga.md`. El generador del resumen, el cálculo TOTP y las etapas se probaron primero con `node --test "tools/carga/lib/*.prueba.js"` (23 pruebas vistas en rojo y luego en verde). Los scripts solo se comprobaron con `node --check`: **k6 no se ejecutó**. Si la versión instalada rechaza una opción o una submétrica de etapa no aparece en el resumen, se ajusta con el primer resultado. Falta correr los tres comandos y compartir el `.html` y el `.json` de cada uno.
 
+### Enmienda 35: «Mi cuenta» del superadministrador, navegación de regreso y carga sin fin (P170)
+
+La decisión está en `spec.md` (sesión 2026-12-15, enmienda 35, FR-334 a FR-336, SC-214) y en `research.md` (R-237). No cambia `openapi.yaml` ni el modelo de datos, y no necesita migración ni paquetes nuevos. **Cada tarea empieza con su prueba vista en rojo (TDD, principio V).** Se corren solo las pruebas de las áreas tocadas.
+
+- [ ] T520 [US2] [DIAGNÓSTICO] (P170) «Mi cuenta» del superadministrador falla en producción. Diagnóstico de solo lectura en R-237. Primero, una prueba de integración con el servidor real y el host `admin` (superadministrador con segundo factor, `GET /cuenta`) vista en rojo. Después, la corrección en `ServicioDeCuenta.ObtenerAsync`. Criterio: FR-334, FR-324. Depende de T512.
+- [ ] T521 (P170) Enlace «Volver al panel» en las pantallas secundarias de la plataforma, del administrador de la institución y del personal, y título de la plataforma como enlace al panel. Primero las pruebas de la web en rojo. Criterio: FR-335, RNF-32.
+- [ ] T522 (P170) Tiempo máximo de carga de 15 segundos con mensaje y «Reintentar» en «Mi cuenta» y en las demás pantallas de la plataforma. Primero las pruebas de la web en rojo. Criterio: FR-336.
+
+**Punto de control de la enmienda 35**: pruebas afectadas en verde por tarea. T300 y T519 siguen abiertas.
+
 **Punto de control de la enmienda 34**: la persona responsable corre los comandos, pasa los resultados y se anotan en esta sección. T300 y T519 se marcan hechas solo cuando los resultados lleguen.
 
 ---

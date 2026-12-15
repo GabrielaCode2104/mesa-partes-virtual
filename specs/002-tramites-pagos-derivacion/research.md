@@ -36,6 +36,7 @@ Este documento resuelve las incógnitas técnicas del plan del módulo 2. Cada d
 - R-230 **Enmienda 28 (P162)**: el navegador ajusta el logotipo (512 × 512 px) antes de subirlo y el servidor informa cada causa de rechazo por separado
 - R-231 **Enmienda 29 (P163)**: el rechazo de Twilio se registra con su código numérico de error y el estado HTTP (precisa R-228 en lo que toca a los fallos del SMS)
 - R-232 **Enmienda 30 (P164)**: canal SMS configurable, códigos de verificación solo por correo, celular de contacto opcional y reglas de la web generadas de la misma lista que el dominio (vigente sobre R-06 y R-08 del módulo 1 y sobre R-228 en lo que toca al SMS)
+- R-237 **Enmienda 35 (P170)**: diagnóstico de solo lectura de «Mi cuenta» del superadministrador en producción (500 por una consulta de institución en el ámbito de plataforma), navegación de regreso y tiempo máximo de carga; se lee al final del archivo
 - R-236 **Enmienda 34 (P168)**: escenarios numerados de extremo a extremo con su criterio de aprobación, umbrales de k6 por escenario y decisiones sobre el inicio de sesión y el límite de solicitudes; se lee al final del archivo
 - R-235 **Enmienda 33 (P167)**: sello de firma estampado sobre la última página del PDF entregable, primera derivación desde mesa de partes cuando el primer paso de la ruta es otra oficina, y diagnóstico del documento interno que aparece como resultado; se lee al final del archivo
 - R-234 **Enmienda 32 (P166)**: diagnósticos de solo lectura (404 del personal y cierre de sesión), biblioteca de PDF para el entregable firmado (PDFsharp 6.2.4 MIT más QuestPDF), tipos de documento, legajo, flujo por instancias y decisiones de la enmienda; se lee antes de R-233 en el archivo
@@ -880,3 +881,29 @@ Un umbral que se cruza en un escalón de la prueba de estrés no es un fallo de 
 - **Memoria de una laptop de 16 GB**. Aspire ya consume una parte con PostgreSQL, la API, el Worker y Vite. El estrés llega a 60 usuarios virtuales como máximo (cada uno ocupa unos pocos MB en k6) y los PDF de escritura son de pocos KB. Los escalones y su duración se ajustan con variables.
 - **Render**. El servicio gratuito es de un solo núcleo compartido y se duerme sin tráfico, así que la prueba de la demostración usa 5 usuarios virtuales como máximo, 60 segundos y solo lectura, sin credenciales. Calienta con `/alive` (que responde sin el secreto) hasta recibir `Healthy`. Si la solicitud pasa por el Worker de Cloudflare y este responde 403, 429 o una página de desafío, se registra y no se intenta evadir.
 - **Resultados**. `handleSummary` devuelve un JSON y un HTML sencillo con estilos en línea y sin scripts ni recursos externos, con las métricas, los umbrales y el punto de quiebre. El generador es una función pura (`lib/resumen.js`) con pruebas de `node --test`.
+
+## R-237 Enmienda 35 (P170): «Mi cuenta» del superadministrador, navegación de regreso y carga sin fin
+
+Esta sección no agrega paquetes ni migraciones y no cambia el contrato. Precisa R-236 solo en lo de las pruebas de `web/e2e` y FR-324 en lo de «Mi cuenta».
+
+### Diagnóstico de solo lectura de T520
+
+**Síntoma.** En `admin.mesadepartesvirtual.win/plataforma/cuenta`, «No pudimos cargar su cuenta. Inténtelo de nuevo.» y, al reintentar, «Cargando su cuenta…» sin terminar.
+
+**Recorrido.** La guardia (`GuardiaDeLaCuentaDeLaPlataforma`) llama a `GET /api/cuenta`, igual que `PantallaDeMiCuenta`. El Worker le agrega el anfitrión `admin` y el secreto de origen. El middleware de resolución fija el ámbito de **plataforma**, que no tiene institución. `CuentaController.Obtener` llama a `ServicioDeCuenta.ObtenerAsync`, que busca al usuario por identificador (el filtro de usuarios admite el ámbito de plataforma, porque sus filas tienen `institucion_id` nulo) y después, para todos los roles, consulta `Casilla` con `AnyAsync`.
+
+**Causa.** `Casilla` es una entidad de institución (`IPerteneceAInstitucion`) y su filtro global lee `InstitucionActual`, que en el ámbito de plataforma **lanza `InvalidOperationException`** a propósito (falla cerrado, T065). La consulta nunca debió ejecutarse sin institución, así que la API responde 500 y la web muestra el aviso. La rama del área ya estaba protegida (`Roles.EsDePersonal`), pero la de la casilla no. Con una institución todo funciona, y por eso T512 y las pruebas de `GET /cuenta` pasaron, porque usan un subdominio de institución o una API simulada.
+
+**Descartado.** El rol de la base de datos y las reglas RLS no intervienen: la excepción ocurre al armar la consulta, antes de llegar a PostgreSQL. La política RLS de usuarios ya admite `institucion_id` nulo en el ámbito de plataforma. El servidor no estaba dormido (`/alive` responde).
+
+**Por qué el reintento se queda cargando.** Con un 500, la consulta reintenta con espera creciente (`debeReintentar`), y al pulsar «Reintentar» React Query vuelve a estado pendiente durante todos los reintentos, sin límite visible. Se trata en T522.
+
+**Decisión.** Primero una prueba de integración con el servidor real y el host `admin` (superadministrador con segundo factor, `GET /cuenta` devuelve 200 con su rol, sin área ni casilla), vista en rojo. Después, `ObtenerAsync` consulta la casilla solo si el contexto no es de plataforma.
+
+### Navegación de regreso (T521)
+
+Cada pantalla secundaria lleva un enlace de regreso a su pantalla principal, con el texto «Volver al panel» en la plataforma y en el administrador de la institución, y «Volver a la bandeja» en el personal. El título «Mesa de Partes Virtual · Plataforma» se vuelve un enlace al panel. Son enlaces y no botones (RNF-32). Los textos van en usted y sin dos puntos en medio de las frases.
+
+### Carga sin fin (T522)
+
+Las consultas de la web tienen un tiempo máximo de carga de 15 segundos y, pasado ese tiempo o agotados los reintentos, se muestra el mensaje «No pudimos cargar la información a tiempo. Revise su conexión e inténtelo de nuevo.» con el botón «Reintentar». Se resuelve con un componente común y se aplica a «Mi cuenta» y a las demás pantallas de la plataforma.
