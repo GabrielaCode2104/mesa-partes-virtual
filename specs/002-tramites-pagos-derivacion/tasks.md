@@ -999,6 +999,12 @@ La decisión está en `spec.md` (sesión 2026-12-16, enmienda 40, FR-340) y en `
 
 **Punto de control de la enmienda 40**: los tres documentos existen, sin credenciales ni cifras inventadas, y las desviaciones constan en los tres artefactos.
 
+## Enmienda 41 (P181): resumen de pruebas listo para la entrega
+
+Es solo documentación. No cambia código, `openapi.yaml` ni el modelo de datos, y no necesita migración ni paquetes.
+
+- [x] T532 (P181) Hecha: `docs/evidencias/resumen-de-pruebas.md` con un resumen inicial por área y la sección 4 que lista los datos pendientes de captura (total del backend, del Worker, linter OpenAPI, cobertura de líneas y de ramas) y dónde obtenerlos. No se añadió ninguna cifra nueva: el pedido de rellenar con los valores del CI #121 llegó sin los números y esos datos siguen pendientes. Criterio: FR-340.
+
 ## Desviaciones de TDD y limitaciones conocidas (enmienda 40)
 
 Lo que consta en las notas de las tareas.

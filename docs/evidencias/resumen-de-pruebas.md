@@ -2,6 +2,15 @@
 
 Reúne los resultados de las pruebas de extremo a extremo, de carga y de cobertura. Las cifras salen solo de `docs/evidencias/k6/`, `docs/evidencias/e2e/criterio.json`, las notas de `specs/002-tramites-pagos-derivacion/tasks.md` y el código. Cuando una cifra no consta en esos archivos se escribe «pendiente de captura» y no se estima.
 
+## Resumen para la entrega
+
+| Área | Resultado | Estado |
+|------|-----------|--------|
+| Extremo a extremo (sección 1) | 13 de 13 escenarios y 5 de 5 críticos | Con dato real |
+| Carga con k6 (sección 2) | Estrés local cumple todos los umbrales; Render cumple en la repetición | Con dato real |
+| Suite del frontend (sección 3) | 1 588 pruebas en verde | Con dato real |
+| Suite del backend, del Worker y cobertura medida (sección 3) | Sin cifra en los archivos del repositorio | Pendiente de captura (sección 4) |
+
 ## 1. Extremo a extremo (criterio 6)
 
 Herramienta. Playwright con axe (reglas WCAG 2 A y AA, 2.1 A y AA) sobre Chromium, contra el stack local de Aspire. Comando `npm run e2e` y luego `npm run e2e:criterio`. Detalle y criterio en `docs/pruebas-e2e.md`. Evidencia en `docs/evidencias/e2e/criterio.json`, generada el 16 de diciembre de 2026 (UTC).
@@ -77,3 +86,16 @@ Límites de las mediciones.
 La cobertura se mide con coverlet y se resume con ReportGenerator, excluyendo código generado, migraciones y `Program.cs`. El informe HTML de cada corrida del CI se sube como artefacto llamado `informe-de-cobertura`. Para completar las filas pendientes hay que abrir la última ejecución verde del CI en GitHub Actions y copiar los números del resumen. Un cambio de lógica de negocio siempre entra con su prueba unitaria escrita antes, y las notas de cada tarea de `tasks.md` dicen cuáles pruebas se vieron en rojo.
 
 Las pruebas de integración usan PostgreSQL en contenedor con Testcontainers. Las de categoría `Cloud` usan Neon y R2 reales y no se incluyen en esta evidencia.
+
+## 4. Datos pendientes de captura
+
+Ninguno de estos datos consta en los archivos del repositorio, por eso no se escriben cifras. No se estiman ni se deducen de otras corridas.
+
+| Dato | Dónde obtenerlo |
+|------|-----------------|
+| Total de pruebas del backend | Resumen de la última ejecución verde del CI en GitHub Actions |
+| Total de pruebas del Worker | Resumen de la misma ejecución |
+| Pruebas de las reglas del linter OpenAPI | Resumen de la misma ejecución |
+| Cobertura de líneas medida y cobertura de ramas | Artefacto `informe-de-cobertura` de la misma ejecución |
+
+Cuando la persona responsable copie estos números, se actualizan las filas de la sección 3 y se quita esta lista.
