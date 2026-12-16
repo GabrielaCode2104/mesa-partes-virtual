@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prueba moderada de lectura contra la demostración en Render</title>
+<style>
+body { font-family: Georgia, serif; margin: 2rem auto; max-width: 62rem; padding: 0 1rem; color: #2b2118; background: #fbf7ef; line-height: 1.5; }
+h1 { font-size: 1.6rem; } h2 { font-size: 1.25rem; margin-top: 2rem; border-bottom: 1px solid #d8cdb8; padding-bottom: .25rem; }
+table { border-collapse: collapse; width: 100%; margin: .5rem 0; } th, td { border: 1px solid #d8cdb8; padding: .35rem .6rem; text-align: left; vertical-align: top; }
+th { background: #efe6d3; } code { background: #efe6d3; padding: 0 .25rem; } .ok { color: #1d6b32; } .mal { color: #a11a1a; } .meta { color: #6b5d4b; }
+</style>
+</head>
+<body>
+<h1>Prueba moderada de lectura contra la demostración en Render</h1>
+<p class="meta">Generado el 2026-12-16T01:01:38.169Z. Duración 71.3 s. Resultado general: <strong class="mal">hay umbrales que no se cumplen</strong>.</p>
+<h2>Umbrales</h2><table><thead><tr><th>Métrica</th><th>Umbral</th><th>Valor medido</th><th>Resultado</th></tr></thead><tbody>
+<tr><td>bloqueos_de_borde</td><td><code>count&lt;1</code></td><td>count = 0.00</td><td><strong class="ok">Cumple</strong></td></tr>
+<tr><td>checks{scenario:lectura_publica}</td><td><code>rate&gt;0.99</code></td><td>100.00 %</td><td><strong class="ok">Cumple</strong></td></tr>
+<tr><td>http_req_duration{scenario:lectura_publica}</td><td><code>p(95)&lt;800</code></td><td>p(95) = 408.42</td><td><strong class="ok">Cumple</strong></td></tr>
+<tr><td>http_req_duration{scenario:lectura_publica}</td><td><code>p(99)&lt;1500</code></td><td>p(99) = 2244.01</td><td><strong class="mal">No cumple</strong></td></tr>
+<tr><td>http_req_failed{scenario:lectura_publica}</td><td><code>rate&lt;0.01</code></td><td>0.00 %</td><td><strong class="ok">Cumple</strong></td></tr>
+</tbody></table>
+<h2>Métricas principales</h2><table><thead><tr><th>Métrica</th><th>Valores</th></tr></thead><tbody>
+<tr><td>http_req_duration</td><td>p(99) = 2241.682 · avg = 231.622 · min = 77.551 · med = 157.884 · max = 2959.309 · p(90) = 371.260 · p(95) = 408.361</td></tr>
+<tr><td>http_req_waiting</td><td>avg = 230.358 · min = 77.551 · med = 157.624 · max = 2953.865 · p(90) = 369.635 · p(95) = 406.105 · p(99) = 2241.275</td></tr>
+<tr><td>http_req_failed</td><td>rate = 0.000</td></tr>
+<tr><td>http_reqs</td><td>count = 349.000 · rate = 4.893</td></tr>
+<tr><td>checks</td><td>rate = 1.000</td></tr>
+<tr><td>iterations</td><td>rate = 1.220 · count = 87.000</td></tr>
+<tr><td>vus_max</td><td>value = 5.000 · min = 5.000 · max = 5.000</td></tr>
+<tr><td>data_received</td><td>count = 484143.000 · rate = 6787.278</td></tr>
+</tbody></table>
+<h2>Notas</h2><ul><li>Dirección probada https://demo.mesadepartesvirtual.win. Hasta 5 usuarios virtuales durante 70 segundos, solo lectura, sin credenciales y con calentamiento previo.</li><li>Intentos de calentamiento 1. El primer acceso a Render gratuito puede tardar decenas de segundos y no cuenta en las métricas del escenario.</li><li>No se detectaron bloqueos de Cloudflare.</li></ul>
+</body>
+</html>

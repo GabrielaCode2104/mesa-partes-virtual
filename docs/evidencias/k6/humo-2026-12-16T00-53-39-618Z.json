@@ -1,0 +1,81 @@
+{
+  "titulo": "Prueba de humo, lectura pública",
+  "generadoEn": "2026-12-16T00:53:39.619Z",
+  "duracionSegundos": 20.7148583,
+  "cumpleTodosLosUmbrales": true,
+  "umbrales": [
+    {
+      "metrica": "http_req_failed{scenario:lectura_publica}",
+      "expresion": "rate<0.01",
+      "cumple": true,
+      "medido": "0.00 %"
+    },
+    {
+      "metrica": "http_req_duration{scenario:lectura_publica}",
+      "expresion": "p(95)<800",
+      "cumple": true,
+      "medido": "p(95) = 40.95"
+    },
+    {
+      "metrica": "http_req_duration{scenario:lectura_publica}",
+      "expresion": "p(99)<1500",
+      "cumple": true,
+      "medido": "p(99) = 52.58"
+    },
+    {
+      "metrica": "checks{scenario:lectura_publica}",
+      "expresion": "rate>0.99",
+      "cumple": true,
+      "medido": "100.00 %"
+    }
+  ],
+  "etapas": [],
+  "puntoDeQuiebre": null,
+  "puntosDeQuiebre": [],
+  "metricas": {
+    "http_req_duration": {
+      "p(90)": 38.47198,
+      "p(95)": 40.95014499999998,
+      "p(99)": 52.57969799999997,
+      "avg": 22.273138333333343,
+      "min": 6.8644,
+      "med": 18.96075,
+      "max": 57.5108
+    },
+    "http_req_waiting": {
+      "avg": 19.485631666666674,
+      "min": 5.449,
+      "med": 16.204250000000002,
+      "max": 49.977,
+      "p(90)": 35.43545,
+      "p(95)": 37.26355999999998,
+      "p(99)": 48.17490399999999
+    },
+    "http_req_failed": {
+      "rate": 0
+    },
+    "http_reqs": {
+      "count": 60,
+      "rate": 2.896471659668558
+    },
+    "checks": {
+      "rate": 1
+    },
+    "iterations": {
+      "count": 20,
+      "rate": 0.9654905532228526
+    },
+    "vus_max": {
+      "value": 1,
+      "min": 1,
+      "max": 1
+    },
+    "data_received": {
+      "count": 61460,
+      "rate": 2966.9524700538263
+    }
+  },
+  "notas": [
+    "Dirección probada http://losandes.mpv.localhost:8787. Un usuario virtual durante 20 segundos, solo lectura y sin credenciales."
+  ]
+}

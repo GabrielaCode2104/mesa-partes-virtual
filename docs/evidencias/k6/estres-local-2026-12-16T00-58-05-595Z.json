@@ -1,0 +1,222 @@
+{
+  "titulo": "Prueba de estrés local, lectura y escritura",
+  "generadoEn": "2026-12-16T00:58:05.598Z",
+  "duracionSegundos": 251.6327646,
+  "cumpleTodosLosUmbrales": true,
+  "umbrales": [
+    {
+      "metrica": "checks{scenario:escritura_presentacion}",
+      "expresion": "rate>0.98",
+      "cumple": true,
+      "medido": "100.00 %"
+    },
+    {
+      "metrica": "checks{scenario:lectura_publica}",
+      "expresion": "rate>0.99",
+      "cumple": true,
+      "medido": "100.00 %"
+    },
+    {
+      "metrica": "http_req_duration{scenario:lectura_publica}",
+      "expresion": "p(95)<800",
+      "cumple": true,
+      "medido": "p(95) = 390.56"
+    },
+    {
+      "metrica": "http_req_duration{scenario:lectura_publica}",
+      "expresion": "p(99)<1500",
+      "cumple": true,
+      "medido": "p(99) = 986.38"
+    },
+    {
+      "metrica": "http_req_failed{scenario:escritura_presentacion}",
+      "expresion": "rate<0.02",
+      "cumple": true,
+      "medido": "0.00 %"
+    },
+    {
+      "metrica": "http_req_failed{scenario:lectura_publica}",
+      "expresion": "rate<0.01",
+      "cumple": true,
+      "medido": "0.00 %"
+    },
+    {
+      "metrica": "http_req_duration{scenario:escritura_presentacion}",
+      "expresion": "p(99)<5000",
+      "cumple": true,
+      "medido": "p(99) = 1593.49"
+    },
+    {
+      "metrica": "http_req_duration{scenario:escritura_presentacion}",
+      "expresion": "p(95)<2500",
+      "cumple": true,
+      "medido": "p(95) = 752.86"
+    }
+  ],
+  "etapas": [
+    {
+      "id": "lectura-1",
+      "usuarios": 6,
+      "p95": 28.63283499999993,
+      "p99": 41.603471999999954,
+      "errores": 0,
+      "cumple": true
+    },
+    {
+      "id": "lectura-2",
+      "usuarios": 12,
+      "p95": 180.6676499999991,
+      "p99": 1866.927669,
+      "errores": 0,
+      "cumple": false
+    },
+    {
+      "id": "lectura-3",
+      "usuarios": 21,
+      "p95": 236.4717199999999,
+      "p99": 685.7965880000002,
+      "errores": 0,
+      "cumple": true
+    },
+    {
+      "id": "lectura-4",
+      "usuarios": 33,
+      "p95": 986.9035299999999,
+      "p99": 5919.405362000004,
+      "errores": 0,
+      "cumple": false
+    },
+    {
+      "id": "lectura-5",
+      "usuarios": 45,
+      "p95": 389.9866,
+      "p99": 538.405692,
+      "errores": 0,
+      "cumple": true
+    },
+    {
+      "id": "lectura-6",
+      "usuarios": 60,
+      "p95": 390.316,
+      "p99": 495.75416800000005,
+      "errores": 0,
+      "cumple": true
+    },
+    {
+      "id": "escritura-1",
+      "usuarios": 2,
+      "p95": 79.53717,
+      "p99": 286.44920499999944,
+      "errores": 0,
+      "cumple": true
+    },
+    {
+      "id": "escritura-2",
+      "usuarios": 3,
+      "p95": 958.6099299999936,
+      "p99": 2098.604961999995,
+      "errores": 0,
+      "cumple": true
+    },
+    {
+      "id": "escritura-3",
+      "usuarios": 5,
+      "p95": 411.0946,
+      "p99": 1699.9943900000046,
+      "errores": 0,
+      "cumple": true
+    },
+    {
+      "id": "escritura-4",
+      "usuarios": 8,
+      "p95": 1450.3602549999996,
+      "p99": 6503.360128,
+      "errores": 0,
+      "cumple": false
+    },
+    {
+      "id": "escritura-5",
+      "usuarios": 11,
+      "p95": 715.9060799999997,
+      "p99": 899.7602079999994,
+      "errores": 0,
+      "cumple": true
+    },
+    {
+      "id": "escritura-6",
+      "usuarios": 15,
+      "p95": 631.2626999999999,
+      "p99": 813.0042480000002,
+      "errores": 0,
+      "cumple": true
+    }
+  ],
+  "puntoDeQuiebre": {
+    "id": "lectura-2",
+    "usuarios": 12,
+    "p95": 180.6676499999991,
+    "p99": 1866.927669,
+    "errores": 0,
+    "cumple": false
+  },
+  "puntosDeQuiebre": [
+    {
+      "grupo": "lectura",
+      "id": "lectura-2",
+      "usuarios": 12
+    },
+    {
+      "grupo": "escritura",
+      "id": "escritura-4",
+      "usuarios": 8
+    }
+  ],
+  "metricas": {
+    "http_req_duration": {
+      "p(90)": 354.41086,
+      "p(95)": 452.79821999999945,
+      "p(99)": 1082.3395039999991,
+      "avg": 198.54297251349135,
+      "min": 6.4079,
+      "med": 158.6242,
+      "max": 6509.5567
+    },
+    "http_req_waiting": {
+      "p(90)": 297.9843599999999,
+      "p(95)": 391.79981999999995,
+      "p(99)": 947.2459,
+      "avg": 166.04820739700742,
+      "min": 5.2149,
+      "med": 130.4503,
+      "max": 6487.2227
+    },
+    "http_req_failed": {
+      "rate": 0
+    },
+    "http_reqs": {
+      "count": 22793,
+      "rate": 90.58041402609936
+    },
+    "checks": {
+      "rate": 1
+    },
+    "iterations": {
+      "count": 7597,
+      "rate": 30.190821978514318
+    },
+    "vus_max": {
+      "value": 75,
+      "min": 75,
+      "max": 75
+    },
+    "data_received": {
+      "rate": 92587.831465569,
+      "count": 23298132
+    }
+  },
+  "notas": [
+    "Dirección probada http://losandes.mpv.localhost:8787. Máximo 60 usuarios virtuales de lectura en seis etapas de 40 segundos.",
+    "Escrituras activas con una sola sesión compartida (el inicio de sesión tiene un límite de 10 por minuto por IP e institución).",
+    "El punto de quiebre es la primera etapa en que se pierde un límite de lectura (p95 800 ms, p99 1500 ms o errores sobre 1 %). Las etapas de escritura usan p95 2500 ms, p99 5000 ms y errores sobre 2 %."
+  ]
+}

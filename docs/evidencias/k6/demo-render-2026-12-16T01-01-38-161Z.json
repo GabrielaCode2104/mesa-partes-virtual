@@ -1,0 +1,89 @@
+{
+  "titulo": "Prueba moderada de lectura contra la demostración en Render",
+  "generadoEn": "2026-12-16T01:01:38.169Z",
+  "duracionSegundos": 71.3309491,
+  "cumpleTodosLosUmbrales": false,
+  "umbrales": [
+    {
+      "metrica": "bloqueos_de_borde",
+      "expresion": "count<1",
+      "cumple": true,
+      "medido": "count = 0.00"
+    },
+    {
+      "metrica": "checks{scenario:lectura_publica}",
+      "expresion": "rate>0.99",
+      "cumple": true,
+      "medido": "100.00 %"
+    },
+    {
+      "metrica": "http_req_duration{scenario:lectura_publica}",
+      "expresion": "p(95)<800",
+      "cumple": true,
+      "medido": "p(95) = 408.42"
+    },
+    {
+      "metrica": "http_req_duration{scenario:lectura_publica}",
+      "expresion": "p(99)<1500",
+      "cumple": false,
+      "medido": "p(99) = 2244.01"
+    },
+    {
+      "metrica": "http_req_failed{scenario:lectura_publica}",
+      "expresion": "rate<0.01",
+      "cumple": true,
+      "medido": "0.00 %"
+    }
+  ],
+  "etapas": [],
+  "puntoDeQuiebre": null,
+  "puntosDeQuiebre": [],
+  "metricas": {
+    "http_req_duration": {
+      "p(99)": 2241.6819119999955,
+      "avg": 231.62220200573074,
+      "min": 77.5508,
+      "med": 157.8841,
+      "max": 2959.3087,
+      "p(90)": 371.2603199999999,
+      "p(95)": 408.3612
+    },
+    "http_req_waiting": {
+      "avg": 230.35827535816634,
+      "min": 77.5508,
+      "med": 157.6243,
+      "max": 2953.8652,
+      "p(90)": 369.6349599999999,
+      "p(95)": 406.10514,
+      "p(99)": 2241.275243999996
+    },
+    "http_req_failed": {
+      "rate": 0
+    },
+    "http_reqs": {
+      "count": 349,
+      "rate": 4.892686896829752
+    },
+    "checks": {
+      "rate": 1
+    },
+    "iterations": {
+      "rate": 1.219666934166729,
+      "count": 87
+    },
+    "vus_max": {
+      "value": 5,
+      "min": 5,
+      "max": 5
+    },
+    "data_received": {
+      "count": 484143,
+      "rate": 6787.278258715894
+    }
+  },
+  "notas": [
+    "Dirección probada https://demo.mesadepartesvirtual.win. Hasta 5 usuarios virtuales durante 70 segundos, solo lectura, sin credenciales y con calentamiento previo.",
+    "Intentos de calentamiento 1. El primer acceso a Render gratuito puede tardar decenas de segundos y no cuenta en las métricas del escenario.",
+    "No se detectaron bloqueos de Cloudflare."
+  ]
+}

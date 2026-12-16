@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prueba de humo, lectura pública</title>
+<style>
+body { font-family: Georgia, serif; margin: 2rem auto; max-width: 62rem; padding: 0 1rem; color: #2b2118; background: #fbf7ef; line-height: 1.5; }
+h1 { font-size: 1.6rem; } h2 { font-size: 1.25rem; margin-top: 2rem; border-bottom: 1px solid #d8cdb8; padding-bottom: .25rem; }
+table { border-collapse: collapse; width: 100%; margin: .5rem 0; } th, td { border: 1px solid #d8cdb8; padding: .35rem .6rem; text-align: left; vertical-align: top; }
+th { background: #efe6d3; } code { background: #efe6d3; padding: 0 .25rem; } .ok { color: #1d6b32; } .mal { color: #a11a1a; } .meta { color: #6b5d4b; }
+</style>
+</head>
+<body>
+<h1>Prueba de humo, lectura pública</h1>
+<p class="meta">Generado el 2026-12-16T00:53:39.619Z. Duración 20.7 s. Resultado general: <strong class="ok">todos los umbrales se cumplen</strong>.</p>
+<h2>Umbrales</h2><table><thead><tr><th>Métrica</th><th>Umbral</th><th>Valor medido</th><th>Resultado</th></tr></thead><tbody>
+<tr><td>http_req_failed{scenario:lectura_publica}</td><td><code>rate&lt;0.01</code></td><td>0.00 %</td><td><strong class="ok">Cumple</strong></td></tr>
+<tr><td>http_req_duration{scenario:lectura_publica}</td><td><code>p(95)&lt;800</code></td><td>p(95) = 40.95</td><td><strong class="ok">Cumple</strong></td></tr>
+<tr><td>http_req_duration{scenario:lectura_publica}</td><td><code>p(99)&lt;1500</code></td><td>p(99) = 52.58</td><td><strong class="ok">Cumple</strong></td></tr>
+<tr><td>checks{scenario:lectura_publica}</td><td><code>rate&gt;0.99</code></td><td>100.00 %</td><td><strong class="ok">Cumple</strong></td></tr>
+</tbody></table>
+<h2>Métricas principales</h2><table><thead><tr><th>Métrica</th><th>Valores</th></tr></thead><tbody>
+<tr><td>http_req_duration</td><td>p(90) = 38.472 · p(95) = 40.950 · p(99) = 52.580 · avg = 22.273 · min = 6.864 · med = 18.961 · max = 57.511</td></tr>
+<tr><td>http_req_waiting</td><td>avg = 19.486 · min = 5.449 · med = 16.204 · max = 49.977 · p(90) = 35.435 · p(95) = 37.264 · p(99) = 48.175</td></tr>
+<tr><td>http_req_failed</td><td>rate = 0.000</td></tr>
+<tr><td>http_reqs</td><td>count = 60.000 · rate = 2.896</td></tr>
+<tr><td>checks</td><td>rate = 1.000</td></tr>
+<tr><td>iterations</td><td>count = 20.000 · rate = 0.965</td></tr>
+<tr><td>vus_max</td><td>value = 1.000 · min = 1.000 · max = 1.000</td></tr>
+<tr><td>data_received</td><td>count = 61460.000 · rate = 2966.952</td></tr>
+</tbody></table>
+<h2>Notas</h2><ul><li>Dirección probada http://losandes.mpv.localhost:8787. Un usuario virtual durante 20 segundos, solo lectura y sin credenciales.</li></ul>
+</body>
+</html>

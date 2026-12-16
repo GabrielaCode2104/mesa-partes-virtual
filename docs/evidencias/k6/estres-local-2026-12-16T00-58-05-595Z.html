@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prueba de estrés local, lectura y escritura</title>
+<style>
+body { font-family: Georgia, serif; margin: 2rem auto; max-width: 62rem; padding: 0 1rem; color: #2b2118; background: #fbf7ef; line-height: 1.5; }
+h1 { font-size: 1.6rem; } h2 { font-size: 1.25rem; margin-top: 2rem; border-bottom: 1px solid #d8cdb8; padding-bottom: .25rem; }
+table { border-collapse: collapse; width: 100%; margin: .5rem 0; } th, td { border: 1px solid #d8cdb8; padding: .35rem .6rem; text-align: left; vertical-align: top; }
+th { background: #efe6d3; } code { background: #efe6d3; padding: 0 .25rem; } .ok { color: #1d6b32; } .mal { color: #a11a1a; } .meta { color: #6b5d4b; }
+</style>
+</head>
+<body>
+<h1>Prueba de estrés local, lectura y escritura</h1>
+<p class="meta">Generado el 2026-12-16T00:58:05.598Z. Duración 251.6 s. Resultado general: <strong class="ok">todos los umbrales se cumplen</strong>.</p>
+<h2>Umbrales</h2><table><thead><tr><th>Métrica</th><th>Umbral</th><th>Valor medido</th><th>Resultado</th></tr></thead><tbody>
+<tr><td>checks{scenario:escritura_presentacion}</td><td><code>rate&gt;0.98</code></td><td>100.00 %</td><td><strong class="ok">Cumple</strong></td></tr>
+<tr><td>checks{scenario:lectura_publica}</td><td><code>rate&gt;0.99</code></td><td>100.00 %</td><td><strong class="ok">Cumple</strong></td></tr>
+<tr><td>http_req_duration{scenario:lectura_publica}</td><td><code>p(95)&lt;800</code></td><td>p(95) = 390.56</td><td><strong class="ok">Cumple</strong></td></tr>
+<tr><td>http_req_duration{scenario:lectura_publica}</td><td><code>p(99)&lt;1500</code></td><td>p(99) = 986.38</td><td><strong class="ok">Cumple</strong></td></tr>
+<tr><td>http_req_failed{scenario:escritura_presentacion}</td><td><code>rate&lt;0.02</code></td><td>0.00 %</td><td><strong class="ok">Cumple</strong></td></tr>
+<tr><td>http_req_failed{scenario:lectura_publica}</td><td><code>rate&lt;0.01</code></td><td>0.00 %</td><td><strong class="ok">Cumple</strong></td></tr>
+<tr><td>http_req_duration{scenario:escritura_presentacion}</td><td><code>p(99)&lt;5000</code></td><td>p(99) = 1593.49</td><td><strong class="ok">Cumple</strong></td></tr>
+<tr><td>http_req_duration{scenario:escritura_presentacion}</td><td><code>p(95)&lt;2500</code></td><td>p(95) = 752.86</td><td><strong class="ok">Cumple</strong></td></tr>
+</tbody></table>
+<h2>Etapas de la prueba de estrés</h2><table><thead><tr><th>Etapa</th><th>Usuarios virtuales</th><th>p95 (ms)</th><th>p99 (ms)</th><th>Errores</th><th>Resultado</th></tr></thead><tbody>
+<tr><td>lectura-1</td><td>6</td><td>28.6</td><td>41.6</td><td>0.00 %</td><td><strong class="ok">Cumple</strong></td></tr>
+<tr><td>lectura-2</td><td>12</td><td>180.7</td><td>1866.9</td><td>0.00 %</td><td><strong class="mal">No cumple</strong></td></tr>
+<tr><td>lectura-3</td><td>21</td><td>236.5</td><td>685.8</td><td>0.00 %</td><td><strong class="ok">Cumple</strong></td></tr>
+<tr><td>lectura-4</td><td>33</td><td>986.9</td><td>5919.4</td><td>0.00 %</td><td><strong class="mal">No cumple</strong></td></tr>
+<tr><td>lectura-5</td><td>45</td><td>390.0</td><td>538.4</td><td>0.00 %</td><td><strong class="ok">Cumple</strong></td></tr>
+<tr><td>lectura-6</td><td>60</td><td>390.3</td><td>495.8</td><td>0.00 %</td><td><strong class="ok">Cumple</strong></td></tr>
+<tr><td>escritura-1</td><td>2</td><td>79.5</td><td>286.4</td><td>0.00 %</td><td><strong class="ok">Cumple</strong></td></tr>
+<tr><td>escritura-2</td><td>3</td><td>958.6</td><td>2098.6</td><td>0.00 %</td><td><strong class="ok">Cumple</strong></td></tr>
+<tr><td>escritura-3</td><td>5</td><td>411.1</td><td>1700.0</td><td>0.00 %</td><td><strong class="ok">Cumple</strong></td></tr>
+<tr><td>escritura-4</td><td>8</td><td>1450.4</td><td>6503.4</td><td>0.00 %</td><td><strong class="mal">No cumple</strong></td></tr>
+<tr><td>escritura-5</td><td>11</td><td>715.9</td><td>899.8</td><td>0.00 %</td><td><strong class="ok">Cumple</strong></td></tr>
+<tr><td>escritura-6</td><td>15</td><td>631.3</td><td>813.0</td><td>0.00 %</td><td><strong class="ok">Cumple</strong></td></tr>
+</tbody></table><h3>Punto de quiebre</h3><ul><li><strong>lectura</strong> la primera etapa que deja de cumplir los límites es <strong>lectura-2</strong>, con <strong>12</strong> usuarios virtuales.</li><li><strong>escritura</strong> la primera etapa que deja de cumplir los límites es <strong>escritura-4</strong>, con <strong>8</strong> usuarios virtuales.</li></ul>
+<h2>Métricas principales</h2><table><thead><tr><th>Métrica</th><th>Valores</th></tr></thead><tbody>
+<tr><td>http_req_duration</td><td>p(90) = 354.411 · p(95) = 452.798 · p(99) = 1082.340 · avg = 198.543 · min = 6.408 · med = 158.624 · max = 6509.557</td></tr>
+<tr><td>http_req_waiting</td><td>p(90) = 297.984 · p(95) = 391.800 · p(99) = 947.246 · avg = 166.048 · min = 5.215 · med = 130.450 · max = 6487.223</td></tr>
+<tr><td>http_req_failed</td><td>rate = 0.000</td></tr>
+<tr><td>http_reqs</td><td>count = 22793.000 · rate = 90.580</td></tr>
+<tr><td>checks</td><td>rate = 1.000</td></tr>
+<tr><td>iterations</td><td>count = 7597.000 · rate = 30.191</td></tr>
+<tr><td>vus_max</td><td>value = 75.000 · min = 75.000 · max = 75.000</td></tr>
+<tr><td>data_received</td><td>rate = 92587.831 · count = 23298132.000</td></tr>
+</tbody></table>
+<h2>Notas</h2><ul><li>Dirección probada http://losandes.mpv.localhost:8787. Máximo 60 usuarios virtuales de lectura en seis etapas de 40 segundos.</li><li>Escrituras activas con una sola sesión compartida (el inicio de sesión tiene un límite de 10 por minuto por IP e institución).</li><li>El punto de quiebre es la primera etapa en que se pierde un límite de lectura (p95 800 ms, p99 1500 ms o errores sobre 1 %). Las etapas de escritura usan p95 2500 ms, p99 5000 ms y errores sobre 2 %.</li></ul>
+</body>
+</html>
