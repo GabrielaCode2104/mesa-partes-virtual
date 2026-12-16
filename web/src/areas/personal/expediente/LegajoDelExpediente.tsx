@@ -88,6 +88,8 @@ function GrupoDeDocumentos({
               <div className="flex min-w-0 flex-1 flex-col">
                 <span className="break-all text-base">{documento.nombre}</span>
                 <span className="text-sm text-tinta-suave">{megabytes(documento.tamanoBytes)}</span>
+                {/* T526 (FR-339): el documento que una subsanación reemplazó queda visible con su marca. */}
+                {documento.reemplazado === true ? <span className="text-sm font-semibold text-tinta-suave">Reemplazado</span> : null}
                 {documento.area === undefined && documento.subidoPor === undefined ? null : (
                   <span className="text-sm text-tinta-suave">{[documento.area, documento.subidoPor].filter(Boolean).join(' · ')}</span>
                 )}

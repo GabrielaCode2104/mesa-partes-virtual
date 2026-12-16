@@ -985,7 +985,7 @@ La decisión está en `spec.md` (sesión 2026-12-15, enmienda 38, FR-338) y en `
 
 La decisión está en `spec.md` (sesión 2026-12-15, enmienda 39, FR-339) y en `research.md` (R-241). No cambia `openapi.yaml` ni el modelo de datos, y no necesita migración ni paquetes. La ruta sembrada del trámite no se cambia.
 
-- [ ] T526 (P176) Primero una prueba de `LegajoDelExpediente` que verifique que el documento original reemplazado por una subsanación muestra «Reemplazado», confirmada en rojo. Luego el legajo pinta la marca, con textos en usted y sin dos puntos en medio de frases. Al cerrar, la suite completa de la web y el typecheck una vez. Criterio: FR-339, FR-292.
+- [x] T526 (P176) Hecha: prueba nueva vista en rojo y luego en verde; `LegajoDelExpediente` pinta «Reemplazado» en el documento original; suite completa de la web (94 archivos, 1588 pruebas) y typecheck en verde. Primero una prueba de `LegajoDelExpediente` que verifique que el documento original reemplazado por una subsanación muestra «Reemplazado», confirmada en rojo. Luego el legajo pinta la marca, con textos en usted y sin dos puntos en medio de frases. Al cerrar, la suite completa de la web y el typecheck una vez. Criterio: FR-339, FR-292.
 - [ ] T527 (P176) Reescribir E2E-05 con el flujo real de la ruta sembrada y las cuatro cuentas, actualizar su encabezado y `docs/pruebas-e2e.md`, y ejecutar `npm run e2e` y `npm run e2e:criterio` con un máximo de tres rondas. T300 se marca solo con al menos 12 de 13 y los 5 críticos. Criterio: FR-330, FR-331.
 
 **Punto de control de la enmienda 39**: T526 con la suite completa de la web en verde y T300 cerrada solo si el criterio se cumple.

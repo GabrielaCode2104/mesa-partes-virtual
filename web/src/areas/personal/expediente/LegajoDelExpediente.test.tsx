@@ -53,6 +53,17 @@ describe('Legajo del expediente (T498)', () => {
     expect(resultado.getByText('respuesta.pdf')).toBeInTheDocument()
   })
 
+  it('T526 (FR-339): el documento original reemplazado por una subsanación muestra Reemplazado y el vigente no', async () => {
+    const reemplazado = { ...ADJUNTO_SOLICITUD, reemplazado: true }
+    const vigente = { ...ADJUNTO_SOLICITUD, id: 'ad9', rol: 'subsanacion', nombre: 'solicitud-firmada.pdf', reemplazado: false }
+    mostrar({ estado: 'en_revision', accionesPermitidas: [], legajo: { ...LEGAJO, documentosDelAdministrado: [reemplazado, vigente], documentoResultado: undefined } })
+
+    const delAdministrado = within(await screen.findByRole('group', { name: 'Documentos del administrado' }))
+    const filas = delAdministrado.getAllByRole('listitem')
+    expect(within(filas[0]!).getByText('Reemplazado')).toBeInTheDocument()
+    expect(within(filas[1]!).queryByText('Reemplazado')).not.toBeInTheDocument()
+  })
+
   it('T518: los internos dicen que no se entregan y el documento resultado que es el único que recibe el administrado', async () => {
     mostrar({ estado: 'para_aprobacion', accionesPermitidas: ['resolver', 'devolver'], legajo: LEGAJO })
 
