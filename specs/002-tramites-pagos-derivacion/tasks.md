@@ -961,6 +961,7 @@ La decisión está en `research.md` (R-239). No cambia código de la aplicación
 Notas de avance (se completan durante la ejecución):
 
 - Paso 1 (2026-12-15): Docker responde (29.5.3) y no hay variables `ConnectionStrings__*` en el entorno del proceso ni en las variables persistentes de usuario y de máquina. Los User Secrets del AppHost y de la API tienen sus claves locales.
+- Paso 2 (2026-12-15): el stack local arranca bien con `dotnet run --project src/MesaPartes.AppHost --launch-profile http` (API, Worker y Vite responden). Pero el volumen local `mesapartes-postgres-datos` ya tiene datos de desarrollo anteriores (2 instituciones, `wari` y `josequinones`, y 6 usuarios) y ninguna es `losandes`. `Configuracion-Inicial.ps1` termina con código 1 porque los superadministradores ya existen, y sus contraseñas y claves del segundo factor no están disponibles. Sin un superadministrador conocido no se puede crear la institución de prueba. No se tocó esa base. Se detuvieron el AppHost y los dos contenedores que se iniciaron. Salida posible: que la persona responsable autorice recrear el volumen local, o que dé una cuenta de superadministrador de desarrollo.
 - Bloqueo: `k6` no está instalado en esta máquina (no está en el `PATH` ni en `C:\Program Files\k6`). Instalarlo es instalar una herramienta, que las notas de este documento prohíben hacer por cuenta propia.
 
 **Punto de control de la enmienda 34**: la persona responsable corre los comandos, pasa los resultados y se anotan en esta sección. T300 y T519 se marcan hechas solo cuando los resultados lleguen.
