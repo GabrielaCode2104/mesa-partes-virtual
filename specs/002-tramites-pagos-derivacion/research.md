@@ -36,6 +36,7 @@ Este documento resuelve las incógnitas técnicas del plan del módulo 2. Cada d
 - R-230 **Enmienda 28 (P162)**: el navegador ajusta el logotipo (512 × 512 px) antes de subirlo y el servidor informa cada causa de rechazo por separado
 - R-231 **Enmienda 29 (P163)**: el rechazo de Twilio se registra con su código numérico de error y el estado HTTP (precisa R-228 en lo que toca a los fallos del SMS)
 - R-232 **Enmienda 30 (P164)**: canal SMS configurable, códigos de verificación solo por correo, celular de contacto opcional y reglas de la web generadas de la misma lista que el dominio (vigente sobre R-06 y R-08 del módulo 1 y sobre R-228 en lo que toca al SMS)
+- R-240 **Enmienda 38 (P175)**: el nombre accesible de los enlaces de la bandeja empieza con su texto visible (WCAG 2.5.3) y se cierra T300 con las correcciones de prueba pendientes
 - R-239 **Enmienda 37 (P173)**: ejecución de T300 y T519 contra el stack local de Aspire con datos ficticios, orden de las pruebas y reglas de seguridad de la corrida
 - R-238 **Enmienda 36 (P172)**: el tiempo agotado del cliente se trata como resultado desconocido en el sondeo del pago, para que solo el reloj de 60 segundos cierre la espera.
 - R-237 **Enmienda 35 (P170)**: diagnóstico de solo lectura de «Mi cuenta» del superadministrador en producción (500 por una consulta de institución en el ámbito de plataforma), navegación de regreso y tiempo máximo de carga; se lee al final del archivo
@@ -936,3 +937,15 @@ Solo los contenedores locales que levanta Aspire (PostgreSQL 18 y Redis), la API
 ### Dependencias
 
 `k6` es un ejecutable externo y no está instalado en esta máquina. La corrida de carga necesita que la persona responsable lo instale.
+
+## R-240 Enmienda 38 (P175): nombre accesible de los enlaces de la bandeja y cierre de T300
+
+### Hallazgo
+
+La ejecución local de T300 (R-239) mostró que axe reporta `label-content-name-mismatch` (WCAG 2.5.3, nivel A de WCAG 2.1) en la bandeja del personal. El enlace de cada fila muestra «Abrir expediente» o «Tomar expediente» y su `aria-label` es «Abrir el expediente 2026-000123», que no contiene el texto visible. Quien dicta órdenes por voz diría «Abrir expediente» y no activaría el enlace.
+
+### Decisión
+
+El nombre accesible empieza con el texto visible y agrega el número al final («Abrir expediente 2026-000123»). Se escribe primero una prueba que compara el nombre accesible con el texto visible y se confirma en rojo. Una búsqueda de solo lectura revisa los demás `aria-label` de `web/src` con el mismo patrón y se corrigen solo los que lo incumplen. No se tocan otros defectos.
+
+Para T300, los enlaces por número de las pruebas usan `exact: true` y el segundo inicio de sesión seguido de una cuenta con segundo factor se resuelve en la prueba, sin puertas traseras ni cambios al servidor de autenticación. El máximo es de tres rondas de ejecución.

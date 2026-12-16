@@ -971,6 +971,15 @@ Notas de avance (se completan durante la ejecución):
 - Paso 4, k6 (2026-12-15), con k6 v2.4.0 en `D:\herramientas\k6\k6.exe` y la evidencia en `docs/evidencias/k6/`: humo local, p95 41 ms, p99 53 ms, 0 % de errores. Estrés local con 60 usuarios virtuales, en seis etapas y con una sola sesión para la escritura: lectura p95 391 ms, p99 986 ms, 0 % de errores; escritura (presentar con PDF) p95 753 ms, p99 1 593 ms, 0 % de errores; todos los umbrales se cumplen. El equipo tiene 7,8 GB y la memoria libre mínima fue 488 MB, así que no hubo falta de memoria y no se bajó el máximo. Punto de quiebre: ninguno sostenido; por etapa, la primera que perdió un límite fue la de 12 usuarios en lectura (p99 1 867 ms) y la de 8 en escritura (p99 6 503 ms), pero las etapas siguientes, con más usuarios, volvieron a cumplir, por lo que se atribuye a picos de CPU de la misma laptop que corre k6, Aspire y Vite. Demo en Render (`demo.mesadepartesvirtual.win`, solo lectura, sin bloqueos de Cloudflare): la primera corrida cumplió p95 (408 ms) pero no p99 (2 244 ms contra 1 500 ms); la repetición cumplió todo (p95 295 ms, p99 412 ms). Se conservan las dos como evidencia.
 - T519 se marca hecha: las tres pruebas cumplen sus umbrales en su corrida final, con las excepciones anotadas arriba. No se cambió ningún umbral ni escenario.
 
+## Enmienda 38 (P175): nombre accesible de los enlaces de la bandeja y cierre de T300
+
+La decisión está en `spec.md` (sesión 2026-12-15, enmienda 38, FR-338) y en `research.md` (R-240). No cambia `openapi.yaml` ni el modelo de datos, y no necesita migración ni paquetes.
+
+- [ ] T524 (P175) Primero una prueba de `PantallaDeBandeja` que verifique que el nombre accesible de cada enlace y botón con `aria-label` empieza con su texto visible, confirmada en rojo. Luego el nombre accesible pasa a «Abrir expediente 2026-000123». Búsqueda de solo lectura de otros `aria-label` de `web/src` con el mismo patrón, corrigiendo y listando los tocados. Textos en usted y sin dos puntos en medio de frases. Al cerrar, la suite completa de la web y el typecheck una vez. Criterio: FR-338.
+- [ ] T525 (P175) Cierre de T300: `exact: true` en los enlaces por número de `notificar-casilla.spec.ts` y `hoja-de-ruta.spec.ts`; diagnóstico en solo lectura del 401 del segundo factor de E2E-06 y su corrección en la prueba (sin puertas traseras ni cambios al servidor de autenticación); ejecución de `npm run e2e` y `npm run e2e:criterio` con un máximo de tres rondas. T300 se marca solo con al menos 12 de 13 y los 5 críticos. Criterio: FR-330, FR-331, FR-338.
+
+**Punto de control de la enmienda 38**: T524 con la suite completa de la web en verde y T300 cerrada solo si el criterio se cumple.
+
 **Punto de control de la enmienda 34**: la persona responsable corre los comandos, pasa los resultados y se anotan en esta sección. T300 y T519 se marcan hechas solo cuando los resultados lleguen.
 
 ---

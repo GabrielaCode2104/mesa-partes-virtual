@@ -323,6 +323,12 @@ La persona responsable recorrió el módulo 2 en Chrome el 03/12/2026 y dejó 25
 - Otras pantallas con sondeo o espera larga (T523). Se revisan con una búsqueda de solo lectura y se corrigen con el mismo criterio, informando cuáles.
 - Cobertura. La suite completa de la web se corre una vez al cerrar T523, porque T522 cambió el cliente de la API.
 
+### Sesión 2026-12-15 (enmienda 38: el nombre accesible de los enlaces de la bandeja empieza con su texto visible y cierre de T300)
+
+- Motivo. La ejecución local de T300 (enmienda 37) mostró que axe reporta `label-content-name-mismatch` (WCAG 2.5.3, etiqueta en el nombre) en las filas de la bandeja del personal, y que E2E-02 y E2E-04 no pueden aprobar por eso. Es un defecto de la aplicación, no de la prueba.
+- Nombre accesible de los enlaces y botones (T524, FR-338, R-240). En `PantallaDeBandeja`, el nombre accesible de cada enlace o botón con un `aria-label` DEBE empezar con su texto visible (por ejemplo, «Abrir expediente 2026-000123» para el texto «Abrir expediente»). Se revisan con una búsqueda de solo lectura los demás `aria-label` de la web con el mismo patrón y se corrigen, informando cuáles. No cambia ninguna otra pantalla ni el contrato.
+- Cierre de T300 (T525). Las correcciones de prueba pendientes (enlaces por número con `exact: true` y el segundo inicio de sesión seguido de la misma cuenta con segundo factor) son cambios de prueba. No se agregan puertas traseras ni se cambia el servidor de autenticación. Se vuelve a ejecutar el criterio con un máximo de tres rondas y T300 se marca solo con al menos 12 de 13 escenarios y los 5 críticos.
+
 ### Historia de usuario 1 - El administrador de la institución configura su catálogo TUPA y el público lo consulta (Prioridad: P1)
 
 El administrador de la institución crea, edita, activa y desactiva los trámites de su TUPA: nombre, descripción, requisitos (lista, con indicación de qué documento adjuntar), costo en soles (0 si es gratuito), plazo de atención en días hábiles, área responsable y ruta sugerida. Cualquier persona ve en la portada de la institución los trámites activos, sin iniciar sesión. Una semilla de demostración carga el TUPA de ejemplo de un colegio.
@@ -812,6 +818,7 @@ La numeración de este módulo empieza en FR-201 y RNF-18 para no chocar con la 
 - **FR-335** (enmienda 35): Toda pantalla secundaria de la plataforma, del administrador de la institución y del personal DEBE tener un enlace de regreso a su pantalla principal, y el título de la plataforma DEBE llevar al panel. **Criterio de aceptación**: una prueba por pantalla comprueba el enlace «Volver al panel» o «Volver a la bandeja» con su destino.
 - **FR-336** (enmienda 35): Ninguna pantalla DEBE permanecer en «Cargando…» sin fin. Pasados 15 segundos de carga, o agotados los reintentos, DEBE mostrar un mensaje comprensible en usted y el botón «Reintentar». **Criterio de aceptación**: una prueba con una carga que nunca termina muestra el mensaje y el botón al pasar el tiempo máximo.
 
+- **FR-338** (enmienda 38): El nombre accesible de un enlace o botón que tenga un `aria-label` DEBE empezar con su texto visible (WCAG 2.5.3, etiqueta en el nombre), de modo que quien use reconocimiento de voz pueda activarlo diciendo lo que ve. En la bandeja del personal, «Abrir expediente» se anuncia como «Abrir expediente 2026-000123».
 - **FR-337** (enmienda 36): En el sondeo del retorno del pago, una consulta de estado que agota el tiempo máximo de carga NO DEBE mostrarse como error final. La pantalla DEBE seguir en «Estamos confirmando su pago» y seguir consultando cada 3 segundos, y solo el reloj de 60 segundos (FR-281) la pasa a «Su pago aún no se confirma». Un error distinto del tiempo agotado se muestra como hasta ahora.
 
 ### Requerimientos no funcionales
