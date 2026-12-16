@@ -992,7 +992,7 @@ La decisión está en `spec.md` (sesión 2026-12-15, enmienda 39, FR-339) y en `
 
 La decisión está en `spec.md` (sesión 2026-12-16, enmienda 40, FR-340) y en `research.md` (R-242). Es solo documentación. No cambia el código de la aplicación, `openapi.yaml` ni el modelo de datos, y no necesita migración ni paquetes.
 
-- [ ] T528 (P177) `README.md` de la raíz para un docente que abre el repositorio por primera vez. Qué es el sistema, pila, arquitectura con diagrama Mermaid, estructura de carpetas, artefactos de SDD, cómo levantarlo con Aspire, cómo correr las pruebas, CI/CD y despliegue, dominio y demostración, y limitaciones. Sin credenciales.
+- [x] T528 (P177) `README.md` de la raíz para un docente que abre el repositorio por primera vez. Qué es el sistema, pila, arquitectura con diagrama Mermaid, estructura de carpetas, artefactos de SDD, cómo levantarlo con Aspire, cómo correr las pruebas, CI/CD y despliegue, dominio y demostración, y limitaciones. Sin credenciales.
 - [ ] T529 (P177) `docs/escalabilidad.md` para los criterios 8, 9 y 11, leyendo el código en solo lectura. Solo lo que existe, y lo futuro marcado como propuesta.
 - [ ] T530 (P177) `docs/evidencias/resumen-de-pruebas.md` con las cifras reales de E2E, k6 y cobertura. Lo que no conste se escribe «pendiente de captura».
 - [ ] T531 (P177) Registrar en `spec.md`, `tasks.md` y `research.md` el alcance diferido del chatbot y la sección de desviaciones de TDD y limitaciones conocidas.
