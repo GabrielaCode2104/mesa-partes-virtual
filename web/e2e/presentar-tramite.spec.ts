@@ -20,8 +20,12 @@ async function llegarAAdjuntar(pagina: Page): Promise<void> {
   await pagina.getByRole('link', { name: new RegExp(`^Ver detalle y requisitos de ${escapar(nombreDelTramite())}`) }).click()
   await pagina.getByRole('link', { name: 'Presentar este trámite' }).click()
   await expect(pagina.getByRole('heading', { level: 1, name: '¿Para quién es el trámite?' })).toBeVisible()
-  await pagina.getByRole('radio', { name: 'Para mí' }).check()
-  await pagina.getByRole('radio', { name: 'Exalumno' }).check()
+  // En pantallas anchas el radio es solo para lectores de pantalla y la etiqueta lo cubre: se hace clic en la etiqueta, como una persona.
+  for (const opcion of ['Para mí', 'Exalumno']) {
+    const radio = pagina.getByRole('radio', { name: opcion })
+    await pagina.locator('label').filter({ has: radio }).click()
+    await expect(radio).toBeChecked()
+  }
   await pagina.getByLabel('Año de egreso').fill('2019')
   await sinInfraccionesDeAccesibilidad(pagina)
   await pagina.getByRole('button', { name: 'Continuar' }).click()

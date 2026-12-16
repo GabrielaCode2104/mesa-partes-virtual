@@ -13,7 +13,7 @@
  */
 import { createHmac } from 'node:crypto'
 import AxeBuilder from '@axe-core/playwright'
-import { expect, type Browser, type Page } from '@playwright/test'
+import { expect, request, type APIRequestContext, type Browser, type Page } from '@playwright/test'
 
 export type NombreDeCuenta = 'ADMINISTRADO' | 'MESA' | 'RESPONSABLE' | 'DIRECCION' | 'PROPIO'
 
@@ -75,7 +75,8 @@ export async function iniciarSesion(browser: Browser, cuenta: Cuenta): Promise<P
   const pagina = await contexto.newPage()
   await pagina.goto('/ingresar')
   await pagina.getByLabel('DNI').fill(cuenta.dni)
-  await pagina.getByLabel('Contraseña').fill(cuenta.clave)
+  // exact: el botón «Mostrar contraseña» también contiene la palabra y rompería el modo estricto.
+  await pagina.getByLabel('Contraseña', { exact: true }).fill(cuenta.clave)
   await pagina.getByRole('button', { name: 'Ingresar' }).click()
   await pagina.waitForURL((url) => url.pathname !== '/ingresar')
   if (new URL(pagina.url()).pathname === '/ingresar/verificacion') {
@@ -133,6 +134,44 @@ export function nombreDelTramite(): string {
 
 const CABECERAS = { 'X-Requested-With': 'mpv' }
 
+/** Lo único que las pruebas leen de una respuesta de la API. */
+interface RespuestaDeApi {
+  status: () => number
+  ok: () => boolean
+  json: () => Promise<unknown>
+}
+
+type OpcionesDePeticion = Pick<NonNullable<Parameters<APIRequestContext['fetch']>[1]>, 'headers' | 'data' | 'multipart'>
+
+/**
+ * Peticiones a la API con la sesión de la página. `pagina.request` resuelve el nombre del servidor con Node, y en Windows Node no
+ * resuelve `*.localhost` (Chromium sí). Por eso se conecta a 127.0.0.1 con el encabezado Host de la institución y las cookies de la
+ * sesión, que es lo mismo que haría el navegador.
+ */
+export function apiDe(pagina: Page): {
+  get: (ruta: string) => Promise<RespuestaDeApi>
+  post: (ruta: string, opciones?: OpcionesDePeticion) => Promise<RespuestaDeApi>
+} {
+  const base = new URL(process.env['MPV_E2E_URL_BASE'] ?? 'http://localhost:5173')
+  const llamar = async (metodo: 'GET' | 'POST', ruta: string, opciones: OpcionesDePeticion = {}): Promise<RespuestaDeApi> => {
+    const cookies = (await pagina.context().cookies(base.origin)).map((cookie) => `${cookie.name}=${cookie.value}`).join('; ')
+    const contexto: APIRequestContext = await request.newContext({
+      baseURL: `http://127.0.0.1:${base.port || '80'}`,
+      extraHTTPHeaders: { Host: base.host, Cookie: cookies },
+    })
+    try {
+      const respuesta = await contexto.fetch(ruta, { method: metodo, ...opciones })
+      // El cuerpo se lee antes de liberar el contexto: después, la respuesta de Playwright ya no se puede leer.
+      const estado = respuesta.status()
+      const cuerpo = (await respuesta.body()).toString('utf8')
+      return { status: () => estado, ok: () => estado >= 200 && estado < 300, json: () => Promise.resolve(JSON.parse(cuerpo) as unknown) }
+    } finally {
+      await contexto.dispose({ reason: 'fin de la petición' })
+    }
+  }
+  return { get: (ruta) => llamar('GET', ruta), post: (ruta, opciones) => llamar('POST', ruta, opciones) }
+}
+
 export interface ExpedientePresentado {
   id: string
   numero: string
@@ -145,27 +184,27 @@ export interface ExpedientePresentado {
  */
 export async function presentarPorLaApi(pagina: Page): Promise<ExpedientePresentado> {
   const nombre = nombreDelTramite()
-  const catalogo = await pagina.request.get('/api/tramites')
+  const catalogo = await apiDe(pagina).get('/api/tramites')
   expect(catalogo.ok()).toBe(true)
   const tramites = ((await catalogo.json()) as { tramites: { id: string; nombre: string }[] }).tramites
   const tramite = tramites.find((candidato) => candidato.nombre.startsWith(nombre))
   expect(tramite, `No hay un trámite activo que empiece por «${nombre}».`).toBeDefined()
 
-  const borrador = await pagina.request.post('/api/presentaciones/borradores', {
+  const borrador = await apiDe(pagina).post('/api/presentaciones/borradores', {
     headers: CABECERAS,
     data: { tramiteId: tramite!.id, paraQuien: 'propio', condicionPropia: { situacion: 'exalumno', anioEgreso: 2019 } },
   })
   expect(borrador.status()).toBe(201)
   const datos = (await borrador.json()) as { id: string; requisitos: { id: string; modalidad: string }[] }
   for (const requisito of datos.requisitos.filter((candidato) => candidato.modalidad === 'adjuntar')) {
-    const subida = await pagina.request.post(`/api/presentaciones/borradores/${datos.id}/adjuntos`, {
+    const subida = await apiDe(pagina).post(`/api/presentaciones/borradores/${datos.id}/adjuntos`, {
       headers: CABECERAS,
       multipart: { archivo: { name: 'solicitud.pdf', mimeType: 'application/pdf', buffer: PDF }, requisitoId: requisito.id },
     })
     expect(subida.status()).toBe(201)
   }
 
-  const enviado = await pagina.request.post(`/api/presentaciones/borradores/${datos.id}/enviar`, {
+  const enviado = await apiDe(pagina).post(`/api/presentaciones/borradores/${datos.id}/enviar`, {
     headers: { ...CABECERAS, 'Idempotency-Key': crypto.randomUUID() },
     data: { declaracionDeVeracidad: true },
   })

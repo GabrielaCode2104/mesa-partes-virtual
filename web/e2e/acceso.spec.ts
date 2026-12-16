@@ -52,7 +52,7 @@ test.describe('acceso y lectura pública (T300)', () => {
     await page.goto('/ingresar')
     // Un DNI y una contraseña inventados en el momento: no pertenecen a nadie, así que no bloquean ninguna cuenta real.
     await page.getByLabel('DNI').fill('10000001')
-    await page.getByLabel('Contraseña').fill(`Clave-${Date.now()}-Falsa!`)
+    await page.getByLabel('Contraseña', { exact: true }).fill(`Clave-${Date.now()}-Falsa!`)
     await page.getByRole('button', { name: 'Ingresar' }).click()
 
     const aviso = page.getByRole('alert').first()

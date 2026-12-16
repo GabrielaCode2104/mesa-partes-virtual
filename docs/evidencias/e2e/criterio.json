@@ -1,0 +1,76 @@
+{
+  "generadoEn": "2026-12-16T00:52:45.559Z",
+  "escenarios": [
+    {
+      "id": "E2E-01",
+      "critico": true,
+      "estado": "aprobado"
+    },
+    {
+      "id": "E2E-02",
+      "critico": true,
+      "estado": "aprobado"
+    },
+    {
+      "id": "E2E-03",
+      "critico": true,
+      "estado": "fallido"
+    },
+    {
+      "id": "E2E-04",
+      "critico": true,
+      "estado": "fallido"
+    },
+    {
+      "id": "E2E-05",
+      "critico": true,
+      "estado": "fallido"
+    },
+    {
+      "id": "E2E-06",
+      "critico": false,
+      "estado": "fallido"
+    },
+    {
+      "id": "E2E-07",
+      "critico": false,
+      "estado": "fallido"
+    },
+    {
+      "id": "E2E-08",
+      "critico": false,
+      "estado": "fallido"
+    },
+    {
+      "id": "E2E-09",
+      "critico": false,
+      "estado": "aprobado"
+    },
+    {
+      "id": "E2E-10",
+      "critico": false,
+      "estado": "aprobado"
+    },
+    {
+      "id": "E2E-11",
+      "critico": false,
+      "estado": "aprobado"
+    },
+    {
+      "id": "E2E-12",
+      "critico": false,
+      "estado": "fallido"
+    },
+    {
+      "id": "E2E-13",
+      "critico": false,
+      "estado": "aprobado"
+    }
+  ],
+  "total": 13,
+  "aprobados": 6,
+  "porcentaje": 46.2,
+  "porcentajeMinimo": 90,
+  "criticosAprobados": false,
+  "cumple": false
+}
