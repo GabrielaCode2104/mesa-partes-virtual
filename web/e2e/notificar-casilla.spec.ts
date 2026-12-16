@@ -27,7 +27,7 @@ test.describe('notificar en la casilla (T300)', () => {
     // El responsable de Secretaría toma el expediente, adjunta el documento resultado y lo envía a Dirección.
     const responsable = await iniciarSesion(browser, cuentaDe('RESPONSABLE')!)
     await responsable.goto('/institucion/bandeja')
-    await responsable.getByRole('link', { name: expediente.numero }).click()
+    await responsable.getByRole('link', { name: expediente.numero, exact: true }).click()
     await responsable.getByRole('button', { name: 'Tomar el expediente' }).click()
     await responsable
       .getByLabel('Adjuntar el documento resultado (PDF)')
@@ -39,7 +39,7 @@ test.describe('notificar en la casilla (T300)', () => {
     // Dirección aprueba y firma.
     const direccion = await iniciarSesion(browser, cuentaDe('DIRECCION')!)
     await direccion.goto('/institucion/bandeja')
-    await direccion.getByRole('link', { name: expediente.numero }).click()
+    await direccion.getByRole('link', { name: expediente.numero, exact: true }).click()
     await direccion.getByRole('link', { name: 'Revisar y firmar' }).click()
     await expect(direccion.getByRole('heading', { level: 1, name: 'Aprobar o denegar y firmar' })).toBeVisible()
     await sinInfraccionesDeAccesibilidad(direccion)
@@ -49,7 +49,7 @@ test.describe('notificar en la casilla (T300)', () => {
 
     // Secretaría notifica al administrado.
     await responsable.goto('/institucion/bandeja')
-    await responsable.getByRole('link', { name: expediente.numero }).click()
+    await responsable.getByRole('link', { name: expediente.numero, exact: true }).click()
     await responsable.getByRole('link', { name: 'Notificar al administrado' }).click()
     await expect(responsable.getByRole('heading', { level: 1, name: 'Notificar la respuesta' })).toBeVisible()
     await sinInfraccionesDeAccesibilidad(responsable)

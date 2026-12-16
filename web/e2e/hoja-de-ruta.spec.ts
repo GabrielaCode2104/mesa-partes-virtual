@@ -34,7 +34,7 @@ test.describe('hoja de ruta (T285)', () => {
 
     const responsable = await iniciarSesion(browser, cuentaDe('RESPONSABLE')!)
     await responsable.goto('/institucion/bandeja')
-    await responsable.getByRole('link', { name: expediente.numero }).click()
+    await responsable.getByRole('link', { name: expediente.numero, exact: true }).click()
     await sinInfraccionesDeAccesibilidad(responsable)
     await responsable.getByRole('button', { name: 'Tomar el expediente' }).click()
     await expect(responsable.getByText('En atención').first()).toBeVisible()

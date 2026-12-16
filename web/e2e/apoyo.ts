@@ -99,9 +99,22 @@ export async function iniciarSesion(browser: Browser, cuenta: Cuenta): Promise<P
     if (cuenta.totp === undefined) {
       throw new Error('La cuenta pide el segundo factor y falta su variable _TOTP.')
     }
-    await pagina.getByLabel('Código de la aplicación').fill(await codigoSinRepetir(cuenta.totp))
-    await pagina.getByRole('button', { name: 'Confirmar' }).click()
-    await pagina.waitForURL((url) => !url.pathname.startsWith('/ingresar'))
+    // El servidor solo acepta un código de un paso de tiempo posterior al último aceptado de la cuenta. Playwright reinicia su
+    // proceso cuando una prueba falla y se pierde la memoria de códigos usados, así que si el código se rechaza se espera a la
+    // ventana siguiente de 30 segundos y se reintenta con el código nuevo (sin tocar el servidor de autenticación).
+    for (let intento = 1; ; intento++) {
+      await pagina.getByLabel('Código de la aplicación').fill(await codigoSinRepetir(cuenta.totp))
+      await pagina.getByRole('button', { name: 'Confirmar' }).click()
+      try {
+        await pagina.waitForURL((url) => !url.pathname.startsWith('/ingresar'), { timeout: 8000 })
+        break
+      } catch (error) {
+        if (intento === 3) {
+          throw error
+        }
+        await pagina.waitForTimeout(30_000 - (Date.now() % 30_000) + 1000)
+      }
+    }
   }
   return pagina
 }

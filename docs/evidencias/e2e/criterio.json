@@ -1,5 +1,5 @@
 {
-  "generadoEn": "2026-12-16T01:26:42.983Z",
+  "generadoEn": "2026-12-16T01:41:45.506Z",
   "escenarios": [
     {
       "id": "E2E-01",
@@ -9,7 +9,7 @@
     {
       "id": "E2E-02",
       "critico": true,
-      "estado": "fallido"
+      "estado": "aprobado"
     },
     {
       "id": "E2E-03",
@@ -19,7 +19,7 @@
     {
       "id": "E2E-04",
       "critico": true,
-      "estado": "fallido"
+      "estado": "aprobado"
     },
     {
       "id": "E2E-05",
@@ -68,8 +68,8 @@
     }
   ],
   "total": 13,
-  "aprobados": 9,
-  "porcentaje": 69.2,
+  "aprobados": 11,
+  "porcentaje": 84.6,
   "porcentajeMinimo": 90,
   "criticosAprobados": false,
   "cumple": false
