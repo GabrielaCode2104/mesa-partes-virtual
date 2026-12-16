@@ -1005,6 +1005,12 @@ Es solo documentación. No cambia código, `openapi.yaml` ni el modelo de datos,
 
 - [x] T532 (P181) Hecha: `docs/evidencias/resumen-de-pruebas.md` con un resumen inicial por área y la sección 4 que lista los datos pendientes de captura (total del backend, del Worker, linter OpenAPI, cobertura de líneas y de ramas) y dónde obtenerlos. No se añadió ninguna cifra nueva: el pedido de rellenar con los valores del CI #121 llegó sin los números y esos datos siguen pendientes. Criterio: FR-340.
 
+## Enmienda 42 (P182): cifras reales del CI #122 en el resumen de pruebas
+
+Es solo documentación. No cambia código, `openapi.yaml` ni el modelo de datos, y no necesita migración ni paquetes.
+
+- [x] T533 (P182) Hecha: `docs/evidencias/resumen-de-pruebas.md` con las cifras del CI #122. Backend 4 135 pruebas (4 119 pasan, 0 fallan, 16 omitidas de Neon, Upstash y R2), por proyecto 1 231, 1 271, 66 y 1 567. Frontend 1 588 en 94 archivos. Worker 20 en 1 archivo. Cobertura de líneas 97,29 % (4 669 de 4 799) y 94,84 % (11 556 de 12 185), sobre el umbral del 90 %. Ramas solo como reporte, 89,19 % y 79,33 %. El linter de OpenAPI se describe como validación bloqueante, sin total de pruebas. Criterio: FR-340.
+
 ## Desviaciones de TDD y limitaciones conocidas (enmienda 40)
 
 Lo que consta en las notas de las tareas.

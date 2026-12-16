@@ -1,6 +1,6 @@
 # Resumen de pruebas
 
-Reúne los resultados de las pruebas de extremo a extremo, de carga y de cobertura. Las cifras salen solo de `docs/evidencias/k6/`, `docs/evidencias/e2e/criterio.json`, las notas de `specs/002-tramites-pagos-derivacion/tasks.md` y el código. Cuando una cifra no consta en esos archivos se escribe «pendiente de captura» y no se estima.
+Reúne los resultados de las pruebas de extremo a extremo, de carga y de cobertura. Las cifras salen solo de `docs/evidencias/k6/`, `docs/evidencias/e2e/criterio.json`, el CI #122, las notas de `specs/002-tramites-pagos-derivacion/tasks.md` y el código. Cuando una cifra no consta en esos archivos se escribe «pendiente de captura» y no se estima.
 
 ## Resumen para la entrega
 
@@ -8,8 +8,10 @@ Reúne los resultados de las pruebas de extremo a extremo, de carga y de cobertu
 |------|-----------|--------|
 | Extremo a extremo (sección 1) | 13 de 13 escenarios y 5 de 5 críticos | Con dato real |
 | Carga con k6 (sección 2) | Estrés local cumple todos los umbrales; Render cumple en la repetición | Con dato real |
-| Suite del frontend (sección 3) | 1 588 pruebas en verde | Con dato real |
-| Suite del backend, del Worker y cobertura medida (sección 3) | Sin cifra en los archivos del repositorio | Pendiente de captura (sección 4) |
+| Frontend (sección 3) | 1 588 pruebas en 94 archivos en verde | Con dato real, CI #122 |
+| Backend (sección 3) | 4 135 pruebas: 4 119 pasan, 0 fallan, 16 omitidas a propósito | Con dato real, CI #122 |
+| Worker (sección 3) | 20 pruebas en 1 archivo | Con dato real, CI #122 |
+| Cobertura de líneas (sección 3) | 97,29 % y 94,84 %, ambas sobre el umbral del 90 % | Con dato real, CI #122 |
 
 ## 1. Extremo a extremo (criterio 6)
 
@@ -74,28 +76,22 @@ Límites de las mediciones.
 
 | Dato | Valor |
 |------|-------|
-| Suite del frontend (Vitest), al cerrar T526 | 94 archivos y 1 588 pruebas en verde, con typecheck limpio |
-| Suite del backend, total de pruebas | pendiente de captura |
-| Suite del Worker | pendiente de captura |
-| Pruebas de las reglas del linter OpenAPI | pendiente de captura |
+| Suite del frontend (Vitest), CI #122 | 1 588 pruebas en 94 archivos, en verde (typecheck limpio al cerrar T526) |
+| Suite del backend, CI #122, total de pruebas | **4 135**: 4 119 pasan, 0 fallan y 16 omitidas |
+| Backend por proyecto | Integración de la API 1 231, Application 1 271, Architecture 66 y Domain 1 567 |
+| Pruebas omitidas del backend | 16, las de Neon, Upstash y R2, que requieren servicios reales y el CI omite a propósito |
+| Suite del Worker, CI #122 | 20 pruebas en 1 archivo |
+| Linter de OpenAPI | No tiene total de pruebas. Es una validación bloqueante del contrato |
 | Pruebas del generador de resúmenes de k6 | 23 en verde (nota de `docs/pruebas-de-carga.md`) |
 | Umbral de cobertura de líneas exigido por el CI | 90 % en `Domain` con `Application` y 90 % en `Infrastructure` con `Api`, bloqueante (`.github/workflows/ci.yml`) |
-| Cobertura de líneas medida en la última corrida del CI | pendiente de captura |
-| Cobertura de ramas | se reporta sin umbral, valor pendiente de captura |
+| Cobertura de líneas medida, `Domain` con `Application` (CI #122) | **97,29 %** (4 669 de 4 799), sobre el umbral bloqueante del 90 % |
+| Cobertura de líneas medida, `Infrastructure` con `Api` (CI #122) | **94,84 %** (11 556 de 12 185), sobre el umbral bloqueante del 90 % |
+| Cobertura de ramas (CI #122) | Solo reporte, sin umbral: 89,19 % en `Domain` con `Application` y 79,33 % en `Infrastructure` con `Api` |
 
-La cobertura se mide con coverlet y se resume con ReportGenerator, excluyendo código generado, migraciones y `Program.cs`. El informe HTML de cada corrida del CI se sube como artefacto llamado `informe-de-cobertura`. Para completar las filas pendientes hay que abrir la última ejecución verde del CI en GitHub Actions y copiar los números del resumen. Un cambio de lógica de negocio siempre entra con su prueba unitaria escrita antes, y las notas de cada tarea de `tasks.md` dicen cuáles pruebas se vieron en rojo.
+La cobertura se mide con coverlet y se resume con ReportGenerator, excluyendo código generado, migraciones y `Program.cs`. El informe HTML de cada corrida del CI se sube como artefacto llamado `informe-de-cobertura`. Las cifras de esta sección son las del CI #122. Un cambio de lógica de negocio siempre entra con su prueba unitaria escrita antes, y las notas de cada tarea de `tasks.md` dicen cuáles pruebas se vieron en rojo.
 
 Las pruebas de integración usan PostgreSQL en contenedor con Testcontainers. Las de categoría `Cloud` usan Neon y R2 reales y no se incluyen en esta evidencia.
 
 ## 4. Datos pendientes de captura
 
-Ninguno de estos datos consta en los archivos del repositorio, por eso no se escriben cifras. No se estiman ni se deducen de otras corridas.
-
-| Dato | Dónde obtenerlo |
-|------|-----------------|
-| Total de pruebas del backend | Resumen de la última ejecución verde del CI en GitHub Actions |
-| Total de pruebas del Worker | Resumen de la misma ejecución |
-| Pruebas de las reglas del linter OpenAPI | Resumen de la misma ejecución |
-| Cobertura de líneas medida y cobertura de ramas | Artefacto `informe-de-cobertura` de la misma ejecución |
-
-Cuando la persona responsable copie estos números, se actualizan las filas de la sección 3 y se quita esta lista.
+Ninguno. Las cifras del backend, el Worker y la cobertura se tomaron del CI #122 (enmienda 42). El linter de OpenAPI no cuenta pruebas, porque es una validación bloqueante del contrato.
