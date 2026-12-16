@@ -69,6 +69,22 @@ export function codigoTotp(clave: string, ahora = Date.now()): string {
   return numero.toString().padStart(6, '0')
 }
 
+const codigosUsados = new Map<string, string>()
+
+/**
+ * El servidor rechaza (401) un código del segundo factor ya usado en su ventana de 30 segundos. Si dos pruebas seguidas inician sesión
+ * con la misma cuenta, la segunda espera a la ventana siguiente en vez de repetir el código.
+ */
+async function codigoSinRepetir(clave: string): Promise<string> {
+  let codigo = codigoTotp(clave)
+  while (codigosUsados.get(clave) === codigo) {
+    await new Promise((resolver) => setTimeout(resolver, 1000))
+    codigo = codigoTotp(clave)
+  }
+  codigosUsados.set(clave, codigo)
+  return codigo
+}
+
 /** Abre un contexto propio para la cuenta e inicia sesión por la pantalla de ingreso (con el segundo factor si lo pide). */
 export async function iniciarSesion(browser: Browser, cuenta: Cuenta): Promise<Page> {
   const contexto = await browser.newContext()
@@ -83,7 +99,7 @@ export async function iniciarSesion(browser: Browser, cuenta: Cuenta): Promise<P
     if (cuenta.totp === undefined) {
       throw new Error('La cuenta pide el segundo factor y falta su variable _TOTP.')
     }
-    await pagina.getByLabel('Código de la aplicación').fill(codigoTotp(cuenta.totp))
+    await pagina.getByLabel('Código de la aplicación').fill(await codigoSinRepetir(cuenta.totp))
     await pagina.getByRole('button', { name: 'Confirmar' }).click()
     await pagina.waitForURL((url) => !url.pathname.startsWith('/ingresar'))
   }
@@ -216,8 +232,9 @@ export async function presentarPorLaApi(pagina: Page): Promise<ExpedientePresent
 
 /** Mesa de partes abre la pantalla 57 del expediente desde su bandeja y marca todos los requisitos como conformes. */
 export async function abrirLaVerificacion(mesa: Page, expediente: ExpedientePresentado): Promise<void> {
-  await mesa.goto('/institucion/bandeja')
-  await mesa.getByRole('link', { name: expediente.numero }).click()
+  // Se abre por su identificador: en una institución con muchos expedientes pendientes (por ejemplo, tras la prueba de carga) el
+  // nuevo no aparece en la primera página de la bandeja, que se pagina con «Ver más expedientes».
+  await mesa.goto(`/institucion/expedientes/${expediente.id}`)
   await mesa.getByRole('link', { name: 'Verificar los requisitos' }).click()
   await expect(mesa.getByRole('heading', { level: 1, name: 'Verificar los requisitos y derivar' })).toBeVisible()
   for (const conforme of await mesa.getByRole('radio', { name: 'Conforme', exact: true }).all()) {

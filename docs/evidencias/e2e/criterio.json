@@ -1,5 +1,5 @@
 {
-  "generadoEn": "2026-12-16T00:52:45.559Z",
+  "generadoEn": "2026-12-16T01:26:42.983Z",
   "escenarios": [
     {
       "id": "E2E-01",
@@ -9,12 +9,12 @@
     {
       "id": "E2E-02",
       "critico": true,
-      "estado": "aprobado"
+      "estado": "fallido"
     },
     {
       "id": "E2E-03",
       "critico": true,
-      "estado": "fallido"
+      "estado": "aprobado"
     },
     {
       "id": "E2E-04",
@@ -34,12 +34,12 @@
     {
       "id": "E2E-07",
       "critico": false,
-      "estado": "fallido"
+      "estado": "aprobado"
     },
     {
       "id": "E2E-08",
       "critico": false,
-      "estado": "fallido"
+      "estado": "aprobado"
     },
     {
       "id": "E2E-09",
@@ -59,7 +59,7 @@
     {
       "id": "E2E-12",
       "critico": false,
-      "estado": "fallido"
+      "estado": "aprobado"
     },
     {
       "id": "E2E-13",
@@ -68,8 +68,8 @@
     }
   ],
   "total": 13,
-  "aprobados": 6,
-  "porcentaje": 46.2,
+  "aprobados": 9,
+  "porcentaje": 69.2,
   "porcentajeMinimo": 90,
   "criticosAprobados": false,
   "cumple": false
