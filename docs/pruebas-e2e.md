@@ -19,7 +19,7 @@ Un escenario omitido por falta de variables **no cuenta como aprobado**. Con 13 
 | E2E-02 | crítico | Inicio de sesión del personal con segundo factor y bandeja | MESA | `acceso.spec.ts` |
 | E2E-03 | crítico | Presentar un trámite como ciudadano con PDF, por las pantallas | ADMINISTRADO | `presentar-tramite.spec.ts` |
 | E2E-04 | crítico | Derivación a Secretaría, que el responsable toma | ADMINISTRADO, MESA, RESPONSABLE | `hoja-de-ruta.spec.ts` |
-| E2E-05 | crítico | Documento resultado, firma de Dirección, notificación y apertura en la casilla | ADMINISTRADO, MESA, RESPONSABLE, DIRECCION | `notificar-casilla.spec.ts` |
+| E2E-05 | crítico | Flujo real de la ruta: mesa verifica y deriva, Secretaría toma y da el visto bueno, Dirección toma, adjunta el documento resultado y firma, mesa notifica y el administrado abre la notificación en su casilla | ADMINISTRADO, MESA, RESPONSABLE, DIRECCION | `notificar-casilla.spec.ts` |
 | E2E-06 | normal | Observación y subsanación | ADMINISTRADO, MESA | `hoja-de-ruta.spec.ts` |
 | E2E-07 | normal | Desvío con motivo | ADMINISTRADO, MESA | `hoja-de-ruta.spec.ts` |
 | E2E-08 | normal | Expediente propio bloqueado | PROPIO | `hoja-de-ruta.spec.ts` |
