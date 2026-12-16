@@ -36,6 +36,7 @@ Este documento resuelve las incógnitas técnicas del plan del módulo 2. Cada d
 - R-230 **Enmienda 28 (P162)**: el navegador ajusta el logotipo (512 × 512 px) antes de subirlo y el servidor informa cada causa de rechazo por separado
 - R-231 **Enmienda 29 (P163)**: el rechazo de Twilio se registra con su código numérico de error y el estado HTTP (precisa R-228 en lo que toca a los fallos del SMS)
 - R-232 **Enmienda 30 (P164)**: canal SMS configurable, códigos de verificación solo por correo, celular de contacto opcional y reglas de la web generadas de la misma lista que el dominio (vigente sobre R-06 y R-08 del módulo 1 y sobre R-228 en lo que toca al SMS)
+- R-241 **Enmienda 39 (P176)**: el legajo muestra «Reemplazado» (FR-339) y E2E-05 sigue el flujo real de la ruta sembrada sin cambiarla
 - R-240 **Enmienda 38 (P175)**: el nombre accesible de los enlaces de la bandeja empieza con su texto visible (WCAG 2.5.3) y se cierra T300 con las correcciones de prueba pendientes
 - R-239 **Enmienda 37 (P173)**: ejecución de T300 y T519 contra el stack local de Aspire con datos ficticios, orden de las pruebas y reglas de seguridad de la corrida
 - R-238 **Enmienda 36 (P172)**: el tiempo agotado del cliente se trata como resultado desconocido en el sondeo del pago, para que solo el reloj de 60 segundos cierre la espera.
@@ -949,3 +950,15 @@ La ejecución local de T300 (R-239) mostró que axe reporta `label-content-name-
 El nombre accesible empieza con el texto visible y agrega el número al final («Abrir expediente 2026-000123»). Se escribe primero una prueba que compara el nombre accesible con el texto visible y se confirma en rojo. Una búsqueda de solo lectura revisa los demás `aria-label` de `web/src` con el mismo patrón y se corrigen solo los que lo incumplen. No se tocan otros defectos.
 
 Para T300, los enlaces por número de las pruebas usan `exact: true` y el segundo inicio de sesión seguido de una cuenta con segundo factor se resuelve en la prueba, sin puertas traseras ni cambios al servidor de autenticación. El máximo es de tres rondas de ejecución.
+
+## R-241 Enmienda 39 (P176): marca «Reemplazado» en el legajo y E2E-05 con el flujo real
+
+### Hallazgo
+
+Tras una subsanación, la API envía `reemplazado: true` en el documento original, pero con el legajo de T498 la pantalla del personal usa `LegajoDelExpediente`, que no pinta la marca. La lista simple `Documentos` solo se usa sin legajo. Es un defecto de la aplicación (FR-292).
+
+E2E-05 suponía un paso «Aprobar y firmar» en Secretaría. En la ruta sembrada (mesa de partes, Secretaría con visto bueno, Dirección que aprueba y firma, y Secretaría que notifica) la pantalla ofrece el campo del documento resultado solo en el paso de Dirección.
+
+### Decisión
+
+El legajo marca «Reemplazado» al documento original, con la prueba primero en rojo. La ruta sembrada no se cambia. E2E-05 se reescribe con el flujo real y las mismas cuentas, sin cambiar su objetivo ni sus aserciones críticas: mesa verifica y deriva, el responsable de Secretaría toma y da el visto bueno, Dirección toma, adjunta el documento resultado y firma, se notifica y el administrado abre la notificación en su casilla. Se actualizan el encabezado de la prueba y `docs/pruebas-e2e.md`.

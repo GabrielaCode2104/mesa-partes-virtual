@@ -981,6 +981,15 @@ La decisión está en `spec.md` (sesión 2026-12-15, enmienda 38, FR-338) y en `
   - **E2E-05 (crítico), datos de prueba sembrados, no aprobado**: «Adjuntar el documento resultado» y «Enviar a aprobación» solo se ofrecen cuando el paso actual de la ruta es «Aprobar y firmar» (`PantallaDeExpedienteDeGestion.tsx`, `enviar`), y la prueba, según su encabezado, supone una ruta sin visto bueno intermedio. La ruta sembrada del trámite «Constancia de matrícula» es mesa de partes, Secretaría con visto bueno, Dirección que aprueba y firma, y Secretaría que notifica, por lo que el responsable de Secretaría solo ve «Dar visto bueno» y la prueba se queda esperando el campo del documento. Hace falta que la persona responsable autorice cambiar la ruta del trámite sembrado (por ejemplo, mesa de partes, Secretaría con «Aprobar y firmar» y Secretaría que notifica) o que decida cambiar el escenario; el intento de cambiarla por la API fue bloqueado y no se repitió.
   - **E2E-06 (no crítico), defecto real de la aplicación, sin corregir**: tras una subsanación, la pantalla del expediente del personal no muestra la marca «Reemplazado» en el documento original (FR-292, enmienda 19). La API sí la envía (`reemplazado: true` en `adjuntos`), pero con el legajo de T498 la pantalla ya no muestra la lista `Documentos` (solo se usa si no hay legajo, línea 300 de `PantallaDeExpedienteDeGestion.tsx`) y `LegajoDelExpediente` lista los dos documentos sin la marca.
 
+## Enmienda 39 (P176): marca «Reemplazado» en el legajo y E2E-05 con el flujo real
+
+La decisión está en `spec.md` (sesión 2026-12-15, enmienda 39, FR-339) y en `research.md` (R-241). No cambia `openapi.yaml` ni el modelo de datos, y no necesita migración ni paquetes. La ruta sembrada del trámite no se cambia.
+
+- [ ] T526 (P176) Primero una prueba de `LegajoDelExpediente` que verifique que el documento original reemplazado por una subsanación muestra «Reemplazado», confirmada en rojo. Luego el legajo pinta la marca, con textos en usted y sin dos puntos en medio de frases. Al cerrar, la suite completa de la web y el typecheck una vez. Criterio: FR-339, FR-292.
+- [ ] T527 (P176) Reescribir E2E-05 con el flujo real de la ruta sembrada y las cuatro cuentas, actualizar su encabezado y `docs/pruebas-e2e.md`, y ejecutar `npm run e2e` y `npm run e2e:criterio` con un máximo de tres rondas. T300 se marca solo con al menos 12 de 13 y los 5 críticos. Criterio: FR-330, FR-331.
+
+**Punto de control de la enmienda 39**: T526 con la suite completa de la web en verde y T300 cerrada solo si el criterio se cumple.
+
 **Punto de control de la enmienda 38**: T524 con la suite completa de la web en verde y T300 cerrada solo si el criterio se cumple.
 
 **Punto de control de la enmienda 34**: la persona responsable corre los comandos, pasa los resultados y se anotan en esta sección. T300 y T519 se marcan hechas solo cuando los resultados lleguen.
