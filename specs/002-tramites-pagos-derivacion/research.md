@@ -36,6 +36,7 @@ Este documento resuelve las incógnitas técnicas del plan del módulo 2. Cada d
 - R-230 **Enmienda 28 (P162)**: el navegador ajusta el logotipo (512 × 512 px) antes de subirlo y el servidor informa cada causa de rechazo por separado
 - R-231 **Enmienda 29 (P163)**: el rechazo de Twilio se registra con su código numérico de error y el estado HTTP (precisa R-228 en lo que toca a los fallos del SMS)
 - R-232 **Enmienda 30 (P164)**: canal SMS configurable, códigos de verificación solo por correo, celular de contacto opcional y reglas de la web generadas de la misma lista que el dominio (vigente sobre R-06 y R-08 del módulo 1 y sobre R-228 en lo que toca al SMS)
+- R-242 **Enmienda 40 (P177)**: documentación de entrega (README, escalabilidad y resumen de pruebas), alcance diferido del chatbot y limitaciones conocidas
 - R-241 **Enmienda 39 (P176)**: el legajo muestra «Reemplazado» (FR-339) y E2E-05 sigue el flujo real de la ruta sembrada sin cambiarla
 - R-240 **Enmienda 38 (P175)**: el nombre accesible de los enlaces de la bandeja empieza con su texto visible (WCAG 2.5.3) y se cierra T300 con las correcciones de prueba pendientes
 - R-239 **Enmienda 37 (P173)**: ejecución de T300 y T519 contra el stack local de Aspire con datos ficticios, orden de las pruebas y reglas de seguridad de la corrida
@@ -962,3 +963,25 @@ E2E-05 suponía un paso «Aprobar y firmar» en Secretaría. En la ruta sembrada
 ### Decisión
 
 El legajo marca «Reemplazado» al documento original, con la prueba primero en rojo. La ruta sembrada no se cambia. E2E-05 se reescribe con el flujo real y las mismas cuentas, sin cambiar su objetivo ni sus aserciones críticas: mesa verifica y deriva, el responsable de Secretaría toma y da el visto bueno, Dirección toma, adjunta el documento resultado y firma, se notifica y el administrado abre la notificación en su casilla. Se actualizan el encabezado de la prueba y `docs/pruebas-e2e.md`.
+
+## R-242 Enmienda 40 (P177): documentación de entrega, alcance diferido y limitaciones conocidas
+
+### Decisión
+
+Solo documentación, sin cambio de código, de contrato ni de modelo de datos. Se escriben `README.md` de la raíz para quien abre el repositorio por primera vez, `docs/escalabilidad.md` (criterios 8, 9 y 11) y `docs/evidencias/resumen-de-pruebas.md`. Ninguno lleva credenciales, claves ni cadenas de conexión. El de escalabilidad describe solo lo que existe en el código (frontend en el borde de Cloudflare, API sin estado propio, Hangfire sobre PostgreSQL, HybridCache con Redis, índices, RLS y pooling de Npgsql con conexión directa a Neon) y marca como propuesta lo que no existe (varias instancias, servidor de trabajos aparte, réplicas de lectura, particionado, pooler de sesión, caché en el borde). El resumen de pruebas toma sus cifras de `docs/evidencias/k6/`, de `docs/evidencias/e2e/criterio.json` y de las notas de `tasks.md`. Lo que no consta allí se escribe «pendiente de captura», en especial el total de pruebas del backend y la cobertura medida del último CI.
+
+### Alcance diferido
+
+El asistente virtual (chatbot) sigue diferido y sin tarea, porque no figura en la rúbrica (R-234 y la falta 17 de la enmienda 32).
+
+### Desviaciones de TDD y limitaciones conocidas
+
+- T512, «Mi cuenta» del superadministrador. Las pruebas se vieron en rojo, pero se ejecutan contra la API simulada de la web y no contra el servidor real.
+- T523, sondeo del pago. Hay una prueba del tiempo agotado (la de T367), pero no una de la primera consulta que agota el tiempo.
+- T516, sello de firma. La medida y la posición se validan numéricamente, sin renderizar el PDF para comparar la imagen.
+- El campo `indicacion` del contrato de la bandeja no se rellena. La indicación sí se guarda como comentario del movimiento de derivación (nota de T396).
+- El canal de SMS está apagado por defecto y los avisos salen por correo.
+- El pago está en modo de prueba de Mercado Pago y no cobra dinero real.
+- Tres escenarios E2E son manuales (E2E-14, E2E-15 y E2E-16) por usar códigos de un solo uso o el entorno del proveedor de pagos.
+- Las mediciones de carga son locales y están limitadas por un equipo de 7,8 GB de RAM.
+- La firma es electrónica simple.

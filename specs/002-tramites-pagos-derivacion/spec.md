@@ -336,6 +336,13 @@ La persona responsable recorrió el módulo 2 en Chrome el 03/12/2026 y dejó 25
 - E2E-05 (T527, R-241). No cambia la ruta sembrada del trámite ni se modifica por la API. La prueba sigue el flujo real con las cuentas ADMINISTRADO, MESA, RESPONSABLE y DIRECCION, sin cambiar su objetivo ni sus aserciones críticas. Se actualizan su encabezado y `docs/pruebas-e2e.md`.
 - Ejecución. Máximo de tres rondas de `npm run e2e`. T300 se marca solo con al menos 12 de 13 y los 5 críticos.
 
+### Sesión 2026-12-16 (enmienda 40: documentación de entrega, alcance diferido y limitaciones conocidas)
+
+- Motivo. Con T300 y T519 cerradas, falta la documentación para quien revisa el repositorio por primera vez. La enmienda es solo de documentación y no cambia el código de la aplicación, el contrato ni el modelo de datos.
+- Documentos (T528 a T530, R-242). `README.md` de la raíz, `docs/escalabilidad.md` para los criterios 8, 9 y 11, y `docs/evidencias/resumen-de-pruebas.md` con los resultados reales de E2E, k6 y cobertura. Describen solo lo que existe. Las ideas de escalado que no están implementadas se marcan como propuesta. Una cifra que no consta en los archivos de evidencia se escribe «pendiente de captura».
+- Alcance diferido (T531). El asistente virtual (chatbot) sigue diferido. No figura en la rúbrica, no hay tarea y no se diseña (falta 17 de la enmienda 32 y el apartado de alcance diferido de `research.md`).
+- Limitaciones conocidas (T531). Se agrega la sección «Desviaciones de TDD y limitaciones conocidas», al final de esta especificación, con lo que consta en las notas de las tareas.
+
 ### Historia de usuario 1 - El administrador de la institución configura su catálogo TUPA y el público lo consulta (Prioridad: P1)
 
 El administrador de la institución crea, edita, activa y desactiva los trámites de su TUPA: nombre, descripción, requisitos (lista, con indicación de qué documento adjuntar), costo en soles (0 si es gratuito), plazo de atención en días hábiles, área responsable y ruta sugerida. Cualquier persona ve en la portada de la institución los trámites activos, sin iniciar sesión. Una semilla de demostración carga el TUPA de ejemplo de un colegio.
@@ -825,6 +832,7 @@ La numeración de este módulo empieza en FR-201 y RNF-18 para no chocar con la 
 - **FR-335** (enmienda 35): Toda pantalla secundaria de la plataforma, del administrador de la institución y del personal DEBE tener un enlace de regreso a su pantalla principal, y el título de la plataforma DEBE llevar al panel. **Criterio de aceptación**: una prueba por pantalla comprueba el enlace «Volver al panel» o «Volver a la bandeja» con su destino.
 - **FR-336** (enmienda 35): Ninguna pantalla DEBE permanecer en «Cargando…» sin fin. Pasados 15 segundos de carga, o agotados los reintentos, DEBE mostrar un mensaje comprensible en usted y el botón «Reintentar». **Criterio de aceptación**: una prueba con una carga que nunca termina muestra el mensaje y el botón al pasar el tiempo máximo.
 
+- **FR-340** (enmienda 40): El repositorio DEBE incluir un `README.md` para quien lo abre por primera vez, `docs/escalabilidad.md` y `docs/evidencias/resumen-de-pruebas.md`, sin credenciales, claves ni cadenas de conexión. La documentación DEBE describir solo lo implementado, marcar como propuesta lo que no lo está y declarar «pendiente de captura» toda cifra ausente de la evidencia. El alcance diferido y las desviaciones de TDD DEBEN constar en `spec.md`, `tasks.md` y `research.md`.
 - **FR-339** (enmienda 39): El legajo del expediente del personal DEBE mostrar la marca «Reemplazado» en el documento original que una subsanación reemplazó (FR-292), con el mismo criterio que envía la API en `reemplazado`.
 - **FR-338** (enmienda 38): El nombre accesible de un enlace o botón que tenga un `aria-label` DEBE empezar con su texto visible (WCAG 2.5.3, etiqueta en el nombre), de modo que quien use reconocimiento de voz pueda activarlo diciendo lo que ve. En la bandeja del personal, «Abrir expediente» se anuncia como «Abrir expediente 2026-000123».
 - **FR-337** (enmienda 36): En el sondeo del retorno del pago, una consulta de estado que agota el tiempo máximo de carga NO DEBE mostrarse como error final. La pantalla DEBE seguir en «Estamos confirmando su pago» y seguir consultando cada 3 segundos, y solo el reloj de 60 segundos (FR-281) la pasa a «Su pago aún no se confirma». Un error distinto del tiempo agotado se muestra como hasta ahora.
@@ -886,6 +894,27 @@ Heredados del módulo 1 y aplicables a toda la interfaz y la API de este módulo
 - **SC-212** (enmienda 34): En la corrida de extremo a extremo pasa al menos el 90 % de los escenarios automatizados y pasan los cinco críticos (E2E-01 a E2E-05).
 - **SC-213** (enmienda 34): En la prueba de carga de lectura pública, el p95 es menor que 800 ms, el p99 menor que 1500 ms, la tasa de error menor que 1 % y los checks superan el 99 %. La prueba de estrés informa el punto de quiebre, que es el primer escalón en el que un umbral deja de cumplirse.
 - **SC-214**: El superadministrador abre «Mi cuenta» en producción y la ve en menos de 3 segundos; desde cualquier pantalla secundaria vuelve a su panel con un solo enlace, y ninguna carga queda en «Cargando…» más de 15 segundos sin ofrecer «Reintentar».
+
+## Desviaciones de TDD y limitaciones conocidas (enmienda 40)
+
+Lo que consta en las notas de las tareas, registrado para quien revise la entrega.
+
+**Alcance diferido.** El asistente virtual (chatbot) no se construye en esta entrega. No figura en la rúbrica y no hay tarea. Pertenece al módulo 4, junto con los reportes (falta 17 de la enmienda 32).
+
+**Desviaciones de TDD.**
+
+- T512, «Mi cuenta» del superadministrador. Las pruebas se escribieron primero y se vieron en rojo, pero se ejecutan contra la API simulada de las pruebas de la web y no contra el servidor real. Los endpoints que usa ya existían y no se tocaron.
+- T523, sondeo del pago. La prueba de T367 que cubre el tiempo agotado ya estaba en rojo y se hizo pasar, pero no hay una prueba aparte de la primera consulta que agota el tiempo.
+- T516, sello de firma. La medida y la posición del sello se validan numéricamente y no hay una prueba que renderice el PDF y compare la imagen. Dos pruebas ya pasaban con el diseño anterior y funcionan como guardas.
+
+**Limitaciones conocidas.**
+
+- El campo `indicacion` del contrato de la bandeja no se rellena. La indicación que escribe mesa de partes al derivar sí se guarda, pero como comentario del movimiento de derivación, y no se devuelve en ese campo (nota de T396).
+- El canal de SMS está apagado por defecto (`Mensajeria__CanalSms`). Los avisos y los códigos salen por correo.
+- El pago funciona con Mercado Pago en modo de prueba y no cobra dinero real. El modo simulado solo existe en desarrollo y pruebas.
+- Tres escenarios E2E (E2E-14, E2E-15 y E2E-16) son manuales, porque usan códigos de un solo uso que llegan por correo o el entorno del proveedor de pagos.
+- Las mediciones de carga son locales y están limitadas por un equipo de 7,8 GB de RAM que ejecuta a la vez k6, Aspire y Vite. La escritura usa una sola sesión y la demostración en Render es de solo lectura.
+- La firma es electrónica simple. La firma digital con certificado acreditado es trabajo futuro.
 
 ## Preguntas abiertas (resueltas)
 
