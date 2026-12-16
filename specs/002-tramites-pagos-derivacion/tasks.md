@@ -952,6 +952,17 @@ La decisión está en `spec.md` (sesión 2026-12-15, enmienda 36, FR-337) y en `
 
 **Punto de control de la enmienda 36**: suite completa de la web en verde. T300 y T519 siguen abiertas.
 
+## Enmienda 37 (P173): ejecución local de T300 y T519
+
+La decisión está en `research.md` (R-239). No cambia código de la aplicación, ni `openapi.yaml`, ni el modelo de datos; no usa migraciones sobre una base real ni paquetes nuevos. Se ejecuta solo contra los contenedores locales de Aspire con datos ficticios, y nunca contra Neon, Upstash, R2, Resend ni Mercado Pago reales. Las notas de avance de abajo permiten continuar en otra sesión.
+
+- T300 y T519 siguen abiertas hasta que sus resultados reales cumplan el criterio (T300: al menos 12 de 13 escenarios y los 5 críticos; T519: los umbrales de `docs/pruebas-de-carga.md`). No se ajustan umbrales ni escenarios para que pasen.
+
+Notas de avance (se completan durante la ejecución):
+
+- Paso 1 (2026-12-15): Docker responde (29.5.3) y no hay variables `ConnectionStrings__*` en el entorno del proceso ni en las variables persistentes de usuario y de máquina. Los User Secrets del AppHost y de la API tienen sus claves locales.
+- Bloqueo: `k6` no está instalado en esta máquina (no está en el `PATH` ni en `C:\Program Files\k6`). Instalarlo es instalar una herramienta, que las notas de este documento prohíben hacer por cuenta propia.
+
 **Punto de control de la enmienda 34**: la persona responsable corre los comandos, pasa los resultados y se anotan en esta sección. T300 y T519 se marcan hechas solo cuando los resultados lleguen.
 
 ---

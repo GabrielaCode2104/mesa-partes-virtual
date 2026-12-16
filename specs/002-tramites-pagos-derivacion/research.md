@@ -36,6 +36,7 @@ Este documento resuelve las incógnitas técnicas del plan del módulo 2. Cada d
 - R-230 **Enmienda 28 (P162)**: el navegador ajusta el logotipo (512 × 512 px) antes de subirlo y el servidor informa cada causa de rechazo por separado
 - R-231 **Enmienda 29 (P163)**: el rechazo de Twilio se registra con su código numérico de error y el estado HTTP (precisa R-228 en lo que toca a los fallos del SMS)
 - R-232 **Enmienda 30 (P164)**: canal SMS configurable, códigos de verificación solo por correo, celular de contacto opcional y reglas de la web generadas de la misma lista que el dominio (vigente sobre R-06 y R-08 del módulo 1 y sobre R-228 en lo que toca al SMS)
+- R-239 **Enmienda 37 (P173)**: ejecución de T300 y T519 contra el stack local de Aspire con datos ficticios, orden de las pruebas y reglas de seguridad de la corrida
 - R-238 **Enmienda 36 (P172)**: el tiempo agotado del cliente se trata como resultado desconocido en el sondeo del pago, para que solo el reloj de 60 segundos cierre la espera.
 - R-237 **Enmienda 35 (P170)**: diagnóstico de solo lectura de «Mi cuenta» del superadministrador en producción (500 por una consulta de institución en el ámbito de plataforma), navegación de regreso y tiempo máximo de carga; se lee al final del archivo
 - R-236 **Enmienda 34 (P168)**: escenarios numerados de extremo a extremo con su criterio de aprobación, umbrales de k6 por escenario y decisiones sobre el inicio de sesión y el límite de solicitudes; se lee al final del archivo
@@ -918,3 +919,20 @@ T522 puso a las lecturas del cliente de la API un tiempo máximo de 15 segundos 
 ### Decisión
 
 En el sondeo, `tiempo_agotado` equivale a «aún sin respuesta»: la consulta cortada se reemplaza por otra en el siguiente ciclo y la pantalla sigue en «Estamos confirmando su pago». El reloj de 60 segundos es el único que cierra la espera. Los demás errores se muestran como hasta ahora. No cambia el cliente ni el límite de T522, que sigue valiendo para el resto de las pantallas. La búsqueda de otras pantallas con sondeo (`refetchInterval`) solo encontró el retorno del pago; los temporizadores de `PantallaDeRegistro` y `PantallaDeActivacionDeInvitacion` son cuentas regresivas que no consultan la API.
+
+## R-239 Enmienda 37 (P173): ejecución local de las pruebas E2E y de carga
+
+### Entorno
+
+Solo los contenedores locales que levanta Aspire (PostgreSQL 18 y Redis), la API, el Worker y Vite, con cuentas y datos ficticios. Antes de empezar se comprueba que Docker corre y que el entorno no define `ConnectionStrings__*` (solo se miran los nombres). Nunca se tocan Neon, Upstash, R2, Resend ni Mercado Pago reales. `web/.env.e2e` lo ignora git y no se imprime.
+
+### Orden
+
+1. E2E con `npm run e2e` y luego `npm run e2e:criterio`.
+2. k6: humo local, estrés local por etapas vigilando la memoria (si el equipo se queda sin memoria se baja `MPV_K6_MAX_USUARIOS`, se repite y se documenta el punto de quiebre) y, al final, `demo-render.js` contra Render en solo lectura, después de despertar `/alive`.
+3. Cada fallo se clasifica como prueba mal escrita, defecto real de la aplicación o dependencia del entorno. Solo se corrigen pruebas, scripts y documentos, con un máximo de dos rondas. Un defecto real se reporta sin corregirlo.
+4. Se marcan T300 y T519 solo con los números reales. Al terminar se detienen únicamente los procesos iniciados en la corrida.
+
+### Dependencias
+
+`k6` es un ejecutable externo y no está instalado en esta máquina. La corrida de carga necesita que la persona responsable lo instale.
