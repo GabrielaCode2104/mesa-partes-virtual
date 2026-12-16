@@ -74,7 +74,7 @@ describe('Legajo del expediente (T498)', () => {
     mostrar({ estado: 'para_aprobacion', accionesPermitidas: ['resolver', 'devolver'], legajo: LEGAJO })
 
     const legajo = within(await screen.findByRole('region', { name: 'Legajo' }))
-    const descarga = legajo.getByRole('link', { name: 'Descargar informe-de-secretaria.pdf' })
+    const descarga = legajo.getByRole('link', { name: 'Descargar documento informe-de-secretaria.pdf' })
     expect(descarga).toHaveAttribute('href', enlaceDelDocumento('e1', 'ad7'))
     expect(descarga.getAttribute('href')).toMatch(/\/gestion\/expedientes\/e1\/documentos\/ad7\/contenido$/)
     expect(descarga).toHaveClass('min-h-11') // es un botón, no un enlace subrayado

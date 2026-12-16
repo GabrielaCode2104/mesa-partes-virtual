@@ -368,7 +368,7 @@ function TablaDeExpedientes({
                 {/* T425: cada fila lleva «Abrir» como en el prototipo, solo o junto a «Archivar como no presentado». */}
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                   <Boton asChild variante="secundario">
-                    <Link to={accion.ruta} aria-label={`${accion.texto} el expediente ${elemento.numero}`}>
+                    <Link to={accion.ruta} aria-label={`${accion.texto} expediente ${elemento.numero}`}>
                       {`${accion.texto} expediente`}
                     </Link>
                   </Boton>
@@ -424,7 +424,7 @@ function TablaDeSeguimiento({ elementos }: { elementos: readonly ElementoDeBande
               <td className="px-2 py-2">{textoDelEstadoDeGestion(elemento.estado)}</td>
               <td className="px-2 py-2">
                 <Boton asChild variante="secundario">
-                  <Link to={rutaDelExpedienteDeGestion(elemento.id)} aria-label={`Abrir el expediente ${elemento.numero}`}>
+                  <Link to={rutaDelExpedienteDeGestion(elemento.id)} aria-label={`Abrir expediente ${elemento.numero}`}>
                     Abrir expediente
                   </Link>
                 </Boton>

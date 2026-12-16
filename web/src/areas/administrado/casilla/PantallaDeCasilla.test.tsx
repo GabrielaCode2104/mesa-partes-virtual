@@ -282,7 +282,7 @@ describe('PantallaDeCasilla (pantalla 4)', () => {
     })
 
     await usuario.click(await screen.findByRole('tab', { name: /Avisos/ }))
-    await usuario.click(await screen.findByRole('button', { name: 'Abrir la observación del expediente 2026-000001' }))
+    await usuario.click(await screen.findByRole('button', { name: 'Abrir notificación, observación del expediente 2026-000001' }))
 
     await waitFor(() => expect(screen.getByTestId('ruta')).toHaveTextContent('/expedientes/e1'))
     expect(api.veces(ABRIR)).toBe(1)
@@ -296,7 +296,7 @@ describe('PantallaDeCasilla (pantalla 4)', () => {
     })
 
     await usuario.click(await screen.findByRole('tab', { name: /Avisos/ }))
-    await usuario.click(await screen.findByRole('button', { name: 'Abrir la observación del expediente 2026-000001' }))
+    await usuario.click(await screen.findByRole('button', { name: 'Abrir notificación, observación del expediente 2026-000001' }))
 
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(screen.getByTestId('ruta')).toHaveTextContent('/casilla')
@@ -317,7 +317,7 @@ describe('PantallaDeCasilla (pantalla 4)', () => {
     const api = mostrar({ [NOTIFICACIONES]: () => Response.json({ notificaciones: [respuesta], sinLeer: 1 }) })
 
     await usuario.click(await screen.findByRole('tab', { name: /Avisos/ }))
-    await usuario.click(await screen.findByRole('button', { name: 'Abrir la respuesta de Certificado de estudios, expediente 2026-000001' }))
+    await usuario.click(await screen.findByRole('button', { name: 'Abrir notificación, respuesta de Certificado de estudios, expediente 2026-000001' }))
 
     await waitFor(() => expect(screen.getByTestId('ruta')).toHaveTextContent('/casilla/notificaciones/n1'))
     expect(api.veces(ABRIR)).toBe(0)
@@ -378,8 +378,8 @@ describe('PantallaDeCasilla (pantalla 4)', () => {
     const tarjetas = within(await screen.findByRole('list', { name: 'Sus avisos' })).getAllByRole('listitem')
     expect(tarjetas[0]).toHaveTextContent('Certificado de estudios')
     expect(tarjetas[1]).toHaveTextContent('Constancia de matrícula')
-    expect(screen.getByRole('button', { name: 'Abrir la respuesta de Certificado de estudios, expediente 2026-000001' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Abrir la respuesta de Constancia de matrícula, expediente 2026-000002' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Abrir notificación, respuesta de Certificado de estudios, expediente 2026-000001' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Abrir notificación, respuesta de Constancia de matrícula, expediente 2026-000002' })).toBeInTheDocument()
   })
 
   it('T497: sin el nombre del trámite la tarjeta de la respuesta usa el título que envía el servidor', async () => {
@@ -389,7 +389,7 @@ describe('PantallaDeCasilla (pantalla 4)', () => {
 
     await usuario.click(await screen.findByRole('tab', { name: /Avisos/ }))
 
-    expect(await screen.findByRole('button', { name: 'Abrir la respuesta del expediente 2026-000001' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Abrir notificación, respuesta del expediente 2026-000001' })).toBeInTheDocument()
   })
 
   // ---------- T366 (enmienda 9, FR-280): pestaña Documentos ----------

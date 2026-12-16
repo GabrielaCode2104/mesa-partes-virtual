@@ -49,7 +49,7 @@ function mostrar(respuestas: Parameters<typeof simularApi>[0] = {}) {
 
 async function abrirCambio() {
   const usuario = userEvent.setup()
-  await usuario.click(await screen.findByRole('button', { name: 'Cambiar el rol o el área de Lucía Ayala Pariona' }))
+  await usuario.click(await screen.findByRole('button', { name: 'Cambiar rol o área de Lucía Ayala Pariona' }))
   return usuario
 }
 
@@ -65,7 +65,7 @@ describe('Acciones de la lista de personal', () => {
     mostrar()
     await screen.findByRole('table')
 
-    for (const accion of ['Cambiar el rol o el área de', 'Dar de baja a']) {
+    for (const accion of ['Cambiar rol o área de', 'Dar de baja a']) {
       expect(screen.getByRole('button', { name: `${accion} Jorge Palomino Ccori` })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: `${accion} Lucía Ayala Pariona` })).toBeInTheDocument()
       for (const otro of ['Carlos Huamaní Rojas', 'Elena Gutiérrez Vila', 'Rosa Mendoza']) {
@@ -169,7 +169,7 @@ describe('Acciones de la lista de personal', () => {
     it('si la API rechaza el cambio, el mensaje queda dentro del diálogo', async () => {
       const usuario = userEvent.setup()
       mostrar({ [MODIFICAR]: () => problema(404, 'no_encontrado') })
-      await usuario.click(await screen.findByRole('button', { name: 'Cambiar el rol o el área de Lucía Ayala Pariona' }))
+      await usuario.click(await screen.findByRole('button', { name: 'Cambiar rol o área de Lucía Ayala Pariona' }))
 
       await usuario.selectOptions(screen.getByLabelText('Rol'), 'Director')
       await usuario.click(screen.getByRole('checkbox'))

@@ -113,7 +113,7 @@ function Contenido({ notificacion }: { notificacion: NotificacionDeCasilla }) {
             {/* FR-289: la descarga se abre en la misma pestaña; nunca en una ventana nueva. */}
             <a
               href={`${RUTA_BASE_DE_LA_API}/expedientes/${encodeURIComponent(expedienteId)}/adjuntos/${encodeURIComponent(adjunto.id)}/contenido`}
-              aria-label={`Descargar ${adjunto.nombre}`}
+              aria-label={`Descargar documento ${adjunto.nombre}`}
             >
               Descargar documento
             </a>

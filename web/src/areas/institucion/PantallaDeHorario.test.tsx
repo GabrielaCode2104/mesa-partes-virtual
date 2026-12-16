@@ -251,7 +251,7 @@ describe('PantallaDeHorario', () => {
       const usuario = userEvent.setup()
       const api = mostrar()
 
-      await usuario.click(await screen.findByRole('button', { name: 'Agregar un tramo al lunes' }))
+      await usuario.click(await screen.findByRole('button', { name: 'Agregar tramo al lunes' }))
       expect(screen.getByLabelText('Apertura del segundo tramo del lunes')).toHaveValue('14:00')
       fireEvent.change(screen.getByLabelText('Cierre del primer tramo del lunes'), { target: { value: '13:00' } })
       fireEvent.change(screen.getByLabelText('Cierre del segundo tramo del lunes'), { target: { value: '17:00' } })
@@ -268,12 +268,12 @@ describe('PantallaDeHorario', () => {
     it('«Quitar tramo» quita ese tramo; con un solo tramo no se puede quitar', async () => {
       const usuario = userEvent.setup()
       const api = mostrar({}, CON_REFRIGERIO)
-      expect(await screen.findByRole('button', { name: 'Quitar el primer tramo del lunes' })).toBeEnabled()
+      expect(await screen.findByRole('button', { name: 'Quitar tramo, primer tramo del lunes' })).toBeEnabled()
 
-      await usuario.click(screen.getByRole('button', { name: 'Quitar el segundo tramo del lunes' }))
+      await usuario.click(screen.getByRole('button', { name: 'Quitar tramo, segundo tramo del lunes' }))
 
       expect(screen.queryByLabelText('Apertura del segundo tramo del lunes')).toBeNull()
-      expect(screen.getByRole('button', { name: 'Quitar el primer tramo del lunes' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Quitar tramo, primer tramo del lunes' })).toBeDisabled()
       await guardarConfirmando(usuario)
       await waitFor(() => expect(api.veces(GUARDAR)).toBe(1))
       const cuerpo = (await api.cuerpoDe(GUARDAR)) as { tramos: { diaSemana: number }[] }
@@ -284,13 +284,13 @@ describe('PantallaDeHorario', () => {
     it('no se agregan tramos a un día que no se atiende', async () => {
       mostrar()
 
-      expect(await screen.findByRole('button', { name: 'Agregar un tramo al sábado' })).toBeDisabled()
+      expect(await screen.findByRole('button', { name: 'Agregar tramo al sábado' })).toBeDisabled()
     })
 
     it('«Agregar tramo» se habilita al marcar el día y se deshabilita al desmarcarlo (enmienda 6)', async () => {
       const usuario = userEvent.setup()
       mostrar()
-      const agregar = await screen.findByRole('button', { name: 'Agregar un tramo al sábado' })
+      const agregar = await screen.findByRole('button', { name: 'Agregar tramo al sábado' })
       const atiende = screen.getByRole('checkbox', { name: 'Atiende el sábado' })
 
       await usuario.click(atiende)
@@ -354,7 +354,7 @@ describe('PantallaDeHorario', () => {
         { diaSemana: 2, horaApertura: '09:00', horaCierre: '10:00' },
         { diaSemana: 3, horaApertura: '09:00', horaCierre: '10:00' },
       ])
-      await usuario.click(await screen.findByRole('button', { name: 'Copiar el horario del lunes a los demás días marcados' }))
+      await usuario.click(await screen.findByRole('button', { name: 'Copiar este horario a los demás días marcados, desde el lunes' }))
 
       expect(await screen.findByRole('status')).toHaveTextContent(
         'Se copió el horario del lunes a los demás días marcados. Revíselo y pulse «Guardar horario» para conservarlo.',
@@ -376,7 +376,7 @@ describe('PantallaDeHorario', () => {
       const usuario = userEvent.setup()
       mostrar({}, [{ diaSemana: 1, horaApertura: '08:00', horaCierre: '13:00' }])
 
-      await usuario.click(await screen.findByRole('button', { name: 'Copiar el horario del lunes a los demás días marcados' }))
+      await usuario.click(await screen.findByRole('button', { name: 'Copiar este horario a los demás días marcados, desde el lunes' }))
 
       expect(await screen.findByRole('status')).toHaveTextContent('No hay otros días marcados')
     })
@@ -384,9 +384,9 @@ describe('PantallaDeHorario', () => {
     it('el botón de copiar solo se ofrece en los días que se atienden', async () => {
       mostrar()
 
-      await screen.findByRole('button', { name: 'Copiar el horario del lunes a los demás días marcados' })
-      expect(screen.queryByRole('button', { name: 'Copiar el horario del sábado a los demás días marcados' })).toBeNull()
-      expect(within(screen.getByRole('table')).getAllByRole('button', { name: /^Copiar el horario/ })).toHaveLength(5)
+      await screen.findByRole('button', { name: 'Copiar este horario a los demás días marcados, desde el lunes' })
+      expect(screen.queryByRole('button', { name: 'Copiar este horario a los demás días marcados, desde el sábado' })).toBeNull()
+      expect(within(screen.getByRole('table')).getAllByRole('button', { name: /^Copiar este horario/ })).toHaveLength(5)
     })
   })
 })

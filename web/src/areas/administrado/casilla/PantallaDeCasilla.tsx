@@ -216,8 +216,8 @@ function Avisos({ cliente }: { cliente: typeof clienteDeApi }) {
           const respuestaDelTramite = notificacion.tipo === 'respuesta' && notificacion.tramiteNombre ? notificacion.tramiteNombre : undefined
           const titulo = respuestaDelTramite ?? notificacion.titulo
           const nombreDelBoton = respuestaDelTramite
-            ? `Abrir la respuesta de ${respuestaDelTramite}, expediente ${notificacion.numeroExpediente ?? ''}`
-            : `Abrir la ${notificacion.titulo.charAt(0).toLowerCase()}${notificacion.titulo.slice(1)}`
+            ? `Abrir notificación, respuesta de ${respuestaDelTramite}, expediente ${notificacion.numeroExpediente ?? ''}`
+            : `Abrir notificación, ${notificacion.titulo.charAt(0).toLowerCase()}${notificacion.titulo.slice(1)}`
           return (
           <li key={notificacion.id} className="flex flex-col gap-1 rounded-tarjeta border border-filete bg-papel-claro px-3 py-3">
             <div className="flex items-start justify-between gap-2">

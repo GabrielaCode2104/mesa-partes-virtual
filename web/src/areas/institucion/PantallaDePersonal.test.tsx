@@ -44,7 +44,7 @@ function mostrar(respuestas: Parameters<typeof simularApi>[0] = {}) {
 
 async function abrirElDialogo() {
   const usuario = userEvent.setup()
-  await usuario.click(await screen.findByRole('button', { name: 'Restablecer el segundo factor de Lucía Ayala Pariona' }))
+  await usuario.click(await screen.findByRole('button', { name: 'Restablecer segundo factor de Lucía Ayala Pariona' }))
   return usuario
 }
 
@@ -97,8 +97,8 @@ describe('PantallaDePersonal', () => {
     mostrar()
     await screen.findByRole('table')
 
-    expect(screen.getByRole('button', { name: 'Restablecer el segundo factor de Jorge Palomino Ccori' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Restablecer el segundo factor de Lucía Ayala Pariona' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Restablecer segundo factor de Jorge Palomino Ccori' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Restablecer segundo factor de Lucía Ayala Pariona' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Carlos Huamaní/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Elena Gutiérrez/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Rosa Mendoza/ })).not.toBeInTheDocument()
@@ -146,7 +146,7 @@ describe('PantallaDePersonal', () => {
   it('si la API no lo permite, el mensaje queda dentro del diálogo y no se pierde', async () => {
     const usuario = userEvent.setup()
     mostrar({ [RESTABLECER]: () => problema(403, 'accion_no_permitida') })
-    await usuario.click(await screen.findByRole('button', { name: 'Restablecer el segundo factor de Lucía Ayala Pariona' }))
+    await usuario.click(await screen.findByRole('button', { name: 'Restablecer segundo factor de Lucía Ayala Pariona' }))
 
     await usuario.click(screen.getByRole('checkbox'))
     await usuario.click(screen.getByRole('button', { name: 'Restablecer segundo factor' }))
@@ -258,7 +258,7 @@ describe('PantallaDePersonal', () => {
 
       for (const indice of [0, 1]) {
         const celdaDeAcciones = within(filas[indice]!).getAllByRole('cell').at(-1) as HTMLElement
-        expect(within(celdaDeAcciones).getByRole('button', { name: /^Cambiar el rol o el área de / })).toHaveTextContent('Cambiar rol o área')
+        expect(within(celdaDeAcciones).getByRole('button', { name: /^Cambiar rol o área de / })).toHaveTextContent('Cambiar rol o área')
         expect(within(celdaDeAcciones).getByRole('button', { name: /^Dar de baja a / })).toHaveTextContent('Dar de baja')
         expect(celdaDeAcciones).not.toHaveTextContent('Sin acciones')
       }
@@ -306,7 +306,7 @@ describe('PantallaDePersonal', () => {
     it('las acciones de una persona van una debajo de la otra, con holgura', async () => {
       mostrar()
 
-      const accion = await screen.findByRole('button', { name: 'Restablecer el segundo factor de Lucía Ayala Pariona' })
+      const accion = await screen.findByRole('button', { name: 'Restablecer segundo factor de Lucía Ayala Pariona' })
       expect(accion.parentElement?.className).toMatch(/(^|\s)flex-col(\s|$)/)
     })
   })

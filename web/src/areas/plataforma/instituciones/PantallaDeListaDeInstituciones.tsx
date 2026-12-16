@@ -279,7 +279,7 @@ function FilaDeInstitucion({
               <Boton
                 variante="secundario"
                 className={clase}
-                aria-label={`Reenviar la invitación del primer administrador de ${institucion.nombre}`}
+                aria-label={`Reenviar invitación del primer administrador de ${institucion.nombre}`}
                 onClick={() => alElegir('reenviar')}
               >
                 Reenviar invitación

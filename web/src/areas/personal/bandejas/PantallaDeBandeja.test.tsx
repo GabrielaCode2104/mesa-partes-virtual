@@ -82,10 +82,28 @@ describe('PantallaDeBandeja (pantallas 52 a 54)', () => {
       })
 
       await screen.findByRole('table')
-      expect(screen.getByRole('link', { name: 'Abrir el expediente 2026-000007' })).toHaveAttribute('href', '/institucion/expedientes/id-2026-000007')
-      expect(screen.getByRole('link', { name: 'Abrir el expediente 2026-000102' })).toHaveAttribute('href', '/institucion/expedientes/e102')
+      expect(screen.getByRole('link', { name: 'Abrir expediente 2026-000007' })).toHaveAttribute('href', '/institucion/expedientes/id-2026-000007')
+      expect(screen.getByRole('link', { name: 'Abrir expediente 2026-000102' })).toHaveAttribute('href', '/institucion/expedientes/e102')
       expect(filas().map((celdas) => celdas.at(-1))).toEqual(['Abrir expediente', 'Abrir expedienteArchivar como no presentado'])
       expect(screen.queryByText('Sin acciones')).not.toBeInTheDocument()
+    })
+
+    it('T524 (FR-338): el nombre accesible de cada enlace de la fila empieza con su texto visible y agrega el número', async () => {
+      const usuario = userEvent.setup()
+      mostrar('director', {
+        [BANDEJA]: () => Response.json(pagina([elemento('2026-000007', { estado: 'para_aprobacion', version: 4 })])),
+      })
+
+      await screen.findByRole('table')
+      const revisar = screen.getByText('Revisar y firmar expediente')
+      expect(revisar).toHaveAccessibleName('Revisar y firmar expediente 2026-000007')
+
+      await usuario.click(screen.getByRole('tab', { name: 'Recibidos' }))
+      const abrir = await screen.findByText('Abrir expediente')
+      expect(abrir).toHaveAccessibleName('Abrir expediente 2026-000007')
+      for (const enlace of within(screen.getByRole('table')).getAllByRole('link')) {
+        expect(enlace.getAttribute('aria-label') ?? enlace.textContent ?? '').toContain((enlace.textContent ?? '').trim())
+      }
     })
 
     it('T299: en «Para aprobación y firma» cada fila lleva «Revisar y firmar», que abre la pantalla 58, en lugar de «Abrir»', async () => {
@@ -94,7 +112,7 @@ describe('PantallaDeBandeja (pantallas 52 a 54)', () => {
         [BANDEJA]: () => Response.json(pagina([elemento('2026-000007', { estado: 'para_aprobacion', version: 4 })])),
       })
 
-      const revisar = await screen.findByRole('link', { name: 'Revisar y firmar el expediente 2026-000007' })
+      const revisar = await screen.findByRole('link', { name: 'Revisar y firmar expediente 2026-000007' })
       expect(revisar).toHaveAttribute('href', '/institucion/expedientes/id-2026-000007/resolver')
       expect(filas().map((celdas) => celdas.at(-1))).toEqual(['Revisar y firmar expediente'])
       expect(screen.getByRole('link', { name: '2026-000007' })).toHaveAttribute('href', '/institucion/expedientes/id-2026-000007')
@@ -102,8 +120,8 @@ describe('PantallaDeBandeja (pantallas 52 a 54)', () => {
       // En las otras vistas del director la fila sigue llevando «Abrir».
       await usuario.click(screen.getByRole('tab', { name: 'Recibidos' }))
 
-      expect(await screen.findByRole('link', { name: 'Abrir el expediente 2026-000007' })).toBeInTheDocument()
-      expect(screen.queryByRole('link', { name: 'Revisar y firmar el expediente 2026-000007' })).not.toBeInTheDocument()
+      expect(await screen.findByRole('link', { name: 'Abrir expediente 2026-000007' })).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Revisar y firmar expediente 2026-000007' })).not.toBeInTheDocument()
     })
 
     it('T425: en las bandejas que no archivan cada fila solo lleva «Abrir»', async () => {
@@ -518,7 +536,7 @@ describe('PantallaDeBandeja (pantallas 52 a 54)', () => {
 
       await usuario.click(screen.getByRole('tab', { name: 'Por notificar' }))
 
-      const notificar = await screen.findByRole('link', { name: 'Notificar el expediente 2026-000007' })
+      const notificar = await screen.findByRole('link', { name: 'Notificar expediente 2026-000007' })
       expect(notificar).toHaveAttribute('href', '/institucion/expedientes/id-2026-000007/notificar')
       expect(notificar).not.toHaveAttribute('target')
       expect(vistaPedida(api, 1)).toBe('por_notificar')
@@ -536,7 +554,7 @@ describe('PantallaDeBandeja (pantallas 52 a 54)', () => {
 
       await usuario.click(screen.getByRole('tab', { name: 'Notificados' }))
 
-      expect(await screen.findByRole('link', { name: 'Abrir el expediente 2026-000008' })).toHaveAttribute(
+      expect(await screen.findByRole('link', { name: 'Abrir expediente 2026-000008' })).toHaveAttribute(
         'href',
         '/institucion/expedientes/id-2026-000008',
       )

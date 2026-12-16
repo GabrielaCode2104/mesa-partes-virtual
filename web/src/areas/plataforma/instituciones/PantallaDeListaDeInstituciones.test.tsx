@@ -348,7 +348,7 @@ describe('PantallaDeListaDeInstituciones: editar', () => {
 
 describe('PantallaDeListaDeInstituciones: reenviar la invitación del primer administrador (T147)', () => {
   const REENVIAR = `POST /plataforma/instituciones/${ID2}/administrador/reenviar-invitacion`
-  const ETIQUETA = 'Reenviar la invitación del primer administrador de Instituto Demo Wari'
+  const ETIQUETA = 'Reenviar invitación del primer administrador de Instituto Demo Wari'
   const abrir = async (usuario: ReturnType<typeof userEvent.setup>) => {
     await screen.findByRole('table')
     await usuario.click(screen.getByRole('button', { name: ETIQUETA }))
@@ -366,10 +366,10 @@ describe('PantallaDeListaDeInstituciones: reenviar la invitación del primer adm
     // Wari: activa y sin administrador.
     expect(screen.getByRole('button', { name: ETIQUETA })).toHaveTextContent('Reenviar invitación')
     // Los Andes ya tiene administrador: reenviar respondería 409, así que no se ofrece.
-    expect(screen.queryByRole('button', { name: /Reenviar la invitación del primer administrador de I\.E\. Demo Los Andes/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Reenviar invitación del primer administrador de I\.E\. Demo Los Andes/ })).toBeNull()
     // Huamanga está desactivada (aunque tampoco tenga administrador).
-    expect(screen.queryByRole('button', { name: /Reenviar la invitación del primer administrador de Colegio Demo Huamanga/ })).toBeNull()
-    expect(screen.getAllByRole('button', { name: /Reenviar la invitación del primer administrador/ })).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: /Reenviar invitación del primer administrador de Colegio Demo Huamanga/ })).toBeNull()
+    expect(screen.getAllByRole('button', { name: /Reenviar invitación del primer administrador/ })).toHaveLength(1)
   })
 
   it('la fila de una institución sin administrador lo dice, y la que ya lo tiene no', async () => {

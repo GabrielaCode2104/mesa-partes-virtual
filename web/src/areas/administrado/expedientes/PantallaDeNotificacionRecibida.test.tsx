@@ -76,7 +76,7 @@ describe('PantallaDeNotificacionRecibida (pantalla 47)', () => {
       mostrar()
 
       expect(await screen.findByText('Su trámite fue aprobado. La respuesta de la institución está disponible para descargar.')).toBeInTheDocument()
-      const documento = screen.getByRole('link', { name: `Descargar ${DOCUMENTO.nombre}` })
+      const documento = screen.getByRole('link', { name: `Descargar documento ${DOCUMENTO.nombre}` })
       expect(documento.getAttribute('href')).toMatch(/\/expedientes\/e102\/adjuntos\/ad3\/contenido$/)
       expect(documento).not.toHaveAttribute('target')
       expect(screen.getByText('PDF · 0.1 MB · firmado electrónicamente')).toBeInTheDocument()

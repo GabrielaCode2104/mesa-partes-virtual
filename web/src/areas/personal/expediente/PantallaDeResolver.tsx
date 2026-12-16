@@ -354,7 +354,7 @@ function DocumentoDeRespuesta({ expedienteId, documento }: { expedienteId: strin
         </div>
         <Boton variante="secundario" asChild>
           {/* FR-289: se abre en la misma pestaña, como los demás documentos del expediente; nunca en una ventana nueva. */}
-          <a href={enlaceDelDocumento(expedienteId, documento.id)} aria-label={`Abrir ${documento.nombre}`}>
+          <a href={enlaceDelDocumento(expedienteId, documento.id)} aria-label={`Abrir documento ${documento.nombre}`}>
             Abrir documento
           </a>
         </Boton>

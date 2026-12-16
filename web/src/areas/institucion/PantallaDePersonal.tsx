@@ -147,7 +147,7 @@ export function PantallaDePersonal({ cliente = clienteDeApi }: PropiedadesDelPer
                     {persona.estado === 'activo' && persona.rol !== 'administrador_institucion' && !persona.esUsted ? (
                       <div className="flex flex-col items-start">
                         <AccionDeLaLista
-                          etiqueta={`Restablecer el segundo factor de ${persona.nombres}`}
+                          etiqueta={`Restablecer segundo factor de ${persona.nombres}`}
                           alPulsar={() => {
                             setAviso(null)
                             setRestablecer(persona)
@@ -156,7 +156,7 @@ export function PantallaDePersonal({ cliente = clienteDeApi }: PropiedadesDelPer
                           Restablecer segundo factor
                         </AccionDeLaLista>
                         <AccionDeLaLista
-                          etiqueta={`Cambiar el rol o el área de ${persona.nombres}`}
+                          etiqueta={`Cambiar rol o área de ${persona.nombres}`}
                           alPulsar={() => {
                             setAviso(null)
                             setCambiar(persona)

@@ -342,7 +342,7 @@ function EditorDeHorario({ cliente, inicial }: { cliente: typeof clienteDeApi; i
                             />
                             {dia.atiende ? (
                               <AccionDelTramo
-                                etiqueta={`Quitar el ${cual} tramo del ${nombre}`}
+                                etiqueta={`Quitar tramo, ${cual} tramo del ${nombre}`}
                                 deshabilitada={dia.tramos.length === 1}
                                 alPulsar={() => cambiarDia(indice, (actual) => ({ ...actual, tramos: actual.tramos.filter((_t, p) => p !== posicion) }))}
                               >
@@ -357,14 +357,14 @@ function EditorDeHorario({ cliente, inicial }: { cliente: typeof clienteDeApi; i
                   <td className={cn(CELDA, 'w-56')}>
                     <div className="flex flex-col">
                       <AccionDelTramo
-                        etiqueta={`Agregar un tramo al ${nombre}`}
+                        etiqueta={`Agregar tramo al ${nombre}`}
                         deshabilitada={!dia.atiende}
                         alPulsar={() => cambiarDia(indice, (actual) => ({ ...actual, tramos: [...actual.tramos, tramoNuevo(actual.tramos)] }))}
                       >
                         Agregar tramo
                       </AccionDelTramo>
                       {dia.atiende ? (
-                        <AccionDelTramo etiqueta={`Copiar el horario del ${nombre} a los demás días marcados`} alPulsar={() => copiar(indice)}>
+                        <AccionDelTramo etiqueta={`Copiar este horario a los demás días marcados, desde el ${nombre}`} alPulsar={() => copiar(indice)}>
                           Copiar este horario a los demás días marcados
                         </AccionDelTramo>
                       ) : null}

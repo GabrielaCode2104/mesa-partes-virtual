@@ -62,7 +62,7 @@ describe('PantallaDeResolver (pantalla 58)', () => {
       const documento = await screen.findByRole('region', { name: 'Documento resultado' })
       expect(within(documento).getByText(ADJUNTO_RESPUESTA.nombre)).toBeInTheDocument()
       expect(within(documento).getByText(/PDF · 0\.3 MB · adjuntado el 03\/12\/2026, 10:00 a\. m\./)).toBeInTheDocument()
-      expect(within(documento).getByRole('link', { name: `Abrir ${ADJUNTO_RESPUESTA.nombre}` })).toHaveAttribute(
+      expect(within(documento).getByRole('link', { name: `Abrir documento ${ADJUNTO_RESPUESTA.nombre}` })).toHaveAttribute(
         'href',
         enlaceDelDocumento('e1', ADJUNTO_RESPUESTA.id),
       )
